@@ -76,7 +76,7 @@ func Page(cx *core.Scope) core.Node {
 					Children: []core.Node{
 						kit.ProgressRing{Size: 64, Label: "正在读取已安装的应用"},
 						core.Text{Content: "正在读取已安装的应用…", Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSubheading, LineHeightMultiple: 1.5,
-							Color: kit.ColorTextOverlaySub}},
+							Color: kit.PaletteOf(cx).TextOverlaySub}},
 					}}
 			case bodyFailed:
 				return kit.EmptyState{Title: "无法读取已安装的应用", Description: k.err, Tone: kit.ToneRed, Glyph: "error", TestID: "apps-error",
@@ -139,7 +139,7 @@ func Page(cx *core.Scope) core.Node {
 		column{Children: []core.Node{
 			kit.PageHeader{Route: nav.Uninstall, Actions: []core.Node{refresh}},
 			body,
-			core.Text{Content: footnote, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, LineHeightMultiple: 1.5, Color: kit.ColorTextMuted}},
+			core.Text{Content: footnote, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
 			bar,
 		}},
 		kit.LiveStatus{Text: s.LiveText},
@@ -160,7 +160,7 @@ func blockedTip(cx *core.Scope, s *State) core.Node {
 		if r == "" {
 			return core.Group{}
 		}
-		return core.Func(func(*core.Scope) core.Node { return kit.Tooltip(r) })
+		return core.Func(func(cx *core.Scope) core.Node { return kit.TooltipOf(kit.PaletteOf(cx), r) })
 	})
 }
 

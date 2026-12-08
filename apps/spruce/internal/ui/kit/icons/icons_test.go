@@ -23,7 +23,7 @@ func TestUnknownNameFallsBack(t *testing.T) {
 	if SVG("category/no-such-key", 2) != SVG(Fallback, 2) {
 		t.Error("unknown key does not fall back to the folder")
 	}
-	if SVG("check", 0) != SVG("check", 2) {
-		t.Error("stroke 0 is not the default 2")
+	if SVG("check", 0) != SVG("check", DefaultStroke) {
+		t.Error("stroke 0 is not DefaultStroke")
 	}
 }

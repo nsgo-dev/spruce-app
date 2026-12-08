@@ -9,12 +9,12 @@ import (
 
 // The parts below are used by this page only, so they stay here rather than in kit.
 
-// gradientFigure is the conclusion's figure: 56-point bold tabular digits filled with the accent gradient (--gradient-accent, 135deg from #ffe066 to #f5a623, clipped to the text). NSGo cannot clip a gradient to text, so it draws the text in the gradient's end color and the same text in its start color over it, masked from opaque to clear along the same 135 degrees: the blend of the two is the gradient. Assistive technology and tests see the lower text only (TestID).
-func gradientFigure(text func() string, testID string) core.Node {
+// gradientFigure is the conclusion's figure: 56-point bold tabular digits filled with the accent gradient.
+func gradientFigure(pal kit.Palette, text func() string, testID string) core.Node {
 	st := core.Style{FontFamily: kit.FontFace(kit.Bold), FontSize: kit.FontHero, FontWeight: kit.FaceWeight(kit.Bold),
-		LetterSpacingEm: kit.LetterSpacingStat, FontVariant: core.FontTabularNums, Color: core.RGB(0xf5a623), WhiteSpace: core.WhiteSpaceNoWrap}
+		LetterSpacingEm: kit.LetterSpacingStat, FontVariant: core.FontTabularNums, Color: pal.HeroGradientTo, WhiteSpace: core.WhiteSpaceNoWrap}
 	top := st
-	top.Color = core.RGB(0xffe066)
+	top.Color = pal.HeroGradientFrom
 	mask := kit.Linear(135, kit.Stop(core.RGBA(0xffffff, 1), 0), kit.Stop(core.RGBA(0xffffff, 0), 100))
 	return core.View{Children: []core.Node{
 		core.Text{ContentFunc: text, TestID: testID, Style: st},
@@ -31,17 +31,17 @@ func to(r nav.Route) func() nav.Route { return func() nav.Route { return r } }
 func fixed(s string) func() string { return func() string { return s } }
 
 // cardStyle is the glass card of the browse and status cards (.smart-source-card, .smart-status-card).
-func cardStyle() core.Style {
+func cardStyle(pal kit.Palette) core.Style {
 	return core.Style{Gap: 6, MinWidth: core.Pt(0), Padding: core.Symmetric(18, 20), CornerRadius: kit.RadiusCard,
-		Background: kit.SurfaceCard, BorderWidth: 1, BorderColor: kit.BorderCard}
+		Background: pal.SurfaceCard, BorderWidth: 1, BorderColor: pal.BorderCard}
 }
 
 // cardHead is a card's tile and title (.smart-source-head).
-func cardHead(tone kit.Tone, glyph string, size, glyphSize core.Points, title string) core.Node {
+func cardHead(pal kit.Palette, tone kit.Tone, glyph string, size, glyphSize core.Points, title string) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, Margin: core.Edges{Bottom: 4}},
 		Children: []core.Node{
 			kit.IconTile{Tone: tone, Size: size, GlyphSize: glyphSize, Glyph: glyph, Radius: kit.RadiusCardIcon},
-			kit.Text(title, kit.FontCardTitle, kit.Semibold, kit.ColorText),
+			kit.Text(title, kit.FontCardTitle, kit.Semibold, pal.Text),
 		}}
 }
 
@@ -53,11 +53,11 @@ func cardGrid(label, testID string, cards ...core.Node) core.Node {
 }
 
 // mutedText is a line in the muted color (.smart-source-note, .smart-status-note); warning switches it to the warning color.
-func mutedText(text func() string, warning func() bool, testID string) core.Text {
+func mutedText(pal kit.Palette, text func() string, warning func() bool, testID string) core.Text {
 	return core.Text{ContentFunc: text, TestID: testID, StyleFunc: func() core.Style {
-		c := kit.ColorTextMuted
+		c := pal.TextMuted
 		if warning != nil && warning() {
-			c = kit.ColorWarning
+			c = pal.Warning
 		}
 		return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.45, Color: c}
 	}}

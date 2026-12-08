@@ -33,7 +33,7 @@ func (p PermissionAction) Render(cx *core.Scope) core.Node {
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: justify, RowGap: 8, ColumnGap: 12,
 			Margin: core.Edges{Top: 6}},
 		Children: []core.Node{
-			core.Text{Content: p.Text, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.ColorTextMuted}},
+			core.Text{Content: p.Text, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
 			kit.Button{Variant: kit.ButtonAccent, TestID: "grant-full-disk-access",
 				TextFunc: func() string {
 					if perm.Guiding() {

@@ -74,7 +74,7 @@ func (p Page) Render(cx *core.Scope) core.Node {
 			core.View{TestID: "page-header-rule", StyleFunc: func() core.Style {
 				st := core.Style{Height: core.Pt(1), FlexShrink: core.NoShrink}
 				if scrolled.Get() {
-					st.Background = BorderSubtle
+					st.Background = PaletteOf(cx).BorderSubtle
 				}
 				return st
 			}})

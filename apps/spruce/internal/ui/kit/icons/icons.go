@@ -10,9 +10,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// glyph is one icon: its shapes, and whether its corners join round (the 维护 cards' first six glyphs join square, as the design draws them).
+// glyph is one duotone line icon's SVG elements on the 24-unit grid.
 type glyph struct {
-	round bool
 	paths string
 }
 
@@ -29,10 +28,13 @@ var (
 	cache = map[key]*core.SVG{}
 )
 
-// SVG returns the parsed icon name stroked stroke units wide on the 24-unit grid (2 when 0), parsing it once. An unknown name gives Fallback's.
+// DefaultStroke is the default stroke width on the 24-unit grid when callers pass 0.
+const DefaultStroke float32 = 1.85
+
+// SVG returns the parsed icon name stroked stroke units wide on the 24-unit grid (DefaultStroke when 0), parsing it once. An unknown name gives Fallback's.
 func SVG(name string, stroke float32) *core.SVG {
 	if stroke <= 0 {
-		stroke = 2
+		stroke = DefaultStroke
 	}
 	g, ok := glyphs[name]
 	if !ok {
@@ -44,11 +46,7 @@ func SVG(name string, stroke float32) *core.SVG {
 	if svg, ok := cache[k]; ok {
 		return svg
 	}
-	join := "miter"
-	if g.round {
-		join = "round"
-	}
-	doc := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="%g" stroke-linecap="round" stroke-linejoin="%s">%s</svg>`, stroke, join, g.paths)
+	doc := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="%g" stroke-linecap="round" stroke-linejoin="round">%s</svg>`, stroke, g.paths)
 	svg := core.MustParseSVG([]byte(doc))
 	cache[k] = svg
 	return svg

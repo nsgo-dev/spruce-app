@@ -31,7 +31,8 @@ type row struct {
 }
 
 // Render implements core.Node.
-func (r row) Render(*core.Scope) core.Node {
+func (r row) Render(cx *core.Scope) core.Node {
+	p := kit.PaletteOf(cx)
 	return core.View{TestID: r.TestID,
 		StyleFunc: func() core.Style {
 			st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 24, MinHeight: core.Pt(56), Padding: rowPadding, Transition: rowFade}
@@ -41,7 +42,7 @@ func (r row) Render(*core.Scope) core.Node {
 			return st
 		},
 		Children: []core.Node{
-			rowText(r.Label, r.Description, r.DescriptionFunc, r.Below, r.Error, r.Note, r.TestID),
+			rowText(p, r.Label, r.Description, r.DescriptionFunc, r.Below, r.Error, r.Note, r.TestID),
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink}, Children: r.Control},
 		}}
 }
@@ -50,10 +51,10 @@ func (r row) Render(*core.Scope) core.Node {
 var rowFade = core.Transition{Duration: 150 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}
 
 // rowText is a row's label over its description and the lines below it, then its error and note lines; it takes the room the control leaves.
-func rowText(label, description string, descriptionFunc func() string, below []core.Node, err, note func() string, testID string) core.Node {
-	text := []core.Node{kit.Text(label, kit.FontSubheading, kit.Medium, kit.ColorText)}
+func rowText(p kit.Palette, label, description string, descriptionFunc func() string, below []core.Node, err, note func() string, testID string) core.Node {
+	text := []core.Node{kit.Text(label, kit.FontSubheading, kit.Medium, p.Text)}
 	if description != "" || descriptionFunc != nil {
-		text = append(text, core.Text{Content: description, ContentFunc: descriptionFunc, Style: lineStyle(kit.ColorTextMuted)})
+		text = append(text, core.Text{Content: description, ContentFunc: descriptionFunc, Style: lineStyle(p.TextMuted)})
 	}
 	text = append(text, below...)
 	text = append(text, kit.ErrorLine{Text: err, TestID: testID + "-error"}, noteLine{Text: note, TestID: testID + "-note"})
@@ -72,14 +73,56 @@ type noteLine struct {
 }
 
 // Render implements core.Node.
-func (n noteLine) Render(*core.Scope) core.Node {
+func (n noteLine) Render(cx *core.Scope) core.Node {
+	p := kit.PaletteOf(cx)
 	return core.Show{When: func() bool { return n.Text != nil && n.Text() != "" }, Then: func(*core.Scope) core.Node {
-		return core.Text{ContentFunc: n.Text, LiveRegion: core.LiveRegionPolite, TestID: n.TestID, Style: lineStyle(kit.ColorTextSecondary)}
+		return core.Text{ContentFunc: n.Text, LiveRegion: core.LiveRegionPolite, TestID: n.TestID, Style: lineStyle(p.TextSecondary)}
 	}}
 }
 
-func equalInt(a, b int) bool   { return a == b }
-func equalBool(a, b bool) bool { return a == b }
+func equalInt(a, b int) bool       { return a == b }
+func equalBool(a, b bool) bool     { return a == b }
+func equalString(a, b string) bool { return a == b }
+
+// choiceSetting is a segmented choice saved as soon as the user picks an option.
+type choiceSetting struct {
+	Field              Field[string]
+	Label, Description string
+	Options            []kit.Option[string]
+	TestID             string
+}
+
+// Render implements core.Node.
+func (c choiceSetting) Render(cx *core.Scope) core.Node {
+	p := kit.PaletteOf(cx)
+	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalString, func(v string) string { return "已调整为 " + v })
+	buttons := make([]core.Node, len(c.Options))
+	for i, o := range c.Options {
+		selected := func() bool { return s.value() == o.Value }
+		buttons[i] = core.View{Role: core.RoleButton, Label: o.Label, TestID: o.TestID, Pressed: selected,
+			OnPress: func(core.PressEvent) {
+				if !selected() {
+					s.change(o.Value)
+				}
+			},
+			StyleFunc: func() core.Style {
+				st := core.Style{MinHeight: core.Pt(30), Padding: core.Symmetric(0, 14), CornerRadius: 15, JustifyContent: core.JustifyCenter,
+					FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(p, 2, 2)}
+				if selected() {
+					st.Background, st.Color, st.FontFamily, st.FontWeight = p.SurfaceNavActive, p.Text, kit.FontFace(kit.Semibold), kit.FaceWeight(kit.Semibold)
+				} else {
+					st.Hover = kit.HoverEntryOf(p)
+				}
+				return kit.Pressable(st, 0.96)
+			},
+			Children: []core.Node{core.Text{Content: o.Label}}}
+	}
+	control := core.View{Role: core.RoleGroup, Label: c.Label,
+		Style:    core.Style{Direction: core.Row, Gap: 4, Padding: core.All(3), CornerRadius: kit.RadiusPill, Background: p.SurfaceBanner},
+		Children: buttons}
+	return row{Label: c.Label, Description: c.Description, Error: s.err.Get, Note: s.note.Get, TestID: c.TestID,
+		Control: []core.Node{control}}
+}
 
 // switchSetting is an on/off setting, saved as soon as it is flipped.
 type switchSetting struct {
@@ -116,13 +159,15 @@ func (c switchSetting) Render(cx *core.Scope) core.Node {
 
 // statusLine is a grey line under a row's description that follows text.
 func statusLine(text func() string, testID string) core.Node {
-	return core.Text{ContentFunc: text, TestID: testID, Style: lineStyle(kit.ColorTextMuted)}
+	return core.Func(func(cx *core.Scope) core.Node {
+		return core.Text{ContentFunc: text, TestID: testID, Style: lineStyle(kit.PaletteOf(cx).TextMuted)}
+	})
 }
 
 // warningLine is a line in the warning color under a row's description, there only while when reports true.
 func warningLine(text string, when func() bool, testID string) core.Node {
-	return core.Show{When: when, Then: func(*core.Scope) core.Node {
-		return core.Text{Content: text, TestID: testID, Style: lineStyle(kit.ColorWarning)}
+	return core.Show{When: when, Then: func(cx *core.Scope) core.Node {
+		return core.Text{Content: text, TestID: testID, Style: lineStyle(kit.PaletteOf(cx).Warning)}
 	}}
 }
 
@@ -288,8 +333,9 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 			}
 		})
 	}
+	pal := kit.PaletteOf(cx)
 	header := core.View{TestID: c.TestID, Style: core.Style{Padding: rowPadding, MinHeight: core.Pt(56), JustifyContent: core.JustifyCenter},
-		Children: []core.Node{rowText(c.Label, c.Description, nil, nil,
+		Children: []core.Node{rowText(pal, c.Label, c.Description, nil, nil,
 			func() string {
 				if p := problem.Get(); p != "" {
 					return p
@@ -305,12 +351,12 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 	list := core.View{Role: core.RoleGroup, Label: c.Label, TestID: c.TestID + "-list",
 		Children: []core.Node{
 			core.Show{When: func() bool { return len(s.value()) == 0 }, Then: func(*core.Scope) core.Node {
-				return core.Group{line(), core.View{Style: core.Style{Padding: rowPadding},
-					Children: []core.Node{kit.Text("还没有添加文件夹", kit.FontBody, kit.Regular, kit.ColorTextMuted)}}}
+				return core.Group{line(pal), core.View{Style: core.Style{Padding: rowPadding},
+					Children: []core.Node{kit.Text("还没有添加文件夹", kit.FontBody, kit.Regular, pal.TextMuted)}}}
 			}},
 			core.Each(s.value, func(p string) string { return p }, func(_ *core.Scope, path func() string, _ func() int) core.Node {
 				p := path()
-				return folderRow(p, func() {
+				return folderRow(pal, p, func() {
 					problem.Set("")
 					s.change(Without(core.Untracked(cx, s.value), p))
 				})
@@ -328,7 +374,7 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 }
 
 // folderRow is one folder of a list: a folder glyph, the folder's name over its whole path (cut at the end), and the button that removes it.
-func folderRow(path string, remove func()) core.Node {
+func folderRow(p kit.Palette, path string, remove func()) core.Node {
 	name := format.BaseName(path)
 	if name == "" {
 		name = path
@@ -338,14 +384,14 @@ func folderRow(path string, remove func()) core.Node {
 		t.Style.NumberOfLines, t.Style.TextOverflow = 1, core.EllipsizeTail
 		return t
 	}
-	return core.Group{line(), core.View{
+	return core.Group{line(p), core.View{
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(52), Padding: core.Edges{Top: 8, Right: 12, Bottom: 8, Left: 18},
-			Hover: &core.Style{Background: kit.SurfaceRowHover}},
+			Hover: &core.Style{Background: p.SurfaceRowHover}},
 		Children: []core.Node{
-			kit.Glyph{Name: "folder", Size: 18, Color: kit.ColorTextSecondary},
+			kit.Glyph{Name: "folder", Size: 18, Color: p.TextSecondary},
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
-				oneLine(name, kit.FontBody, kit.Medium, kit.ColorText),
-				oneLine(path, kit.FontSmall, kit.Regular, kit.ColorTextMuted),
+				oneLine(name, kit.FontBody, kit.Medium, p.Text),
+				oneLine(path, kit.FontSmall, kit.Regular, p.TextMuted),
 			}},
 			kit.IconButton{Glyph: "close", Label: "移除 " + path, OnPress: remove},
 		}}}
@@ -360,15 +406,16 @@ type addRow struct {
 }
 
 // Render implements core.Node.
-func (b addRow) Render(*core.Scope) core.Node {
+func (b addRow) Render(cx *core.Scope) core.Node {
+	p := kit.PaletteOf(cx)
 	disabled := func() bool { return b.Disabled != nil && b.Disabled() }
-	return core.Group{line(), core.View{Role: core.RoleButton, TestID: b.TestID, Disabled: disabled, LabelFunc: b.Text,
+	return core.Group{line(p), core.View{Role: core.RoleButton, TestID: b.TestID, Disabled: disabled, LabelFunc: b.Text,
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(46), Padding: rowPadding,
-			Color: kit.ColorAccent, FontFamily: kit.FontFace(kit.Medium), FontSize: kit.FontBody,
+			Color: p.Accent, FontFamily: kit.FontFace(kit.Medium), FontSize: kit.FontBody,
 			FontWeight: kit.FaceWeight(kit.Medium), Cursor: core.CursorPointer,
-			Hover:        &core.Style{Background: kit.SurfaceRowHover, Color: kit.ColorAccentBright},
-			Disabled:     &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: kit.ColorAccent},
-			FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: -2, OutlineColor: kit.ColorText}},
+			Hover:        &core.Style{Background: p.SurfaceRowHover, Color: p.AccentBright},
+			Disabled:     &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: p.Accent},
+			FocusVisible: kit.FocusRingOf(p, 2, -2)},
 		OnPress: func(core.PressEvent) {
 			if b.OnPress != nil && !disabled() {
 				b.OnPress()

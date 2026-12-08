@@ -17,22 +17,22 @@ func text(s string, size core.Points, weight core.FontWeight, color core.Color) 
 }
 
 // note is a paragraph of the detail card in the muted color, or the warning color.
-func note(content func() string, warning bool) core.Node {
-	color := kit.ColorTextMuted
+func note(pal kit.Palette, content func() string, warning bool) core.Node {
+	color := pal.TextMuted
 	if warning {
-		color = kit.ColorWarning
+		color = pal.Warning
 	}
 	return core.Text{ContentFunc: content, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: color}}
 }
 
 // banner is the amber box of a running app or a failed lookup, with its button.
-func banner(message func() string, button core.Node, testID string) core.Node {
+func banner(pal kit.Palette, message func() string, button core.Node, testID string) core.Node {
 	return core.View{Role: core.RoleAlert, TestID: testID,
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 12, Padding: core.Symmetric(12, 16), CornerRadius: 16,
-			Background: kit.SurfaceBanner, BorderWidth: 1, BorderColor: kit.BorderBanner},
+			Background: pal.SurfaceBanner, BorderWidth: 1, BorderColor: pal.BorderBanner},
 		Children: []core.Node{
 			core.Text{ContentFunc: message, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(160), FontFamily: kit.FontSans, FontSize: kit.FontBody,
-				LineHeightMultiple: 1.5, Color: kit.ColorWarning}},
+				LineHeightMultiple: 1.5, Color: pal.Warning}},
 			button,
 		}}
 }
@@ -63,6 +63,7 @@ func detail(cx *core.Scope, s *State) core.Node {
 
 // appDetail is the picked app's part of the detail card.
 func appDetail(cx *core.Scope, s *State) core.Node {
+	pal := kit.PaletteOf(cx)
 	windows := s.Windows()
 	current := func() app.UninstallApp { a, _ := s.App(); return a }
 	name := current().Name
@@ -85,18 +86,18 @@ func appDetail(cx *core.Scope, s *State) core.Node {
 		appIcon(cx, func() string { return s.DetailsOf(current().ID).Icon }, 56),
 		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 			core.Text{ContentFunc: func() string { return current().Name }, Role: core.RoleHeader,
-				Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontSize: 18, FontWeight: kit.FaceWeight(kit.Bold), Color: kit.ColorText}},
-			core.Text{ContentFunc: sub, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: kit.ColorTextMuted}},
+				Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontSize: 18, FontWeight: kit.FaceWeight(kit.Bold), Color: pal.Text}},
+			core.Text{ContentFunc: sub, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextMuted}},
 		}},
-		core.Show{When: func() bool { return current().AppStore }, Then: func(*core.Scope) core.Node { return badge("App Store", false) }},
-		core.Show{When: s.Running, Then: func(*core.Scope) core.Node { return badge("运行中", true) }},
+		core.Show{When: func() bool { return current().AppStore }, Then: func(*core.Scope) core.Node { return badge(pal, "App Store", false) }},
+		core.Show{When: s.Running, Then: func(*core.Scope) core.Node { return badge(pal, "运行中", true) }},
 	}}
 
 	fact := func(label string, value func() string) core.Node {
 		return core.View{Style: core.Style{Gap: 2}, Children: []core.Node{
-			text(label, kit.FontSmall, kit.Regular, kit.ColorTextMuted),
+			text(label, kit.FontSmall, kit.Regular, pal.TextMuted),
 			kit.Tabular(core.Text{ContentFunc: value, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold), FontSize: kit.FontCardTitle,
-				FontWeight: kit.FaceWeight(kit.Semibold), Color: kit.ColorText}}),
+				FontWeight: kit.FaceWeight(kit.Semibold), Color: pal.Text}}),
 		}}
 	}
 	usedLabel := "最近使用"
@@ -114,11 +115,11 @@ func appDetail(cx *core.Scope, s *State) core.Node {
 		}),
 		core.Show{When: func() bool { return current().Path != "" }, Then: func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{GridColumn: core.GridLines{Start: core.GridLine(1), End: core.GridLine(-1)}, Gap: 2}, Children: []core.Node{
-				text("位置", kit.FontSmall, kit.Regular, kit.ColorTextMuted),
+				text("位置", kit.FontSmall, kit.Regular, pal.TextMuted),
 				core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
-					core.View{Tooltip: kit.Tooltip(current().Path), Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
+					core.View{Tooltip: kit.TooltipOf(pal, current().Path), Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 						core.Text{ContentFunc: func() string { return format.TruncateMiddle(current().Path, 56) }, MaxLines: 1,
-							Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextSecondary}},
+							Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextSecondary}},
 					}},
 					kit.IconButton{Glyph: "reveal", Label: "在" + fileManagerName(windows) + "中显示 " + name, TestID: "reveal-app",
 						OnPress: func() { s.Reveal(current().Path) }},
@@ -134,8 +135,8 @@ func appDetail(cx *core.Scope, s *State) core.Node {
 	}
 	if windows {
 		children = append(children, core.View{Style: core.Style{Gap: 10}, Children: []core.Node{
-			kit.SectionTitle("卸载方式"),
-			note(func() string {
+			kit.SectionTitleOf(pal, "卸载方式"),
+			note(pal, func() string {
 				return "卸载时会打开「" + current().Name + "」自带的卸载程序，请按它的提示完成。它结束后，Spruce 会查找它在你的用户文件夹里留下的文件，由你决定是否移到回收站。"
 			}, false),
 		}})
@@ -177,6 +178,7 @@ func macLeftovers(cx *core.Scope, s *State, current func() app.UninstallApp) cor
 		}
 		return key{mode: planLoading}
 	})
+	pal := kit.PaletteOf(cx)
 	state := core.Dynamic(func(cx *core.Scope) core.Node {
 		k := mode.Get()
 		return core.Func(func(cx *core.Scope) core.Node {
@@ -185,12 +187,12 @@ func macLeftovers(cx *core.Scope, s *State, current func() app.UninstallApp) cor
 				return core.View{Busy: func() bool { return true }, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12},
 					Children: []core.Node{
 						kit.ProgressRing{Size: 28, Label: "正在查找相关文件"},
-						text("正在查找相关文件…", kit.FontBody, kit.Regular, kit.ColorTextSecondary),
+						text("正在查找相关文件…", kit.FontBody, kit.Regular, pal.TextSecondary),
 					}}
 			case planFailed:
-				return banner(func() string { return k.err }, kit.Button{Text: "重试", Variant: kit.ButtonGhost, OnPress: s.LoadPlan, TestID: "plan-retry"}, "plan-error")
+				return banner(pal, func() string { return k.err }, kit.Button{Text: "重试", Variant: kit.ButtonGhost, OnPress: s.LoadPlan, TestID: "plan-retry"}, "plan-error")
 			case planNone:
-				return note(func() string { return "没有找到它留下的文件，卸载时只会移除应用本身。" }, false)
+				return note(pal, func() string { return "没有找到它留下的文件，卸载时只会移除应用本身。" }, false)
 			}
 			return LeftoverList{
 				Leftovers: func() []app.UninstallLeftover {
@@ -215,18 +217,18 @@ func macLeftovers(cx *core.Scope, s *State, current func() app.UninstallApp) cor
 	}
 	return core.View{Style: core.Style{Gap: 10}, Children: []core.Node{
 		core.Show{When: s.Running, Then: func(*core.Scope) core.Node {
-			return banner(func() string { return "请先退出「" + current().Name + "」再卸载" },
+			return banner(pal, func() string { return "请先退出「" + current().Name + "」再卸载" },
 				kit.Button{Text: "重新检查", Variant: kit.ButtonGhost, Disabled: s.PlanLoading.Get, OnPress: s.LoadPlan, TestID: "recheck-running"}, "running")
 		}},
-		kit.SectionTitle("相关文件"),
+		kit.SectionTitleOf(pal, "相关文件"),
 		state,
 		core.Show{When: func() bool { return plan().SharedWith != "" }, Then: func(*core.Scope) core.Node {
-			return note(func() string {
+			return note(pal, func() string {
 				return "另有一份「" + current().Name + "」（" + format.TruncateMiddle(plan().SharedWith, 48) + "）可能也在使用这些文件，所以默认都不勾选。"
 			}, true)
 		}},
 		core.Show{When: func() bool { return plan().Denied > 0 }, Then: func(*core.Scope) core.Node {
-			return note(func() string { return "部分位置没有权限读取，列出的文件和大小可能不完整。" }, false)
+			return note(pal, func() string { return "部分位置没有权限读取，列出的文件和大小可能不完整。" }, false)
 		}},
 	}}
 }

@@ -41,9 +41,9 @@ func (d ClearHistoryDialog) Render(cx *core.Scope) core.Node {
 			return "将删除" + what() + "，无法恢复。只删除记录，不会撤销或改动已经做过的清理和维护。之前移到" + format.TrashName() +
 				"的项目也不能再在这里放回原处，记下的空间变化和上次检查的结果也会一并删除。"
 		}, TestID: "clear-message"},
-		core.Show{When: func() bool { return failure.Get() != "" }, Then: func(*core.Scope) core.Node {
+		core.Show{When: func() bool { return failure.Get() != "" }, Then: func(cx *core.Scope) core.Node {
 			return core.Text{ContentFunc: failure.Get, Role: core.RoleAlert, LiveRegion: core.LiveRegionPolite, TestID: "clear-error",
-				Style: core.Style{Margin: core.Edges{Top: 8}, Color: kit.ColorWarning}}
+				Style: core.Style{Margin: core.Edges{Top: 8}, Color: kit.PaletteOf(cx).Warning}}
 		}},
 	}}
 	return kit.ConfirmDialog{Open: d.Open, Title: "清空操作历史？", Message: message, ConfirmLabel: "清空", Danger: true, Busy: busy.Get,

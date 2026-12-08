@@ -14,6 +14,7 @@ import (
 
 	spruceapp "spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/rules"
+	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/store"
@@ -74,6 +75,16 @@ func App(d Deps) func(app *core.Scope) {
 			desktop.SetApplicationMenu(app, applicationMenu(navigator, stores.Block.Blocked(), runtime.GOOS == "darwin", w.quit))
 		})
 
+		// Follow the appearance preference (system, light or dark), applying the stored value immediately to avoid a flash at launch.
+		if d.Stores.Settings != nil {
+			app.SetAppearance(toAppearance(d.Stores.Settings.Get().General.Appearance))
+		}
+		app.Effect(func() {
+			if stores.Settings.Loaded() {
+				app.SetAppearance(toAppearance(stores.Settings.Value().General.Appearance))
+			}
+		})
+
 		// Closing the window ends the app unless it is to stay in the menu bar.
 		app.Effect(func() {
 			mode := desktop.ShutdownOnMainWindowClose
@@ -103,6 +114,18 @@ func App(d Deps) func(app *core.Scope) {
 		openAtLaunch(app, d.LaunchedAtLogin, func() bool {
 			return runtime.GOOS == "darwin" && d.Stores.Settings.Get().General.KeepInTray
 		}, w)
+	}
+}
+
+// toAppearance maps a stored appearance setting to NSGo's Appearance.
+func toAppearance(v string) core.Appearance {
+	switch v {
+	case enginesettings.AppearanceLight:
+		return core.AppearanceLight
+	case enginesettings.AppearanceDark:
+		return core.AppearanceDark
+	default:
+		return core.AppearanceSystem
 	}
 }
 

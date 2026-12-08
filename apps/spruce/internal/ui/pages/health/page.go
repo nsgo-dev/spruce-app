@@ -32,11 +32,11 @@ func Page(cx *core.Scope) core.Node {
 			c.System(),
 		}}
 
-	watchError := core.Show{When: s.Failed.Get, Then: func(*core.Scope) core.Node {
+	watchError := core.Show{When: s.Failed.Get, Then: func(cx *core.Scope) core.Node {
 		return core.View{Role: core.RoleAlert, LiveRegion: core.LiveRegionPolite, TestID: "watch-error",
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 16},
 			Children: []core.Node{
-				kit.Text("无法读取系统状态", kit.FontBody, kit.Regular, kit.ColorWarning),
+				kit.Text("无法读取系统状态", kit.FontBody, kit.Regular, kit.PaletteOf(cx).Warning),
 				kit.Button{Text: "重试", Variant: kit.ButtonGhost, TestID: "watch-retry", OnPress: s.Retry},
 			}}
 	}}
@@ -73,16 +73,17 @@ func (a alertSettings) Render(cx *core.Scope) core.Node {
 		}
 		return "调整阈值"
 	}
+	pal := kit.PaletteOf(cx)
 	return core.View{Role: core.RoleRegion, Label: "高 CPU 提醒设置", TestID: "alert-settings",
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween,
-			RowGap: 8, ColumnGap: 16, Padding: core.Symmetric(12, 20), CornerRadius: kit.RadiusCard, Background: kit.SurfaceCardMuted,
-			BorderWidth: 1, BorderColor: kit.BorderCard},
+			RowGap: 8, ColumnGap: 16, Padding: core.Symmetric(12, 20), CornerRadius: kit.RadiusCard, Background: pal.SurfaceCardMuted,
+			BorderWidth: 1, BorderColor: pal.BorderCard},
 		Children: []core.Node{
-			kit.TextFunc(text, kit.FontBody, kit.Regular, kit.ColorTextSecondary),
+			kit.TextFunc(text, kit.FontBody, kit.Regular, pal.TextSecondary),
 			core.View{Role: core.RoleLink, LabelFunc: link, TestID: "alert-settings-link", OnPress: func(core.PressEvent) { nav.Use(cx).GoSettings(nav.SettingsHealth) },
-				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorWarning, Cursor: core.CursorPointer,
-					Hover:        &core.Style{Color: kit.ColorTextLinkHover, TextDecoration: core.TextDecorationUnderline},
-					FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: kit.ColorText}},
+				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.Warning, Cursor: core.CursorPointer,
+					Hover:        &core.Style{Color: pal.TextLinkHover, TextDecoration: core.TextDecorationUnderline},
+					FocusVisible: kit.FocusRingOf(pal, 2, 2)},
 				Children: []core.Node{core.Text{ContentFunc: link}}},
 		}}
 }
@@ -95,12 +96,13 @@ type processSection struct {
 
 // Render implements core.Node.
 func (p processSection) Render(cx *core.Scope) core.Node {
+	pal := kit.PaletteOf(cx)
 	monitor := shared.Monitor()
 	openFailed := core.NewSignal(cx, false)
 	head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 12},
 		Children: []core.Node{
 			core.Text{Content: "进程", Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold),
-				FontSize: kit.FontCardTitle, Color: kit.ColorText}},
+				FontSize: kit.FontCardTitle, Color: pal.Text}},
 			kit.Button{Text: "在" + monitor.Name + "中打开", Variant: kit.ButtonGhost, TestID: "open-monitor", OnPress: func() {
 				openFailed.Set(false)
 				p.alerts.OpenSystemMonitor(func(err error) { openFailed.Set(err != nil) })
@@ -121,6 +123,6 @@ func (p processSection) Render(cx *core.Scope) core.Node {
 		}},
 		grid,
 		core.Text{Content: ProcessFootnote(runtime.GOOS), Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, LineHeightMultiple: 1.6,
-			Color: kit.ColorTextMuted}},
+			Color: pal.TextMuted}},
 	}}
 }

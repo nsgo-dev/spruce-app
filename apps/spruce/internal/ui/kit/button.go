@@ -33,38 +33,38 @@ type Button struct {
 	FullWidth bool
 }
 
-// buttonStyle is a variant's look.
-func buttonStyle(v ButtonVariant, large bool) core.Style {
+// buttonStyle is a variant's look in palette p.
+func buttonStyle(p Palette, v ButtonVariant, large bool) core.Style {
 	st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 6,
 		FontFamily: FontSans, FontSize: FontBody, Cursor: core.CursorPointer, FlexShrink: core.NoShrink,
-		FocusVisible: focusRing(2, 2)}
+		FocusVisible: FocusRingOf(p, 2, 2)}
 	switch v {
 	case ButtonGhost:
 		st.MinHeight, st.Padding, st.CornerRadius = core.Pt(38), core.Symmetric(0, 18), 19
-		st.Background, st.Color = SurfaceButtonGhost, ColorText
-		st.Hover = &core.Style{Color: ColorTextLinkHover}
-		st.Disabled = &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: ColorText}
+		st.Background, st.Color = p.SurfaceButtonGhost, p.Text
+		st.Hover = &core.Style{Color: p.TextLinkHover}
+		st.Disabled = &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: p.Text}
 	case ButtonLight, ButtonDanger:
 		st.MinHeight, st.Padding, st.CornerRadius = core.Pt(46), core.Symmetric(0, 40), 23
 		st.FontSize, st.FontFamily, st.FontWeight = FontCardTitle, FontFace(Bold), FaceWeight(Bold)
-		st.Background, st.Color = ButtonLightBackground, ButtonLightText
+		st.Background, st.Color = p.ButtonLightBackground, p.ButtonLightText
 		st.Hover = hoverFilled(0.92)
 		if v == ButtonDanger {
-			st.Background, st.Color = 0, ButtonDangerText
+			st.Background, st.Color = 0, p.ButtonDangerText
 			st.Gradients = []core.Gradient{GradientDanger()}
 			st.Hover = hoverFilled(1.08)
 		}
 		st.Disabled = &core.Style{Opacity: core.Alpha(0.6), Cursor: core.CursorDefault}
 	case ButtonAccent:
 		st.MinHeight, st.Padding, st.CornerRadius = core.Pt(32), core.Symmetric(0, 14), 16
-		st.FontFamily, st.FontWeight, st.Color = FontFace(Semibold), FaceWeight(Semibold), RunButtonText
+		st.FontFamily, st.FontWeight, st.Color = FontFace(Semibold), FaceWeight(Semibold), p.RunButtonText
 		st.Gradients = []core.Gradient{GradientAccent()}
 		st.Hover = hoverFilled(1.08)
 		st.Disabled = &core.Style{Opacity: core.Alpha(0.6), Cursor: core.CursorDefault}
 	case ButtonLink:
-		st.Padding, st.Color = core.Symmetric(2, 4), ColorTextSecondary
-		st.Hover = &core.Style{Color: ColorTextLinkHover}
-		st.Disabled = &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: ColorTextSecondary}
+		st.Padding, st.Color = core.Symmetric(2, 4), p.TextSecondary
+		st.Hover = &core.Style{Color: p.TextLinkHover}
+		st.Disabled = &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: p.TextSecondary}
 	}
 	if large && (v == ButtonGhost || v == ButtonLight || v == ButtonDanger) {
 		st.MinHeight, st.Padding, st.CornerRadius, st.FontSize = core.Pt(46), core.Symmetric(0, 28), 23, FontCardTitle
@@ -81,8 +81,9 @@ func buttonStyle(v ButtonVariant, large bool) core.Style {
 func is(fn func() bool) bool { return fn != nil && fn() }
 
 // Render implements core.Node.
-func (b Button) Render(*core.Scope) core.Node {
-	st := buttonStyle(b.Variant, b.Large)
+func (b Button) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
+	st := buttonStyle(p, b.Variant, b.Large)
 	if b.FullWidth {
 		st.AlignSelf = core.AlignStretch
 	}
@@ -95,7 +96,7 @@ func (b Button) Render(*core.Scope) core.Node {
 	disabled := func() bool { return is(b.Disabled) || is(b.Busy) }
 	var tip core.Node
 	if b.Tooltip != "" {
-		tip = Tooltip(b.Tooltip)
+		tip = TooltipOf(p, b.Tooltip)
 	}
 	return core.View{Role: core.RoleButton, Label: b.Label, TestID: b.TestID, Ref: b.Ref, Style: st, Tooltip: tip,
 		Disabled: disabled, Busy: b.Busy,
@@ -123,11 +124,12 @@ type IconButton struct {
 }
 
 // Render implements core.Node.
-func (b IconButton) Render(*core.Scope) core.Node {
-	return core.View{Role: core.RoleButton, Label: b.Label, TestID: b.TestID, Tooltip: Tooltip(b.Label), Disabled: b.Disabled,
+func (b IconButton) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
+	return core.View{Role: core.RoleButton, Label: b.Label, TestID: b.TestID, Tooltip: TooltipOf(p, b.Label), Disabled: b.Disabled,
 		Style: Pressable(core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
-			JustifyContent: core.JustifyCenter, Color: ColorTextSecondary, Cursor: core.CursorPointer, FocusVisible: focusRing(2, 2),
-			Hover:    &core.Style{Background: SurfaceButtonGhost, Color: ColorText},
+			JustifyContent: core.JustifyCenter, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 2),
+			Hover:    &core.Style{Background: p.SurfaceButtonGhost, Color: p.Text},
 			Disabled: &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault}}, 0.9),
 		OnPress: func(core.PressEvent) {
 			if b.OnPress != nil && !is(b.Disabled) {
@@ -152,7 +154,8 @@ type RunButton struct {
 }
 
 // Render implements core.Node.
-func (b RunButton) Render(*core.Scope) core.Node {
+func (b RunButton) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	size := b.Size
 	if size == 0 {
 		size = 92
@@ -168,12 +171,12 @@ func (b RunButton) Render(*core.Scope) core.Node {
 	st := core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink, CornerRadius: size / 2,
 		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 6, Gradients: []core.Gradient{bg},
 		Shadows: []core.BoxShadow{
-			{Spread: inner, Color: core.RGBA(0xffffff, 0.07)},
-			{Spread: outer, Color: core.RGBA(0xffffff, 0.035)},
-			shadow(dy, blur, ShadowAccent),
+			{Spread: inner, Color: p.RunButtonRingInner},
+			{Spread: outer, Color: p.RunButtonRingOuter},
+			shadow(dy, blur, p.ShadowAccent),
 		},
-		FontFamily: FontFace(Bold), FontSize: FontRunButton, FontWeight: FaceWeight(Bold), Color: RunButtonText, Cursor: core.CursorPointer,
-		FocusVisible: focusRing(3, 4),
+		FontFamily: FontFace(Bold), FontSize: FontRunButton, FontWeight: FaceWeight(Bold), Color: p.RunButtonText, Cursor: core.CursorPointer,
+		FocusVisible: FocusRingOf(p, 3, 4),
 		Disabled:     &core.Style{Opacity: core.Alpha(0.4), Filters: []core.Filter{core.Saturate(0.4)}, Cursor: core.CursorNotAllowed},
 	}
 	var children []core.Node

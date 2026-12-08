@@ -91,6 +91,7 @@ func growthView(cx *core.Scope, s *State, files Files) core.Node {
 		{Value: GrowthWeek, Label: GrowthWeek.Label(), TestID: "growth-7d"},
 		{Value: GrowthMonth, Label: GrowthMonth.Label(), TestID: "growth-30d"},
 	}}
+	pal := kit.PaletteOf(cx)
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		g := read.Get()
 		switch {
@@ -98,14 +99,14 @@ func growthView(cx *core.Scope, s *State, files Files) core.Node {
 			return core.Group{}
 		case errors.Is(g.err, growth.ErrNoHistory), g.err != nil && !stores.Overview.Connected():
 			return core.Func(func(*core.Scope) core.Node {
-				return mutedLine("Spruce 每天记下一次主要位置的大小，保留 90 天；过一两天这里就会显示哪些位置在变大。", "growth-empty")
+				return mutedLine(pal, "Spruce 每天记下一次主要位置的大小，保留 90 天；过一两天这里就会显示哪些位置在变大。", "growth-empty")
 			})
 		case g.err != nil:
 			return core.Func(func(*core.Scope) core.Node {
 				return kit.ErrorLine{Text: func() string { return "无法读取空间变化的记录" }, TestID: "growth-error"}
 			})
 		case len(g.list) == 0:
-			return core.Func(func(*core.Scope) core.Node { return mutedLine(GrowthNone(g.window), "growth-empty") })
+			return core.Func(func(*core.Scope) core.Node { return mutedLine(pal, GrowthNone(g.window), "growth-empty") })
 		}
 		list := g.list[:min(growthMax, len(g.list))]
 		// The names write the home folder as ~ once the start screen's folders arrive.
@@ -115,26 +116,26 @@ func growthView(cx *core.Scope, s *State, files Files) core.Node {
 			now := cx.WallTime().Local()
 			rows := make([]core.Node, len(list))
 			for i, item := range list {
-				rows[i] = growthRow(i, item, GrowthName(item, h), now, actions)
+				rows[i] = growthRow(pal, i, item, GrowthName(item, h), now, actions)
 			}
 			return core.Group{
 				kit.Card{Clip: true, Padding: core.Symmetric(6, 0), Children: rows},
-				mutedLine("每天记录一次，保留 90 天。", "growth-note"),
+				mutedLine(pal, "每天记录一次，保留 90 天。", "growth-note"),
 			}
 		})
 	})
 	return core.View{Role: core.RoleRegion, Label: "最近变化", TestID: "space-growth", Busy: func() bool { return !read.Get().loaded }, Style: core.Style{Gap: 10},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 12},
-				Children: []core.Node{kit.SectionTitle("最近变化"), tabs}},
+				Children: []core.Node{kit.SectionTitleOf(pal, "最近变化"), tabs}},
 			body,
 			kit.ErrorLine{Text: revealErr.Get, TestID: "growth-reveal-error"},
 		}}
 }
 
 // mutedLine is a line of muted body text.
-func mutedLine(text, testID string) core.Node {
-	return core.Text{Content: text, TestID: testID, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.ColorTextMuted}}
+func mutedLine(pal kit.Palette, text, testID string) core.Node {
+	return core.Text{Content: text, TestID: testID, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: pal.TextMuted}}
 }
 
 // growthActions are what a row of 最近变化 does.
@@ -147,7 +148,7 @@ type growthActions struct {
 }
 
 // growthRow is one location that grew: its tile and name, since when and by how much, the figures, and what to do about it.
-func growthRow(i int, g growth.Growth, name string, now time.Time, a growthActions) core.Node {
+func growthRow(pal kit.Palette, i int, g growth.Growth, name string, now time.Time, a growthActions) core.Node {
 	id := "growth-row-" + strconv.Itoa(i)
 	icon := g.Icon
 	if icon == "" {
@@ -162,19 +163,19 @@ func growthRow(i int, g growth.Growth, name string, now time.Time, a growthActio
 			return kit.Link{Text: func() string { return "扫描" }, TestID: id + "-space", OnPress: func() { a.scan(g.Path) }}
 		})
 	})
-	return core.View{TestID: id, Tooltip: kit.Tooltip(g.Path),
+	return core.View{TestID: id, Tooltip: kit.TooltipOf(pal, g.Path),
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Padding: core.Symmetric(8, 16)},
 		Children: []core.Node{
 			kit.CategoryTile(icon),
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 				core.Text{Content: name, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold),
-					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontBody, Color: kit.ColorText}},
+					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontBody, Color: pal.Text}},
 				core.Text{Content: GrowthSentence(g, now), TestID: id + "-text", MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
-					Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextMuted}},
+					Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextMuted}},
 			}},
 			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
-				kit.Tabular(kit.Text("+"+format.Bytes(g.After-g.Before), kit.FontCardTitle, kit.Bold, kit.ColorText)),
-				kit.Tabular(kit.Text(format.Bytes(g.Before)+" → "+format.Bytes(g.After), kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
+				kit.Tabular(kit.Text("+"+format.Bytes(g.After-g.Before), kit.FontCardTitle, kit.Bold, pal.Text)),
+				kit.Tabular(kit.Text(format.Bytes(g.Before)+" → "+format.Bytes(g.After), kit.FontSmall, kit.Regular, pal.TextMuted)),
 			}},
 			// The action column has one width, so the figures beside it line up from row to row.
 			core.View{Style: core.Style{Width: core.Pt(growthActionWidth), FlexShrink: core.NoShrink, Direction: core.Row, JustifyContent: core.JustifyEnd},

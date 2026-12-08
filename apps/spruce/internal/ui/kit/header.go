@@ -33,12 +33,13 @@ func (h PageHeader) Render(cx *core.Scope) core.Node {
 
 // row is the tile, the title and the subtitle, and the actions.
 func (h PageHeader) row(cx *core.Scope, m nav.Meta) core.View {
+	p := PaletteOf(cx)
 	title := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 		Children: []core.Node{
 			IconTile{Tone: m.Tone, Size: 48, GlyphSize: 24, Glyph: m.Glyph, Glow: true},
 			core.View{Style: core.Style{Gap: 2, FlexShrink: core.Shrink(1)}, Children: []core.Node{
-				core.Text{Content: m.Title, Role: core.RoleHeader, Style: textStyle(FontTitle, Bold, ColorText)},
-				Text(m.Subtitle, FontBody, Regular, ColorTextSecondary),
+				core.Text{Content: m.Title, Role: core.RoleHeader, Style: textStyle(FontTitle, Bold, p.Text)},
+				Text(m.Subtitle, FontBody, Regular, p.TextSecondary),
 			}},
 		}}
 	children := []core.Node{title}

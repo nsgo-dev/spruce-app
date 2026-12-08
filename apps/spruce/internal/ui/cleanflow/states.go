@@ -71,24 +71,27 @@ func planGroup(title, testID string, lines []PlanLine) core.Node {
 	if len(lines) == 0 {
 		return core.Group{}
 	}
-	rows := make([]core.Node, len(lines))
-	for i, l := range lines {
-		name := []core.Node{core.Text{Content: l.Title}}
-		if l.Command != "" {
-			name = append(name, core.Text{Content: l.Command, Style: core.Style{FontFamily: monoFont, FontSize: kit.FontSection, Color: kit.ColorTextSecondary}})
+	return core.Func(func(cx *core.Scope) core.Node {
+		p := kit.PaletteOf(cx)
+		rows := make([]core.Node, len(lines))
+		for i, l := range lines {
+			name := []core.Node{core.Text{Content: l.Title}}
+			if l.Command != "" {
+				name = append(name, core.Text{Content: l.Command, Style: core.Style{FontFamily: monoFont, FontSize: kit.FontSection, Color: p.TextSecondary}})
+			}
+			rows[i] = core.View{TestID: testID + "-" + strconv.Itoa(i), Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, Gap: 16, Padding: core.Symmetric(3, 0)},
+				Children: []core.Node{
+					core.View{Style: core.Style{Gap: 2, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: name},
+					core.Text{Content: strconv.Itoa(l.Count) + " 项 · " + format.Bytes(l.Bytes),
+						Style: core.Style{FlexShrink: core.NoShrink, Color: p.TextSecondary, FontVariant: core.FontTabularNums}},
+				}}
 		}
-		rows[i] = core.View{TestID: testID + "-" + strconv.Itoa(i), Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, Gap: 16, Padding: core.Symmetric(3, 0)},
+		return core.View{Role: core.RoleRegion, Label: title, TestID: testID, Style: core.Style{Gap: 6, Margin: core.Edges{Top: 14}, TextAlign: core.TextAlignLeft},
 			Children: []core.Node{
-				core.View{Style: core.Style{Gap: 2, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: name},
-				core.Text{Content: strconv.Itoa(l.Count) + " 项 · " + format.Bytes(l.Bytes),
-					Style: core.Style{FlexShrink: core.NoShrink, Color: kit.ColorTextSecondary, FontVariant: core.FontTabularNums}},
+				core.Text{Content: title, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontSection,
+					LetterSpacingEm: kit.LetterSpacingSection, Color: p.TextSection}},
+				core.View{Style: core.Style{Padding: core.Symmetric(8, 14), CornerRadius: kit.RadiusCardIcon, Background: p.SurfaceList,
+					BorderWidth: 1, BorderColor: p.BorderSubtle}, Children: rows},
 			}}
-	}
-	return core.View{Role: core.RoleRegion, Label: title, TestID: testID, Style: core.Style{Gap: 6, Margin: core.Edges{Top: 14}, TextAlign: core.TextAlignLeft},
-		Children: []core.Node{
-			core.Text{Content: title, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontSection,
-				LetterSpacingEm: kit.LetterSpacingSection, Color: kit.ColorTextSection}},
-			core.View{Style: core.Style{Padding: core.Symmetric(8, 14), CornerRadius: kit.RadiusCardIcon, Background: kit.SurfaceList,
-				BorderWidth: 1, BorderColor: kit.BorderSubtle}, Children: rows},
-		}}
+	})
 }

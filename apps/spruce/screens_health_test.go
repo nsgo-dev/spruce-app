@@ -25,8 +25,7 @@ var interFonts embed.FS
 func healthScreensApp(t *testing.T, fakes *storefake.Services, d shell.Deps) *nsgotest.App {
 	t.Helper()
 	d.Stores = fakes.Deps()
-	root := core.AppRoot(shell.App(d))
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := nsgotest.StartApp(t, func(cx *core.Scope) {
 		files, err := interFonts.ReadDir("resources/fonts")
 		if err != nil {
 			t.Fatal(err)
@@ -40,7 +39,7 @@ func healthScreensApp(t *testing.T, fakes *storefake.Services, d shell.Deps) *ns
 				t.Fatal(err)
 			}
 		}
-		return root(cx)
+		shell.App(d)(cx)
 	}, nsgotest.Size(1280, 820))
 	a.WaitFor("id:sidebar", 10*time.Second)
 	a.Press("id:nav-health")

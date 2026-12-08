@@ -13,14 +13,6 @@ import (
 	"spruce/apps/spruce/internal/ui/kit"
 )
 
-// Row colors, after tokens.css.
-var (
-	rowIconBackground = core.RGBA(0xffffff, 0.08)
-	rowIconDir        = core.RGB(0x5cf0e6)
-	// rowSelected is a chosen row: the page's cyan, faint.
-	rowSelected = core.RGBA(0x5cf0e6, 0.12)
-)
-
 // rowHeight is a row's height, for the list's estimate.
 const rowHeight = 52
 
@@ -60,7 +52,8 @@ type EntryList struct {
 }
 
 // Render implements core.Node.
-func (l EntryList) Render(*core.Scope) core.Node {
+func (l EntryList) Render(cx *core.Scope) core.Node {
+	pal := kit.PaletteOf(cx)
 	at := func(i int) app.SpaceEntry {
 		if es := l.Entries(); i >= 0 && i < len(es) {
 			return es[i]
@@ -84,7 +77,7 @@ func (l EntryList) Render(*core.Scope) core.Node {
 			EstimatedSize: rowHeight, Ref: l.Ref,
 			Style:     core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)},
 			ListStyle: core.Style{Padding: core.Symmetric(4, 0)},
-			ItemStyle: core.Style{Cursor: core.CursorDefault, Hover: &core.Style{Background: kit.SurfaceRowHover}, Selected: &core.Style{Background: rowSelected}},
+			ItemStyle: core.Style{Cursor: core.CursorDefault, Hover: &core.Style{Background: pal.SurfaceRowHover}, Selected: &core.Style{Background: core.RGBA(0x10a3c4, 0.14)}},
 		}}}
 }
 
@@ -120,42 +113,43 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 	}
 	group := kind == app.SpaceOther || kind == app.SpaceFiles
 
-	glyph, iconColor := "group", kit.ColorTextSecondary
+	pal := kit.PaletteOf(cx)
+	glyph, iconColor := "group", pal.TextSecondary
 	switch kind {
 	case app.SpaceDir:
-		glyph, iconColor = "folder", rowIconDir
+		glyph, iconColor = "folder", pal.DirIcon
 	case app.SpaceFile:
 		glyph = "file"
 	}
 	icon := core.View{AccessibilityElementsHidden: func() bool { return true },
 		Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-			CornerRadius: kit.RadiusNavIcon, Background: rowIconBackground, Color: iconColor},
+			CornerRadius: kit.RadiusNavIcon, Background: pal.RowIconBg, Color: iconColor},
 		Children: []core.Node{kit.Glyph{Name: glyph, Size: 16, Color: core.CurrentColor}}}
 
-	textStyle := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorText}
+	textStyle := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.Text}
 	var title core.Node = core.Text{ContentFunc: name, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: textStyle}
 	if kind == app.SpaceDir {
 		title = core.View{Role: core.RoleButton, LabelFunc: name, NoFocus: true, OnPress: func(core.PressEvent) { l.Actions.OnOpen(entry()) },
-			Style: core.Style{AlignSelf: core.AlignStart, MaxWidth: core.Pct(100), Cursor: core.CursorPointer, Color: kit.ColorText,
-				Hover: &core.Style{Color: kit.ColorTextLinkHover}},
+			Style: core.Style{AlignSelf: core.AlignStart, MaxWidth: core.Pct(100), Cursor: core.CursorPointer, Color: pal.Text,
+				Hover: &core.Style{Color: pal.TextLinkHover}},
 			Children: []core.Node{core.Text{ContentFunc: name, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
 				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody}}}}
 	}
 	detail := core.Node(core.Text{ContentFunc: sub, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
-		Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, FontVariant: core.FontTabularNums, Color: kit.ColorTextMuted}})
+		Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, FontVariant: core.FontTabularNums, Color: pal.TextMuted}})
 	if l.Detail == DetailLocation && l.Actions.OnOpenParent != nil {
 		// A large file's folder opens on the 空间分布 tab.
 		detail = core.View{Role: core.RoleLink, LabelFunc: func() string { return "在空间分布中打开 " + format.ParentPath(entry().Path) }, NoFocus: true,
 			OnPress: func(core.PressEvent) { l.Actions.OnOpenParent(entry()) },
-			Style: core.Style{AlignSelf: core.AlignStart, MaxWidth: core.Pct(100), Cursor: core.CursorPointer, Color: kit.ColorTextMuted,
-				Hover: &core.Style{Color: kit.ColorTextLinkHover}},
+			Style: core.Style{AlignSelf: core.AlignStart, MaxWidth: core.Pct(100), Cursor: core.CursorPointer, Color: pal.TextMuted,
+				Hover: &core.Style{Color: pal.TextLinkHover}},
 			Children: []core.Node{core.Text{ContentFunc: sub, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
 				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, FontVariant: core.FontTabularNums}}}}
 	}
 	text := []core.Node{title, detail}
 	if l.Detail == DetailShare {
 		text = append(text, core.View{AccessibilityElementsHidden: func() bool { return true },
-			Style: core.Style{Height: core.Pt(4), CornerRadius: kit.RadiusPill, Background: kit.ProgressTrack, Overflow: core.Hidden, Direction: core.Row},
+			Style: core.Style{Height: core.Pt(4), CornerRadius: kit.RadiusPill, Background: pal.ProgressTrack, Overflow: core.Hidden, Direction: core.Row},
 			Children: []core.Node{core.View{StyleFunc: func() core.Style {
 				return core.Style{Width: core.Pct(float32(share() * 100)), Height: core.Pct(100), CornerRadius: kit.RadiusPill,
 					Gradients: []core.Gradient{kit.ToneCyan.Gradient()}}
@@ -187,7 +181,7 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 
 	lead := core.Node(icon)
 	if l.Checks && !group {
-		lead = core.Show{When: func() bool { return entry().Locked == "" }, Then: func(*core.Scope) core.Node { return rowCheck(entry, name, l.Selection) },
+		lead = core.Show{When: func() bool { return entry().Locked == "" }, Then: func(*core.Scope) core.Node { return rowCheck(pal, entry, name, l.Selection) },
 			Else: func(*core.Scope) core.Node { return icon }}
 	}
 
@@ -197,7 +191,7 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 	}
 	return core.View{OnContextMenu: menu, Tooltip: core.Dynamic(func(*core.Scope) core.Node {
 		if p := entry().Path; p != "" {
-			return kit.Tooltip(p)
+			return kit.TooltipOf(pal, p)
 		}
 		return nil
 	}),
@@ -207,7 +201,7 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: text},
 			core.Text{ContentFunc: func() string { return format.Bytes(entry().Size) },
 				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans, FontSize: kit.FontBody,
-					FontVariant: core.FontTabularNums, Color: kit.ColorText}},
+					FontVariant: core.FontTabularNums, Color: pal.Text}},
 			actions,
 		}}
 }
@@ -225,22 +219,22 @@ func locationLine(e app.SpaceEntry) string {
 }
 
 // rowCheck is a 28-point checkbox in a row's glyph place, chosen with the row in sel: pressing it adds the row to the rows chosen or takes it out, where pressing the row chooses it alone. The list holds the keyboard, so it takes no Tab stop.
-func rowCheck(entry func() app.SpaceEntry, name func() string, sel *base.Selection) core.Node {
+func rowCheck(pal kit.Palette, entry func() app.SpaceEntry, name func() string, sel *base.Selection) core.Node {
 	checked := func() bool { return sel.Has(entryKey(entry())) }
 	return core.View{Role: core.RoleCheckbox, LabelFunc: func() string { return "选择 " + name() }, NoFocus: true, Checked: checked,
 		OnPress: func(core.PressEvent) { sel.Toggle(entryKey(entry())) },
 		Style:   core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Cursor: core.CursorPointer},
 		Children: []core.Node{core.View{
 			StyleFunc: func() core.Style {
-				st := core.Style{Width: core.Pt(20), Height: core.Pt(20), CornerRadius: kit.RadiusCheckbox, BorderWidth: 1.5, BorderColor: kit.CheckboxOff,
+				st := core.Style{Width: core.Pt(20), Height: core.Pt(20), CornerRadius: kit.RadiusCheckbox, BorderWidth: 1.5, BorderColor: pal.CheckboxOff,
 					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}
 				if checked() {
-					st.Background, st.BorderColor = kit.CheckboxOn, kit.CheckboxOn
+					st.Background, st.BorderColor = pal.CheckboxOn, pal.CheckboxOn
 				}
 				return st
 			},
 			Children: []core.Node{core.Show{When: checked, Then: func(*core.Scope) core.Node {
-				return kit.Glyph{Name: "check", Size: 12, StrokeWidth: 3.4, Color: kit.CheckboxMark}
+				return kit.Glyph{Name: "check", Size: 12, StrokeWidth: 3.4, Color: pal.CheckboxMark}
 			}}}}}}
 }
 
@@ -255,13 +249,14 @@ type rowButton struct {
 }
 
 // Render implements core.Node.
-func (b rowButton) Render(*core.Scope) core.Node {
+func (b rowButton) Render(cx *core.Scope) core.Node {
+	pal := kit.PaletteOf(cx)
 	return core.View{Role: core.RoleButton, LabelFunc: b.Label, Ref: b.Ref, NoFocus: true,
-		Tooltip: core.Dynamic(func(*core.Scope) core.Node { return kit.Tooltip(b.Tip()) }),
+		Tooltip: core.Dynamic(func(*core.Scope) core.Node { return kit.TooltipOf(pal, b.Tip()) }),
 		StyleFunc: func() core.Style {
 			st := core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
-				JustifyContent: core.JustifyCenter, Color: kit.ColorTextSecondary, Cursor: core.CursorPointer,
-				Hover: &core.Style{Background: kit.SurfaceButtonGhost, Color: kit.ColorText}}
+				JustifyContent: core.JustifyCenter, Color: pal.TextSecondary, Cursor: core.CursorPointer,
+				Hover: &core.Style{Background: pal.SurfaceButtonGhost, Color: pal.Text}}
 			if b.Dimmed != nil && b.Dimmed() {
 				st.Opacity = core.Alpha(0.45)
 			}

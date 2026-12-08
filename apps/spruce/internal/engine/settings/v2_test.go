@@ -8,7 +8,7 @@ import (
 
 func TestDefaultsV2(t *testing.T) {
 	d := Defaults(t.TempDir())
-	want := GeneralSettings{ConfirmBeforeClean: true, KeepInTray: true, LowDiskGB: 20}
+	want := GeneralSettings{Appearance: AppearanceSystem, ConfirmBeforeClean: true, KeepInTray: true, LowDiskGB: 20}
 	if d.Version != 2 || d.General != want || d.Background != (BackgroundSettings{Enabled: true}) || d.Automation != (AutomationSettings{WeeklySummary: true}) {
 		t.Errorf("defaults %+v", d)
 	}
@@ -28,7 +28,7 @@ func TestVersion1FileMigrates(t *testing.T) {
 	if got.Version != SchemaVersion || got.Health.CPUThreshold != 80 || got.Cleanup.DevArtifactMinAgeDays != 10 {
 		t.Errorf("kept %+v", got)
 	}
-	want := GeneralSettings{LaunchAtLogin: true, ConfirmBeforeClean: false, KeepInTray: true, LowDiskGB: 20}
+	want := GeneralSettings{Appearance: AppearanceSystem, LaunchAtLogin: true, ConfirmBeforeClean: false, KeepInTray: true, LowDiskGB: 20}
 	if got.General != want || got.Background != (BackgroundSettings{Enabled: true}) || got.Automation != (AutomationSettings{WeeklySummary: true}) {
 		t.Errorf("new fields %+v %+v %+v", got.General, got.Background, got.Automation)
 	}
@@ -38,6 +38,20 @@ func TestNormalizeClampsLowDiskGB(t *testing.T) {
 	for in, want := range map[int]int{0: MinLowDiskGB, -3: MinLowDiskGB, 20: 20, 501: MaxLowDiskGB, 100000: MaxLowDiskGB} {
 		if got := Normalize(AppSettings{General: GeneralSettings{LowDiskGB: in}}, "").General.LowDiskGB; got != want {
 			t.Errorf("LowDiskGB %d → %d, want %d", in, got, want)
+		}
+	}
+}
+
+func TestNormalizeAppearance(t *testing.T) {
+	for in, want := range map[string]string{
+		"":               AppearanceSystem,
+		"system":         AppearanceSystem,
+		"light":          AppearanceLight,
+		"dark":           AppearanceDark,
+		"invalid-scheme": AppearanceSystem,
+	} {
+		if got := Normalize(AppSettings{General: GeneralSettings{Appearance: in}}, "").General.Appearance; got != want {
+			t.Errorf("Appearance %q → %q, want %q", in, got, want)
 		}
 	}
 }
@@ -52,6 +66,7 @@ func TestEqualSeesEveryNewSwitch(t *testing.T) {
 		func(s *AppSettings) { s.Automation.IncompleteDownloads = true },
 		func(s *AppSettings) { s.Automation.WeeklySummary = false },
 		func(s *AppSettings) { s.Background.Enabled = false },
+		func(s *AppSettings) { s.General.Appearance = AppearanceDark },
 		func(s *AppSettings) { s.General.KeepInTray = false },
 		func(s *AppSettings) { s.General.LowDiskAlert = true },
 		func(s *AppSettings) { s.General.LowDiskGB = 50 },

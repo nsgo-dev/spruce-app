@@ -31,10 +31,10 @@ func Page(cx *core.Scope) core.Node {
 		return kit.Button{Text: "清空历史", Variant: kit.ButtonGhost, Ref: clearRef, TestID: "clear-history", OnPress: func() { clearing.Set(true) }}
 	}}}}
 
-	loadErr := core.Show{When: func() bool { return s.LoadErr.Get() != "" }, Then: func(*core.Scope) core.Node {
+	loadErr := core.Show{When: func() bool { return s.LoadErr.Get() != "" }, Then: func(cx *core.Scope) core.Node {
 		return core.View{TestID: "history-error", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 16}, Children: []core.Node{
 			core.Text{ContentFunc: s.LoadErr.Get, Role: core.RoleAlert, LiveRegion: core.LiveRegionPolite,
-				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorWarning, FlexShrink: core.Shrink(1)}},
+				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.PaletteOf(cx).Warning, FlexShrink: core.Shrink(1)}},
 			kit.Button{Text: "重试", Variant: kit.ButtonGhost, TestID: "history-retry", OnPress: s.Load},
 		}}
 	}}
@@ -45,12 +45,13 @@ func Page(cx *core.Scope) core.Node {
 			TestID: "history-empty"}
 	}}
 
-	content := core.Show{When: hasRuns, Then: func(*core.Scope) core.Node {
+	content := core.Show{When: hasRuns, Then: func(cx *core.Scope) core.Node {
+		p := kit.PaletteOf(cx)
 		return core.Group{
-			overview(s, stores.Settings),
+			overview(p, s, stores.Settings),
 			filters(s),
-			core.Each(s.Groups, func(g DayGroup) string { return g.Key }, func(_ *core.Scope, g func() DayGroup, _ func() int) core.Node {
-				return daySection(s, g)
+			core.Each(s.Groups, func(g DayGroup) string { return g.Key }, func(cx *core.Scope, g func() DayGroup, _ func() int) core.Node {
+				return daySection(kit.PaletteOf(cx), s, g)
 			}),
 		}
 	}}
@@ -62,19 +63,19 @@ func Page(cx *core.Scope) core.Node {
 }
 
 // overview is the line above the list: the space the clean-ups freed (once there is one) and the count of records with the days the history keeps.
-func overview(s *State, settings *store.Settings) core.Node {
+func overview(p kit.Palette, s *State, settings *store.Settings) core.Node {
 	total := core.Show{When: func() bool { _, n := TotalFreed(s.Runs.Get()); return n > 0 }, Then: func(*core.Scope) core.Node {
 		return core.View{TestID: "history-total", Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, Gap: 4}, Children: []core.Node{
-			kit.Text("累计释放 ", kit.FontCardTitle, kit.Regular, kit.ColorTextSecondary),
+			kit.Text("累计释放 ", kit.FontCardTitle, kit.Regular, p.TextSecondary),
 			kit.Tabular(core.Text{ContentFunc: func() string { b, _ := TotalFreed(s.Runs.Get()); return format.Bytes(b) },
 				Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontWeight: kit.FaceWeight(kit.Bold), FontSize: kit.FontStat,
-					LetterSpacingEm: kit.LetterSpacingStat, Color: kit.ColorText}}),
+					LetterSpacingEm: kit.LetterSpacingStat, Color: p.Text}}),
 		}}
 	}}
 	count := kit.TextFunc(func() string {
 		v := settings.Value()
 		return CountText(len(s.Runs.Get()), v.History.RetentionDays, settings.Loaded())
-	}, kit.FontBody, kit.Regular, kit.ColorTextMuted)
+	}, kit.FontBody, kit.Regular, p.TextMuted)
 	count.TestID = "history-count"
 	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignBaseline, RowGap: 6, ColumnGap: 18},
 		Children: []core.Node{total, count}}
@@ -96,7 +97,7 @@ func filters(s *State) core.Node {
 }
 
 // daySection is one day: its label over a card listing its runs.
-func daySection(s *State, g func() DayGroup) core.Node {
+func daySection(p kit.Palette, s *State, g func() DayGroup) core.Node {
 	day := g()
 	rows := core.Each(func() []enginehist.Run { return g().Runs }, func(r enginehist.Run) string { return r.ID },
 		func(cx *core.Scope, r func() enginehist.Run, index func() int) core.Node {
@@ -105,7 +106,7 @@ func daySection(s *State, g func() DayGroup) core.Node {
 	return core.View{Role: core.RoleRegion, LabelFunc: func() string { return g().Label }, TestID: "day-" + day.Key, Style: core.Style{Gap: 8},
 		Children: []core.Node{
 			core.Text{ContentFunc: func() string { return g().Label }, Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold),
-				FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontSection, LetterSpacingEm: kit.LetterSpacingSection, Color: kit.ColorTextSection}},
+				FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontSection, LetterSpacingEm: kit.LetterSpacingSection, Color: p.TextSection}},
 			kit.Card{Clip: true, Children: []core.Node{rows}},
 		}}
 }
@@ -117,8 +118,8 @@ const (
 )
 
 // rowTitle is a row's title, the kind's page title.
-func rowTitle(s string) core.Text {
-	t := kit.Text(s, kit.FontCardTitle, kit.Semibold, kit.ColorText)
+func rowTitle(p kit.Palette, s string) core.Text {
+	t := kit.Text(s, kit.FontCardTitle, kit.Semibold, p.Text)
 	t.Style.LineHeightMultiple = titleLineHeight
 	return t
 }
@@ -128,6 +129,7 @@ func rowTitle(s string) core.Text {
 const enterRows = 12
 
 func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core.Node {
+	p := kit.PaletteOf(cx)
 	open := func() bool { return s.IsOpen(run.ID) }
 	meta := KindMeta(run.Kind)
 	title := RunTitle(run)
@@ -144,15 +146,15 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 			return []desktop.MenuItem{{Label: "放回原处", OnSelect: func() { s.Restore(run.ID) }}}
 		}),
 		Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Cursor: core.CursorPointer,
-			Hover:        &core.Style{Background: kit.SurfaceRowHover},
-			FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: -2, OutlineColor: kit.ColorText}}}
+			Hover:        &core.Style{Background: p.SurfaceRowHover},
+			FocusVisible: kit.FocusRingOf(p, 2, -2)}}
 	inert := func(st core.Style, children ...core.Node) core.Node {
 		return core.View{PointerEvents: core.PointerEventsNone, Style: st, Children: children}
 	}
 	restoredNote := func() string { return RestoredNote(run, s.Runs.Get()) }
 	note := core.Show{When: func() bool { return restoredNote() != "" }, Then: func(*core.Scope) core.Node {
 		return core.Text{ContentFunc: restoredNote, TestID: "run-" + run.ID + "-restored", MaxLines: 1,
-			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: summaryLineHeight, Color: kit.ColorTextMuted, FlexShrink: core.NoShrink}}
+			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: summaryLineHeight, Color: p.TextMuted, FlexShrink: core.NoShrink}}
 	}}
 	restore := core.Show{When: func() bool { return s.CanRestore(run.ID) }, Then: func(*core.Scope) core.Node {
 		return kit.Button{Variant: kit.ButtonGhost, TestID: "run-" + run.ID + "-restore",
@@ -171,17 +173,17 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 		Children: []core.Node{
 			inert(core.Style{FlexShrink: core.NoShrink}, kit.IconTile{Tone: meta.Tone, Size: 38, GlyphSize: 19, Glyph: meta.Glyph, Radius: kit.RadiusCardIcon}),
 			inert(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2},
-				rowTitle(title),
+				rowTitle(p, title),
 				core.View{Style: core.Style{Direction: core.Row, MinWidth: core.Pt(0)}, Children: []core.Node{
 					core.Text{Content: summary, MaxLines: 1, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody,
-						LineHeightMultiple: summaryLineHeight, Color: kit.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
+						LineHeightMultiple: summaryLineHeight, Color: p.TextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
 					note,
 				}},
 			),
 			restore,
-			inert(core.Style{FlexShrink: core.NoShrink}, kit.Tabular(kit.Text(Clock(run.StartedAt, false), kit.FontBody, kit.Regular, kit.ColorTextSecondary))),
+			inert(core.Style{FlexShrink: core.NoShrink}, kit.Tabular(kit.Text(Clock(run.StartedAt, false), kit.FontBody, kit.Regular, p.TextSecondary))),
 			core.View{PointerEvents: core.PointerEventsNone, StyleFunc: func() core.Style {
-				st := core.Style{FlexShrink: core.NoShrink, Color: kit.ColorTextMuted}
+				st := core.Style{FlexShrink: core.NoShrink, Color: p.TextMuted}
 				if !reduce() {
 					st.Transition = core.Transition{Duration: 150_000_000, Easing: core.Ease, Properties: core.TransitionTransform}
 				}
@@ -203,12 +205,13 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 		if index() == 0 {
 			return core.Style{Animated: enter}
 		}
-		return core.Style{Borders: core.Edges{Top: 1}, BorderColor: kit.BorderSubtle, Animated: enter}
+		return core.Style{Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle, Animated: enter}
 	}, Children: []core.Node{core.View{Children: []core.Node{head, line}}, details}}
 }
 
 // runDetails is what a run's row shows when open: a maintenance run's tasks with how each ended, another run's detail lines, and the run's start, end and duration, all selectable to copy. A line that names a path offers 在访达中显示 and 拷贝路径 on a right click.
 func runDetails(cx *core.Scope, s *State, run enginehist.Run) core.Node {
+	p := kit.PaletteOf(cx)
 	list := core.Style{Gap: 8, Padding: core.Edges{Top: 8}}
 	var body core.Node = core.Group{}
 	if run.Kind == enginehist.KindMaintenance {
@@ -220,22 +223,22 @@ func runDetails(cx *core.Scope, s *State, run enginehist.Run) core.Node {
 		deps := DepsKey.Use(cx)
 		lines := make([]core.Node, len(run.Details))
 		for i, line := range run.Details {
-			lines[i] = detailLine(cx, s, deps, run.ID, line, "run-line-"+strconv.Itoa(i))
+			lines[i] = detailLine(cx, p, s, deps, run.ID, line, "run-line-"+strconv.Itoa(i))
 		}
 		body = core.View{Style: list, TestID: "run-lines", Children: lines}
 	}
 	times := kit.Tabular(kit.Text("开始 "+Clock(run.StartedAt, true)+" · 结束 "+Clock(run.EndedAt, true)+" · 用时 "+RunDuration(run),
-		kit.FontSmall, kit.Regular, kit.ColorTextMuted))
+		kit.FontSmall, kit.Regular, p.TextMuted))
 	times.Style.Margin = core.Edges{Top: 10}
 	times.TestID = "run-times"
-	return core.View{TestID: "run-details", Selectable: true, Style: core.Style{Padding: core.Edges{Top: 4, Right: 18, Bottom: 16, Left: 70}, Background: kit.SurfaceList,
-		Borders: core.Edges{Top: 1}, BorderColor: kit.BorderSubtle}, Children: []core.Node{body, times}}
+	return core.View{TestID: "run-details", Selectable: true, Style: core.Style{Padding: core.Edges{Top: 4, Right: 18, Bottom: 16, Left: 70}, Background: p.SurfaceList,
+		Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: []core.Node{body, times}}
 }
 
 // detailLine is one line of the details of the run with ID id. One that names a path (DetailPath) reveals it or copies it from its right-click menu; a reveal that fails says so in the toast. A path something was moved from is not revealed while the run can put it back, since the item is then in the Trash.
-func detailLine(cx *core.Scope, s *State, deps Deps, id, line, testID string) core.Node {
+func detailLine(cx *core.Scope, p kit.Palette, s *State, deps Deps, id, line, testID string) core.Node {
 	text := core.Text{Content: line, TestID: testID, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5,
-		Color: kit.ColorTextSecondary}}
+		Color: p.TextSecondary}}
 	path, moved := DetailPath(line, deps.Home)
 	if path == "" {
 		return text

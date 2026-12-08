@@ -28,6 +28,7 @@ func spin(reduce bool) core.KeyframeAnimation {
 
 // Render implements core.Node.
 func (p ProgressRing) Render(cx *core.Scope) core.Node {
+	pal := PaletteOf(cx)
 	size, stroke := p.Size, p.Stroke
 	if size == 0 {
 		size = 96
@@ -51,7 +52,7 @@ func (p ProgressRing) Render(cx *core.Scope) core.Node {
 			cxy, r := 48*s, 40*s
 			fraction, known := value()
 			d.SetLineWidth(float32(stroke) * s).SetLineCap(core.CapRound)
-			d.BeginPath().Arc(cxy, cxy, r, 0, 2*math.Pi, false).SetStrokeColor(ProgressTrack).Stroke()
+			d.BeginPath().Arc(cxy, cxy, r, 0, 2*math.Pi, false).SetStrokeColor(pal.ProgressTrack).Stroke()
 			start := float32(-math.Pi / 2)
 			end := start + float32(math.Pi/2)
 			if known {
@@ -60,7 +61,7 @@ func (p ProgressRing) Render(cx *core.Scope) core.Node {
 				}
 				end = start + float32(2*math.Pi*fraction)
 			}
-			d.BeginPath().Arc(cxy, cxy, r, start, end, false).SetStrokeColor(ProgressFill).Stroke()
+			d.BeginPath().Arc(cxy, cxy, r, start, end, false).SetStrokeColor(pal.ProgressFill).Stroke()
 		},
 		StyleFunc: func() core.Style {
 			st := core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Width: core.Pt(size), Height: core.Pt(size)}
@@ -76,7 +77,7 @@ func (p ProgressRing) Render(cx *core.Scope) core.Node {
 			s := float32(sz.Width) / 96
 			cxy, r := 48*s, 40*s
 			d.SetLineWidth(float32(stroke) * s).SetLineCap(core.CapRound)
-			d.BeginPath().Arc(cxy, cxy, r, float32(-math.Pi/2), float32(-math.Pi/2+math.Pi/4), false).SetStrokeColor(core.RGBA(0xffffff, 0.28)).Stroke()
+			d.BeginPath().Arc(cxy, cxy, r, float32(-math.Pi/2), float32(-math.Pi/2+math.Pi/4), false).SetStrokeColor(pal.RingGlint).Stroke()
 		},
 		StyleFunc: func() core.Style {
 			st := core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Width: core.Pt(size), Height: core.Pt(size)}
@@ -92,7 +93,7 @@ func (p ProgressRing) Render(cx *core.Scope) core.Node {
 	children := []core.Node{canvas, glint}
 	if len(p.Children) > 0 {
 		children = append(children, core.View{Style: core.Style{Position: core.Relative, AlignItems: core.AlignCenter,
-			FontFamily: FontFace(Bold), FontSize: 20, FontWeight: FaceWeight(Bold), FontVariant: core.FontTabularNums, Color: ColorText}, Children: p.Children})
+			FontFamily: FontFace(Bold), FontSize: 20, FontWeight: FaceWeight(Bold), FontVariant: core.FontTabularNums, Color: pal.Text}, Children: p.Children})
 	}
 	return core.View{Role: core.RoleProgressBar, Label: p.Label, TestID: p.TestID,
 		AccessibilityValue: func() core.AccessibilityValue {

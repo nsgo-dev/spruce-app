@@ -31,10 +31,11 @@ func projectsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, filter *core.Sign
 
 // noProjects is the 项目 tab without projects: no project folder set (with the way to 设置), the check of the source failed, or none found in them.
 func noProjects(cx *core.Scope, d *cleanflow.Drill, set *store.Settings) core.Node {
+	pal := kit.PaletteOf(cx)
 	noRoots := func() bool { return set.Loaded() && len(set.Value().Cleanup.DevProjectRoots) == 0 }
 	text := func(s func() string, testID string) core.Text {
 		return core.Text{ContentFunc: s, TestID: testID, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5,
-			Color: kit.ColorTextSecondary, TextAlign: core.TextAlignCenter}}
+			Color: pal.TextSecondary, TextAlign: core.TextAlignCenter}}
 	}
 	box := core.Style{AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(40, 0), FlexShrink: core.NoShrink}
 	return core.Dynamic(func(*core.Scope) core.Node {
@@ -95,7 +96,7 @@ func projectList(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, l *lis
 	tools := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 12, FlexShrink: core.NoShrink},
 		Children: []core.Node{
 			core.View{Style: core.Style{AutoMargin: core.SideRight}, Children: []core.Node{
-				kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.ColorTextSecondary))}},
+				kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.PaletteOf(cx).TextSecondary))}},
 			kit.Button{Text: "全选", Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-all", OnPress: func() {
 				d.Change(SetProjects(d.Selection.GetUntracked(), shown.GetUntracked(), core.Untracked(cx, artifacts), true))
 			}},
@@ -146,6 +147,7 @@ const (
 
 // projectRow is one project: its checkbox (disabled, with the reason as its tooltip, for a held project), name, path and kinds of build output, Git status, last activity, size, and its build output once expanded.
 func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Project, index func() int, disabled func() bool, reveal func(string)) core.Node {
+	pal := kit.PaletteOf(cx)
 	id := core.Untracked(cx, p).ID
 	key := cleanflow.ProjectKey(id)
 	open := func() bool { return d.Open(key) }
@@ -167,7 +169,7 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 			if tip == "" {
 				return box
 			}
-			return core.View{Tooltip: kit.Tooltip(tip), Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{box}}
+			return core.View{Tooltip: kit.TooltipOf(pal, tip), Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{box}}
 		})
 	})
 	git := core.Dynamic(func(*core.Scope) core.Node {
@@ -182,7 +184,7 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 					kit.Badge{Text: g.Text, Glyph: "alert", Level: kit.LevelWarning, TestID: "project-" + id + "-git"},
 				}}
 			}
-			t := kit.Text(g.Text, kit.FontSmall, kit.Regular, kit.ColorTextMuted)
+			t := kit.Text(g.Text, kit.FontSmall, kit.Regular, pal.TextMuted)
 			t.TestID, t.MaxLines = "project-"+id+"-git", 1
 			return t
 		})
@@ -207,25 +209,25 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 	// The whole head opens and closes the build output; the chevron, last, stays the control the keyboard reaches.
 	head := core.View{TestID: "project-" + id + "-head", NoFocus: true, OnPress: func(core.PressEvent) { toggle() }, OnContextMenu: menu,
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14, Padding: core.Symmetric(14, 18), Cursor: core.CursorPointer,
-			Hover: &core.Style{Background: kit.SurfaceRowHover}},
+			Hover: &core.Style{Background: pal.SurfaceRowHover}},
 		Children: []core.Node{
 			check,
-			core.View{Tooltip: kit.Tooltip(core.Untracked(cx, p).Path), Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
-				ellipsis(kit.TextFunc(name, kit.FontCardTitle, kit.Semibold, kit.ColorText)),
-				ellipsis(kit.TextFunc(func() string { return ProjectSub(p()) }, kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
+			core.View{Tooltip: kit.TooltipOf(pal, core.Untracked(cx, p).Path), Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
+				ellipsis(kit.TextFunc(name, kit.FontCardTitle, kit.Semibold, pal.Text)),
+				ellipsis(kit.TextFunc(func() string { return ProjectSub(p()) }, kit.FontSmall, kit.Regular, pal.TextMuted)),
 			}},
 			git,
-			kit.Tabular(kit.TextFunc(func() string { return format.RelativeTime(p().LastActive, timeNow()) }, kit.FontSmall, kit.Regular, kit.ColorTextSecondary)),
+			kit.Tabular(kit.TextFunc(func() string { return format.RelativeTime(p().LastActive, timeNow()) }, kit.FontSmall, kit.Regular, pal.TextSecondary)),
 			core.View{Style: core.Style{MinWidth: core.Pt(72), AlignItems: core.AlignEnd, FlexShrink: core.NoShrink}, Children: []core.Node{
-				kit.Tabular(kit.TextFunc(func() string { return format.Bytes(p().Size) }, kit.FontCardTitle, kit.Bold, kit.ColorText)),
+				kit.Tabular(kit.TextFunc(func() string { return format.Bytes(p().Size) }, kit.FontCardTitle, kit.Bold, pal.Text)),
 			}},
 			kit.IconButton{Glyph: "reveal", Label: "在" + format.FileManagerName() + "中显示 " + core.Untracked(cx, name), TestID: "project-" + id + "-reveal",
 				OnPress: func() { reveal(core.Untracked(cx, p).Path) }},
-			expandButton("project-"+id+"-expand", name, open, toggle),
+			expandButton(pal, "project-"+id+"-expand", name, open, toggle),
 		}}
 	items := core.Show{When: open, Then: func(cx *core.Scope) core.Node {
 		return core.View{Role: core.RoleGroup, Label: core.Untracked(cx, name) + "的构建产物", TestID: "project-" + id + "-items",
-			Style: core.Style{Padding: core.Symmetric(4, 0), Background: kit.SurfaceList, Borders: core.Edges{Top: 1}, BorderColor: kit.BorderSubtle},
+			Style: core.Style{Padding: core.Symmetric(4, 0), Background: pal.SurfaceList, Borders: core.Edges{Top: 1}, BorderColor: pal.BorderSubtle},
 			Children: []core.Node{core.Each(arts.Get, func(a ProjectArtifact) string { return a.Category.ID + "/" + a.Item.ID },
 				func(cx *core.Scope, a func() ProjectArtifact, _ func() int) core.Node {
 					art := core.Untracked(cx, a)
@@ -240,7 +242,7 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 		StyleFunc: func() core.Style {
 			st := core.Style{FlexShrink: core.NoShrink}
 			if index() > 0 {
-				st.Borders, st.BorderColor = core.Edges{Top: 1}, kit.BorderSubtle
+				st.Borders, st.BorderColor = core.Edges{Top: 1}, pal.BorderSubtle
 			}
 			return st
 		},
@@ -248,7 +250,7 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 }
 
 // expandButton opens and closes a project's build output (.icon-button.category-expand): open reports whether it shows, toggle opens or closes it.
-func expandButton(testID string, title func() string, open func() bool, toggle func()) core.Node {
+func expandButton(pal kit.Palette, testID string, title func() string, open func() bool, toggle func()) core.Node {
 	return core.View{Role: core.RoleButton, TestID: testID, Expandable: func() bool { return true }, Expanded: open,
 		LabelFunc: func() string {
 			if open() {
@@ -257,9 +259,9 @@ func expandButton(testID string, title func() string, open func() bool, toggle f
 			return "展开" + title()
 		},
 		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
-			JustifyContent: core.JustifyCenter, Color: kit.ColorTextSecondary, Cursor: core.CursorPointer,
-			FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: kit.ColorText},
-			Hover:        &core.Style{Background: kit.SurfaceButtonGhost, Color: kit.ColorText}},
+			JustifyContent: core.JustifyCenter, Color: pal.TextSecondary, Cursor: core.CursorPointer,
+			FocusVisible: kit.FocusRingOf(pal, 2, 2),
+			Hover:        &core.Style{Background: pal.SurfaceButtonGhost, Color: pal.Text}},
 		OnPress: func(core.PressEvent) { toggle() },
 		Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
 			glyph := "chevron-down"

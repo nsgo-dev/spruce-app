@@ -14,15 +14,6 @@ import (
 	"spruce/apps/spruce/internal/ui/kit"
 )
 
-// The page's own colors, after tokens.css's uninstall section.
-var (
-	rowSelected       = core.RGBA(0xffffff, 0.16)
-	rowSelectedBorder = core.RGBA(0xffd278, 0.55)
-	badgeBackground   = core.RGBA(0xffffff, 0.14)
-	badgeRunning      = core.RGBA(0xffd278, 0.2)
-	iconShadow        = core.RGBA(0x000000, 0.25)
-)
-
 // nameFont is an app row's name's font.
 var nameFont = core.Font{Family: kit.FontFace(kit.Semibold), Size: kit.FontBody, Weight: kit.FaceWeight(kit.Semibold)}
 
@@ -34,11 +25,6 @@ const listPad = 6
 
 // listGroup names the list box for its rows' focus outline.
 const listGroup = "applist"
-
-// focusRing is the outline the keyboard's focus draws (2 points, white, offset away).
-func focusRing(offset core.Points) *core.Style {
-	return &core.Style{OutlineWidth: 2, OutlineOffset: offset, OutlineColor: kit.ColorText}
-}
 
 // sortOptions are the list's orders and their labels.
 func sortOptions(windows bool) []struct {
@@ -79,6 +65,7 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 			}},
 		},
 	}
+	pal := kit.PaletteOf(cx)
 	options := sortOptions(s.Windows())
 	buttons := make([]core.Node, len(options))
 	for i, o := range options {
@@ -86,8 +73,8 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 			Pressed: func() bool { return s.Sort.Get() == o.key },
 			OnPress: func(core.PressEvent) { s.SetSort(o.key) },
 			Style: core.Style{MinHeight: core.Pt(28), Padding: core.Symmetric(0, 12), CornerRadius: 14, JustifyContent: core.JustifyCenter,
-				FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: kit.ColorTextSecondary, Cursor: core.CursorPointer, FocusVisible: focusRing(1),
-				Pressed: &core.Style{Background: kit.SurfaceButtonGhost, Color: kit.ColorText, FontFamily: kit.FontFace(kit.Semibold),
+				FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextSecondary, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(pal, 2, 1),
+				Pressed: &core.Style{Background: pal.SurfaceButtonGhost, Color: pal.Text, FontFamily: kit.FontFace(kit.Semibold),
 					FontWeight: kit.FaceWeight(kit.Semibold)}},
 			Children: []core.Node{core.Text{Content: o.label}}}
 	}
@@ -96,7 +83,7 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 		Children: []core.Node{
 			search,
 			core.View{Role: core.RoleGroup, Label: "排序方式", Style: core.Style{Direction: core.Row, Padding: core.All(3), CornerRadius: 17,
-				Background: kit.InputBackground}, Children: buttons},
+				Background: pal.InputBackground}, Children: buttons},
 		}}
 	count := kit.Tabular(core.Text{LiveRegion: core.LiveRegionPolite, TestID: "app-count",
 		ContentFunc: func() string {
@@ -106,7 +93,7 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 			}
 			return "共 " + total + " 个应用"
 		},
-		Style: core.Style{Padding: core.Edges{Left: 18, Right: 18, Bottom: 8}, FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: kit.ColorTextMuted}})
+		Style: core.Style{Padding: core.Edges{Left: 18, Right: 18, Bottom: 8}, FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextMuted}})
 
 	empty := core.NewMemo(cx, func() bool { return len(s.Visible()) == 0 })
 	rows := core.Dynamic(func(cx *core.Scope) core.Node {
@@ -122,7 +109,7 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 					return "没有可以卸载的应用"
 				},
 				Style: core.Style{Padding: core.Edges{Top: 24, Left: 18, Right: 18, Bottom: 8}, TextAlign: core.TextAlignCenter, FontFamily: kit.FontSans,
-					FontSize: kit.FontBody, Color: kit.ColorTextMuted}}
+					FontSize: kit.FontBody, Color: pal.TextMuted}}
 		})
 	})
 	return kit.Card{Clip: true, TestID: "app-list-card", Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
@@ -208,7 +195,7 @@ func listBox(cx *core.Scope, s *State, narrow func() bool) core.Node {
 		Label:         "应用",
 		Ref:           scroll,
 		TestID:        "app-list",
-		Style:         core.Style{Group: listGroup, FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), Borders: core.Edges{Top: 1}, BorderColor: kit.BorderSubtle},
+		Style:         core.Style{Group: listGroup, FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), Borders: core.Edges{Top: 1}, BorderColor: kit.PaletteOf(cx).BorderSubtle},
 		ListStyle:     core.Style{Padding: core.All(listPad)},
 		// A row gives a little under a press.
 		ItemStyle: kit.Pressable(core.Style{CornerRadius: 14}, 0.99),
@@ -267,14 +254,15 @@ func appRow(cx *core.Scope, s *State, row core.ListRow, narrow func() bool) core
 		}
 		return items
 	})
+	pal := kit.PaletteOf(cx)
 	return core.View{OnContextMenu: menu,
 		StyleFunc: func() core.Style {
 			st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Height: core.Pt(rowHeight), Padding: core.Symmetric(0, 12),
 				BorderWidth: 1, BorderColor: core.Transparent, CornerRadius: 14, Cursor: core.CursorPointer,
-				Hover: &core.Style{Background: kit.SurfaceRowHover}}
+				Hover: &core.Style{Background: pal.SurfaceRowHover}}
 			if selected() {
-				st.Background, st.BorderColor, st.Hover = rowSelected, rowSelectedBorder, nil
-				st.GroupStyle = &core.GroupStyle{Name: listGroup, FocusVisible: focusRing(-2)}
+				st.Background, st.BorderColor, st.Hover = pal.RowSelected, pal.RowSelectedBorder, nil
+				st.GroupStyle = &core.GroupStyle{Name: listGroup, FocusVisible: kit.FocusRingOf(pal, 2, -2)}
 			}
 			// The selection fades from row to row.
 			return kit.Pressable(st, 0.99)
@@ -288,28 +276,28 @@ func appRow(cx *core.Scope, s *State, row core.ListRow, narrow func() bool) core
 					if width <= 0 || cx.MeasureText(name, nameFont).Width <= float32(width) {
 						return core.Group{}
 					}
-					return core.Func(func(*core.Scope) core.Node { return kit.Tooltip(name) })
+					return core.Func(func(*core.Scope) core.Node { return kit.TooltipOf(pal, name) })
 				}), Style: core.Style{MinWidth: core.Pt(0)}, Children: []core.Node{
 					core.Text{ContentFunc: func() string { return item().Name }, MaxLines: 1,
-						Style: core.Style{FontFamily: nameFont.Family, FontSize: nameFont.Size, FontWeight: nameFont.Weight, Color: kit.ColorText}},
+						Style: core.Style{FontFamily: nameFont.Family, FontSize: nameFont.Size, FontWeight: nameFont.Weight, Color: pal.Text}},
 				}},
 				core.Show{When: func() bool { return sub() != "" }, Then: func(*core.Scope) core.Node {
-					return core.Text{ContentFunc: sub, MaxLines: 1, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: kit.ColorTextMuted}}
+					return core.Text{ContentFunc: sub, MaxLines: 1, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextMuted}}
 				}},
 			}},
-			core.Show{When: func() bool { return item().AppStore && !narrow() }, Then: func(*core.Scope) core.Node { return badge("App Store", false) }},
-			core.Show{When: func() bool { return item().Running }, Then: func(*core.Scope) core.Node { return badge("运行中", true) }},
+			core.Show{When: func() bool { return item().AppStore && !narrow() }, Then: func(*core.Scope) core.Node { return badge(pal, "App Store", false) }},
+			core.Show{When: func() bool { return item().Running }, Then: func(*core.Scope) core.Node { return badge(pal, "运行中", true) }},
 			kit.Tabular(core.Text{ContentFunc: func() string { return SizeText(details(), s.Measuring.Get(), s.Windows()) },
 				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), TextAlign: core.TextAlignEnd, FontFamily: kit.FontSans, FontSize: kit.FontBody,
-					Color: kit.ColorText}}),
+					Color: pal.Text}}),
 		}}
 }
 
 // badge is a small pill beside an app's name: App Store, or 运行中 in the warning color.
-func badge(text string, running bool) core.Node {
-	bg, color := badgeBackground, kit.ColorTextSecondary
+func badge(pal kit.Palette, text string, running bool) core.Node {
+	bg, color := pal.BadgeBg, pal.TextSecondary
 	if running {
-		bg, color = badgeRunning, kit.ColorWarning
+		bg, color = pal.BadgeRunning, pal.Warning
 	}
 	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Symmetric(2, 8), CornerRadius: kit.RadiusPill, Background: bg},
 		Children: []core.Node{core.Text{Content: text, Style: core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: color, WhiteSpace: core.WhiteSpaceNoWrap}}}}
@@ -317,6 +305,7 @@ func badge(text string, running bool) core.Node {
 
 // appIcon is an app's icon size points square: its own (a data: URL from Measure) or the generic blue tile with its shadow. Decorative: the name is next to it.
 func appIcon(cx *core.Scope, icon func() string, size core.Points) core.Node {
+	pal := kit.PaletteOf(cx)
 	has := core.NewMemo(cx, func() bool { return icon() != "" })
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		if has.Get() {
@@ -327,7 +316,7 @@ func appIcon(cx *core.Scope, icon func() string, size core.Points) core.Node {
 		}
 		return core.Func(func(*core.Scope) core.Node {
 			radius := core.Points(math.Round(float64(size) * 0.22))
-			return core.View{Style: core.Style{FlexShrink: core.NoShrink, CornerRadius: radius, Shadows: []core.BoxShadow{{Offset: core.Point{Y: 4}, Blur: 10, Color: iconShadow}}},
+			return core.View{Style: core.Style{FlexShrink: core.NoShrink, CornerRadius: radius, Shadows: []core.BoxShadow{{Offset: core.Point{Y: 4}, Blur: 10, Color: pal.IconShadow}}},
 				Children: []core.Node{kit.IconTile{Tone: kit.ToneBlue, Size: size, GlyphSize: core.Points(math.Round(float64(size) * 0.55)), Glyph: "app", Radius: radius}}}
 		})
 	})

@@ -29,10 +29,10 @@ func shellScreensApp(t *testing.T, start nav.Route, activity *schedule.Activity)
 		Overview:   overview.Deps{Files: &cleanflowfake.Files{}},
 		SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}}}
 	stores := &showing{}
-	a := nsgotest.Start(t, core.AppRoot(func(cx *core.Scope) {
+	a := nsgotest.StartApp(t, func(cx *core.Scope) {
 		shell.App(d)(cx)
 		stores.Stores, stores.app = store.Use(cx), cx
-	}), nsgotest.Size(1280, 820), wallNow)
+	}, nsgotest.Size(1280, 820), wallNow)
 	a.WaitFor("id:sidebar", 10*time.Second)
 	return a, stores
 }
@@ -64,6 +64,34 @@ func TestScreensShell(t *testing.T) {
 	q.WaitFor("id:quit-confirm", 10*time.Second)
 	q.Advance(time.Second)
 	q.Screenshot("quit-confirm")
+}
+
+// TestScreensAppearance captures the app in both light and dark appearances via the Settings appearance control.
+func TestScreensAppearance(t *testing.T) {
+	a, _ := shellScreensApp(t, nav.Settings, nil)
+	a.WaitFor("id:appearance-light", 10*time.Second)
+
+	a.Press("id:appearance-light")
+	a.WaitFor("id:appearance-light", 10*time.Second)
+	a.Advance(300 * time.Millisecond)
+	a.Screenshot("settings-light")
+
+	a.Press("id:nav-overview")
+	a.WaitFor("id:check-start", 10*time.Second)
+	a.Advance(300 * time.Millisecond)
+	a.Screenshot("overview-light")
+
+	a.Press("id:nav-settings")
+	a.WaitFor("id:appearance-dark", 10*time.Second)
+	a.Press("id:appearance-dark")
+	a.WaitFor("id:appearance-dark", 10*time.Second)
+	a.Advance(300 * time.Millisecond)
+	a.Screenshot("settings-dark")
+
+	a.Press("id:nav-overview")
+	a.WaitFor("id:check-start", 10*time.Second)
+	a.Advance(300 * time.Millisecond)
+	a.Screenshot("overview-dark")
 }
 
 // showing is the stores with the app's scope, to change them on the engine goroutine as a page would.

@@ -17,16 +17,17 @@ type EmptyState struct {
 
 // Render implements core.Node.
 func (e EmptyState) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	var children []core.Node
 	if e.Glyph != "" {
 		children = append(children, core.View{Style: core.Style{Animated: Enter(cx, EnterPop, 0)},
 			Children: []core.Node{IconTile{Tone: e.Tone, Size: 56, GlyphSize: 26, Glyph: e.Glyph, Radius: 16}}})
 	}
 	var text []core.Node
-	text = append(text, Text(e.Title, FontTitle, Bold, ColorText))
+	text = append(text, Text(e.Title, FontTitle, Bold, p.Text))
 	if e.Description != "" {
 		text = append(text, core.Text{Content: e.Description, Style: core.Style{MaxWidth: core.Pt(440), TextAlign: core.TextAlignCenter,
-			LineHeightMultiple: 1.5, FontFamily: FontSans, FontSize: FontSubheading, Color: ColorTextOverlaySub}})
+			LineHeightMultiple: 1.5, FontFamily: FontSans, FontSize: FontSubheading, Color: p.TextOverlaySub}})
 	}
 	if e.Action != nil {
 		text = append(text, e.Action)
@@ -44,11 +45,12 @@ type ErrorLine struct {
 }
 
 // Render implements core.Node.
-func (e ErrorLine) Render(*core.Scope) core.Node {
+func (e ErrorLine) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	return core.Show{When: func() bool { return e.Text != nil && e.Text() != "" }, Then: func(*core.Scope) core.Node {
 		return Appear{Entrance: EnterFade, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 			core.Text{ContentFunc: e.Text, LiveRegion: core.LiveRegionPolite, TestID: e.TestID, Role: core.RoleAlert,
-				Style: core.Style{FontFamily: FontSans, FontSize: FontBody, LineHeightMultiple: 1.5, Color: ColorWarning}}}}
+				Style: core.Style{FontFamily: FontSans, FontSize: FontBody, LineHeightMultiple: 1.5, Color: p.Warning}}}}
 	}}
 }
 
@@ -60,10 +62,11 @@ type Notice struct {
 }
 
 // Render implements core.Node.
-func (n Notice) Render(*core.Scope) core.Node {
-	c := ColorTextSecondary
+func (n Notice) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
+	c := p.TextSecondary
 	if n.Tone > LevelNormal {
-		c = ColorWarning
+		c = p.Warning
 	}
 	return core.Show{When: func() bool { return n.Text != nil && n.Text() != "" }, Then: func(*core.Scope) core.Node {
 		return core.Text{ContentFunc: n.Text, TestID: n.TestID, Style: core.Style{FontFamily: FontSans, FontSize: FontBody, LineHeightMultiple: 1.5, Color: c}}

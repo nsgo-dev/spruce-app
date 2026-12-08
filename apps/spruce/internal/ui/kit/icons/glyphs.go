@@ -1,110 +1,117 @@
-// The paths are those of the React app (src/components/common/pages.tsx, CategoryIcon.tsx, maintenance/TaskIcon.tsx and the inline glyphs of the pages); keep them in step with the design.
-
+// Package icons defines Spruce's duotone line icons on a 24x24 optical grid with unified round caps and joins.
 package icons
 
-// glyphs are the app's line icons on the 24-unit grid, by name: page/<route>, category/<Category.Icon key>, task/<maintenance.Icon> and the shared ones.
+// glyphs are the app's icons on the 24-unit grid, by name: page/<route>, category/<Category.Icon key>, task/<maintenance.Icon> and the shared ones.
+// Closed primary surfaces use a subtle translucent fill (fill="currentColor" fill-opacity="0.22") for duotone depth on both gradient tiles and light/dark surfaces.
 var glyphs = map[string]glyph{
-	"page/overview":      {round: true, paths: `<circle cx="12" cy="12" r="8"/> <path d="M12 4v4M12 16v4M4 12h4M16 12h4"/>`},
-	"page/system-junk":   {round: true, paths: `<path d="M14 3l-3 8"/> <path d="M5 12h12l1.5 8h-15z"/>`},
-	"page/dev-junk":      {round: true, paths: `<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>`},
-	"page/installers":    {round: true, paths: `<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>`},
-	"page/uninstall":     {round: true, paths: `<rect x="4" y="4" width="7" height="7" rx="2"/> <rect x="13" y="4" width="7" height="7" rx="2"/> <rect x="4" y="13" width="7" height="7" rx="2"/> <path d="M14 16.5h5"/>`},
-	"page/space":         {round: true, paths: `<path d="M12 3a9 9 0 1 0 9 9h-9z"/>`},
-	"page/maintenance":   {round: true, paths: `<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>`},
-	"page/health":        {round: true, paths: `<path d="M3 12h4l3-7 4 14 3-7h4"/>`},
-	"page/history":       {round: true, paths: `<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/> <path d="M3 4v4h4"/> <path d="M12 8v4l3 2"/>`},
-	"page/settings":      {round: true, paths: `<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/> <circle cx="15" cy="7" r="2"/> <circle cx="9" cy="17" r="2"/>`},
-	"category/cache":     {round: true, paths: `<ellipse cx="12" cy="6" rx="7" ry="3"/> <path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>`},
-	"category/log":       {round: true, paths: `<path d="M6 3h9l4 4v14H6z"/> <path d="M9 11h7M9 15h7M9 7h3"/>`},
-	"category/crash":     {round: true, paths: `<path d="M12 4l9 16H3z"/> <path d="M12 10v4M12 17v.5"/>`},
-	"category/temp":      {round: true, paths: `<circle cx="12" cy="13" r="7"/> <path d="M12 9v4l2.5 2M10 3h4"/>`},
-	"category/trash":     {round: true, paths: `<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>`},
-	"category/browser":   {round: true, paths: `<circle cx="12" cy="12" r="9"/> <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>`},
-	"category/mail":      {round: true, paths: `<rect x="3" y="5" width="18" height="14" rx="2"/> <path d="M3 7l9 6 9-6"/>`},
-	"category/update":    {round: true, paths: `<path d="M19.5 9A8 8 0 0 0 5 7.5L4 9"/> <path d="M4 4v5h5"/> <path d="M4.5 15A8 8 0 0 0 19 16.5l1-1.5"/> <path d="M20 20v-5h-5"/>`},
-	"category/xcode":     {round: true, paths: `<path d="M15 4a5 5 0 0 0-5.6 6.6L4 16v4h4l5.4-5.4A5 5 0 0 0 20 9l-3 3-3-1-1-3z"/>`},
-	"category/simulator": {round: true, paths: `<rect x="7" y="2" width="10" height="20" rx="2.5"/> <path d="M11 18h2"/>`},
-	"category/node":      {round: true, paths: `<path d="M12 2l9 5v10l-9 5-9-5V7z"/> <path d="M12 22V12M21 7l-9 5-9-5"/>`},
-	"category/package":   {round: true, paths: `<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/> <path d="M3 7l9 4 9-4M12 11v10"/>`},
-	"category/docker":    {round: true, paths: `<rect x="3" y="10" width="18" height="8" rx="2"/> <path d="M6 10V7h4v3M10 10V5h4v5M14 10V7h4v3"/>`},
-	"category/build":     {round: true, paths: `<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>`},
-	"category/installer": {round: true, paths: `<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>`},
-	"category/disk":      {round: true, paths: `<path d="M5 13l2.5-8h9L19 13"/> <rect x="3" y="13" width="18" height="7" rx="2"/> <path d="M7 16.5h.01M11 16.5h6"/>`},
-	"category/app":       {round: true, paths: `<rect x="4" y="4" width="16" height="16" rx="4"/> <path d="M9 9h6v6H9z"/>`},
-	"category/leftover":  {round: true, paths: `<rect x="4" y="4" width="7" height="7" rx="2"/> <rect x="13" y="4" width="7" height="7" rx="2"/> <rect x="4" y="13" width="7" height="7" rx="2"/> <path d="M14 16.5h5"/>`},
-	"category/file":      {round: true, paths: `<path d="M6 3h9l4 4v14H6z"/> <path d="M15 3v4h4"/>`},
-	"category/video":     {round: true, paths: `<rect x="3" y="6" width="13" height="12" rx="2"/> <path d="M16 10l5-3v10l-5-3"/>`},
-	"category/archive":   {round: true, paths: `<rect x="3" y="4" width="18" height="5" rx="1.5"/> <path d="M5 9v10h14V9M10 13h4"/>`},
-	"category/folder":    {round: true, paths: `<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>`},
-	"task/network":       {round: false, paths: `<circle cx="12" cy="12" r="9"/> <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>`},
-	"task/search":        {round: false, paths: `<circle cx="11" cy="11" r="7"/> <path d="M20 20l-4-4"/>`},
-	"task/preview":       {round: false, paths: `<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/> <circle cx="12" cy="12" r="3"/>`},
-	"task/icons":         {round: false, paths: `<rect x="4" y="4" width="16" height="16" rx="4"/> <path d="M9 9h6v6H9z"/>`},
-	"task/open-with":     {round: true, paths: `<path d="M4 12h16M14 6l6 6-6 6"/>`},
-	"task/database":      {round: false, paths: `<ellipse cx="12" cy="6" rx="7" ry="3"/> <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>`},
-	"task/cleanup":       {round: true, paths: `<path d="M14 3l-3 8"/> <path d="M5 12h12l1.5 8h-15z"/>`},
-	"task/repair":        {round: true, paths: `<path d="M15 4a5 5 0 0 0-5.6 6.6L4 16v4h4l5.4-5.4A5 5 0 0 0 20 9l-3 3-3-1-1-3z"/>`},
-	"task/disk":          {round: true, paths: `<path d="M5 13l2.5-8h9L19 13"/> <rect x="3" y="13" width="18" height="7" rx="2"/> <path d="M7 16.5h.01M11 16.5h6"/>`},
-	"task/update":        {round: true, paths: `<path d="M19.5 9A8 8 0 0 0 5 7.5L4 9"/> <path d="M4 4v5h5"/> <path d="M4.5 15A8 8 0 0 0 19 16.5l1-1.5"/> <path d="M20 20v-5h-5"/>`},
-	"task/font":          {round: true, paths: `<path d="M5 20l7-16 7 16M8 14h8"/>`},
-	"task/store":         {round: true, paths: `<path d="M5 8h14l-1 12H6z"/> <path d="M9 8V6a3 3 0 0 1 6 0v2"/>`},
-	"task/network-fix":   {round: true, paths: `<path d="M9 3v5M15 3v5"/> <path d="M6 8h12v3a6 6 0 0 1-12 0z"/> <path d="M12 17v4"/>`},
+	// Navigation & page headers.
+	"page/overview":    {paths: `<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" fill="currentColor" fill-opacity="0.22"/><path d="M19 3.5v3M17.5 5h3"/>`},
+	"page/system-junk": {paths: `<path d="M15 3l-3.5 7.5"/><path d="M7.5 10.5h9l2 8.5a1.5 1.5 0 0 1-1.46 1.85H6.96A1.5 1.5 0 0 1 5.5 19z" fill="currentColor" fill-opacity="0.22"/><path d="M6.6 15h10.8M10 18v2.8M14 18v2.8"/>`},
+	"page/dev-junk":    {paths: `<path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.5 5.5l-3 13"/>`},
+	"page/installers":  {paths: `<path d="M4.5 14.5v3a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5v-3" fill="currentColor" fill-opacity="0.22"/><path d="M12 3.5v11.5M7.5 10.5L12 15l4.5-4.5"/>`},
+	"page/uninstall":   {paths: `<rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><circle cx="17" cy="17" r="3.5" fill="currentColor" fill-opacity="0.22"/><path d="M15.4 17h3.2"/>`},
+	"page/space":       {paths: `<path d="M11 4.2A8 8 0 1 0 19.8 13H11z" fill="currentColor" fill-opacity="0.22"/><path d="M14.5 3.5A7 7 0 0 1 20.5 9.5h-6z" fill="currentColor" fill-opacity="0.32"/>`},
+	"page/maintenance": {paths: `<path d="M13.2 2.8L5.2 13.4h6.1l-1.1 7.8 8.6-10.8h-6.1z" fill="currentColor" fill-opacity="0.24"/>`},
+	"page/health":      {paths: `<path d="M2.5 12h4l2.8-6.5 3.4 13 3-6.5h5.8"/>`},
+	"page/history":     {paths: `<circle cx="12.5" cy="12" r="8" fill="currentColor" fill-opacity="0.18" stroke="none"/><path d="M4.5 12a8 8 0 1 0 2.35-5.66L4.5 8.5"/><path d="M4.5 4v4.5H9"/><path d="M12.5 7.5V12l3 2"/>`},
+	"page/settings":    {paths: `<path d="M4 7h8M16.5 7H20M4 17h3.5M12 17h8"/><circle cx="14.25" cy="7" r="2.25" fill="currentColor" fill-opacity="0.24"/><circle cx="9.75" cy="17" r="2.25" fill="currentColor" fill-opacity="0.24"/>`},
+
+	// Cleaner categories.
+	"category/cache":     {paths: `<ellipse cx="12" cy="6.2" rx="7.2" ry="2.8" fill="currentColor" fill-opacity="0.24"/><path d="M4.8 6.2v5.8c0 1.55 3.22 2.8 7.2 2.8s7.2-1.25 7.2-2.8V6.2"/><path d="M4.8 12v5.8c0 1.55 3.22 2.8 7.2 2.8s7.2-1.25 7.2-2.8V12"/>`},
+	"category/log":       {paths: `<path d="M6 3.5h8.5L19 8v12.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1z" fill="currentColor" fill-opacity="0.22"/><path d="M14.5 3.5V8H19M8.5 11.5h7M8.5 15.5h7M8.5 7.5h3"/>`},
+	"category/crash":     {paths: `<path d="M10.8 4.4L3.4 17.6A1.4 1.4 0 0 0 4.6 19.7h14.8a1.4 1.4 0 0 0 1.2-2.1L13.2 4.4a1.4 1.4 0 0 0-2.4 0z" fill="currentColor" fill-opacity="0.22"/><path d="M12 9.5v4.2M12 16.6h.01"/>`},
+	"category/temp":      {paths: `<circle cx="12" cy="13.2" r="7.2" fill="currentColor" fill-opacity="0.22"/><path d="M12 9.2v4l2.6 1.8M9.5 3h5M12 3v3"/>`},
+	"category/trash":     {paths: `<path d="M6.2 7.2h11.6l-.9 12.1a1.5 1.5 0 0 1-1.5 1.4H8.6a1.5 1.5 0 0 1-1.5-1.4z" fill="currentColor" fill-opacity="0.22"/><path d="M4 7.2h16M9.2 7.2V4.8a1.3 1.3 0 0 1 1.3-1.3h3a1.3 1.3 0 0 1 1.3 1.3v2.4M10 11.2v5.5M14 11.2v5.5"/>`},
+	"category/browser":   {paths: `<circle cx="12" cy="12" r="8.8" fill="currentColor" fill-opacity="0.2"/><path d="M3.4 12h17.2M12 3.2c2.8 2.8 2.8 14.8 0 17.6M12 3.2c-2.8 2.8-2.8 14.8 0 17.6"/>`},
+	"category/mail":      {paths: `<rect x="3" y="5" width="18" height="14" rx="2.5" fill="currentColor" fill-opacity="0.22"/><path d="M3.8 7l7.1 5.1a1.9 1.9 0 0 0 2.2 0L20.2 7"/>`},
+	"category/update":    {paths: `<path d="M19.5 9.2A8 8 0 0 0 5.3 7.2L4 9"/><path d="M4 4.2V9h4.8"/><path d="M4.5 14.8a8 8 0 0 0 14.2 2l1.3-1.8"/><path d="M20 19.8V15h-4.8"/>`},
+	"category/xcode":     {paths: `<path d="M14.8 4.2a4.8 4.8 0 0 0-5.4 6.4L4.2 15.8a1.6 1.6 0 0 0 0 2.3l1.7 1.7a1.6 1.6 0 0 0 2.3 0l5.2-5.2a4.8 4.8 0 0 0 6.4-5.4l-2.9 2.9-2.8-.9-.9-2.8z" fill="currentColor" fill-opacity="0.22"/>`},
+	"category/simulator": {paths: `<rect x="6.5" y="2.5" width="11" height="19" rx="2.8" fill="currentColor" fill-opacity="0.22"/><path d="M10.5 18h3M10.5 5.5h3"/>`},
+	"category/node":      {paths: `<path d="M12 2.8l8.2 4.6v9.2L12 21.2l-8.2-4.6V7.4z" fill="currentColor" fill-opacity="0.22"/><path d="M12 21.2V12M20.2 7.4L12 12 3.8 7.4"/>`},
+	"category/package":   {paths: `<path d="M3.5 7.4L12 3l8.5 4.4v9.2L12 21l-8.5-4.4z" fill="currentColor" fill-opacity="0.22"/><path d="M3.5 7.4L12 11.8l8.5-4.4M12 11.8V21M7.8 5.2l8.4 4.4"/>`},
+	"category/docker":    {paths: `<rect x="3" y="11" width="18" height="7.5" rx="2.5" fill="currentColor" fill-opacity="0.22"/><path d="M6.2 11V8h3.4v3M10.3 11V5.5h3.4V11M14.4 11V8h3.4v3M7.5 14.8h.01"/>`},
+	"category/build":     {paths: `<path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.5 5.5l-3 13"/>`},
+	"category/installer": {paths: `<path d="M4.5 14.5v3a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5v-3" fill="currentColor" fill-opacity="0.22"/><path d="M12 3.5v11.5M7.5 10.5L12 15l4.5-4.5"/>`},
+	"category/disk":      {paths: `<path d="M4.8 13l2.4-7.2A1.8 1.8 0 0 1 8.9 4.5h6.2a1.8 1.8 0 0 1 1.7 1.3L19.2 13"/><rect x="3" y="13" width="18" height="6.8" rx="2.2" fill="currentColor" fill-opacity="0.24"/><path d="M7 16.4h.01M11 16.4h6"/>`},
+	"category/app":       {paths: `<rect x="3.5" y="3.5" width="17" height="17" rx="4.2" fill="currentColor" fill-opacity="0.22"/><rect x="8.5" y="8.5" width="7" height="7" rx="1.8" fill="currentColor" fill-opacity="0.26"/>`},
+	"category/leftover":  {paths: `<rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><circle cx="17" cy="17" r="3.5" fill="currentColor" fill-opacity="0.22"/><path d="M15.4 17h3.2"/>`},
+	"category/file":      {paths: `<path d="M6 3.5h8.5L19 8v12.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1z" fill="currentColor" fill-opacity="0.22"/><path d="M14.5 3.5V8H19"/>`},
+	"category/video":     {paths: `<rect x="2.8" y="6" width="13.4" height="12" rx="2.4" fill="currentColor" fill-opacity="0.22"/><path d="M16.2 10.2l5-2.8v9.2l-5-2.8z" fill="currentColor" fill-opacity="0.22"/>`},
+	"category/archive":   {paths: `<rect x="3" y="4" width="18" height="4.8" rx="1.6" fill="currentColor" fill-opacity="0.24"/><path d="M4.8 8.8v10a1.5 1.5 0 0 0 1.5 1.5h11.4a1.5 1.5 0 0 0 1.5-1.5v-10" fill="currentColor" fill-opacity="0.16"/><path d="M10 13.5h4"/>`},
+	"category/folder":    {paths: `<path d="M3 7.2A2.2 2.2 0 0 1 5.2 5h4.1l2 2.2h7.5A2.2 2.2 0 0 1 21 9.4v8.4a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 17.8z" fill="currentColor" fill-opacity="0.22"/>`},
+
+	// Maintenance tasks.
+	"task/network":     {paths: `<circle cx="12" cy="12" r="8.8" fill="currentColor" fill-opacity="0.2"/><path d="M3.4 12h17.2M12 3.2c2.8 2.8 2.8 14.8 0 17.6M12 3.2c-2.8 2.8-2.8 14.8 0 17.6"/>`},
+	"task/search":      {paths: `<circle cx="10.8" cy="10.8" r="6.8" fill="currentColor" fill-opacity="0.22"/><path d="M19.8 19.8l-4.2-4.2"/>`},
+	"task/preview":     {paths: `<path d="M2.5 12s3.8-6.5 9.5-6.5S21.5 12 21.5 12s-3.8 6.5-9.5 6.5S2.5 12 2.5 12z" fill="currentColor" fill-opacity="0.2"/><circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.32"/>`},
+	"task/icons":       {paths: `<rect x="3.5" y="3.5" width="17" height="17" rx="4.2" fill="currentColor" fill-opacity="0.22"/><rect x="8.5" y="8.5" width="7" height="7" rx="1.8" fill="currentColor" fill-opacity="0.26"/>`},
+	"task/open-with":   {paths: `<rect x="3.5" y="4.5" width="12" height="15" rx="2.4" fill="currentColor" fill-opacity="0.2"/><path d="M10.5 12h10M16.5 8l4 4-4 4"/>`},
+	"task/database":    {paths: `<ellipse cx="12" cy="6.2" rx="7.2" ry="2.8" fill="currentColor" fill-opacity="0.24"/><path d="M4.8 6.2v5.8c0 1.55 3.22 2.8 7.2 2.8s7.2-1.25 7.2-2.8V6.2"/><path d="M4.8 12v5.8c0 1.55 3.22 2.8 7.2 2.8s7.2-1.25 7.2-2.8V12"/>`},
+	"task/cleanup":     {paths: `<path d="M15 3l-3.5 7.5"/><path d="M7.5 10.5h9l2 8.5a1.5 1.5 0 0 1-1.46 1.85H6.96A1.5 1.5 0 0 1 5.5 19z" fill="currentColor" fill-opacity="0.22"/><path d="M6.6 15h10.8M10 18v2.8M14 18v2.8"/>`},
+	"task/repair":      {paths: `<path d="M14.8 4.2a4.8 4.8 0 0 0-5.4 6.4L4.2 15.8a1.6 1.6 0 0 0 0 2.3l1.7 1.7a1.6 1.6 0 0 0 2.3 0l5.2-5.2a4.8 4.8 0 0 0 6.4-5.4l-2.9 2.9-2.8-.9-.9-2.8z" fill="currentColor" fill-opacity="0.22"/>`},
+	"task/disk":        {paths: `<path d="M4.8 13l2.4-7.2A1.8 1.8 0 0 1 8.9 4.5h6.2a1.8 1.8 0 0 1 1.7 1.3L19.2 13"/><rect x="3" y="13" width="18" height="6.8" rx="2.2" fill="currentColor" fill-opacity="0.24"/><path d="M7 16.4h.01M11 16.4h6"/>`},
+	"task/update":      {paths: `<path d="M19.5 9.2A8 8 0 0 0 5.3 7.2L4 9"/><path d="M4 4.2V9h4.8"/><path d="M4.5 14.8a8 8 0 0 0 14.2 2l1.3-1.8"/><path d="M20 19.8V15h-4.8"/>`},
+	"task/font":        {paths: `<path d="M5.2 19.5L12 4.5l6.8 15M8 14.2h8"/>`},
+	"task/store":       {paths: `<path d="M4.8 8.2h14.4l-1.1 10.6a1.8 1.8 0 0 1-1.8 1.7H7.7a1.8 1.8 0 0 1-1.8-1.7z" fill="currentColor" fill-opacity="0.22"/><path d="M9 8.2V6.5a3 3 0 0 1 6 0v1.7"/>`},
+	"task/network-fix": {paths: `<path d="M9 3.5v4.5M15 3.5v4.5"/><path d="M6.2 8h11.6v3.2a5.8 5.8 0 0 1-11.6 0z" fill="currentColor" fill-opacity="0.22"/><path d="M12 17v3.8"/>`},
+
+	// Shared UI glyphs.
 	// Done badge, checkbox mark.
-	"check": {round: true, paths: `<path d="M5 12.5l4.5 4.5L19 7.5"/>`},
+	"check": {paths: `<path d="M5 12.5l4.5 4.5L19 7.5"/>`},
 	// Done badge of a run that did not complete.
-	"exclaim": {round: true, paths: `<path d="M12 6.5v7M12 17.5v.5"/>`},
+	"exclaim": {paths: `<path d="M12 6.5v7.2M12 17.6h.01"/>`},
 	// Indeterminate checkbox.
-	"dash": {round: true, paths: `<path d="M6 12h12"/>`},
+	"dash": {paths: `<path d="M6 12h12"/>`},
 	// CPU alert banner.
-	"alert": {round: true, paths: `<path d="M12 4l9 16H3z"/> <path d="M12 10v4M12 17v.5"/>`},
+	"alert": {paths: `<path d="M10.8 4.4L3.4 17.6A1.4 1.4 0 0 0 4.6 19.7h14.8a1.4 1.4 0 0 0 1.2-2.1L13.2 4.4a1.4 1.4 0 0 0-2.4 0z" fill="currentColor" fill-opacity="0.22"/><path d="M12 9.5v4.2M12 16.6h.01"/>`},
 	// Error empty state.
-	"error": {round: true, paths: `<path d="M12 7v6M12 17v.5"/>`},
+	"error": {paths: `<circle cx="12" cy="12" r="8.8" fill="currentColor" fill-opacity="0.2"/><path d="M12 8v4.8M12 16.2h.01"/>`},
 	// Remove from a list.
-	"close": {round: true, paths: `<path d="M6 6l12 12M18 6L6 18"/>`},
+	"close": {paths: `<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>`},
 	// Add to a list.
-	"plus": {round: true, paths: `<path d="M12 5v14M5 12h14"/>`},
+	"plus": {paths: `<path d="M12 5v14M5 12h14"/>`},
 	// Collapsed section.
-	"chevron-down": {round: true, paths: `<path d="M6 9l6 6 6-6"/>`},
+	"chevron-down": {paths: `<path d="M6.5 9.5L12 15l5.5-5.5"/>`},
 	// Expanded category.
-	"chevron-up": {round: true, paths: `<path d="M6 15l6-6 6 6"/>`},
+	"chevron-up": {paths: `<path d="M6.5 14.5L12 9l5.5 5.5"/>`},
 	// Collapsed row.
-	"chevron-right": {round: true, paths: `<path d="M9 6l6 6-6 6"/>`},
+	"chevron-right": {paths: `<path d="M9.5 6.5L15 12l-5.5 5.5"/>`},
 	// Put back where it was (放回原处).
-	"undo": {round: true, paths: `<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/> <path d="M3 4v4h4"/>`},
-	// Show in Finder or Explorer: a folder with an arrow out of it, not a magnifier, which reads as search.
-	"reveal": {round: true, paths: `<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/> <path d="M9.5 15.5l5-5M10.5 10.5h4v4"/>`},
+	"undo": {paths: `<path d="M4.5 12a8 8 0 1 0 2.35-5.66L4.5 8.5"/><path d="M4.5 4v4.5H9"/>`},
+	// Show in Finder or Explorer: a folder with an arrow out of it.
+	"reveal": {paths: `<path d="M3 7.2A2.2 2.2 0 0 1 5.2 5h4.1l2 2.2h7.5A2.2 2.2 0 0 1 21 9.4v8.4a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 17.8z" fill="currentColor" fill-opacity="0.18"/><path d="M9.5 15.5l5-5M10.5 10.5h4v4"/>`},
 	// Move to the Trash.
-	"trash": {round: true, paths: `<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>`},
+	"trash": {paths: `<path d="M6.2 7.2h11.6l-.9 12.1a1.5 1.5 0 0 1-1.5 1.4H8.6a1.5 1.5 0 0 1-1.5-1.4z" fill="currentColor" fill-opacity="0.18"/><path d="M4 7.2h16M9.2 7.2V4.8a1.3 1.3 0 0 1 1.3-1.3h3a1.3 1.3 0 0 1 1.3 1.3v2.4"/>`},
 	// A folder row.
-	"folder": {round: true, paths: `<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>`},
+	"folder": {paths: `<path d="M3 7.2A2.2 2.2 0 0 1 5.2 5h4.1l2 2.2h7.5A2.2 2.2 0 0 1 21 9.4v8.4a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 17.8z" fill="currentColor" fill-opacity="0.22"/>`},
 	// A file row.
-	"file": {round: true, paths: `<path d="M6 3h8l4 4v14H6z"/> <path d="M14 3v4h4"/>`},
+	"file": {paths: `<path d="M6 3.5h8.2L18.5 8v12.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1z" fill="currentColor" fill-opacity="0.18"/><path d="M14.2 3.5V8h4.3"/>`},
 	// A folded group row.
-	"group": {round: true, paths: `<circle cx="6" cy="12" r="1.2"/> <circle cx="12" cy="12" r="1.2"/> <circle cx="18" cy="12" r="1.2"/>`},
+	"group": {paths: `<circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/>`},
 	// Permissions.
-	"lock": {round: true, paths: `<rect x="5" y="11" width="14" height="9" rx="2"/> <path d="M8 11V8a4 4 0 0 1 8 0v3"/>`},
-	// About.
-	"info": {round: true, paths: `<circle cx="12" cy="12" r="9"/> <path d="M12 11v5M12 8h.01"/>`},
+	"lock": {paths: `<rect x="5" y="10.8" width="14" height="9.4" rx="2.4" fill="currentColor" fill-opacity="0.22"/><path d="M8 10.8V7.8a4 4 0 0 1 8 0v3M12 14.8v1.8"/>`},
+	// About / consequence info.
+	"info": {paths: `<circle cx="12" cy="12" r="8.8" fill="currentColor" fill-opacity="0.18"/><path d="M12 11.2v4.8M12 8.2h.01"/>`},
 	// CPU card.
-	"cpu": {round: true, paths: `<rect x="6" y="6" width="12" height="12" rx="2"/> <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>`},
+	"cpu": {paths: `<rect x="6.2" y="6.2" width="11.6" height="11.6" rx="2.4" fill="currentColor" fill-opacity="0.22"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1" fill="currentColor" fill-opacity="0.3"/><path d="M9.5 2.8v3.4M14.5 2.8v3.4M9.5 17.8v3.4M14.5 17.8v3.4M2.8 9.5h3.4M2.8 14.5h3.4M17.8 9.5h3.4M17.8 14.5h3.4"/>`},
 	// Memory card.
-	"memory": {round: true, paths: `<rect x="3" y="6" width="18" height="10" rx="2"/> <path d="M7 16v3M11 16v3M15 16v3M7 10h2M11 10h2M15 10h2"/>`},
+	"memory": {paths: `<rect x="3" y="6.2" width="18" height="10" rx="2.2" fill="currentColor" fill-opacity="0.22"/><path d="M7 16.2v3M12 16.2v3M17 16.2v3M7 10.2h2M11 10.2h2M15 10.2h2"/>`},
 	// Disk card.
-	"disk": {round: true, paths: `<path d="M5 13l2.5-8h9L19 13"/> <rect x="3" y="13" width="18" height="7" rx="2"/> <path d="M7 16.5h.01M11 16.5h6"/>`},
+	"disk": {paths: `<path d="M4.8 13l2.4-7.2A1.8 1.8 0 0 1 8.9 4.5h6.2a1.8 1.8 0 0 1 1.7 1.3L19.2 13"/><rect x="3" y="13" width="18" height="6.8" rx="2.2" fill="currentColor" fill-opacity="0.24"/><path d="M7 16.4h.01M11 16.4h6"/>`},
 	// Network card.
-	"network": {round: true, paths: `<path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/>`},
+	"network": {paths: `<path d="M8 19.5V5M4.2 8.8L8 5l3.8 3.8M16 4.5V19M12.2 15.2L16 19l3.8-3.8"/>`},
 	// Battery card.
-	"battery": {round: true, paths: `<rect x="2" y="7" width="17" height="10" rx="2"/> <path d="M22 11v2M6 10v4"/>`},
+	"battery": {paths: `<rect x="2.5" y="7" width="16.5" height="10" rx="2.4" fill="currentColor" fill-opacity="0.22"/><path d="M21.5 10.4v3.2M6.2 10.2v3.6M9.6 10.2v3.6"/>`},
 	// System card.
-	"display": {round: true, paths: `<rect x="3" y="4" width="18" height="12" rx="2"/> <path d="M8 20h8M12 16v4"/>`},
+	"display": {paths: `<rect x="3" y="4" width="18" height="12.2" rx="2.4" fill="currentColor" fill-opacity="0.22"/><path d="M8 20h8M12 16.2V20"/>`},
 	// An app without an icon.
-	"app": {round: true, paths: `<rect x="5" y="5" width="14" height="14" rx="4"/> <path d="M9 12h6"/>`},
+	"app": {paths: `<rect x="4.5" y="4.5" width="15" height="15" rx="3.8" fill="currentColor" fill-opacity="0.22"/><rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor" fill-opacity="0.26"/>`},
 	// A disk on the 空间透视 start screen.
-	"volume": {round: true, paths: `<rect x="3" y="6" width="18" height="12" rx="3"/> <path d="M7 14h.01M11 14h6"/>`},
+	"volume": {paths: `<rect x="3" y="6" width="18" height="12" rx="3" fill="currentColor" fill-opacity="0.22"/><path d="M7 14h.01M11 14h6"/>`},
 	// The applications folder.
-	"apps": {round: true, paths: `<rect x="4" y="4" width="7" height="7" rx="2"/> <rect x="13" y="4" width="7" height="7" rx="2"/> <rect x="4" y="13" width="7" height="7" rx="2"/> <rect x="13" y="13" width="7" height="7" rx="2"/>`},
+	"apps": {paths: `<rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/>`},
 	// The home folder.
-	"home": {round: true, paths: `<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/>`},
+	"home": {paths: `<path d="M3.8 10.8L12 3.8l8.2 7v8.2a1.5 1.5 0 0 1-1.5 1.5h-4.4v-5.7h-4.6v5.7H5.3a1.5 1.5 0 0 1-1.5-1.5z" fill="currentColor" fill-opacity="0.22"/>`},
 	// The downloads folder.
-	"downloads": {round: true, paths: `<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>`},
+	"downloads": {paths: `<path d="M4.5 14.5v3a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5v-3" fill="currentColor" fill-opacity="0.22"/><path d="M12 3.5v11.5M7.5 10.5L12 15l4.5-4.5"/>`},
 }

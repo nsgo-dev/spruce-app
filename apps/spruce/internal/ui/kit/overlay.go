@@ -20,26 +20,27 @@ type Overlay struct {
 
 // Render implements core.Node.
 func (o Overlay) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	ring := o.Ring
 	if ring.Label == "" {
 		ring.Label = o.Title
 	}
 	children := []core.Node{
 		ring,
-		Text(o.Title, FontTitle, Bold, ColorText),
+		Text(o.Title, FontTitle, Bold, p.Text),
 	}
 	if o.Sub != nil {
-		children = append(children, TextFunc(o.Sub, FontSubheading, Regular, ColorTextOverlaySub))
+		children = append(children, TextFunc(o.Sub, FontSubheading, Regular, p.TextOverlaySub))
 	}
 	if o.Lines != nil {
 		children = append(children, core.Each(o.Lines, func(s string) string { return s }, func(_ *core.Scope, line func() string, _ func() int) core.Node {
-			return Tabular(TextFunc(line, FontBody, Regular, ColorTextSecondary))
+			return Tabular(TextFunc(line, FontBody, Regular, p.TextSecondary))
 		}))
 	}
 	if o.Note != nil {
 		children = append(children, core.Show{When: func() bool { return o.Note() != "" }, Then: func(*core.Scope) core.Node {
 			return core.Text{ContentFunc: o.Note, Style: core.Style{MaxWidth: core.Pt(360), FontFamily: FontSans, FontSize: FontBody,
-				LineHeightMultiple: 1.5, Color: ColorWarning, TextAlign: core.TextAlignCenter}}
+				LineHeightMultiple: 1.5, Color: p.Warning, TextAlign: core.TextAlignCenter}}
 		}})
 	}
 	if o.OnCancel != nil {

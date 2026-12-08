@@ -108,9 +108,9 @@ func DrillBar(d *Drill, start, end func() kit.Stat, count func() int, clean func
 			return core.Func(func(*core.Scope) core.Node { return kit.ActionBar{Start: start, End: end, Button: b} })
 		})
 		return core.View{TestID: "drill-action-bar", Children: []core.Node{
-			core.Show{When: d.TrashWait, Then: func(*core.Scope) core.Node {
+			core.Show{When: d.TrashWait, Then: func(cx *core.Scope) core.Node {
 				return core.Text{Content: "请等撤销提示消失后再清空" + format.TrashName(), TestID: "drill-trash-wait", Style: core.Style{FontFamily: kit.FontSans,
-					FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.ColorTextMuted, TextAlign: core.TextAlignCenter}}
+					FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted, TextAlign: core.TextAlignCenter}}
 			}},
 			bar,
 		}}
@@ -162,9 +162,9 @@ func StaleText(checkErr, err string, hasResult bool) string {
 // DrillStatus is the row under the header: why the header's 重新检查 was refused, 正在检查… while a check runs, 正在清理其他项目… while a clean elsewhere holds 清理, else, while the result may not be cleaned, why and 重新检查.
 func DrillStatus(d *Drill) core.Node {
 	stale := func() bool { return !d.Checking() && !d.Actionable() && !d.BusyElsewhere() }
-	line := func(text func() string, testID string) core.Text {
+	line := func(p kit.Palette, text func() string, testID string) core.Text {
 		return core.Text{ContentFunc: text, TestID: testID, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5,
-			Color: kit.ColorTextMuted}}
+			Color: p.TextMuted}}
 	}
 	row := func(children ...core.Node) core.View {
 		return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 8, RowGap: 4, FlexShrink: core.NoShrink},
@@ -178,18 +178,18 @@ func DrillStatus(d *Drill) core.Node {
 			}
 			return d.CheckErr.Get()
 		}},
-		core.Show{When: d.Checking, Then: func(*core.Scope) core.Node {
-			r := row(kit.Spinner{Size: 14, Label: "正在检查"}, line(func() string { return "正在检查…" }, ""))
+		core.Show{When: d.Checking, Then: func(cx *core.Scope) core.Node {
+			r := row(kit.Spinner{Size: 14, Label: "正在检查"}, line(kit.PaletteOf(cx), func() string { return "正在检查…" }, ""))
 			r.TestID = "drill-checking"
 			return r
 		}},
-		core.Show{When: func() bool { return d.BusyElsewhere() && !d.Checking() }, Then: func(*core.Scope) core.Node {
-			r := row(kit.Spinner{Size: 14, Label: BusyText}, line(func() string { return BusyText }, ""))
+		core.Show{When: func() bool { return d.BusyElsewhere() && !d.Checking() }, Then: func(cx *core.Scope) core.Node {
+			r := row(kit.Spinner{Size: 14, Label: BusyText}, line(kit.PaletteOf(cx), func() string { return BusyText }, ""))
 			r.TestID = "drill-busy"
 			return r
 		}},
-		core.Show{When: stale, Then: func(*core.Scope) core.Node {
-			r := row(line(func() string { return StaleText(d.CheckErr.Get(), d.State().Error, d.Result() != nil) }, "drill-stale-text"),
+		core.Show{When: stale, Then: func(cx *core.Scope) core.Node {
+			r := row(line(kit.PaletteOf(cx), func() string { return StaleText(d.CheckErr.Get(), d.State().Error, d.Result() != nil) }, "drill-stale-text"),
 				kit.Button{Text: "重新检查", Variant: kit.ButtonLink, TestID: "drill-recheck", OnPress: d.CheckNow, Disabled: d.Busy})
 			r.TestID = "drill-stale"
 			return r

@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/app"
@@ -29,7 +28,7 @@ func screensApp(t *testing.T, fakes *storefake.Services, d shell.Deps, page stri
 	if !r.InSidebar() {
 		d.Start = r
 	}
-	a := nsgotest.Start(t, core.AppRoot(shell.App(d)), nsgotest.Size(1280, 820), wallNow)
+	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow)
 	a.WaitFor("id:sidebar", 10*time.Second)
 	if r.InSidebar() {
 		a.Press("id:nav-" + page)

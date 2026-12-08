@@ -17,11 +17,12 @@ type Link struct {
 
 // Render implements core.Node.
 func (l Link) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	text := TextFunc(l.Text, FontBody, Regular, core.CurrentColor)
 	text.Style.TextDecoration = core.TextDecorationUnderline
-	st := core.Style{Padding: core.Symmetric(2, 4), Color: ColorTextSecondary, Cursor: core.CursorPointer,
-		Hover:        &core.Style{Color: ColorTextLinkHover},
-		FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: ColorText}}
+	st := core.Style{Padding: core.Symmetric(2, 4), Color: p.TextSecondary, Cursor: core.CursorPointer,
+		Hover:        &core.Style{Color: p.TextLinkHover},
+		FocusVisible: FocusRingOf(p, 2, 2)}
 	if l.Start {
 		st.AlignSelf, st.FlexShrink, st.Padding.Left = core.AlignStart, core.NoShrink, 0
 	}
