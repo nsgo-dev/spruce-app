@@ -26,12 +26,12 @@ const blockedOpacity = 0.45
 func (s Sidebar) Render(cx *core.Scope) core.Node {
 	p := kit.PaletteOf(cx)
 	strip := core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn}, Style: core.Style{FlexShrink: core.NoShrink, Height: core.Pt(titleStrip)}}
-	children := []core.Node{strip}
+	var body []core.Node
 	var group []core.Node
 	section := "-"
 	flush := func() {
 		if group != nil {
-			children = append(children, core.View{Style: core.Style{Gap: 3}, Children: group})
+			body = append(body, core.View{Style: core.Style{Gap: 2}, Children: group})
 		}
 		group = nil
 	}
@@ -46,7 +46,7 @@ func (s Sidebar) Render(cx *core.Scope) core.Node {
 			flush()
 			section = m.Section
 			if section != "" {
-				group = append(group, core.Text{Content: section, Style: core.Style{Padding: core.Edges{Left: 10, Right: 10, Bottom: 6},
+				group = append(group, core.Text{Content: section, Style: core.Style{Padding: core.Edges{Left: 10, Right: 10, Bottom: 4},
 					FontFamily: kit.FontFace(kit.Semibold), FontSize: kit.FontSection, FontWeight: kit.FaceWeight(kit.Semibold), LetterSpacingEm: kit.LetterSpacingSection,
 					Color: p.TextSection}})
 			}
@@ -54,12 +54,22 @@ func (s Sidebar) Render(cx *core.Scope) core.Node {
 		group = append(group, s.item(p, r, false))
 	}
 	flush()
-	children = append(children, core.View{Style: core.Style{AutoMargin: core.SideTop, Gap: 2, Padding: core.Edges{Top: 12},
-		Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: footer})
+	scrollBody := core.Scroll{
+		Style: core.Style{FlexGrow: 1, MinHeight: core.Pt(0)},
+		Children: []core.Node{
+			core.View{Style: core.Style{Gap: 14, Padding: core.Edges{Bottom: 8}}, Children: body},
+		},
+	}
+	children := []core.Node{
+		strip,
+		scrollBody,
+		core.View{Style: core.Style{FlexShrink: core.NoShrink, Gap: 2, Padding: core.Edges{Top: 10},
+			Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: footer},
+	}
 	return core.View{Role: core.RoleNavigation, Label: "Spruce", TestID: "sidebar",
 		AccessibilityElementsHidden: s.Block.Blocked,
 		StyleFunc: func() core.Style {
-			st := core.Style{Width: core.Pt(kit.SidebarWidth), FlexShrink: core.NoShrink, Gap: 22, Padding: core.Edges{Left: 14, Right: 14, Bottom: 20},
+			st := core.Style{Width: core.Pt(kit.SidebarWidth), FlexShrink: core.NoShrink, Gap: 8, Padding: core.Edges{Left: 14, Right: 14, Bottom: 16},
 				Background: p.SurfaceSidebar, Borders: core.Edges{Right: 1}, BorderColor: p.BorderSubtle}
 			if !cx.Env().ReduceMotion() {
 				st.Transition = core.Transition{Duration: 200 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}
@@ -77,11 +87,11 @@ func (s Sidebar) item(p kit.Palette, r nav.Route, footer bool) core.Node {
 	m := r.Meta()
 	// A drill-down view lights the page it belongs to.
 	current := func() bool { cur := s.Nav.Current(); return cur == r || cur.Meta().Parent == r }
-	var icon core.Node = kit.IconTile{Tone: m.Tone, Size: 26, GlyphSize: 15, Glyph: m.Glyph, StrokeWidth: 1.9}
-	height, size, color := core.Points(40), kit.FontNav, p.TextNav
+	var icon core.Node = kit.IconTile{Tone: m.Tone, Size: 24, GlyphSize: 14, Glyph: m.Glyph, StrokeWidth: 1.9}
+	height, size, color := core.Points(35), kit.FontNav, p.TextNav
 	if footer {
 		icon = core.View{Style: core.Style{Margin: core.Symmetric(0, 4)}, Children: []core.Node{kit.Glyph{Name: m.Glyph, Size: 18, StrokeWidth: 1.8, Color: core.CurrentColor}}}
-		height, size, color = 38, kit.FontNavFooter, p.TextNavFooter
+		height, size, color = 36, kit.FontNavFooter, p.TextNavFooter
 	}
 	return core.View{Role: core.RoleLink, Label: m.Title, TestID: "nav-" + string(r), Selected: current, Disabled: s.Block.Blocked,
 		OnPress: func(core.PressEvent) { s.Nav.Go(r) },

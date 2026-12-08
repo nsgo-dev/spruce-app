@@ -11,7 +11,9 @@ import (
 
 // TestSystemSourceReads reads the real machine (read-only, no battery): every metric gopsutil supports here must come back, and two readings must derive a sample with every rate.
 func TestSystemSourceReads(t *testing.T) {
-	src := NewSource(execxtest.New())
+	runner := execxtest.New()
+	runner.On("/usr/sbin/ioreg", "-r", "-d", "1", "-c", "IOAccelerator", "-a").Return("", 0)
+	src := NewSource(runner)
 	ctx := context.Background()
 	first := src.Read(ctx)
 	for metric, err := range first.Errors {

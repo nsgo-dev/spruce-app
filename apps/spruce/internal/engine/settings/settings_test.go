@@ -26,7 +26,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := Defaults(home)
-	if d.Health != (HealthSettings{CPUThreshold: 40, SustainMinutes: 10, Enabled: true}) ||
+	if d.Health != (HealthSettings{CPUThreshold: 40, SustainMinutes: 10, Enabled: true, Indicators: IndicatorSettings{CPU: true, Memory: true}}) ||
 		d.Cleanup.DevArtifactMinAgeDays != 30 || d.Cleanup.LargeFileMinMB != 500 ||
 		d.History.RetentionDays != 180 || !d.General.ConfirmBeforeClean || d.General.LaunchAtLogin {
 		t.Errorf("defaults %+v", d)

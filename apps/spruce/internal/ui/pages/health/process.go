@@ -110,16 +110,60 @@ func numCell(pal kit.Palette, fn func() string) core.Node {
 
 func (t processTable) table(pal kit.Palette) core.Node {
 	row := func() core.Style {
-		return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Padding: core.Symmetric(6, 0)}
+		return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Padding: core.Symmetric(6, 4)}
 	}
 	header := core.View{Role: core.RoleRow, Style: row(), Children: []core.Node{
 		headerCell(pal, "进程", false, false), headerCell(pal, "CPU", t.Sorted == byCPU, true), headerCell(pal, "内存", t.Sorted == byMemory, true),
 	}}
 	key := func(p sysinfo.ProcessUsage) int32 { return p.PID }
+	tint := pal.ChartCPU
+	if t.Sorted == byMemory {
+		tint = pal.ChartMemory
+	}
+	shareOf := func(item sysinfo.ProcessUsage) float32 {
+		list := t.list()
+		if len(list) == 0 {
+			return 0
+		}
+		var top, cur float64
+		if t.Sorted == byCPU {
+			if list[0].CPUPercent != nil {
+				top = *list[0].CPUPercent
+			}
+			if item.CPUPercent != nil {
+				cur = *item.CPUPercent
+			}
+		} else {
+			if list[0].Memory != nil {
+				top = float64(*list[0].Memory)
+			}
+			if item.Memory != nil {
+				cur = float64(*item.Memory)
+			}
+		}
+		if top <= 0 || cur <= 0 {
+			return 0
+		}
+		return float32(min(1, cur/top) * 100)
+	}
 	rows := core.Each(t.list, key, func(_ *core.Scope, p func() sysinfo.ProcessUsage, _ func() int) core.Node {
 		pid := p().PID
 		st := row()
+		st.Position = core.Relative
 		st.Borders, st.BorderColor = core.Edges{Top: 1}, pal.BorderSubtle
+		bgBar := core.View{
+			StyleFunc: func() core.Style {
+				return core.Style{
+					Position:     core.Absolute,
+					Left:         core.Pt(0),
+					Top:          core.Pt(2),
+					Bottom:       core.Pt(2),
+					Width:        core.Pct(shareOf(p())),
+					CornerRadius: 5,
+					Background:   withAlpha(tint, 0.11),
+				}
+			},
+		}
 		name := core.View{Role: core.RoleCell, LabelFunc: func() string { return p().Name + "，PID " + strconv.Itoa(int(pid)) }, Tooltip: kit.TooltipOf(pal, p().Name),
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, Gap: 8, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
@@ -128,6 +172,7 @@ func (t processTable) table(pal kit.Palette) core.Node {
 				core.Text{Content: "PID " + strconv.Itoa(int(pid)), Style: core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: pal.TextSection, FlexShrink: core.NoShrink}},
 			}}
 		return core.View{Role: core.RoleRow, TestID: t.TestID + "-" + strconv.Itoa(int(pid)), Style: st, Children: []core.Node{
+			bgBar,
 			name,
 			numCell(pal, func() string { return ProcessCPU(p()) }),
 			numCell(pal, func() string { return ProcessMemory(p()) }),

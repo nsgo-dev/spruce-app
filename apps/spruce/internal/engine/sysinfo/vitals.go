@@ -14,13 +14,27 @@ type Vitals struct {
 	Network *NetworkIO `json:"network"`
 	// Battery is nil when it could not be read; Present is false on a machine without one.
 	Battery   *BatteryStats `json:"battery"`
+	GPU       *GPUStats     `json:"gpu,omitempty"`
 	Processes *ProcessLists `json:"processes"`
+}
+
+// GPUStats is the active GPU's utilization and memory figures where the OS reports them.
+type GPUStats struct {
+	Model              string  `json:"model,omitempty"`
+	UtilizationPercent float64 `json:"utilizationPercent"`
+	RendererPercent    float64 `json:"rendererPercent,omitempty"`
+	TilerPercent       float64 `json:"tilerPercent,omitempty"`
+	MemoryInUse        uint64  `json:"memoryInUse,omitempty"`
+	MemoryAllocated    uint64  `json:"memoryAllocated,omitempty"`
 }
 
 // CPUStats is the CPU use since the previous sample.
 type CPUStats struct {
 	// Percent is the whole machine's use, 0 to 100.
 	Percent float64 `json:"percent"`
+	// UserPercent and SystemPercent break Percent into user-space and kernel time, 0 to 100.
+	UserPercent   float64 `json:"userPercent,omitempty"`
+	SystemPercent float64 `json:"systemPercent,omitempty"`
 	// PerCore is each logical CPU's use, 0 to 100, in the system's order.
 	PerCore []float64 `json:"perCore"`
 	// Load is the load average; only macOS has one.
@@ -37,9 +51,16 @@ type LoadAverage struct {
 // MemoryStats is the physical memory and swap in use.
 type MemoryStats struct {
 	Total uint64 `json:"total"`
-	// Used is what gopsutil counts as used: total minus what is available without swapping (on macOS free plus inactive pages).
+	// Used is what the system counts as used physical memory.
 	Used    uint64  `json:"used"`
 	Percent float64 `json:"percent"`
+	// Available is memory available without swapping.
+	Available uint64 `json:"available,omitempty"`
+	// App, Wired, Compressed and Cached break physical memory into Activity Monitor's buckets where the OS reports them.
+	App        uint64 `json:"app,omitempty"`
+	Wired      uint64 `json:"wired,omitempty"`
+	Compressed uint64 `json:"compressed,omitempty"`
+	Cached     uint64 `json:"cached,omitempty"`
 	// Swap is the swap files on macOS and the page file on Windows; nil when it could not be read.
 	Swap *SwapStats `json:"swap"`
 	// Pressure is the kernel's memory pressure level; only macOS reports one.

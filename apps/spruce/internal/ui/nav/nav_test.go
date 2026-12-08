@@ -17,7 +17,7 @@ func newNav(t *testing.T, start Route) *Navigator {
 }
 
 func TestPagesAndMeta(t *testing.T) {
-	if len(Pages) != 7 || Pages[0] != Overview || Start != Overview {
+	if len(Pages) != 13 || Pages[0] != Overview || Start != Overview {
 		t.Fatalf("pages %v, start %q", Pages, Start)
 	}
 	for _, r := range []Route{SystemJunk, DevJunk, Installers} {

@@ -4,8 +4,12 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
+	"unsafe"
 
+	"github.com/ebitengine/purego"
 	"github.com/shirou/gopsutil/v4/load"
+	"github.com/shirou/gopsutil/v4/mem"
 	"golang.org/x/sys/unix"
 )
 
@@ -68,4 +72,84 @@ func platformInfo(_ context.Context, info *SystemInfo) {
 			info.PerformanceCores, info.EfficiencyCores = int(p), int(e)
 		}
 	}
+}
+
+// vmStatistics64 matches mach/vm_statistics.h's struct vm_statistics64 (38 natural_t = 152 bytes).
+type vmStatistics64 struct {
+	FreeCount                          uint32
+	ActiveCount                        uint32
+	InactiveCount                      uint32
+	WireCount                          uint32
+	ZeroFillCount                      uint64
+	Reactivations                      uint64
+	Pageins                            uint64
+	Pageouts                           uint64
+	Faults                             uint64
+	CowFaults                          uint64
+	Lookups                            uint64
+	Hits                               uint64
+	Purges                             uint64
+	PurgeableCount                     uint32
+	SpeculativeCount                   uint32
+	Decompressions                     uint64
+	Compressions                       uint64
+	Swapins                            uint64
+	Swapouts                           uint64
+	CompressorPageCount                uint32
+	ThrottledCount                     uint32
+	ExternalPageCount                  uint32
+	InternalPageCount                  uint32
+	TotalUncompressedPagesInCompressor uint64
+}
+
+const (
+	hostVMInfo64      = 4
+	hostVMInfo64Count = uint32(unsafe.Sizeof(vmStatistics64{}) / 4)
+)
+
+var (
+	machVMOnce       sync.Once
+	machHostSelf     func() uint32
+	hostStatistics64 func(host uint32, flavor int32, info unsafe.Pointer, count *uint32) int32
+)
+
+func loadMachVM() {
+	machVMOnce.Do(func() {
+		lib, err := purego.Dlopen("/usr/lib/libSystem.B.dylib", purego.RTLD_LAZY)
+		if err != nil {
+			return
+		}
+		purego.RegisterLibFunc(&machHostSelf, lib, "mach_host_self")
+		purego.RegisterLibFunc(&hostStatistics64, lib, "host_statistics64")
+	})
+}
+
+// fillMemoryBreakdown populates macOS Activity Monitor's memory buckets (App, Wired, Compressed, Cached) via host_statistics64, falling back to gopsutil's fields if Mach is unavailable.
+func fillMemoryBreakdown(m *MemoryStats, vm *mem.VirtualMemoryStat) {
+	loadMachVM()
+	if machHostSelf != nil && hostStatistics64 != nil {
+		var st vmStatistics64
+		count := hostVMInfo64Count
+		if hostStatistics64(machHostSelf(), hostVMInfo64, unsafe.Pointer(&st), &count) == 0 {
+			ps := uint64(os.Getpagesize())
+			var appPages uint64
+			if st.InternalPageCount > st.PurgeableCount {
+				appPages = uint64(st.InternalPageCount - st.PurgeableCount)
+			}
+			m.App = appPages * ps
+			m.Wired = uint64(st.WireCount) * ps
+			m.Compressed = uint64(st.CompressorPageCount) * ps
+			m.Cached = (uint64(st.ExternalPageCount) + uint64(st.PurgeableCount)) * ps
+			used := min(m.App+m.Wired+m.Compressed, m.Total)
+			if m.Total > 0 {
+				m.Used = used
+				m.Available = m.Total - used
+				m.Percent = float64(used) / float64(m.Total) * 100
+			}
+			return
+		}
+	}
+	m.App = vm.Active
+	m.Wired = vm.Wired
+	m.Cached = vm.Inactive
 }

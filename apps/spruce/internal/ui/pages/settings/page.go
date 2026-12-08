@@ -91,7 +91,7 @@ func Page(cx *core.Scope) core.Node {
 				case nav.SettingsCleanup:
 					groups = cleanupTab(stores.Settings)
 				case nav.SettingsHealth:
-					groups = healthTab(stores.Settings)
+					groups = healthTab(stores.Settings, windows)
 				case nav.SettingsHistory:
 					groups = historyTab(stores.Settings, clearRef, func() { clearing.Set(true) })
 				case nav.SettingsAbout:
@@ -312,10 +312,10 @@ func cleanupTab(st *store.Settings) []core.Node {
 	}
 }
 
-func healthTab(st *store.Settings) []core.Node {
+func healthTab(st *store.Settings, windows bool) []core.Node {
 	limits := st.Limits()
 	off := func() bool { return !st.Value().Health.Enabled }
-	return []core.Node{
+	groups := []core.Node{
 		group("高 CPU 提醒", "section-health",
 			switchSetting{Field: FieldHealthEnabled, Label: "启用高 CPU 提醒", Description: "有进程长时间占用大量 CPU 时提醒你。只提醒，不会结束进程。",
 				TestID: "health-enabled"},
@@ -325,6 +325,15 @@ func healthTab(st *store.Settings) []core.Node {
 				Range: limits.SustainMinutes, Step: 1, Format: func(v int) string { return strconv.Itoa(v) + " 分钟" }, Disabled: off, TestID: "sustain-minutes"},
 		),
 	}
+	if !windows {
+		groups = append(groups, group("菜单栏性能指示器", "section-indicators",
+			switchSetting{Field: FieldIndicatorCPU, Label: "CPU", Description: "在菜单栏显示实时 CPU 使用率，点击查看核心与进程。", TestID: "indicator-cpu"},
+			switchSetting{Field: FieldIndicatorMemory, Label: "内存", Description: "在菜单栏显示内存占用，点击查看内存构成与进程。", TestID: "indicator-memory"},
+			switchSetting{Field: FieldIndicatorNetwork, Label: "网络", Description: "在菜单栏显示实时上传与下载速率。", TestID: "indicator-network"},
+			switchSetting{Field: FieldIndicatorDisk, Label: "磁盘", Description: "在菜单栏显示磁盘读写速率与可用空间。", TestID: "indicator-disk"},
+		))
+	}
+	return groups
 }
 
 func historyTab(st *store.Settings, clearRef *core.Ref, onClear func()) []core.Node {

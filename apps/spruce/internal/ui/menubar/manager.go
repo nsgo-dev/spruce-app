@@ -1,0 +1,302 @@
+package menubar
+
+import (
+	"context"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
+
+	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/store"
+)
+
+// SysinfoService is the subset of app.Sysinfo the menu bar indicators read.
+type SysinfoService interface {
+	Info(ctx context.Context) sysinfo.SystemInfo
+	Watch(ctx context.Context, send func(sysinfo.Vitals) error)
+}
+
+// Config wires the menu bar performance indicators into the app shell.
+type Config struct {
+	Sysinfo      SysinfoService
+	Settings     *store.Settings
+	OpenHealth   func()
+	OpenKind     func(Kind)
+	OpenSettings func()
+	Quit         func()
+}
+
+// state holds the live sysinfo history shared by every mounted indicator tray and popover.
+type state struct {
+	samples *core.Signal[[]sysinfo.Vitals]
+	info    *core.Signal[*sysinfo.SystemInfo]
+	ring    []sysinfo.Vitals
+}
+
+func newState(cx *core.Scope) *state {
+	return &state{
+		samples: core.NewSignalFunc[[]sysinfo.Vitals](cx, nil, nil),
+		info:    core.NewSignalFunc[*sysinfo.SystemInfo](cx, nil, nil),
+	}
+}
+
+func (s *state) latest() *sysinfo.Vitals {
+	list := s.samples.Get()
+	if len(list) == 0 {
+		return nil
+	}
+	return &list[len(list)-1]
+}
+
+// Kind identifies one independent menu bar performance indicator.
+type Kind string
+
+const (
+	KindCPU     Kind = "cpu"
+	KindMemory  Kind = "memory"
+	KindNetwork Kind = "network"
+	KindDisk    Kind = "disk"
+)
+
+type slot struct {
+	kind    Kind
+	tray    *desktop.Tray
+	panel   *desktop.Window
+	iconKey string
+	title   string
+}
+
+func (s *slot) update(samples []sysinfo.Vitals) {
+	if s == nil || s.tray == nil {
+		return
+	}
+	p := renderTrayPresentation(s.kind, samples)
+	if p.iconKey != s.iconKey && len(p.icon) > 0 {
+		s.iconKey = p.iconKey
+		s.tray.SetIcon(p.icon, true)
+	}
+	if p.title != s.title {
+		s.title = p.title
+		s.tray.SetTitle(p.title)
+	}
+}
+
+func (s *slot) close() {
+	if s == nil {
+		return
+	}
+	if s.tray != nil {
+		s.tray.Remove()
+		s.tray = nil
+	}
+	if s.panel != nil {
+		s.panel.Close()
+		s.panel = nil
+	}
+}
+
+// Mount attaches the macOS menu bar performance indicators to app's scope. Sampling starts only while at least one indicator is enabled in Settings and stops when all are turned off.
+func Mount(app *core.Scope, cfg Config) {
+	if cfg.Sysinfo == nil || cfg.Settings == nil {
+		return
+	}
+	st := newState(app)
+	slots := make(map[Kind]*slot, 4)
+
+	var watchCancel context.CancelFunc
+	infoLoaded := false
+
+	startWatch := func() {
+		if watchCancel != nil {
+			return
+		}
+		ctx, cancel := context.WithCancel(app.Context())
+		watchCancel = cancel
+		if !infoLoaded {
+			infoLoaded = true
+			async.Do(app, ctx, func(ctx context.Context) (sysinfo.SystemInfo, error) {
+				return cfg.Sysinfo.Info(ctx), nil
+			}, func(info sysinfo.SystemInfo, _ error) {
+				st.info.Set(&info)
+			})
+		}
+		batch := async.NewBatch(app, 100*time.Millisecond, func(vs []sysinfo.Vitals) {
+			ring := st.ring
+			for _, v := range vs {
+				ring = appendVitals(ring, v)
+			}
+			st.ring = ring
+			st.samples.Set(ring)
+		})
+		go func() {
+			defer batch.Flush()
+			cfg.Sysinfo.Watch(ctx, func(v sysinfo.Vitals) error {
+				batch.Send(v)
+				return ctx.Err()
+			})
+		}()
+	}
+
+	stopWatch := func() {
+		if watchCancel != nil {
+			watchCancel()
+			watchCancel = nil
+		}
+	}
+
+	disable := func(kind Kind) {
+		s := core.Untracked(app, cfg.Settings.Value)
+		switch kind {
+		case KindCPU:
+			s.Health.Indicators.CPU = false
+		case KindMemory:
+			s.Health.Indicators.Memory = false
+		case KindNetwork:
+			s.Health.Indicators.Network = false
+		case KindDisk:
+			s.Health.Indicators.Disk = false
+		}
+		cfg.Settings.Save(s, nil)
+	}
+
+	syncSlot := func(kind Kind, want bool) {
+		cur := slots[kind]
+		if want && cur == nil {
+			slots[kind] = createSlot(app, kind, st, cfg, func() { disable(kind) })
+		} else if !want && cur != nil {
+			cur.close()
+			delete(slots, kind)
+		}
+	}
+
+	// Keep tray slots mounted according to user settings.
+	app.Effect(func() {
+		if !cfg.Settings.Loaded() {
+			return
+		}
+		ind := cfg.Settings.Value().Health.Indicators
+		app.Untrack(func() {
+			if ind.Any() {
+				startWatch()
+			} else {
+				stopWatch()
+			}
+			syncSlot(KindDisk, ind.Disk)
+			syncSlot(KindNetwork, ind.Network)
+			syncSlot(KindMemory, ind.Memory)
+			syncSlot(KindCPU, ind.CPU)
+		})
+	})
+
+	// Update native template icons & status titles whenever a new sample arrives.
+	app.Effect(func() {
+		samples := st.samples.Get()
+		app.Untrack(func() {
+			for _, s := range slots {
+				s.update(samples)
+			}
+		})
+	})
+
+	app.Cleanup(func() {
+		stopWatch()
+		for k, s := range slots {
+			s.close()
+			delete(slots, k)
+		}
+	})
+}
+
+func createSlot(app *core.Scope, kind Kind, st *state, cfg Config, onHide func()) *slot {
+	var panel *desktop.Window
+	openHealth := func() {
+		if panel != nil {
+			panel.Hide()
+		}
+		if cfg.OpenKind != nil {
+			cfg.OpenKind(kind)
+			return
+		}
+		if cfg.OpenHealth != nil {
+			cfg.OpenHealth()
+		}
+	}
+	openSettings := func() {
+		if panel != nil {
+			panel.Hide()
+		}
+		if cfg.OpenSettings != nil {
+			cfg.OpenSettings()
+		}
+	}
+
+	var (
+		tooltip string
+		content func(cx *core.Scope) core.Node
+	)
+	switch kind {
+	case KindCPU:
+		tooltip = "Spruce · CPU"
+		content = func(cx *core.Scope) core.Node { return cpuPanel(cx, st, openHealth, openSettings) }
+	case KindMemory:
+		tooltip = "Spruce · 内存"
+		content = func(cx *core.Scope) core.Node { return memoryPanel(cx, st, openHealth, openSettings) }
+	case KindNetwork:
+		tooltip = "Spruce · 网络"
+		content = func(cx *core.Scope) core.Node { return networkPanel(cx, st, openHealth, openSettings) }
+	case KindDisk:
+		tooltip = "Spruce · 磁盘"
+		content = func(cx *core.Scope) core.Node { return diskPanel(cx, st, openHealth, openSettings) }
+	default:
+		return nil
+	}
+
+	panel = desktop.OpenPanel(app, desktop.PanelOptions{
+		Width:      panelWidth,
+		Height:     panelMaxHeight,
+		FitContent: true,
+		HideOnBlur: true,
+		Material:   core.WindowMaterialPopover,
+	}, content)
+
+	initialSamples := core.Untracked(app, st.samples.Get)
+	initPres := renderTrayPresentation(kind, initialSamples)
+
+	tray := desktop.NewTray(app, desktop.TrayOptions{
+		Icon:     initPres.icon,
+		Template: true,
+		Title:    initPres.title,
+		Tooltip:  tooltip,
+		Panel:    panel,
+		Menu: func() []desktop.MenuItem {
+			return indicatorMenu(openHealth, onHide, openSettings, cfg.Quit)
+		},
+	})
+	if tray == nil {
+		if panel != nil {
+			panel.Close()
+		}
+		return nil
+	}
+	return &slot{
+		kind:    kind,
+		tray:    tray,
+		panel:   panel,
+		iconKey: initPres.iconKey,
+		title:   initPres.title,
+	}
+}
+
+func indicatorMenu(openHealth, hideThis, openSettings, quit func()) []desktop.MenuItem {
+	sep := desktop.MenuItem{Separator: true}
+	return []desktop.MenuItem{
+		{Label: "打开健康监测", OnSelect: openHealth},
+		{Label: "隐藏此指示器", OnSelect: hideThis},
+		sep,
+		{Label: "菜单栏指示器设置…", OnSelect: openSettings},
+		sep,
+		{Label: "退出 Spruce", OnSelect: quit},
+	}
+}

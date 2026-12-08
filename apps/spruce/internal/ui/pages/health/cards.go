@@ -173,7 +173,14 @@ func coreBars(pal kit.Palette, perCore func() []float64) core.Node {
 				if cores := perCore(); index() < len(cores) {
 					p = min(100, max(0, cores[index()]))
 				}
-				return core.Style{Height: core.Pct(float32(p)), Background: pal.AccentBright,
+				col := pal.PressureNormal
+				switch {
+				case p >= 80:
+					col = pal.Danger
+				case p >= 45:
+					col = pal.AccentBright
+				}
+				return core.Style{Height: core.Pct(float32(p)), Background: col,
 					Transition: core.Transition{Duration: 300 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionLayout}}
 			}}
 			return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), Height: core.Pct(100), JustifyContent: core.JustifyEnd,
@@ -297,6 +304,18 @@ func (c cards) CPU() core.Node {
 			return []core.Node{
 				coreBars(pal, func() []float64 { return c.cpuStats().PerCore }),
 				Sparkline{Chart: c.cpu.Get, Series: cpuSeries(pal), Max: 100, TestID: "chart-cpu"},
+				core.Show{
+					When: func() bool {
+						st := c.cpuStats()
+						return st.UserPercent > 0 || st.SystemPercent > 0
+					},
+					Then: func(*core.Scope) core.Node {
+						return legend(pal,
+							legendItem{pal.ChartCPU, func() string { return "用户 " + FormatPercent(c.cpuStats().UserPercent) }},
+							legendItem{pal.Danger, func() string { return "系统 " + FormatPercent(c.cpuStats().SystemPercent) }},
+						)
+					},
+				},
 				core.Show{When: func() bool { return CPUFoot(c.info()) != "" }, Then: func(*core.Scope) core.Node {
 					return foot(pal, func() string { return CPUFoot(c.info()) })
 				}},
@@ -334,6 +353,7 @@ func (c cards) Memory() core.Node {
 			return []core.Node{
 				meter("内存已用", func() float64 { return c.memoryStats().Percent }, func() Level { return PressureLevel(c.memoryStats().Pressure) }, "meter-memory"),
 				Sparkline{Chart: c.memory.Get, Series: memorySeries(pal), Max: 100, TestID: "chart-memory"},
+				memoryBreakdownRow(pal, c.memoryStats),
 				detailList(swap, pressure),
 			}
 		}}

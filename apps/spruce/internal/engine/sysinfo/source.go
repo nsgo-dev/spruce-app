@@ -46,7 +46,7 @@ func (s *systemSource) Read(ctx context.Context) Readings {
 		for i, t := range times {
 			// macOS reports user, system, nice and idle. Windows reports user, system (kernel minus idle), idle and interrupt, and its interrupt time is already part of the kernel time, so Irq is not added.
 			total := t.User + t.System + t.Nice + t.Idle
-			r.CPU[i] = CPUTime{Busy: total - t.Idle, Total: total}
+			r.CPU[i] = CPUTime{Busy: total - t.Idle, Total: total, User: t.User + t.Nice, System: t.System}
 		}
 	}
 	if load, err := loadAverage(ctx); err != nil {
@@ -58,7 +58,8 @@ func (s *systemSource) Read(ctx context.Context) Readings {
 	if vm, err := mem.VirtualMemoryWithContext(ctx); err != nil {
 		fail(MetricMemory, err)
 	} else {
-		m := &MemoryStats{Total: vm.Total, Used: vm.Used, Percent: vm.UsedPercent}
+		m := &MemoryStats{Total: vm.Total, Used: vm.Used, Percent: vm.UsedPercent, Available: vm.Available}
+		fillMemoryBreakdown(m, vm)
 		if sw, err := mem.SwapMemoryWithContext(ctx); err != nil {
 			fail(MetricSwap, err)
 		} else {
@@ -98,6 +99,12 @@ func (s *systemSource) Read(ctx context.Context) Readings {
 			}
 			r.Network[c.Name] = NetCount{Received: c.BytesRecv, Sent: c.BytesSent}
 		}
+	}
+
+	if gpu, err := readGPU(ctx, s.runner); err != nil {
+		fail(MetricGPU, err)
+	} else {
+		r.GPU = gpu
 	}
 
 	if procs, err := s.processes(ctx); err != nil {
