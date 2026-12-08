@@ -60,7 +60,7 @@ func (p Page) Render(cx *core.Scope) core.Node {
 			record(e.Offset.Y)
 		},
 		OnLayout: func(core.Bounds) { laidOut() },
-		Style:    core.Style{FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(0), Gap: pageGap, Padding: pad},
+		Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), Gap: pageGap, Padding: pad},
 		Children: p.Children}
 	if p.Header == nil && p.Footer == nil {
 		return scroll
@@ -69,10 +69,10 @@ func (p Page) Render(cx *core.Scope) core.Node {
 	if p.Header != nil {
 		children = append(children,
 			core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn}, TestID: "page-header",
-				Style:    core.Style{FlexShrink: 0, Padding: core.Edges{Left: pageMargin, Right: pageMargin, Bottom: pageGap - 4}},
+				Style:    core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Left: pageMargin, Right: pageMargin, Bottom: pageGap - 4}},
 				Children: []core.Node{p.Header}},
 			core.View{TestID: "page-header-rule", StyleFunc: func() core.Style {
-				st := core.Style{Height: core.Pt(1), FlexShrink: 0}
+				st := core.Style{Height: core.Pt(1), FlexShrink: core.NoShrink}
 				if scrolled.Get() {
 					st.Background = BorderSubtle
 				}
@@ -87,10 +87,10 @@ func (p Page) Render(cx *core.Scope) core.Node {
 			if raised != nil && raised() {
 				bottom = footerRaise
 			}
-			return core.Style{FlexShrink: 0, Padding: core.Edges{Left: pageMargin, Right: pageMargin, Bottom: bottom}}
+			return core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Left: pageMargin, Right: pageMargin, Bottom: bottom}}
 		}, Children: []core.Node{p.Footer}})
 	}
-	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(0)}, Children: children}
+	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: children}
 }
 
 // keepOffset lands the scroll view ref, whose content ends bottom points above its end, where navigator last recorded page key, starting at its first layout (laidOut), and returns what records the offset as it scrolls. Without a key or a navigator it does nothing. Each measurement scrolls as far toward the offset as the content allows, so content that came back shorter (sections now closed, items gone) lands at its end at once, in the page's entrance, rather than after the wait; content still growing is followed until it is tall enough (restoreTries at most). The user scrolling first, or the page going, cancels it, and nothing is recorded until then, so a page that goes before it lands keeps the offset it had.

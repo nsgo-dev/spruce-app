@@ -147,7 +147,7 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 				icon := c().Icon
 				return core.Func(func(*core.Scope) core.Node { return kit.CategoryTile(icon) })
 			}),
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 				kit.TextFunc(title, kit.FontCardTitle, kit.Semibold, kit.ColorText),
 				core.Text{ContentFunc: line, StyleFunc: func() core.Style {
 					color := kit.ColorTextMuted
@@ -157,7 +157,7 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 					return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: color}
 				}},
 			}},
-			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: 0}, Children: []core.Node{
+			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
 				kit.Tabular(kit.TextFunc(func() string { return format.Bytes(c().Size) }, kit.FontCardTitle, kit.Bold, kit.ColorText)),
 				kit.Tabular(kit.TextFunc(count, kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
 			}},
@@ -167,7 +167,7 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 		return kit.Appear{Entrance: kit.EnterFade, Children: []core.Node{itemList(cx, c, l, disabled, reveal)}}
 	}}
 	// The cards come in one after another as the view shows them.
-	return core.View{Ref: ref, Style: core.Style{FlexShrink: 0, Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(index))}, Children: []core.Node{
+	return core.View{Ref: ref, Style: core.Style{FlexShrink: core.NoShrink, Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(index))}, Children: []core.Node{
 		kit.Card{Clip: true, TestID: "category-" + id, Children: []core.Node{head, items}},
 	}}
 }
@@ -181,7 +181,7 @@ func expandButton(id string, title func() string, open func() bool, toggle func(
 			}
 			return "展开" + title()
 		},
-		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: 0, CornerRadius: 15, AlignItems: core.AlignCenter,
+		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
 			JustifyContent: core.JustifyCenter, Color: kit.ColorTextSecondary, Cursor: core.CursorPointer,
 			FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: kit.ColorText},
 			Hover:        &core.Style{Background: kit.SurfaceButtonGhost, Color: kit.ColorText},
@@ -298,13 +298,13 @@ func (r ItemRow) Render(cx *core.Scope) core.Node {
 	}
 	var check core.Node = kit.Checkbox{Label: name, TestID: "item-" + it.ID, Disabled: r.Disabled, Checked: r.Checked, OnChange: r.OnChange, OnShift: r.OnRange}
 	if it.Hold != "" {
-		check = core.View{Tooltip: kit.Tooltip(it.Hold), Style: core.Style{FlexShrink: 0}, Children: []core.Node{
+		check = core.View{Tooltip: kit.Tooltip(it.Hold), Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
 			kit.Checkbox{Label: name, TestID: "item-" + it.ID, Disabled: func() bool { return true }, Checked: r.Checked, OnChange: r.OnChange},
 		}}
 	}
 	children := []core.Node{
 		check,
-		core.View{Tooltip: kit.Tooltip(it.Path), Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
+		core.View{Tooltip: kit.Tooltip(it.Path), Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 			ellipsis(kit.Text(name, kit.FontBody, kit.Regular, kit.ColorText)),
 			ellipsis(kit.Text(strings.Join(where, " · "), kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
 		}},

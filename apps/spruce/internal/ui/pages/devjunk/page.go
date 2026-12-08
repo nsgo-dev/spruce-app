@@ -37,7 +37,7 @@ func Page(cx *core.Scope) core.Node {
 	}}
 	body := core.Show{When: func() bool { return d.Result() != nil }, Then: func(*core.Scope) core.Node {
 		return core.Group{
-			core.View{Style: core.Style{AlignItems: core.AlignStart, FlexShrink: 0}, Children: []core.Node{tabs}},
+			core.View{Style: core.Style{AlignItems: core.AlignStart, FlexShrink: core.NoShrink}, Children: []core.Node{tabs}},
 			core.Dynamic(func(*core.Scope) core.Node {
 				if tab.Get() == nav.DevTools {
 					return core.Func(func(cx *core.Scope) core.Node { return toolsTab(cx, d, l, rev) })
@@ -167,7 +167,7 @@ func toolsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, rev reveal) core.Nod
 			})
 		}
 		return core.Func(func(*core.Scope) core.Node {
-			return core.View{TestID: "section-tools", Style: core.Style{Gap: 10, FlexShrink: 0}, Children: []core.Node{
+			return core.View{TestID: "section-tools", Style: core.Style{Gap: 10, FlexShrink: core.NoShrink}, Children: []core.Node{
 				heading("工具缓存", "heading-tools"),
 				cleanflow.CategoryList{Categories: tools.Get, Selection: d.Selection.Get, Label: "工具缓存", Reveal: rev, Disabled: d.Cleaning, Open: d.Open, OnOpen: d.SetOpen,
 					OnChange: func(next cleanflow.Selection) {
@@ -202,7 +202,7 @@ func confirmMessage(c Confirmation, projects string) core.Node {
 		for i, l := range c.Lines {
 			lines[i] = core.View{TestID: "confirm-line-" + strconv.Itoa(i), Style: core.Style{Direction: core.Row, Gap: 6}, Children: []core.Node{
 				core.Text{Content: "•"},
-				core.Text{Content: l, Style: core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}},
+				core.Text{Content: l, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
 			}}
 		}
 		children = append(children, core.View{TestID: "confirm-lines", Style: core.Style{Gap: 4, TextAlign: core.TextAlignLeft, AlignItems: core.AlignStart}, Children: lines})

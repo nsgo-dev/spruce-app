@@ -13,8 +13,8 @@ import (
 func TestPageBackgroundKeepsWideContentInTheWindow(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return kit.PageBackground{Children: []core.Node{
-			core.View{TestID: "sidebar", Style: core.Style{Width: core.Pt(228), FlexShrink: 0}},
-			core.View{TestID: "main", Style: core.Style{FlexGrow: 999, FlexShrink: 1, FlexBasis: core.Pt(kit.MainMinWidth), MinWidth: core.Pt(0), Overflow: core.Hidden},
+			core.View{TestID: "sidebar", Style: core.Style{Width: core.Pt(228), FlexShrink: core.NoShrink}},
+			core.View{TestID: "main", Style: core.Style{FlexGrow: 999, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(kit.MainMinWidth), MinWidth: core.Pt(0), Overflow: core.Hidden},
 				Children: []core.Node{core.View{Style: core.Style{MinWidth: core.Pt(1100), Height: core.Pt(40)}}}},
 		}}
 	}, nsgotest.Size(1280, 820))

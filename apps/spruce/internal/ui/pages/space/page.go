@@ -88,7 +88,7 @@ func scanningView(s *State) core.Node {
 	req := s.Scanning.GetUntracked()
 	title := "正在分析「" + req.Name + "」…"
 	return core.View{Role: core.RoleGroup, Label: title, Busy: func() bool { return true }, TestID: "space-scanning",
-		Style: core.Style{FlexGrow: 1, FlexShrink: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12, Padding: core.Symmetric(24, 0)},
+		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12, Padding: core.Symmetric(24, 0)},
 		Children: []core.Node{
 			kit.ProgressRing{Size: 120, Label: title, Value: s.Fraction, TestID: "space-scan-ring", Children: []core.Node{
 				kit.Tabular(core.Text{ContentFunc: s.Percent, TestID: "space-scan-percent",
@@ -282,7 +282,7 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 	revealErr := kit.ErrorLine{Text: r.RevealErr.Get, TestID: "space-reveal-error"}
 
 	// A tab's panel fades in as it shows and takes the height the page leaves it.
-	panel := core.Style{FlexGrow: 1, FlexShrink: 0}
+	panel := core.Style{FlexGrow: 1, FlexShrink: core.NoShrink}
 	mapPanel := core.Show{When: func() bool { return r.Tab.Get() == TabMap }, Then: func(cx *core.Scope) core.Node {
 		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{mapView(cx, r, actions)}}
 	}}
@@ -309,7 +309,7 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 	// While the location is scanned again, the results that are about to change fade back.
 	return core.View{TestID: "space-results", Busy: func() bool { return r.Trashing.Get() || r.page.InPlace() },
 		StyleFunc: func() core.Style {
-			st := core.Style{FlexGrow: 1, FlexShrink: 0, Gap: 14, Transition: core.Transition{Duration: 200 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}}
+			st := core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 14, Transition: core.Transition{Duration: 200 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}}
 			if r.page.InPlace() {
 				st.Opacity = core.Alpha(0.5)
 			}
@@ -333,7 +333,7 @@ func mapView(cx *core.Scope, r *Results, actions EntryActions) core.Node {
 	children := func() []app.SpaceEntry { return listing().Children }
 	total := func() int64 { return listing().Entry.Size }
 	folderName := func() string { return listing().Entry.Name }
-	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 0, Gap: 12}, Children: []core.Node{
+	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 12}, Children: []core.Node{
 		core.Show{When: has, Then: func(*core.Scope) core.Node { return breadcrumb(r, listing) }},
 		core.Show{When: func() bool { return r.ListingErr.Get() != "" }, Then: func(*core.Scope) core.Node {
 			return core.View{Role: core.RoleAlert, Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 12},
@@ -358,7 +358,7 @@ func mapView(cx *core.Scope, r *Results, actions EntryActions) core.Node {
 				StyleFunc: func() core.Style {
 					// The map and the list share one row that takes the height the page leaves them, never less than 340 points; the list scrolls inside it. A height of 0 to grow from keeps the list's rows out of the height the page measures.
 					return core.Style{Display: core.DisplayGrid, GridTemplateColumns: "minmax(0, 3fr) minmax(300px, 2fr)", GridTemplateRows: "minmax(0, 1fr)", Gap: 14,
-						FlexGrow: 1, FlexShrink: 0, FlexBasis: core.Pt(0), Height: core.Pt(0), MinHeight: core.Pt(340), Animated: fade}
+						FlexGrow: 1, FlexShrink: core.NoShrink, FlexBasis: core.Pt(0), Height: core.Pt(0), MinHeight: core.Pt(340), Animated: fade}
 				},
 				Children: []core.Node{
 					Treemap{Entries: children, Total: total, Label: folderName, OnOpen: actions.OnOpen, OnPick: r.Highlight, Menu: actions.Menu},
@@ -397,7 +397,7 @@ func breadcrumb(r *Results, listing func() app.SpaceListing) core.Node {
 	return core.View{Role: core.RoleNavigation, Label: "位置", TestID: "space-path",
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(28)},
 		Children: []core.Node{
-			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 2, FlexShrink: 1, MinWidth: core.Pt(0)},
+			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 2, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 				Children: []core.Node{crumbs}},
 			kit.Tabular(core.Text{ContentFunc: func() string { return format.Bytes(listing().Entry.Size) },
 				Style: core.Style{AutoMargin: core.SideLeft, FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextSecondary}}),
@@ -408,7 +408,7 @@ func breadcrumb(r *Results, listing func() app.SpaceListing) core.Node {
 func largeView(r *Results, actions EntryActions, summary func() app.SpaceSummary, settings func()) core.Node {
 	large := func() []app.SpaceEntry { return r.Large.Get() }
 	note := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextMuted}
-	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 0, Gap: 12}, Children: []core.Node{
+	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 12}, Children: []core.Node{
 		core.View{TestID: "space-large-note", Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter}, Children: []core.Node{
 			core.Text{ContentFunc: func() string {
 				sum := summary()
@@ -423,7 +423,7 @@ func largeView(r *Results, actions EntryActions, summary func() app.SpaceSummary
 		}},
 		core.Show{When: func() bool { return len(large()) > 0 }, Then: func(*core.Scope) core.Node {
 			// The list's card is as tall as its rows, up to the height the page leaves it (a height of 0 to grow from, as the map's row), where it scrolls.
-			return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 0, FlexBasis: core.Pt(0), Height: core.Pt(0), MinHeight: core.Pt(340)},
+			return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, FlexBasis: core.Pt(0), Height: core.Pt(0), MinHeight: core.Pt(340)},
 				Children: []core.Node{core.View{Style: core.Style{MaxHeight: core.Pct(100), CornerRadius: kit.RadiusCard,
 					Background: kit.SurfaceCard, BorderWidth: 1, BorderColor: kit.BorderCard, Overflow: core.Hidden},
 					Children: []core.Node{EntryList{Label: func() string { return "大文件" }, Entries: large, Detail: DetailLocation,
@@ -464,7 +464,7 @@ func deniedBanner(cx *core.Scope, summary func() app.SpaceSummary, rescan func()
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 12, ColumnGap: 16, Padding: core.Symmetric(14, 18),
 			CornerRadius: kit.RadiusCard, Background: kit.SurfaceBanner, BorderWidth: 1, BorderColor: kit.BorderBanner},
 		Children: []core.Node{
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(280), MinWidth: core.Pt(0), Gap: 2}, Children: text},
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(280), MinWidth: core.Pt(0), Gap: 2}, Children: text},
 			core.Show{When: func() bool { return access() == maintenance.PermissionDenied && !granted() }, Then: func(*core.Scope) core.Node {
 				return kit.Button{Variant: kit.ButtonAccent, TestID: "grant-full-disk-access", Disabled: perm.Guiding,
 					TextFunc: func() string {

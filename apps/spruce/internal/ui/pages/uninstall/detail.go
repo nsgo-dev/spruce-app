@@ -31,7 +31,7 @@ func banner(message func() string, button core.Node, testID string) core.Node {
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 12, Padding: core.Symmetric(12, 16), CornerRadius: 16,
 			Background: kit.SurfaceBanner, BorderWidth: 1, BorderColor: kit.BorderBanner},
 		Children: []core.Node{
-			core.Text{ContentFunc: message, Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(160), FontFamily: kit.FontSans, FontSize: kit.FontBody,
+			core.Text{ContentFunc: message, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(160), FontFamily: kit.FontSans, FontSize: kit.FontBody,
 				LineHeightMultiple: 1.5, Color: kit.ColorWarning}},
 			button,
 		}}
@@ -45,7 +45,7 @@ func detail(cx *core.Scope, s *State) core.Node {
 		}
 		return ""
 	})
-	return kit.Card{Clip: true, TestID: "detail", Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(0)}, Children: []core.Node{
+	return kit.Card{Clip: true, TestID: "detail", Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			if picked.Get() == "" {
 				return core.Func(func(*core.Scope) core.Node {
@@ -54,7 +54,7 @@ func detail(cx *core.Scope, s *State) core.Node {
 			}
 			// Each app picked fades in.
 			return core.Func(func(cx *core.Scope) core.Node {
-				return kit.Appear{Entrance: kit.EnterFade, Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(0)},
+				return kit.Appear{Entrance: kit.EnterFade, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
 					Children: []core.Node{appDetail(cx, s)}}
 			})
 		}),
@@ -83,7 +83,7 @@ func appDetail(cx *core.Scope, s *State) core.Node {
 	}
 	head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14}, Children: []core.Node{
 		appIcon(cx, func() string { return s.DetailsOf(current().ID).Icon }, 56),
-		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
+		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 			core.Text{ContentFunc: func() string { return current().Name }, Role: core.RoleHeader,
 				Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontSize: 18, FontWeight: kit.FaceWeight(kit.Bold), Color: kit.ColorText}},
 			core.Text{ContentFunc: sub, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: kit.ColorTextMuted}},
@@ -116,7 +116,7 @@ func appDetail(cx *core.Scope, s *State) core.Node {
 			return core.View{Style: core.Style{GridColumn: core.GridLines{Start: core.GridLine(1), End: core.GridLine(-1)}, Gap: 2}, Children: []core.Node{
 				text("位置", kit.FontSmall, kit.Regular, kit.ColorTextMuted),
 				core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
-					core.View{Tooltip: kit.Tooltip(current().Path), Style: core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
+					core.View{Tooltip: kit.Tooltip(current().Path), Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 						core.Text{ContentFunc: func() string { return format.TruncateMiddle(current().Path, 56) }, MaxLines: 1,
 							Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextSecondary}},
 					}},
@@ -143,7 +143,7 @@ func appDetail(cx *core.Scope, s *State) core.Node {
 		children = append(children, macLeftovers(cx, s, current))
 	}
 	return core.Scroll{TestID: "detail-scroll", Label: name + " 的详情",
-		Style:    core.Style{FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(0), Gap: 16, Padding: core.All(22)},
+		Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), Gap: 16, Padding: core.All(22)},
 		Children: children}
 }
 

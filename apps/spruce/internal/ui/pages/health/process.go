@@ -94,9 +94,9 @@ func headerCell(text string, sorted bool, num bool) core.Node {
 		st.FontFamily, st.FontWeight, st.Color = kit.FontFace(kit.Semibold), kit.FaceWeight(kit.Semibold), kit.ColorText
 	}
 	if num {
-		st.Width, st.TextAlign, st.FlexShrink = core.Pt(numWidth), core.TextAlignRight, 0
+		st.Width, st.TextAlign, st.FlexShrink = core.Pt(numWidth), core.TextAlignRight, core.NoShrink
 	} else {
-		st.FlexGrow, st.FlexShrink, st.MinWidth = 1, 1, core.Pt(0)
+		st.FlexGrow, st.FlexShrink, st.MinWidth = 1, core.Shrink(1), core.Pt(0)
 	}
 	return core.Text{Content: text, Role: core.RoleColumnHeader, Style: st}
 }
@@ -104,7 +104,7 @@ func headerCell(text string, sorted bool, num bool) core.Node {
 // numCell is a right-aligned figure of a row.
 func numCell(fn func() string) core.Node {
 	return core.Text{ContentFunc: fn, Role: core.RoleCell, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorText,
-		Width: core.Pt(numWidth), FlexShrink: 0, TextAlign: core.TextAlignRight, FontVariant: core.FontTabularNums}}
+		Width: core.Pt(numWidth), FlexShrink: core.NoShrink, TextAlign: core.TextAlignRight, FontVariant: core.FontTabularNums}}
 }
 
 // nameTip is the hover label of a process name that does not fit (the title attribute of the design).
@@ -126,11 +126,11 @@ func (t processTable) table() core.Node {
 		st := row()
 		st.Borders, st.BorderColor = core.Edges{Top: 1}, kit.BorderSubtle
 		name := core.View{Role: core.RoleCell, LabelFunc: func() string { return p().Name + "，PID " + strconv.Itoa(int(pid)) }, Tooltip: nameTip(p().Name),
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, Gap: 8, FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)},
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, Gap: 8, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
 				core.Text{ContentFunc: func() string { return p().Name }, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
-					Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorText, FlexShrink: 1, MinWidth: core.Pt(0)}},
-				core.Text{Content: "PID " + strconv.Itoa(int(pid)), Style: core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: kit.ColorTextSection, FlexShrink: 0}},
+					Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorText, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
+				core.Text{Content: "PID " + strconv.Itoa(int(pid)), Style: core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: kit.ColorTextSection, FlexShrink: core.NoShrink}},
 			}}
 		return core.View{Role: core.RoleRow, TestID: t.TestID + "-" + strconv.Itoa(int(pid)), Style: st, Children: []core.Node{
 			name,

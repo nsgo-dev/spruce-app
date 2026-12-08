@@ -132,7 +132,7 @@ func doneCard(s *State, missing func() bool, perm *store.Permission, onGuided fu
 	if sum.Interrupted {
 		lines = []string{InterruptedText}
 	}
-	children := []core.Node{core.Scroll{Style: core.Style{FlexShrink: 1, MinHeight: core.Pt(0), AlignSelf: core.AlignStretch, Margin: core.Edges{Top: 6}},
+	children := []core.Node{core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), AlignSelf: core.AlignStretch, Margin: core.Edges{Top: 6}},
 		Children: []core.Node{TaskGrid(TaskLines(sum.Results, s.Catalog.GetUntracked()), core.Style{TextAlign: core.TextAlignStart}, "done-tasks")}}}
 	if FullDiskAccessBlocked(sum.Results) {
 		children = append(children, core.Dynamic(func(cx *core.Scope) core.Node {
@@ -149,7 +149,7 @@ func doneCard(s *State, missing func() bool, perm *store.Permission, onGuided fu
 		}))
 	}
 	if unfinished := Unfinished(sum.Results); len(unfinished) > 0 {
-		children = append(children, core.View{Style: core.Style{Margin: core.Edges{Top: 6}, FlexShrink: 0}, Children: []core.Node{
+		children = append(children, core.View{Style: core.Style{Margin: core.Edges{Top: 6}, FlexShrink: core.NoShrink}, Children: []core.Node{
 			kit.Button{Text: "重新运行未完成的项目", Variant: kit.ButtonGhost, TestID: "rerun", OnPress: func() { s.Rerun(unfinished) }},
 		}})
 	}

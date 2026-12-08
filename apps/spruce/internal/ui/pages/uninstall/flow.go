@@ -130,7 +130,7 @@ func leftoversDialog(s *State, open func() bool) core.Node {
 	return kit.Dialog{Open: open, Title: "「" + name + "」留下的文件", OnClose: s.Keep, TestID: "leftovers-dialog", Children: []core.Node{
 		core.Text{Content: "卸载程序已移除「" + name + "」。下面是它在你的用户文件夹里留下的文件，勾选的会移到" + bin + "，可以随时放回。",
 			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSubheading, LineHeightMultiple: 1.6, Color: kit.ColorTextNavFooter}},
-		core.Scroll{Style: core.Style{FlexShrink: 1, MinHeight: core.Pt(0), AlignSelf: core.AlignStretch}, Children: []core.Node{
+		core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), AlignSelf: core.AlignStretch}, Children: []core.Node{
 			LeftoverList{
 				Leftovers: func() []app.UninstallLeftover { return s.Found.Get().Leftovers },
 				Checked:   s.FoundChecked.Get,

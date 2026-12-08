@@ -79,9 +79,9 @@ func planGroup(title, testID string, lines []PlanLine) core.Node {
 		}
 		rows[i] = core.View{TestID: testID + "-" + strconv.Itoa(i), Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, Gap: 16, Padding: core.Symmetric(3, 0)},
 			Children: []core.Node{
-				core.View{Style: core.Style{Gap: 2, FlexShrink: 1, MinWidth: core.Pt(0)}, Children: name},
+				core.View{Style: core.Style{Gap: 2, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: name},
 				core.Text{Content: strconv.Itoa(l.Count) + " 项 · " + format.Bytes(l.Bytes),
-					Style: core.Style{FlexShrink: 0, Color: kit.ColorTextSecondary, FontVariant: core.FontTabularNums}},
+					Style: core.Style{FlexShrink: core.NoShrink, Color: kit.ColorTextSecondary, FontVariant: core.FontTabularNums}},
 			}}
 	}
 	return core.View{Role: core.RoleRegion, Label: title, TestID: testID, Style: core.Style{Gap: 6, Margin: core.Edges{Top: 14}, TextAlign: core.TextAlignLeft},

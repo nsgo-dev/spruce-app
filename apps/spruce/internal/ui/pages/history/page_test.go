@@ -405,7 +405,7 @@ func TestRetryAfterAFailedLoad(t *testing.T) {
 
 func TestClearAsksFirstThenClears(t *testing.T) {
 	svc := historyfake.New(runs()...)
-	p := start(t, svc)
+	p := startWith(t, svc, options{mac: true})
 	p.WaitFor("id:clear-history", wait)
 	p.Press("id:clear-history")
 	p.WaitFor("id:clear-dialog", wait)

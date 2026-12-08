@@ -34,7 +34,7 @@ func Page(cx *core.Scope) core.Node {
 	loadErr := core.Show{When: func() bool { return s.LoadErr.Get() != "" }, Then: func(*core.Scope) core.Node {
 		return core.View{TestID: "history-error", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 16}, Children: []core.Node{
 			core.Text{ContentFunc: s.LoadErr.Get, Role: core.RoleAlert, LiveRegion: core.LiveRegionPolite,
-				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorWarning, FlexShrink: 1}},
+				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorWarning, FlexShrink: core.Shrink(1)}},
 			kit.Button{Text: "重试", Variant: kit.ButtonGhost, TestID: "history-retry", OnPress: s.Load},
 		}}
 	}}
@@ -152,7 +152,7 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 	restoredNote := func() string { return RestoredNote(run, s.Runs.Get()) }
 	note := core.Show{When: func() bool { return restoredNote() != "" }, Then: func(*core.Scope) core.Node {
 		return core.Text{ContentFunc: restoredNote, TestID: "run-" + run.ID + "-restored", MaxLines: 1,
-			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: summaryLineHeight, Color: kit.ColorTextMuted, FlexShrink: 0}}
+			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: summaryLineHeight, Color: kit.ColorTextMuted, FlexShrink: core.NoShrink}}
 	}}
 	restore := core.Show{When: func() bool { return s.CanRestore(run.ID) }, Then: func(*core.Scope) core.Node {
 		return kit.Button{Variant: kit.ButtonGhost, TestID: "run-" + run.ID + "-restore",
@@ -169,19 +169,19 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 	line := core.View{PointerEvents: core.PointerEventsBoxNone,
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14, Padding: core.Symmetric(12, 18)},
 		Children: []core.Node{
-			inert(core.Style{FlexShrink: 0}, kit.IconTile{Tone: meta.Tone, Size: 38, GlyphSize: 19, Glyph: meta.Glyph, Radius: kit.RadiusCardIcon}),
-			inert(core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2},
+			inert(core.Style{FlexShrink: core.NoShrink}, kit.IconTile{Tone: meta.Tone, Size: 38, GlyphSize: 19, Glyph: meta.Glyph, Radius: kit.RadiusCardIcon}),
+			inert(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2},
 				rowTitle(title),
 				core.View{Style: core.Style{Direction: core.Row, MinWidth: core.Pt(0)}, Children: []core.Node{
 					core.Text{Content: summary, MaxLines: 1, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody,
-						LineHeightMultiple: summaryLineHeight, Color: kit.ColorTextMuted, FlexShrink: 1, MinWidth: core.Pt(0)}},
+						LineHeightMultiple: summaryLineHeight, Color: kit.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
 					note,
 				}},
 			),
 			restore,
-			inert(core.Style{FlexShrink: 0}, kit.Tabular(kit.Text(Clock(run.StartedAt, false), kit.FontBody, kit.Regular, kit.ColorTextSecondary))),
+			inert(core.Style{FlexShrink: core.NoShrink}, kit.Tabular(kit.Text(Clock(run.StartedAt, false), kit.FontBody, kit.Regular, kit.ColorTextSecondary))),
 			core.View{PointerEvents: core.PointerEventsNone, StyleFunc: func() core.Style {
-				st := core.Style{FlexShrink: 0, Color: kit.ColorTextMuted}
+				st := core.Style{FlexShrink: core.NoShrink, Color: kit.ColorTextMuted}
 				if !reduce() {
 					st.Transition = core.Transition{Duration: 150_000_000, Easing: core.Ease, Properties: core.TransitionTransform}
 				}

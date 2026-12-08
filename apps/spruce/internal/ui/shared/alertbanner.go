@@ -65,10 +65,10 @@ func (AlertBanner) Render(cx *core.Scope) core.Node {
 			Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 16, Padding: core.Symmetric(16, 20),
 				CornerRadius: kit.RadiusCard, Background: kit.SurfaceBanner, BorderWidth: 1, BorderColor: kit.BorderBanner},
 			Children: []core.Node{
-				core.View{Style: core.Style{Width: core.Pt(44), Height: core.Pt(44), CornerRadius: 22, FlexShrink: 0, AlignItems: core.AlignCenter,
+				core.View{Style: core.Style{Width: core.Pt(44), Height: core.Pt(44), CornerRadius: 22, FlexShrink: core.NoShrink, AlignItems: core.AlignCenter,
 					JustifyContent: core.JustifyCenter, Background: kit.SurfaceBannerIcon},
 					Children: []core.Node{kit.Glyph{Name: "alert", Size: 22, Color: kit.ColorWarning}}},
-				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(280), Gap: 2}, Children: []core.Node{
+				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(280), Gap: 2}, Children: []core.Node{
 					kit.TextFunc(func() string { return AlertTitle(top()) }, kit.FontCardTitle, kit.Semibold, kit.ColorText),
 					kit.TextFunc(func() string { return AlertSub(len(alerts.List())-1, m) }, kit.FontBody, kit.Regular, kit.ColorTextSecondary),
 					kit.ErrorLine{Text: func() string {

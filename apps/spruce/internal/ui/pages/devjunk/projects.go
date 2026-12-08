@@ -36,7 +36,7 @@ func noProjects(cx *core.Scope, d *cleanflow.Drill, set *store.Settings) core.No
 		return core.Text{ContentFunc: s, TestID: testID, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5,
 			Color: kit.ColorTextSecondary, TextAlign: core.TextAlignCenter}}
 	}
-	box := core.Style{AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(40, 0), FlexShrink: 0}
+	box := core.Style{AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(40, 0), FlexShrink: core.NoShrink}
 	return core.Dynamic(func(*core.Scope) core.Node {
 		if noRoots() {
 			return core.Func(func(*core.Scope) core.Node {
@@ -84,7 +84,7 @@ func projectList(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, l *lis
 		}
 		return strconv.Itoa(len(shown.Get())) + " 个项目，共 " + format.Bytes(size)
 	}
-	toolbar := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 12, FlexShrink: 0},
+	toolbar := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 12, FlexShrink: core.NoShrink},
 		Children: []core.Node{
 			core.View{Style: core.Style{AutoMargin: core.SideRight}, Children: []core.Node{chips}},
 			kit.Chips[ProjectSort]{Label: "排序", Value: order.Get, OnChange: order.Set, Options: []kit.Option[ProjectSort]{
@@ -92,7 +92,7 @@ func projectList(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, l *lis
 				{Value: SortActive, Label: "最近活动", TestID: "projects-sort-active"},
 			}},
 		}}
-	tools := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 12, FlexShrink: 0},
+	tools := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 12, FlexShrink: core.NoShrink},
 		Children: []core.Node{
 			core.View{Style: core.Style{AutoMargin: core.SideRight}, Children: []core.Node{
 				kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.ColorTextSecondary))}},
@@ -132,7 +132,7 @@ func projectList(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, l *lis
 				}}
 		})
 	})
-	list := kit.Card{Clip: true, TestID: "projects", Style: core.Style{FlexShrink: 0}, Children: []core.Node{
+	list := kit.Card{Clip: true, TestID: "projects", Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
 		core.View{Role: core.RoleGroup, Label: "项目", Children: []core.Node{rows}},
 	}}
 	return core.Group{toolbar, tools, list}
@@ -167,7 +167,7 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 			if tip == "" {
 				return box
 			}
-			return core.View{Tooltip: kit.Tooltip(tip), Style: core.Style{FlexShrink: 0}, Children: []core.Node{box}}
+			return core.View{Tooltip: kit.Tooltip(tip), Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{box}}
 		})
 	})
 	git := core.Dynamic(func(*core.Scope) core.Node {
@@ -178,7 +178,7 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 				return core.Group{}
 			case g.Badge:
 				// The badge aligns itself to the start of its parent; a box of its own centres it in the row.
-				return core.View{Style: core.Style{FlexShrink: 0}, Children: []core.Node{
+				return core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
 					kit.Badge{Text: g.Text, Glyph: "alert", Level: kit.LevelWarning, TestID: "project-" + id + "-git"},
 				}}
 			}
@@ -210,13 +210,13 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 			Hover: &core.Style{Background: kit.SurfaceRowHover}},
 		Children: []core.Node{
 			check,
-			core.View{Tooltip: kit.Tooltip(core.Untracked(cx, p).Path), Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
+			core.View{Tooltip: kit.Tooltip(core.Untracked(cx, p).Path), Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 				ellipsis(kit.TextFunc(name, kit.FontCardTitle, kit.Semibold, kit.ColorText)),
 				ellipsis(kit.TextFunc(func() string { return ProjectSub(p()) }, kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
 			}},
 			git,
 			kit.Tabular(kit.TextFunc(func() string { return format.RelativeTime(p().LastActive, timeNow()) }, kit.FontSmall, kit.Regular, kit.ColorTextSecondary)),
-			core.View{Style: core.Style{MinWidth: core.Pt(72), AlignItems: core.AlignEnd, FlexShrink: 0}, Children: []core.Node{
+			core.View{Style: core.Style{MinWidth: core.Pt(72), AlignItems: core.AlignEnd, FlexShrink: core.NoShrink}, Children: []core.Node{
 				kit.Tabular(kit.TextFunc(func() string { return format.Bytes(p().Size) }, kit.FontCardTitle, kit.Bold, kit.ColorText)),
 			}},
 			kit.IconButton{Glyph: "reveal", Label: "在" + format.FileManagerName() + "中显示 " + core.Untracked(cx, name), TestID: "project-" + id + "-reveal",
@@ -238,7 +238,7 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 	}}
 	return core.View{Role: core.RoleGroup, LabelFunc: name, TestID: "project-" + id,
 		StyleFunc: func() core.Style {
-			st := core.Style{FlexShrink: 0}
+			st := core.Style{FlexShrink: core.NoShrink}
 			if index() > 0 {
 				st.Borders, st.BorderColor = core.Edges{Top: 1}, kit.BorderSubtle
 			}
@@ -256,7 +256,7 @@ func expandButton(testID string, title func() string, open func() bool, toggle f
 			}
 			return "展开" + title()
 		},
-		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: 0, CornerRadius: 15, AlignItems: core.AlignCenter,
+		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
 			JustifyContent: core.JustifyCenter, Color: kit.ColorTextSecondary, Cursor: core.CursorPointer,
 			FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: kit.ColorText},
 			Hover:        &core.Style{Background: kit.SurfaceButtonGhost, Color: kit.ColorText}},

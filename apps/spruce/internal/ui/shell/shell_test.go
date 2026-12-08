@@ -252,7 +252,7 @@ func TestReturnUnderTheQuitQuestionLeavesThePageDialogAlone(t *testing.T) {
 	}
 	fakes.Overview = ov
 	d := shell.Deps{Stores: fakes.Deps(), Start: nav.SystemJunk, Activity: activity, SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}}}
-	a := nsgotest.Start(t, core.AppRoot(shell.App(d)), nsgotest.Size(1280, 820), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
+	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
 	a.WaitFor("id:clean", wait)
 	a.Press("id:clean")
 	a.WaitFor("id:confirm", wait)

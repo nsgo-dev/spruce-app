@@ -49,7 +49,7 @@ func (s Sparkline) Render(*core.Scope) core.Node {
 		minTop = 1
 	}
 	return core.Canvas{TestID: s.TestID,
-		Style: core.Style{Height: core.Pt(sparklineHeight), MinWidth: core.Pt(0), FlexShrink: 0},
+		Style: core.Style{Height: core.Pt(sparklineHeight), MinWidth: core.Pt(0), FlexShrink: core.NoShrink},
 		Draw: func(d *core.Drawing, size core.Size) {
 			c := s.Chart()
 			if len(c.X) == 0 || size.Width <= 0 || size.Height <= 0 {

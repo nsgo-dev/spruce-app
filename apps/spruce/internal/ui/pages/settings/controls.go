@@ -42,7 +42,7 @@ func (r row) Render(*core.Scope) core.Node {
 		},
 		Children: []core.Node{
 			rowText(r.Label, r.Description, r.DescriptionFunc, r.Below, r.Error, r.Note, r.TestID),
-			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: 0}, Children: r.Control},
+			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink}, Children: r.Control},
 		}}
 }
 
@@ -57,7 +57,7 @@ func rowText(label, description string, descriptionFunc func() string, below []c
 	}
 	text = append(text, below...)
 	text = append(text, kit.ErrorLine{Text: err, TestID: testID + "-error"}, noteLine{Text: note, TestID: testID + "-note"})
-	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 3}, Children: text}
+	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: text}
 }
 
 // lineStyle is a description or note line under a row's label.
@@ -343,7 +343,7 @@ func folderRow(path string, remove func()) core.Node {
 			Hover: &core.Style{Background: kit.SurfaceRowHover}},
 		Children: []core.Node{
 			kit.Glyph{Name: "folder", Size: 18, Color: kit.ColorTextSecondary},
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 				oneLine(name, kit.FontBody, kit.Medium, kit.ColorText),
 				oneLine(path, kit.FontSmall, kit.Regular, kit.ColorTextMuted),
 			}},

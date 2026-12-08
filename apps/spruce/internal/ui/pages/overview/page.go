@@ -580,7 +580,7 @@ func checkFailed(p *page) core.Node {
 
 // stoppedBlock is no result and no check (state G): the one button that starts a check.
 func stoppedBlock(p *page) core.Node {
-	return core.View{Style: core.Style{FlexShrink: 0, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
 		kit.EmptyState{Glyph: "page/overview", Tone: kit.ToneViolet, Title: "检查已停止", Description: "随时可以重新开始，检查只读取，不会删除任何东西。",
 			Action: kit.Button{Text: "开始检查", Variant: kit.ButtonLight, Large: true, TestID: "check-start", OnPress: p.checkNow, Disabled: p.cleaning}},
 		kit.ErrorLine{Text: p.checkErr.Get, TestID: "check-error"},
@@ -604,7 +604,7 @@ func resultBody(cx *core.Scope, p *page) core.Node {
 	})
 	failed := func() bool { return p.state().Error != "" && !p.checking() }
 	head := core.View{Role: core.RoleRegion, Label: "检查结果", TestID: "conclusion",
-		Style: core.Style{FlexShrink: 0, AlignItems: core.AlignCenter, Gap: 6, Padding: core.Edges{Top: 12, Bottom: 4}, TextAlign: core.TextAlignCenter},
+		Style: core.Style{FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, Gap: 6, Padding: core.Edges{Top: 12, Bottom: 4}, TextAlign: core.TextAlignCenter},
 		Children: []core.Node{
 			conclusion, checkedAt(cx, p),
 			core.Show{When: failed, Then: func(*core.Scope) core.Node { return checkFailed(p) }},
@@ -760,7 +760,7 @@ func diskRow(cx *core.Scope, p *page) core.Node {
 		return low() && p.stores.Settings.Loaded() && !p.stores.Settings.Value().General.LowDiskAlert
 	}
 	return core.Show{When: has, Then: func(*core.Scope) core.Node {
-		return core.View{Role: core.RoleRegion, Label: "磁盘空间", TestID: "disk", Style: core.Style{Gap: 8, FlexShrink: 0}, Children: []core.Node{
+		return core.View{Role: core.RoleRegion, Label: "磁盘空间", TestID: "disk", Style: core.Style{Gap: 8, FlexShrink: core.NoShrink}, Children: []core.Node{
 			core.Text{TestID: "disk-text", ContentFunc: func() string { return DiskText(disk()) }, StyleFunc: func() core.Style {
 				c := kit.ColorTextSecondary
 				if low() {
@@ -826,7 +826,7 @@ func notices(cx *core.Scope, p *page) core.Node {
 		}
 		return nil
 	}, slices.Equal)
-	return core.View{Style: core.Style{Gap: 8, FlexShrink: 0}, Children: []core.Node{
+	return core.View{Style: core.Style{Gap: 8, FlexShrink: core.NoShrink}, Children: []core.Node{
 		failed,
 		core.Show{When: denied, Then: func(*core.Scope) core.Node {
 			n := core.Untracked(cx, func() int64 { return p.scan().Denied })
@@ -860,7 +860,7 @@ func cards(cx *core.Scope, p *page, displayed func() []advice.Recommendation) co
 		}
 		return max(0, len(displayed())-shownCards)
 	}
-	return core.View{Role: core.RoleRegion, Label: "建议", TestID: "recs", Style: core.Style{Gap: 12, FlexShrink: 0}, Children: []core.Node{
+	return core.View{Role: core.RoleRegion, Label: "建议", TestID: "recs", Style: core.Style{Gap: 12, FlexShrink: core.NoShrink}, Children: []core.Node{
 		kit.SectionTitle("建议"),
 		core.Each(shown.Get, func(r advice.Recommendation) string { return r.ID }, func(cx *core.Scope, r func() advice.Recommendation, i func() int) core.Node {
 			return recCard(cx, p, r, i)

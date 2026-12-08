@@ -120,7 +120,7 @@ func startSized(t *testing.T, st app.OverviewState, size nsgotest.Option, before
 			return cleanflow.DrillPage{Route: nav.SystemJunk, Toast: toastOf, Notice: func() string { return "检查应用缓存和日志" }, ListLabel: "可以清理的系统垃圾",
 				SizeLabel: "可释放", EmptyTitle: "没有找到系统垃圾", EmptyDescription: "很干净", Reveal: p.files.Reveal}
 		}}
-	}, size)
+	}, size, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
 	p.WaitUntil(wait, func() bool {
 		return p.stores.Settings.Loaded() && reflect.DeepEqual(p.stores.Overview.State(), ov.State())
 	})

@@ -184,14 +184,14 @@ func columns(cx *core.Scope, s *State, searchRef *core.Ref) core.Node {
 	share := func(grow float32, minWide, minNarrow core.Points) func() core.Style {
 		return func() core.Style {
 			if narrow.Get() {
-				return core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(minNarrow), MinHeight: core.Pt(0)}
+				return core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(minNarrow), MinHeight: core.Pt(0)}
 			}
-			return core.Style{FlexGrow: grow, FlexShrink: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(minWide), MinHeight: core.Pt(0)}
+			return core.Style{FlexGrow: grow, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(minWide), MinHeight: core.Pt(0)}
 		}
 	}
 	return core.View{
 		OnLayout: func(b core.Bounds) { narrow.Set(b.Size.Width <= narrowBelow) },
-		Style:    core.Style{Direction: core.Row, Gap: 16, FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(300)},
+		Style:    core.Style{Direction: core.Row, Gap: 16, FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(300)},
 		Children: []core.Node{
 			core.View{StyleFunc: share(1, 280, 260), Children: []core.Node{appList(cx, s, searchRef, narrow.Get)}},
 			core.View{StyleFunc: share(1.15, 300, 280), Children: []core.Node{detail(cx, s)}},

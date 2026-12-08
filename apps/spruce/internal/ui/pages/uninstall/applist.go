@@ -63,7 +63,7 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 	search := core.View{
 		OnFocusIn:  func() { searchFocused.Set(true) },
 		OnFocusOut: func() { searchFocused.Set(false) },
-		Style:      core.Style{Direction: core.Row, FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(140), MinWidth: core.Pt(0)},
+		Style:      core.Style{Direction: core.Row, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(140), MinWidth: core.Pt(0)},
 		Children: []core.Node{
 			kit.Field{Placeholder: "搜索应用", Label: "搜索应用", TestID: "search", Value: s.Query.Get, Ref: searchRef,
 				OnChange: func(q string) { s.Query.Set(q) },
@@ -125,7 +125,7 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 					FontSize: kit.FontBody, Color: kit.ColorTextMuted}}
 		})
 	})
-	return kit.Card{Clip: true, TestID: "app-list-card", Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(0)},
+	return kit.Card{Clip: true, TestID: "app-list-card", Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
 		Children: []core.Node{tools, count, rows}}
 }
 
@@ -208,7 +208,7 @@ func listBox(cx *core.Scope, s *State, narrow func() bool) core.Node {
 		Label:         "应用",
 		Ref:           scroll,
 		TestID:        "app-list",
-		Style:         core.Style{Group: listGroup, FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(0), Borders: core.Edges{Top: 1}, BorderColor: kit.BorderSubtle},
+		Style:         core.Style{Group: listGroup, FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), Borders: core.Edges{Top: 1}, BorderColor: kit.BorderSubtle},
 		ListStyle:     core.Style{Padding: core.All(listPad)},
 		// A row gives a little under a press.
 		ItemStyle: kit.Pressable(core.Style{CornerRadius: 14}, 0.99),
@@ -216,7 +216,7 @@ func listBox(cx *core.Scope, s *State, narrow func() bool) core.Node {
 			return appRow(cx, s, row, narrow)
 		},
 	}
-	return core.View{OnLayout: land, Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(0)}, Children: []core.Node{list}}
+	return core.View{OnLayout: land, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{list}}
 }
 
 // rowShown says where row i is in a list of height scrolled to pos: -1 above what it shows, 1 below, 0 shown whole.
@@ -281,7 +281,7 @@ func appRow(cx *core.Scope, s *State, row core.ListRow, narrow func() bool) core
 		},
 		Children: []core.Node{
 			appIcon(cx, func() string { return details().Icon }, 36),
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 				// A name too long for the row, and only such a name, shows whole under the pointer.
 				core.View{OnLayout: func(b core.Bounds) { nameWidth.Set(b.Size.Width) }, Tooltip: core.Dynamic(func(*core.Scope) core.Node {
 					name, width := item().Name, nameWidth.Get()
@@ -300,7 +300,7 @@ func appRow(cx *core.Scope, s *State, row core.ListRow, narrow func() bool) core
 			core.Show{When: func() bool { return item().AppStore && !narrow() }, Then: func(*core.Scope) core.Node { return badge("App Store", false) }},
 			core.Show{When: func() bool { return item().Running }, Then: func(*core.Scope) core.Node { return badge("运行中", true) }},
 			kit.Tabular(core.Text{ContentFunc: func() string { return SizeText(details(), s.Measuring.Get(), s.Windows()) },
-				Style: core.Style{FlexShrink: 0, MinWidth: core.Pt(64), TextAlign: core.TextAlignEnd, FontFamily: kit.FontSans, FontSize: kit.FontBody,
+				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), TextAlign: core.TextAlignEnd, FontFamily: kit.FontSans, FontSize: kit.FontBody,
 					Color: kit.ColorText}}),
 		}}
 }
@@ -311,7 +311,7 @@ func badge(text string, running bool) core.Node {
 	if running {
 		bg, color = badgeRunning, kit.ColorWarning
 	}
-	return core.View{Style: core.Style{FlexShrink: 0, Padding: core.Symmetric(2, 8), CornerRadius: kit.RadiusPill, Background: bg},
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Symmetric(2, 8), CornerRadius: kit.RadiusPill, Background: bg},
 		Children: []core.Node{core.Text{Content: text, Style: core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: color, WhiteSpace: core.WhiteSpaceNoWrap}}}}
 }
 
@@ -322,12 +322,12 @@ func appIcon(cx *core.Scope, icon func() string, size core.Points) core.Node {
 		if has.Get() {
 			return core.Func(func(*core.Scope) core.Node {
 				return core.Image{SourceFunc: func() core.ImageSource { return core.Src(icon()) }, ResizeMode: core.Contain, ElementsHidden: true,
-					Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: 0}}
+					Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink}}
 			})
 		}
 		return core.Func(func(*core.Scope) core.Node {
 			radius := core.Points(math.Round(float64(size) * 0.22))
-			return core.View{Style: core.Style{FlexShrink: 0, CornerRadius: radius, Shadows: []core.BoxShadow{{Offset: core.Point{Y: 4}, Blur: 10, Color: iconShadow}}},
+			return core.View{Style: core.Style{FlexShrink: core.NoShrink, CornerRadius: radius, Shadows: []core.BoxShadow{{Offset: core.Point{Y: 4}, Blur: 10, Color: iconShadow}}},
 				Children: []core.Node{kit.IconTile{Tone: kit.ToneBlue, Size: size, GlyphSize: core.Points(math.Round(float64(size) * 0.55)), Glyph: "app", Radius: radius}}}
 		})
 	})
