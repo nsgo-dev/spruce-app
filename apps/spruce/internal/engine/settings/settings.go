@@ -24,7 +24,7 @@ type AppSettings struct {
 	Automation AutomationSettings `json:"automation"`
 }
 
-// HealthSettings tunes the CPU monitor of 健康监测 and the alert banner.
+// HealthSettings tunes the CPU monitor of 健康监测, the alert banner and the macOS menu bar performance indicators.
 type HealthSettings struct {
 	// CPUThreshold is the alert threshold in percent of one logical CPU, MinCPUThreshold to MaxCPUThreshold.
 	CPUThreshold int `json:"cpuThreshold"`
@@ -32,6 +32,21 @@ type HealthSettings struct {
 	SustainMinutes int `json:"sustainMinutes"`
 	// Enabled turns the monitor on.
 	Enabled bool `json:"enabled"`
+	// Indicators controls which live performance indicators show in the macOS menu bar.
+	Indicators IndicatorSettings `json:"indicators"`
+}
+
+// IndicatorSettings controls which live performance indicators show in the macOS menu bar.
+type IndicatorSettings struct {
+	CPU     bool `json:"cpu"`
+	Memory  bool `json:"memory"`
+	Network bool `json:"network"`
+	Disk    bool `json:"disk"`
+}
+
+// Any reports whether at least one menu bar indicator is turned on.
+func (s IndicatorSettings) Any() bool {
+	return s.CPU || s.Memory || s.Network || s.Disk
 }
 
 // CleanupSettings tunes the cleaner pages.
@@ -120,7 +135,12 @@ func Defaults(home string) AppSettings {
 	}
 	return AppSettings{
 		Version: SchemaVersion,
-		Health:  HealthSettings{CPUThreshold: 40, SustainMinutes: 10, Enabled: true},
+		Health: HealthSettings{
+			CPUThreshold:   40,
+			SustainMinutes: 10,
+			Enabled:        true,
+			Indicators:     IndicatorSettings{CPU: true, Memory: true},
+		},
 		Cleanup: CleanupSettings{
 			Exclusions:            []string{},
 			DevProjectRoots:       nonNil(devRoots),

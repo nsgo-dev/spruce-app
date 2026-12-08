@@ -164,7 +164,7 @@ func (w *windows) closing(cancel func()) {
 		w.hidden = true
 	}
 	w.host.SetDockVisible(false)
-	if w.nav.Current() == nav.Health {
+	if w.nav.Current().IsLiveHardware() {
 		w.nav.Go(nav.Overview)
 	}
 }
@@ -200,5 +200,13 @@ func (w *windows) automation() {
 	w.show("")
 	if !w.held() {
 		w.nav.GoSettings(nav.SettingsAuto)
+	}
+}
+
+// healthSettings opens 设置 → 健康监测 for the menu bar performance indicators, or only the window while an overlay holds the sidebar.
+func (w *windows) healthSettings() {
+	w.show("")
+	if !w.held() {
+		w.nav.GoSettings(nav.SettingsHealth)
 	}
 }

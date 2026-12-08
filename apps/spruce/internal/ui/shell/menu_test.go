@@ -35,10 +35,14 @@ func TestApplicationMenu(t *testing.T) {
 	quits := 0
 	menu := applicationMenu(n, false, true, func() { quits++ })
 
-	// The sidebar's pages on Cmd+1 to Cmd+7, in its order.
+	// The sidebar's pages: first nine on Cmd+1 to Cmd+9, the rest without numbered shortcuts.
 	goTo := item(t, menu, "前往").Items
 	for i, r := range nav.Pages {
-		if it := goTo[i]; it.Label != r.Meta().Title || it.Shortcut != "mod+"+string(rune('1'+i)) || it.Disabled {
+		wantKey := ""
+		if i < 9 {
+			wantKey = "mod+" + string(rune('1'+i))
+		}
+		if it := goTo[i]; it.Label != r.Meta().Title || it.Shortcut != wantKey || it.Disabled {
 			t.Errorf("前往 item %d: %+v", i, it)
 		}
 	}
@@ -164,7 +168,7 @@ func TestApplicationMenuOnWindowsHasOnlyItsOwnShortcuts(t *testing.T) {
 		}
 	}
 	walk(applicationMenu(nav.NewNavigator(root, nav.Overview), false, false, func() {}))
-	want := []string{"mod+,", "mod+q", "mod+r", "mod+f", "mod+1", "mod+2", "mod+3", "mod+4", "mod+5", "mod+6", "mod+7", "mod+["}
+	want := []string{"mod+,", "mod+q", "mod+r", "mod+f", "mod+1", "mod+2", "mod+3", "mod+4", "mod+5", "mod+6", "mod+7", "mod+8", "mod+9", "mod+["}
 	if !slices.Equal(keys, want) {
 		t.Errorf("shortcuts on Windows %v, want %v", keys, want)
 	}

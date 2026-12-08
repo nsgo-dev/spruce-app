@@ -29,6 +29,7 @@ const (
 	MetricNetwork   = "network"
 	MetricProcesses = "processes"
 	MetricBattery   = "battery"
+	MetricGPU       = "gpu"
 )
 
 // Readings are the raw values of one instant; Vitals are derived from two consecutive ones. A nil field could not be read.
@@ -43,15 +44,18 @@ type Readings struct {
 	DiskIO map[string]DiskCount
 	// Network holds cumulative byte counts by interface, loopback excluded.
 	Network   map[string]NetCount
+	GPU       *GPUStats
 	Processes []ProcessSample
 	// Errors says why a metric is missing, by Metric name.
 	Errors map[string]error
 }
 
-// CPUTime is one logical CPU's cumulative time in seconds: Busy is everything but idle (and I/O wait), Total includes idle.
+// CPUTime is one logical CPU's cumulative time in seconds: Busy is everything but idle (and I/O wait), Total includes idle. User and System optionally break Busy into user-space and kernel time.
 type CPUTime struct {
-	Busy  float64
-	Total float64
+	Busy   float64
+	Total  float64
+	User   float64
+	System float64
 }
 
 // DiskCount is one disk's cumulative bytes read and written.
@@ -82,7 +86,7 @@ type ProcessSample struct {
 
 // derive turns two consecutive readings into a sample: rates come from the change since prev (absent without prev, or when a metric is missing from either), gauges from cur. topN bounds each process list.
 func derive(prev *Readings, cur Readings, topN int) Vitals {
-	v := Vitals{At: cur.At, Memory: cur.Memory, Disk: cur.Disk}
+	v := Vitals{At: cur.At, Memory: cur.Memory, Disk: cur.Disk, GPU: cur.GPU}
 	var secs float64
 	if prev != nil {
 		secs = cur.At.Sub(prev.At).Seconds()
@@ -125,19 +129,30 @@ func cpuStats(prev, cur []CPUTime) (CPUStats, bool) {
 		return CPUStats{}, false
 	}
 	per := make([]float64, len(cur))
-	var busy, total float64
+	var busy, total, user, sys float64
 	for i := range cur {
 		db, dt := cur[i].Busy-prev[i].Busy, cur[i].Total-prev[i].Total
 		if dt > 0 && db >= 0 {
 			per[i] = clampPercent(db / dt * 100)
 			busy += db
 			total += dt
+			if du := cur[i].User - prev[i].User; du > 0 {
+				user += du
+			}
+			if ds := cur[i].System - prev[i].System; ds > 0 {
+				sys += ds
+			}
 		}
 	}
 	if total <= 0 {
 		return CPUStats{}, false
 	}
-	return CPUStats{Percent: clampPercent(busy / total * 100), PerCore: per}, true
+	return CPUStats{
+		Percent:       clampPercent(busy / total * 100),
+		UserPercent:   clampPercent(user / total * 100),
+		SystemPercent: clampPercent(sys / total * 100),
+		PerCore:       per,
+	}, true
 }
 
 func clampPercent(p float64) float64 {

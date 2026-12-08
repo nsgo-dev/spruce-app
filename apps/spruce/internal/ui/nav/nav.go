@@ -25,12 +25,18 @@ const (
 	Space       Route = "space"
 	Maintenance Route = "maintenance"
 	Health      Route = "health"
+	CPU         Route = "cpu"
+	Memory      Route = "memory"
+	GPU         Route = "gpu"
+	Disk        Route = "disk"
+	Network     Route = "network"
+	Energy      Route = "energy"
 	History     Route = "history"
 	Settings    Route = "settings"
 )
 
 // Pages lists the sidebar's pages in its order; the drill-down views (SystemJunk, DevJunk, Installers) are not among them.
-var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, History, Settings}
+var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, CPU, Memory, GPU, Disk, Network, Energy, History, Settings}
 
 // Start is the page the app opens on.
 const Start = Overview
@@ -57,6 +63,12 @@ var metas = map[Route]Meta{
 	Space:       {Title: "空间透视", Subtitle: "看看磁盘空间都被什么占用了", Tone: tone.Cyan, Section: "应用与空间"},
 	Maintenance: {Title: "维护", Subtitle: "给系统做一次轻量保养，不会动你的文档和照片", Tone: tone.Amber, Section: "性能"},
 	Health:      {Title: "健康监测", Subtitle: "实时查看 CPU、内存、磁盘、网络和电池，找出最占资源的进程", Tone: tone.Red, Section: "性能"},
+	CPU:         {Title: "CPU", Subtitle: "实时处理器负载、每核热力分布与占用最高的进程", Tone: tone.Amber, Glyph: "cpu", Section: "硬件"},
+	Memory:      {Title: "内存", Subtitle: "物理内存构成、压力状态、交换空间与内存占用最高的进程", Tone: tone.Violet, Glyph: "memory", Section: "硬件"},
+	GPU:         {Title: "GPU", Subtitle: "图形处理器实时利用率与显存占用", Tone: tone.Pink, Glyph: "gpu", Section: "硬件"},
+	Disk:        {Title: "磁盘", Subtitle: "系统卷空间使用与实时读写吞吐", Tone: tone.Cyan, Glyph: "disk", Section: "硬件"},
+	Network:     {Title: "网络", Subtitle: "实时下载与上传吞吐走势", Tone: tone.Blue, Glyph: "network", Section: "硬件"},
+	Energy:      {Title: "能耗", Subtitle: "电池状态、健康度与高耗能进程", Tone: tone.Green, Glyph: "battery", Section: "硬件"},
 	History:     {Title: "操作历史", Subtitle: "Spruce 做过的每一次维护、清理和卸载", Tone: tone.Slate, Footer: true},
 	Settings:    {Title: "设置", Subtitle: "调整提醒、清理范围、排除的文件夹和历史记录", Tone: tone.Graphite, Footer: true},
 }
@@ -64,8 +76,19 @@ var metas = map[Route]Meta{
 // Meta returns what the sidebar and the header show for r.
 func (r Route) Meta() Meta {
 	m := metas[r]
-	m.Glyph = "page/" + string(r)
+	if m.Glyph == "" {
+		m.Glyph = "page/" + string(r)
+	}
 	return m
+}
+
+// IsLiveHardware reports whether r runs a live sysinfo monitor while shown.
+func (r Route) IsLiveHardware() bool {
+	switch r {
+	case Health, CPU, Memory, GPU, Disk, Network, Energy:
+		return true
+	}
+	return false
 }
 
 // SettingsTab is a tab of the 设置 page.

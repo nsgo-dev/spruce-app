@@ -45,6 +45,7 @@ func Page(cx *core.Scope) core.Node {
 		shared.AlertBanner{},
 		alertSettings{settings: stores.Settings},
 		watchError,
+		performanceStrip{s: s},
 		grid,
 		processSection{s: s, alerts: stores.Alerts},
 	}}

@@ -16,6 +16,7 @@ import (
 	"spruce/apps/spruce/internal/engine/rules"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/menubar"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/store"
 )
@@ -101,6 +102,29 @@ func App(d Deps) func(app *core.Scope) {
 		postNotices(app, ctx, stores.Overview)
 		if runtime.GOOS == "darwin" {
 			trayIcon(app, d, stores, w)
+			if len(d.TrayIcon) > 0 && d.Health.Sysinfo != nil {
+				menubar.Mount(app, menubar.Config{
+					Sysinfo:    d.Health.Sysinfo,
+					Settings:   stores.Settings,
+					OpenHealth: func() { w.show(nav.Health) },
+					OpenKind: func(k menubar.Kind) {
+						switch k {
+						case menubar.KindCPU:
+							w.show(nav.CPU)
+						case menubar.KindMemory:
+							w.show(nav.Memory)
+						case menubar.KindNetwork:
+							w.show(nav.Network)
+						case menubar.KindDisk:
+							w.show(nav.Disk)
+						default:
+							w.show(nav.Health)
+						}
+					},
+					OpenSettings: w.healthSettings,
+					Quit:         w.quit,
+				})
+			}
 		}
 
 		if d.Instance != nil {
@@ -207,7 +231,11 @@ func applicationMenu(n *nav.Navigator, blocked, mac bool, quit func()) []desktop
 	cmds := n.Commands()
 	goTo := make([]desktop.MenuItem, 0, len(nav.Pages)+2)
 	for i, r := range nav.Pages {
-		goTo = append(goTo, desktop.MenuItem{Label: r.Meta().Title, Shortcut: "mod+" + strconv.Itoa(i+1), Disabled: blocked, OnSelect: func() { n.Go(r) }})
+		shortcut := ""
+		if i < 9 {
+			shortcut = "mod+" + strconv.Itoa(i+1)
+		}
+		goTo = append(goTo, desktop.MenuItem{Label: r.Meta().Title, Shortcut: shortcut, Disabled: blocked, OnSelect: func() { n.Go(r) }})
 	}
 	goTo = append(goTo, sep, desktop.MenuItem{Label: "返回", Shortcut: "mod+[", Disabled: blocked || n.Current().Meta().Parent == "", OnSelect: n.Back})
 	menu := []desktop.MenuItem{

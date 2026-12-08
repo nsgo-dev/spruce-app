@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/shirou/gopsutil/v4/host"
+	"github.com/shirou/gopsutil/v4/mem"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -23,6 +24,12 @@ func loadAverage(context.Context) (*LoadAverage, error) { return nil, nil }
 
 // memoryPressure: Windows reports no memory pressure level.
 func memoryPressure() (MemoryPressure, error) { return "", nil }
+
+// fillMemoryBreakdown maps Windows physical memory into App (used) and Available.
+func fillMemoryBreakdown(m *MemoryStats, vm *mem.VirtualMemoryStat) {
+	m.App = vm.Used
+	m.Cached = vm.Cached
+}
 
 // platformInfo fills the edition ("Windows 11 Pro"), the feature update ("24H2") and build from gopsutil, and the model from the BIOS values Windows copies to the registry.
 func platformInfo(ctx context.Context, info *SystemInfo) {

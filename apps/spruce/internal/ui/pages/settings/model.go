@@ -62,6 +62,22 @@ var (
 		Get: func(s settings.AppSettings) int { return s.Health.SustainMinutes },
 		Put: func(s settings.AppSettings, v int) settings.AppSettings { s.Health.SustainMinutes = v; return s },
 	}
+	FieldIndicatorCPU = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Health.Indicators.CPU },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Health.Indicators.CPU = v; return s },
+	}
+	FieldIndicatorMemory = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Health.Indicators.Memory },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Health.Indicators.Memory = v; return s },
+	}
+	FieldIndicatorNetwork = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Health.Indicators.Network },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Health.Indicators.Network = v; return s },
+	}
+	FieldIndicatorDisk = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Health.Indicators.Disk },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Health.Indicators.Disk = v; return s },
+	}
 	FieldExclusions = Field[[]string]{
 		Get: func(s settings.AppSettings) []string { return s.Cleanup.Exclusions },
 		Put: func(s settings.AppSettings, v []string) settings.AppSettings { s.Cleanup.Exclusions = v; return s },

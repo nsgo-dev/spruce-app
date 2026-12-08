@@ -1,0 +1,212 @@
+package menubar
+
+import (
+	"bytes"
+	"image/png"
+	"math"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
+	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/kit"
+)
+
+func TestCompactRate(t *testing.T) {
+	cases := []struct {
+		bps  float64
+		want string
+	}{
+		{-5, "0B"},
+		{0, "0B"},
+		{512, "512B"},
+		{1500, "1.5K"},
+		{250_000, "250K"},
+		{3_600_000, "3.6M"},
+		{150_000_000, "150M"},
+		{1_250_000_000, "1.2G"},
+	}
+	for _, tc := range cases {
+		if got := compactRate(tc.bps); got != tc.want {
+			t.Errorf("compactRate(%v) = %q, want %q", tc.bps, got, tc.want)
+		}
+	}
+}
+
+func TestFormatUptime(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	if got := formatUptime(time.Time{}, now); got != "—" {
+		t.Errorf("zero boot = %q", got)
+	}
+	if got := formatUptime(now.Add(time.Minute), now); got != "—" {
+		t.Errorf("future boot = %q", got)
+	}
+	if got := formatUptime(now.Add(-20*time.Second), now); got != "1 分钟" {
+		t.Errorf("20s = %q", got)
+	}
+	if got := formatUptime(now.Add(-3*time.Hour-25*time.Minute), now); got != "3小时 25分钟" {
+		t.Errorf("3h25m = %q", got)
+	}
+	if got := formatUptime(now.Add(-34*time.Hour), now); got != "1天 10小时" {
+		t.Errorf("34h = %q", got)
+	}
+}
+
+func TestCoreGroupAverages(t *testing.T) {
+	eff, perf, ok := coreGroupAverages([]float64{80, 100, 40, 60, 80, 100}, 2, 4)
+	if !ok || math.Abs(eff-90) > 1e-9 || math.Abs(perf-70) > 1e-9 {
+		t.Fatalf("got eff=%v perf=%v ok=%v", eff, perf, ok)
+	}
+	if _, _, ok := coreGroupAverages([]float64{50, 50}, 0, 2); ok {
+		t.Error("expected ok=false when effCount=0")
+	}
+	if _, _, ok := coreGroupAverages([]float64{50}, 2, 2); ok {
+		t.Error("expected ok=false when perCore is shorter than eff+perf")
+	}
+}
+
+func TestMatrixSeriesBuilders(t *testing.T) {
+	c := colorsFor(kit.LightPalette)
+	samples := []sysinfo.Vitals{
+		{
+			CPU:     &sysinfo.CPUStats{Percent: 80, UserPercent: 60, SystemPercent: 20},
+			Memory:  &sysinfo.MemoryStats{Total: 1000, Used: 700, App: 300, Wired: 200, Compressed: 200},
+			Network: &sysinfo.NetworkIO{DownloadPerSec: 6000, UploadPerSec: 2000},
+			DiskIO:  &sysinfo.DiskIO{ReadPerSec: 8000, WritePerSec: 2000},
+		},
+	}
+
+	cpuS := cpuMatrixSeries(samples, c)
+	if len(cpuS) != 2 || math.Abs(cpuS[0].Values[0]-0.2) > 1e-9 || math.Abs(cpuS[1].Values[0]-0.6) > 1e-9 {
+		t.Fatalf("cpuMatrixSeries = %+v", cpuS)
+	}
+
+	memS := memoryMatrixSeries(samples, c)
+	if len(memS) != 3 || math.Abs(memS[0].Values[0]-0.2) > 1e-9 || math.Abs(memS[1].Values[0]-0.2) > 1e-9 || math.Abs(memS[2].Values[0]-0.3) > 1e-9 {
+		t.Fatalf("memoryMatrixSeries = %+v", memS)
+	}
+
+	netS := networkMatrixSeries(samples, c)
+	if len(netS) != 2 || math.Abs(netS[0].Values[0]-0.25) > 1e-9 || math.Abs(netS[1].Values[0]-0.75) > 1e-9 {
+		t.Fatalf("networkMatrixSeries = %+v", netS)
+	}
+
+	diskS := diskMatrixSeries(samples, c)
+	if len(diskS) != 2 || math.Abs(diskS[0].Values[0]-0.2) > 1e-9 || math.Abs(diskS[1].Values[0]-0.8) > 1e-9 {
+		t.Fatalf("diskMatrixSeries = %+v", diskS)
+	}
+}
+
+func TestAppendVitalsCapsHistory(t *testing.T) {
+	var ring []sysinfo.Vitals
+	for i := range maxHistory + 10 {
+		ring = appendVitals(ring, sysinfo.Vitals{At: time.Unix(int64(i), 0)})
+	}
+	if len(ring) != maxHistory {
+		t.Fatalf("len = %d, want %d", len(ring), maxHistory)
+	}
+	if ring[0].At.Unix() != 10 || ring[len(ring)-1].At.Unix() != maxHistory+9 {
+		t.Fatalf("bounds = [%d, %d]", ring[0].At.Unix(), ring[len(ring)-1].At.Unix())
+	}
+}
+
+func TestIndicatorMenu(t *testing.T) {
+	var opened, hidden, settings, quit bool
+	items := indicatorMenu(
+		func() { opened = true },
+		func() { hidden = true },
+		func() { settings = true },
+		func() { quit = true },
+	)
+	for _, it := range items {
+		if it.OnSelect != nil {
+			it.OnSelect()
+		}
+	}
+	if !opened || !hidden || !settings || !quit {
+		t.Fatalf("callbacks not wired: opened=%v hidden=%v settings=%v quit=%v", opened, hidden, settings, quit)
+	}
+}
+
+func TestRenderTrayPresentation(t *testing.T) {
+	samples := []sysinfo.Vitals{
+		{
+			CPU:     &sysinfo.CPUStats{Percent: 42},
+			Memory:  &sysinfo.MemoryStats{Total: 32 << 30, Used: 20 << 30, Percent: 62.5},
+			Network: &sysinfo.NetworkIO{DownloadPerSec: 3_600_000, UploadPerSec: 50_000},
+			Disk:    &sysinfo.DiskUsage{Total: 1000 << 30, Used: 750 << 30, Free: 250 << 30},
+			DiskIO:  &sysinfo.DiskIO{ReadPerSec: 12_000_000, WritePerSec: 3_000_000},
+		},
+	}
+	for _, kind := range []Kind{KindCPU, KindMemory, KindNetwork, KindDisk} {
+		p := renderTrayPresentation(kind, samples)
+		if p.title == "" || p.iconKey == "" || len(p.icon) == 0 {
+			t.Fatalf("%s returned incomplete presentation: title=%q key=%q bytes=%d", kind, p.title, p.iconKey, len(p.icon))
+		}
+		img, err := png.Decode(bytes.NewReader(p.icon))
+		if err != nil {
+			t.Fatalf("%s invalid PNG: %v", kind, err)
+		}
+		if b := img.Bounds(); b.Dx() != iconPx || b.Dy() != iconPx {
+			t.Fatalf("%s PNG size = %v, want %dx%d", kind, b, iconPx, iconPx)
+		}
+	}
+}
+
+func TestPanelsBuild(t *testing.T) {
+	cpuPct := 42.5
+	memRSS := uint64(512 << 20)
+	sample := sysinfo.Vitals{
+		At: time.Now(),
+		CPU: &sysinfo.CPUStats{
+			Percent:       64,
+			UserPercent:   48,
+			SystemPercent: 16,
+			PerCore:       []float64{80, 90, 50, 60},
+			Load:          &sysinfo.LoadAverage{One: 2.1, Five: 1.8, Fifteen: 1.5},
+		},
+		Memory: &sysinfo.MemoryStats{
+			Total:      32 << 30,
+			Used:       20 << 30,
+			Available:  12 << 30,
+			App:        9 << 30,
+			Wired:      4 << 30,
+			Compressed: 7 << 30,
+			Cached:     5 << 30,
+			Percent:    62.5,
+			Pressure:   sysinfo.PressureNormal,
+			Swap:       &sysinfo.SwapStats{Total: 2 << 30, Used: 0},
+		},
+		Disk:    &sysinfo.DiskUsage{Total: 1000 << 30, Used: 750 << 30, Free: 250 << 30},
+		DiskIO:  &sysinfo.DiskIO{ReadPerSec: 38 << 20, WritePerSec: 12 << 20},
+		Network: &sysinfo.NetworkIO{DownloadPerSec: 4 << 20, UploadPerSec: 500 << 10},
+		Processes: &sysinfo.ProcessLists{
+			TopCPU:    []sysinfo.ProcessUsage{{PID: 1, Name: "Spruce", CPUPercent: &cpuPct}},
+			TopMemory: []sysinfo.ProcessUsage{{PID: 1, Name: "Spruce", Memory: &memRSS}},
+		},
+	}
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		st := newState(cx)
+		st.samples.Set([]sysinfo.Vitals{sample})
+		st.info.Set(&sysinfo.SystemInfo{
+			EfficiencyCores:  2,
+			PerformanceCores: 2,
+			BootTime:         time.Now().Add(-26 * time.Hour),
+		})
+		return core.View{
+			Style: core.Style{Width: core.Pt(360), Gap: 8},
+			Children: []core.Node{
+				cpuPanel(cx, st, nil, nil),
+				memoryPanel(cx, st, nil, nil),
+				networkPanel(cx, st, nil, nil),
+				diskPanel(cx, st, nil, nil),
+			},
+		}
+	}, nsgotest.Size(360, 1400))
+	for _, id := range []string{"id:popover-cpu-matrix", "id:popover-memory-matrix", "id:popover-network-matrix", "id:popover-disk-matrix"} {
+		app.WaitFor(id, 5*time.Second)
+	}
+}

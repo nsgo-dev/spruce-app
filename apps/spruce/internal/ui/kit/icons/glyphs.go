@@ -96,6 +96,8 @@ var glyphs = map[string]glyph{
 	"cpu": {paths: `<rect x="6.2" y="6.2" width="11.6" height="11.6" rx="2.4" fill="currentColor" fill-opacity="0.22"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1" fill="currentColor" fill-opacity="0.3"/><path d="M9.5 2.8v3.4M14.5 2.8v3.4M9.5 17.8v3.4M14.5 17.8v3.4M2.8 9.5h3.4M2.8 14.5h3.4M17.8 9.5h3.4M17.8 14.5h3.4"/>`},
 	// Memory card.
 	"memory": {paths: `<rect x="3" y="6.2" width="18" height="10" rx="2.2" fill="currentColor" fill-opacity="0.22"/><path d="M7 16.2v3M12 16.2v3M17 16.2v3M7 10.2h2M11 10.2h2M15 10.2h2"/>`},
+	// GPU card.
+	"gpu": {paths: `<path d="M12 3.2L19.6 7.6v8.8L12 20.8 4.4 16.4V7.6z" fill="currentColor" fill-opacity="0.22"/><path d="M12 12l7.6-4.4M12 12L4.4 7.6M12 12v8.8"/>`},
 	// Disk card.
 	"disk": {paths: `<path d="M4.8 13l2.4-7.2A1.8 1.8 0 0 1 8.9 4.5h6.2a1.8 1.8 0 0 1 1.7 1.3L19.2 13"/><rect x="3" y="13" width="18" height="6.8" rx="2.2" fill="currentColor" fill-opacity="0.24"/><path d="M7 16.4h.01M11 16.4h6"/>`},
 	// Network card.

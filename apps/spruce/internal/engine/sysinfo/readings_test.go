@@ -51,10 +51,10 @@ func TestRing(t *testing.T) {
 }
 
 func TestCPUStats(t *testing.T) {
-	prev := []CPUTime{{Busy: 10, Total: 100}, {Busy: 50, Total: 100}}
-	cur := []CPUTime{{Busy: 11, Total: 102}, {Busy: 52, Total: 102}}
+	prev := []CPUTime{{Busy: 10, Total: 100, User: 7, System: 3}, {Busy: 50, Total: 100, User: 35, System: 15}}
+	cur := []CPUTime{{Busy: 11, Total: 102, User: 7.5, System: 3.5}, {Busy: 52, Total: 102, User: 36.5, System: 15.5}}
 	got, ok := cpuStats(prev, cur)
-	if !ok || !near(got.PerCore[0], 50) || !near(got.PerCore[1], 100) || !near(got.Percent, 75) {
+	if !ok || !near(got.PerCore[0], 50) || !near(got.PerCore[1], 100) || !near(got.Percent, 75) || !near(got.UserPercent, 50) || !near(got.SystemPercent, 25) {
 		t.Fatalf("%+v %v", got, ok)
 	}
 	if _, ok := cpuStats(prev, cur[:1]); ok {
@@ -103,8 +103,8 @@ func TestDeriveMissingMetrics(t *testing.T) {
 	mem := &MemoryStats{Total: 16, Used: 8, Percent: 50}
 	disk := &DiskUsage{Total: 100, Used: 40, Free: 60}
 	load := &LoadAverage{One: 1, Five: 2, Fifteen: 3}
-	prev := Readings{At: t0, CPU: []CPUTime{{0, 0}}, Network: map[string]NetCount{}}
-	cur := Readings{At: t0.Add(time.Second), CPU: []CPUTime{{1, 2}}, Load: load, Memory: mem, Disk: disk, DiskIO: map[string]DiskCount{}}
+	prev := Readings{At: t0, CPU: []CPUTime{{Busy: 0, Total: 0}}, Network: map[string]NetCount{}}
+	cur := Readings{At: t0.Add(time.Second), CPU: []CPUTime{{Busy: 1, Total: 2}}, Load: load, Memory: mem, Disk: disk, DiskIO: map[string]DiskCount{}}
 
 	v := derive(&prev, cur, 8)
 	if v.CPU == nil || v.CPU.Load != load || v.Memory != mem || v.Disk != disk {
