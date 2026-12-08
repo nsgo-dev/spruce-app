@@ -1,0 +1,10 @@
+component key=compPageHeader width=fill preview=968 backdrop="bg-canvas"
+box class="h-16 shrink-0 flex-row items-center justify-between border-b border-line/80 bg-canvas px-7"
+  box class="flex-row items-baseline gap-3"
+    text key=overviewTitle name=title class="text-[18px] font-semibold tracking-tight text-foreground"
+    text "" name=meta class="hidden text-xs font-medium text-muted-foreground"
+  end
+  slot actions class="flex-row items-center gap-2.5"
+    use button variant=secondary icon=refresh-cw icon.class="flex" label.key=recheck
+  end
+end

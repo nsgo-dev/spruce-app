@@ -1,0 +1,234 @@
+design in="main#content" key=navHealth
+box class="flex-1 bg-canvas"
+  use page-header title.key=healthTitle meta="Apple M4 Pro · macOS 26.1" meta.class="flex"
+    fill actions
+      box class="flex-row items-center gap-1 rounded-xl bg-surface p-1"
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab overview"
+          text key=healthTabOverview class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab cpu"
+          text key=healthTabCpu class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab mem"
+          text key=healthTabMem class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+      end
+      use button variant=secondary icon=external-link icon.class="flex" label.key=openActivityMonitor
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-5 overflow-hidden" panel=overview
+    box class="flex-row items-center justify-between rounded-xl border border-line bg-card px-4 py-2.5 shadow-2xs"
+      box class="flex-row items-center gap-2.5"
+        box class="size-6 items-center justify-center rounded-lg bg-info-bg"
+          icon bell class="size-3.5 text-info-fg"
+        end
+        text key=healthAlertText class="text-xs font-medium text-foreground/80"
+      end
+      use button variant="ghost sm" label.key=adjustThreshold tap="open settings"
+    end
+    box class="flex-row gap-4"
+      box class="flex-1 gap-3 rounded-2xl border border-line bg-card p-5 shadow-xs"
+        box class="flex-row items-center justify-between"
+          box class="flex-row items-center gap-2"
+            box class="size-7 items-center justify-center rounded-lg bg-spruce-soft"
+              icon cpu class="size-4 text-spruce"
+            end
+            text key=healthCardCpu class="text-[13px] font-semibold text-foreground"
+          end
+          text "负载 2.31" class="text-[11px] font-medium text-muted-foreground tabular-nums"
+        end
+        text "24%" class="text-[30px] font-bold tracking-tight text-foreground tabular-nums"
+        svg "<svg viewBox='0 0 220 44'><defs><linearGradient id='hCpu' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#0b9b6c' stop-opacity='0.26'/><stop offset='100%' stop-color='#0b9b6c' stop-opacity='0.0'/></linearGradient></defs><path d='M0 32 C24 22, 46 30, 74 20 C102 12, 124 26, 154 16 C178 10, 198 22, 216 18 L216 44 L0 44 Z' fill='url(#hCpu)'/><path d='M0 32 C24 22, 46 30, 74 20 C102 12, 124 26, 154 16 C178 10, 198 22, 216 18' stroke='#0b9b6c' stroke-width='2.2' stroke-linecap='round' fill='none'/><circle cx='216' cy='18' r='3' fill='#0b9b6c'/></svg>" class="h-11 w-full"
+        text "12 核 · 8 性能核 + 4 能效核" class="text-[11px] text-muted-foreground"
+      end
+      box class="flex-1 gap-3 rounded-2xl border border-line bg-card p-5 shadow-xs"
+        box class="flex-row items-center justify-between"
+          box class="flex-row items-center gap-2"
+            box class="size-7 items-center justify-center rounded-lg bg-warn-bg"
+              icon memory-stick class="size-4 text-warn-fg"
+            end
+            text key=healthCardMem class="text-[13px] font-semibold text-foreground"
+          end
+          use badge variant=warn label.key=healthPressureWarn
+        end
+        box class="flex-row items-center justify-between"
+          text "71%" class="text-[30px] font-bold tracking-tight text-foreground tabular-nums"
+          svg "<svg viewBox='0 0 48 48'><circle cx='24' cy='24' r='18' stroke='#eceef2' stroke-width='5' fill='none'/><circle cx='24' cy='24' r='18' stroke='#d97706' stroke-width='5' stroke-linecap='round' stroke-dasharray='80 113' transform='rotate(-90 24 24)' fill='none'/></svg>" class="size-11"
+        end
+        box class="h-2.5 flex-row gap-0.5 rounded-full bg-surface overflow-hidden p-0.5"
+          box class="w-1/2 rounded-l-full bg-spruce"
+          end
+          box class="w-1/5 bg-warn-fg"
+          end
+          box class="w-1/12 rounded-r-full bg-info-fg"
+          end
+        end
+        text "已用 25.5 / 36 GB · 交换 1.2 GB" class="text-[11px] text-muted-foreground tabular-nums"
+      end
+      box class="flex-1 gap-3 rounded-2xl border border-line bg-card p-5 shadow-xs"
+        box class="flex-row items-center justify-between"
+          box class="flex-row items-center gap-2"
+            box class="size-7 items-center justify-center rounded-lg bg-info-bg"
+              icon hard-drive class="size-4 text-info-fg"
+            end
+            text key=healthCardDisk class="text-[13px] font-semibold text-foreground"
+          end
+          text "245 GB 可用" class="text-[11px] font-medium text-muted-foreground tabular-nums"
+        end
+        text "4.1 MB/s" class="text-[30px] font-bold tracking-tight text-foreground tabular-nums"
+        svg "<svg viewBox='0 0 220 44'><defs><linearGradient id='hDisk' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#007aff' stop-opacity='0.24'/><stop offset='100%' stop-color='#007aff' stop-opacity='0.0'/></linearGradient></defs><path d='M0 30 C28 14, 52 24, 84 32 C116 38, 136 16, 170 22 C192 26, 204 12, 216 20 L216 44 L0 44 Z' fill='url(#hDisk)'/><path d='M0 30 C28 14, 52 24, 84 32 C116 38, 136 16, 170 22 C192 26, 204 12, 216 20' stroke='#007aff' stroke-width='2.2' stroke-linecap='round' fill='none'/><path d='M0 36 C30 28, 60 22, 92 30 C124 36, 160 24, 216 30' stroke='#94a3b8' stroke-width='1.6' stroke-linecap='round' fill='none'/><circle cx='216' cy='20' r='3' fill='#007aff'/></svg>" class="h-11 w-full"
+        text "读取 4.1 MB/s · 写入 1.9 MB/s" class="text-[11px] text-muted-foreground tabular-nums"
+      end
+    end
+    box class="flex-row gap-4"
+      box class="flex-1 flex-row items-center justify-between rounded-2xl border border-line bg-card px-5 py-4 shadow-xs"
+        box class="flex-row items-center gap-3"
+          box class="size-9 items-center justify-center rounded-xl bg-info-bg"
+            icon wifi class="size-4.5 text-info-fg"
+          end
+          box class="gap-0.5"
+            text key=healthCardNet class="text-xs font-medium text-muted-foreground"
+            text "↓ 622 KB/s" class="text-[18px] font-bold tracking-tight text-foreground tabular-nums"
+          end
+        end
+        text "↑ 236 KB/s" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+      box class="flex-1 flex-row items-center justify-between rounded-2xl border border-line bg-card px-5 py-4 shadow-xs"
+        box class="flex-row items-center gap-3"
+          box class="size-9 items-center justify-center rounded-xl bg-spruce-soft"
+            icon battery-charging class="size-4.5 text-spruce"
+          end
+          box class="gap-0.5"
+            text key=healthCardBattery class="text-xs font-medium text-muted-foreground"
+            text "87%" class="text-[18px] font-bold tracking-tight text-foreground tabular-nums"
+          end
+        end
+        text "循环 213 次 · 89%" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+      box class="flex-1 flex-row items-center justify-between rounded-2xl border border-line bg-card px-5 py-4 shadow-xs"
+        box class="flex-row items-center gap-3"
+          box class="size-9 items-center justify-center rounded-xl bg-surface"
+            icon monitor class="size-4.5 text-foreground/75"
+          end
+          box class="gap-0.5"
+            text key=healthCardSystem class="text-xs font-medium text-muted-foreground"
+            text "Mac16,8" class="text-[18px] font-bold tracking-tight text-foreground"
+          end
+        end
+        text "已运行 3 天" class="text-xs font-medium text-muted-foreground"
+      end
+    end
+    box class="flex-1 flex-row gap-4 overflow-hidden"
+      box class="flex-1 rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+        box class="flex-row items-center justify-between border-b border-line/80 px-5 py-3"
+          text key=healthTopCpu class="text-[13px] font-semibold text-foreground"
+          text "CPU / 内存" class="text-[11px] font-medium text-muted-foreground"
+        end
+        box class="flex-row items-center justify-between border-b border-line/60 px-5 py-3"
+          text "gopls" class="text-[13px] font-medium text-foreground"
+          text "14.2% · 1.8 GB" class="text-xs font-semibold text-foreground tabular-nums"
+        end
+        box class="flex-row items-center justify-between border-b border-line/60 px-5 py-3"
+          text "WindowServer" class="text-[13px] font-medium text-foreground"
+          text "8.4% · 640 MB" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+        box class="flex-row items-center justify-between px-5 py-3"
+          text "Arc Helper" class="text-[13px] font-medium text-foreground"
+          text "5.1% · 1.2 GB" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+      end
+      box class="flex-1 rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+        box class="flex-row items-center justify-between border-b border-line/80 px-5 py-3"
+          text key=healthTopMem class="text-[13px] font-semibold text-foreground"
+          text "内存 / CPU" class="text-[11px] font-medium text-muted-foreground"
+        end
+        box class="flex-row items-center justify-between border-b border-line/60 px-5 py-3"
+          text "Docker Desktop" class="text-[13px] font-medium text-foreground"
+          text "4.2 GB · 2.1%" class="text-xs font-semibold text-foreground tabular-nums"
+        end
+        box class="flex-row items-center justify-between border-b border-line/60 px-5 py-3"
+          text "gopls" class="text-[13px] font-medium text-foreground"
+          text "1.8 GB · 14.2%" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+        box class="flex-row items-center justify-between px-5 py-3"
+          text "Figma" class="text-[13px] font-medium text-foreground"
+          text "1.4 GB · 1.8%" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+      end
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-5 overflow-hidden" panel=cpu
+    box class="gap-5 rounded-2xl border border-line bg-card p-6 shadow-xs"
+      box class="flex-row items-baseline justify-between"
+        text key=healthPerCore class="text-[15px] font-semibold text-foreground"
+        text "总计 24% · 用户 18% · 系统 6% · 空闲 76%" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+      box class="h-32 flex-row items-end gap-3"
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-12 rounded-full bg-spruce/80"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-20 rounded-full bg-spruce/85"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-10 rounded-full bg-spruce/75"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-18 rounded-full bg-spruce/85"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-26 rounded-full bg-spruce"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-16 rounded-full bg-spruce/80"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-22 rounded-full bg-spruce/90"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-11 rounded-full bg-spruce/80"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-8 rounded-full bg-info-fg/75"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-7 rounded-full bg-info-fg/75"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-5 rounded-full bg-info-fg/75"
+          end
+        end
+        box class="flex-1 h-full rounded-full bg-surface justify-end overflow-hidden"
+          box class="w-full h-9 rounded-full bg-info-fg/75"
+          end
+        end
+      end
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-5 overflow-hidden" panel=mem
+    box class="gap-5 rounded-2xl border border-line bg-card p-6 shadow-xs"
+      box class="flex-row items-baseline justify-between"
+        text key=healthCardMem class="text-[15px] font-semibold text-foreground"
+        text "已用 25.5 GB / 共 36.0 GB · 交换 1.2 GB" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+      box class="h-4 flex-row gap-0.5 rounded-full bg-surface overflow-hidden p-0.5"
+        box class="w-1/2 rounded-l-full bg-spruce"
+        end
+        box class="w-1/5 bg-warn-fg"
+        end
+        box class="w-1/12 rounded-r-full bg-info-fg"
+        end
+      end
+    end
+  end
+end

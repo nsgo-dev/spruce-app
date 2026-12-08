@@ -1,0 +1,73 @@
+design in="main#content" key=navInstallers
+box class="flex-1 bg-canvas"
+  use page-header title.key=installersTitle meta.key=installersScope meta.class="flex"
+    fill actions
+      use button variant=secondary icon=refresh-cw icon.class="flex" label.key=recheck
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-4 overflow-hidden"
+    box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-4 hover:bg-surface/50"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+          icon check class="size-3 text-spruce-fg"
+        end
+        box class="size-10 shrink-0 items-center justify-center rounded-xl bg-info-bg"
+          icon disc class="size-4.5 text-info-fg"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          text "Docker-4.36.0-arm64.dmg" class="text-[13.5px] font-semibold text-foreground truncate"
+          text "~/Downloads · 18 天前" class="text-[11.5px] text-muted-foreground"
+        end
+        use badge variant=safe icon=circle-check label.key=badgeInstalled
+        text "1.2 GB" class="w-20 text-right text-[14px] font-semibold text-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-4 hover:bg-surface/50"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+          icon check class="size-3 text-spruce-fg"
+        end
+        box class="size-10 shrink-0 items-center justify-center rounded-xl bg-warn-bg"
+          icon package class="size-4.5 text-warn-fg"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          text "Blender-4.2.1-macos-arm64.dmg" class="text-[13.5px] font-semibold text-foreground truncate"
+          text "~/Downloads · 26 天前" class="text-[11.5px] text-muted-foreground"
+        end
+        use badge variant=safe icon=circle-check label.key=badgeInstalled
+        text "680 MB" class="w-20 text-right text-[14px] font-semibold text-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-4 hover:bg-surface/50"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+          icon check class="size-3 text-spruce-fg"
+        end
+        box class="size-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/12"
+          icon package class="size-4.5 text-violet-600 dark:text-violet-400"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          text "Figma-124.6.5.dmg" class="text-[13.5px] font-semibold text-foreground truncate"
+          text "~/Downloads · 41 天前" class="text-[11.5px] text-muted-foreground"
+        end
+        use badge variant=safe icon=circle-check label.key=badgeInstalled
+        text "240 MB" class="w-20 text-right text-[14px] font-semibold text-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-3.5 px-5 py-4 hover:bg-surface/50"
+        box class="size-4.5 rounded-md border border-line bg-card shrink-0"
+        end
+        box class="size-10 shrink-0 items-center justify-center rounded-xl bg-surface"
+          icon disc class="size-4.5 text-muted-foreground"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          text "Postgres-17.2.dmg" class="text-[13.5px] font-semibold text-foreground truncate"
+          text "~/Downloads · 3 天前" class="text-[11.5px] text-muted-foreground"
+        end
+        use badge label.key=badgeNotInstalled
+        text "312 MB" class="w-20 text-right text-[14px] font-semibold text-foreground tabular-nums"
+      end
+    end
+  end
+  use action-bar size="2.1 GB" summary.key=installersSelectedSummary
+    fill actions
+      use button variant=ghost label.key=clearSelection
+      use button label.key=moveToTrash
+    end
+  end
+end

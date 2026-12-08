@@ -1,0 +1,12 @@
+component key=compToggleRow width=fill preview=800 backdrop="bg-card"
+box class="flex-row items-center justify-between gap-6 border-b border-line/80 px-5 py-4"
+  box class="flex-1 gap-0.5 min-w-0"
+    text key=setAutoCache name=title class="text-[13.5px] font-medium text-foreground"
+    text key=setAutoCacheDesc name=desc class="text-xs text-muted-foreground"
+  end
+  box name=track class="h-6 w-10 shrink-0 flex-row items-center justify-end rounded-full bg-spruce p-0.5"
+    box class="size-5 rounded-full bg-white shadow-sm"
+    end
+  end
+end
+variant off track.class="justify-start bg-surface-hover"

@@ -1,0 +1,7 @@
+design device=desktop width=1200 height=780 key=winMain class="bg-canvas"
+box class="flex-1 flex-row"
+  use sidebar overview/item.tap="open overview" systemJunk/item.tap="open system-junk" devJunk/item.tap="open dev-junk" installers/item.tap="open installers" space/item.tap="open space" uninstall/item.tap="open uninstall" maintenance/item.tap="open maintenance" health/item.tap="open health" history/item.tap="open history" settings/item.tap="open settings"
+  box class="flex-1 bg-canvas" outlet=content
+    use overview
+  end
+end

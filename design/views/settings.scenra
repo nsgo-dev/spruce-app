@@ -1,0 +1,83 @@
+design in="main#content" key=navSettings
+box class="flex-1 bg-canvas"
+  use page-header title.key=settingsTitle
+    fill actions
+      box class="flex-row items-center gap-1 rounded-xl bg-surface p-1"
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab general"
+          text key=settingsTabGeneral class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab auto"
+          text key=settingsTabAuto class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab cleanup"
+          text key=settingsTabCleanup class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab health"
+          text key=settingsTabHealth class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab about"
+          text key=settingsTabAbout class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+      end
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-5 overflow-hidden" panel=general
+    box class="max-w-3xl rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      use toggle-row title.key=setLaunchAtLogin desc.key=setLaunchAtLoginDesc
+      use toggle-row title.key=setMenuBar desc.key=setMenuBarDesc
+      use toggle-row title.key=setBgCheck desc.key=setBgCheckDesc class="border-b-0"
+    end
+    box class="max-w-3xl rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      box class="flex-row items-center justify-between px-5 py-4"
+        box class="gap-0.5"
+          text key=setHistoryRetention class="text-[13.5px] font-medium text-foreground"
+          text key=setHistoryRetentionDesc class="text-xs text-muted-foreground"
+        end
+        use button variant="secondary sm" label="180 天"
+      end
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-5 overflow-hidden" panel=auto
+    box class="max-w-3xl rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      use toggle-row title.key=setAutoCache desc.key=setAutoCacheDesc
+      use toggle-row variant=off title.key=setAutoInstallers desc.key=setAutoInstallersDesc
+      use toggle-row title.key=setAutoDev desc.key=setAutoDevDesc
+      use toggle-row variant=off title.key=setAutoDownloads desc.key=setAutoDownloadsDesc class="border-b-0"
+    end
+    box class="max-w-3xl rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      use toggle-row title.key=setWeeklySummary desc.key=setWeeklySummaryDesc class="border-b-0"
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-5 overflow-hidden" panel=cleanup
+    box class="max-w-3xl rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      box class="flex-row items-center justify-between px-5 py-4"
+        box class="gap-0.5"
+          text key=setExclusions class="text-[13.5px] font-medium text-foreground"
+          text key=setExclusionsDesc class="text-xs text-muted-foreground"
+        end
+        use button variant="secondary sm" label.key=setManageFolders
+      end
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-5 overflow-hidden" panel=health
+    box class="max-w-3xl rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      box class="flex-row items-center justify-between px-5 py-4"
+        box class="gap-0.5"
+          text key=setCpuThreshold class="text-[13.5px] font-medium text-foreground"
+          text key=setCpuThresholdDesc class="text-xs text-muted-foreground"
+        end
+        use button variant="secondary sm" label="40% · 10 分钟"
+      end
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-5 overflow-hidden" panel=about
+    box class="max-w-3xl flex-row items-center gap-4 rounded-2xl border border-line bg-card p-6 shadow-xs"
+      image "Spruce app icon" src="assets/spruce-icon.png" class="size-14 rounded-2xl shadow-sm"
+      box class="flex-1 gap-0.5"
+        text key=appName class="text-[17px] font-bold tracking-tight text-foreground"
+        text key=setVersion class="text-xs text-muted-foreground"
+      end
+      use button variant="secondary sm" label.key=setLicenses
+    end
+  end
+end

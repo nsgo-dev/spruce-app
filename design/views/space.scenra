@@ -1,0 +1,213 @@
+design in="main#content" key=navSpace
+box class="flex-1 bg-canvas"
+  use page-header title.key=spaceTitle meta="个人文件夹 · 255.5 GB" meta.class="flex"
+    fill actions
+      box class="flex-row items-center gap-1 rounded-xl bg-surface p-1"
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab map"
+          text key=spaceTabMap class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab large"
+          text key=spaceTabLarge class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab growth"
+          text key=spaceTabGrowth class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+      end
+      use button variant=secondary icon=folder-open icon.class="flex" label.key=changeFolder
+      use button variant=secondary icon=refresh-cw icon.class="flex" label.key=rescan
+    end
+  end
+  box class="flex-1 flex-row gap-5 px-7 py-6 overflow-hidden" panel=map
+    box class="flex-1 gap-2 rounded-2xl border border-line bg-card p-3 shadow-xs"
+      box class="flex-1 flex-row gap-2"
+        box class="flex-1 rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 p-4 justify-end shadow-2xs"
+          text "Library" class="text-base font-semibold text-white tracking-tight"
+          text "60.0 GB · 23%" class="text-xs font-medium text-white/85 tabular-nums"
+        end
+        box class="w-58 gap-2"
+          box class="flex-1 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 p-3.5 justify-end shadow-2xs"
+            text "Projects" class="text-[15px] font-semibold text-white tracking-tight"
+            text "29.3 GB · 11%" class="text-xs font-medium text-white/85 tabular-nums"
+          end
+          box class="h-36 flex-row gap-2"
+            box class="flex-1 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 p-3 justify-end shadow-2xs"
+              text "Movies" class="text-[13px] font-semibold text-white"
+              text "19.0 GB" class="text-[11px] font-medium text-white/85 tabular-nums"
+            end
+            box class="flex-1 rounded-xl bg-gradient-to-br from-slate-500 to-slate-600 p-3 justify-end shadow-2xs"
+              text "Music" class="text-[13px] font-semibold text-white"
+              text "14.0 GB" class="text-[11px] font-medium text-white/85 tabular-nums"
+            end
+          end
+        end
+      end
+      box class="h-30 flex-row gap-2"
+        box class="flex-1 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 p-3 justify-end shadow-2xs"
+          text "Downloads" class="text-[13px] font-semibold text-white"
+          text "10.9 GB" class="text-[11px] font-medium text-white/85 tabular-nums"
+        end
+        box class="w-40 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 p-3 justify-end shadow-2xs"
+          text "Documents" class="text-[13px] font-semibold text-white"
+          text "8.9 GB" class="text-[11px] font-medium text-white/85 tabular-nums"
+        end
+        box class="w-32 rounded-xl bg-gradient-to-br from-zinc-500 to-zinc-600 p-3 justify-end shadow-2xs"
+          text ".cache" class="text-[13px] font-semibold text-white"
+          text "5.6 GB" class="text-[11px] font-medium text-white/85 tabular-nums"
+        end
+      end
+    end
+    box class="w-80 shrink-0 rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      box class="flex-row items-center justify-between border-b border-line/80 px-5 py-3.5"
+        text key=spaceRankTitle class="text-[13px] font-semibold text-foreground"
+        text "255.5 GB" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+      box class="flex-1"
+        box class="group flex-row items-center gap-3 border-b border-line/60 px-5 py-3 hover:bg-surface/60"
+          box class="size-8 shrink-0 items-center justify-center rounded-lg bg-teal-500/12"
+            icon folder class="size-4 text-teal-600 dark:text-teal-400"
+          end
+          box class="flex-1 min-w-0 gap-1.5"
+            box class="flex-row items-center justify-between"
+              text "Library" class="text-[13px] font-medium text-foreground truncate"
+              text "60.0 GB" class="text-xs font-semibold text-foreground tabular-nums"
+            end
+            box class="h-1.5 rounded-full bg-surface overflow-hidden"
+              box class="w-3/4 h-full rounded-full bg-teal-500"
+              end
+            end
+          end
+        end
+        box class="group flex-row items-center gap-3 border-b border-line/60 px-5 py-3 hover:bg-surface/60"
+          box class="size-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/12"
+            icon folder class="size-4 text-sky-600 dark:text-sky-400"
+          end
+          box class="flex-1 min-w-0 gap-1.5"
+            box class="flex-row items-center justify-between"
+              text "Projects" class="text-[13px] font-medium text-foreground truncate"
+              text "29.3 GB" class="text-xs font-semibold text-foreground tabular-nums"
+            end
+            box class="h-1.5 rounded-full bg-surface overflow-hidden"
+              box class="w-1/2 h-full rounded-full bg-sky-500"
+              end
+            end
+          end
+        end
+        box class="group flex-row items-center gap-3 border-b border-line/60 px-5 py-3 hover:bg-surface/60"
+          box class="size-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/12"
+            icon folder class="size-4 text-indigo-500 dark:text-indigo-400"
+          end
+          box class="flex-1 min-w-0 gap-1.5"
+            box class="flex-row items-center justify-between"
+              text "Movies" class="text-[13px] font-medium text-foreground truncate"
+              text "19.0 GB" class="text-xs font-semibold text-foreground tabular-nums"
+            end
+            box class="h-1.5 rounded-full bg-surface overflow-hidden"
+              box class="w-1/3 h-full rounded-full bg-indigo-500"
+              end
+            end
+          end
+        end
+        box class="group flex-row items-center gap-3 border-b border-line/60 px-5 py-3 hover:bg-surface/60"
+          box class="size-8 shrink-0 items-center justify-center rounded-lg bg-slate-500/12"
+            icon folder class="size-4 text-slate-500"
+          end
+          box class="flex-1 min-w-0 gap-1.5"
+            box class="flex-row items-center justify-between"
+              text "Music" class="text-[13px] font-medium text-foreground truncate"
+              text "14.0 GB" class="text-xs font-semibold text-foreground tabular-nums"
+            end
+            box class="h-1.5 rounded-full bg-surface overflow-hidden"
+              box class="w-1/4 h-full rounded-full bg-slate-500"
+              end
+            end
+          end
+        end
+        box class="group flex-row items-center gap-3 border-b border-line/60 px-5 py-3 hover:bg-surface/60"
+          box class="size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12"
+            icon file-archive class="size-4 text-emerald-600"
+          end
+          box class="flex-1 min-w-0 gap-1.5"
+            box class="flex-row items-center justify-between"
+              text "archive-004.zip" class="text-[13px] font-medium text-foreground truncate"
+              text "10.9 GB" class="text-xs font-semibold text-foreground tabular-nums"
+            end
+            box class="h-1.5 rounded-full bg-surface overflow-hidden"
+              box class="w-1/5 h-full rounded-full bg-emerald-500"
+              end
+            end
+          end
+        end
+        box class="group flex-row items-center gap-3 px-5 py-3 hover:bg-surface/60"
+          box class="size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/12"
+            icon folder class="size-4 text-amber-600"
+          end
+          box class="flex-1 min-w-0 gap-1.5"
+            box class="flex-row items-center justify-between"
+              text "Documents" class="text-[13px] font-medium text-foreground truncate"
+              text "8.9 GB" class="text-xs font-semibold text-foreground tabular-nums"
+            end
+            box class="h-1.5 rounded-full bg-surface overflow-hidden"
+              box class="w-1/6 h-full rounded-full bg-amber-500"
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-4 overflow-hidden" panel=large
+    box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      box class="flex-row items-center gap-4 border-b border-line/80 px-5 py-4 hover:bg-surface/50"
+        box class="size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12"
+          icon file-archive class="size-4.5 text-emerald-600"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          text "archive-004.zip" class="text-[13.5px] font-semibold text-foreground"
+          text "~/Downloads/archive-004.zip" class="text-xs text-muted-foreground"
+        end
+        text "10.9 GB" class="text-[14px] font-semibold text-foreground tabular-nums"
+        use button variant="secondary sm" label.key=moveToTrash
+      end
+      box class="flex-row items-center gap-4 px-5 py-4 hover:bg-surface/50"
+        box class="size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/12"
+          icon film class="size-4.5 text-indigo-500"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          text "keynote-2026-4k.mov" class="text-[13.5px] font-semibold text-foreground"
+          text "~/Movies/keynote-2026-4k.mov" class="text-xs text-muted-foreground"
+        end
+        text "8.4 GB" class="text-[14px] font-semibold text-foreground tabular-nums"
+        use button variant="secondary sm" label.key=moveToTrash
+      end
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-4 overflow-hidden" panel=growth
+    box class="flex-row items-center gap-2"
+      use badge label.key=spaceGrowth24h
+      use badge variant=safe label.key=spaceGrowth7d
+      use badge label.key=spaceGrowth30d
+    end
+    box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      box class="flex-row items-center justify-between border-b border-line/80 px-5 py-4 hover:bg-surface/50"
+        box class="gap-0.5"
+          text "~/Library/Developer/Xcode/DerivedData" class="text-[13.5px] font-semibold text-foreground"
+          text "7 天前 12.1 GB → 现在 17.2 GB" class="text-xs text-muted-foreground tabular-nums"
+        end
+        box class="flex-row items-center gap-3.5"
+          text "+5.1 GB" class="text-[14px] font-semibold text-warn-fg tabular-nums"
+          use button variant="secondary sm" label.key=navDevJunk tap="open dev-junk"
+        end
+      end
+      box class="flex-row items-center justify-between px-5 py-4 hover:bg-surface/50"
+        box class="gap-0.5"
+          text "~/Downloads" class="text-[13.5px] font-semibold text-foreground"
+          text "7 天前 5.2 GB → 现在 7.5 GB" class="text-xs text-muted-foreground tabular-nums"
+        end
+        box class="flex-row items-center gap-3.5"
+          text "+2.3 GB" class="text-[14px] font-semibold text-warn-fg tabular-nums"
+          use button variant="secondary sm" label.key=navInstallers tap="open installers"
+        end
+      end
+    end
+  end
+end

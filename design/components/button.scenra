@@ -1,0 +1,9 @@
+component key=compButton
+box name=btn class="h-8.5 flex-row items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-spruce to-spruce-deep px-4 shadow-xs"
+  icon sparkles name=icon class="hidden size-3.5 text-spruce-fg"
+  text key=cleanSelected name=label class="text-[12.5px] font-semibold text-spruce-fg"
+end
+variant secondary btn.class="bg-none bg-card border border-line shadow-2xs hover:bg-surface/60" icon.class="text-foreground/80" label.class="font-medium text-foreground"
+variant ghost btn.class="bg-none bg-transparent shadow-none px-2.5 hover:bg-surface-hover/70" icon.class="text-muted-foreground" label.class="font-medium text-muted-foreground"
+variant danger btn.class="bg-none bg-danger-fg shadow-xs" icon.class="text-white" label.class="font-semibold text-white"
+variant sm btn.class="h-7 px-3 rounded-lg" label.class="text-xs"

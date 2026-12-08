@@ -1,0 +1,121 @@
+design in="main#content" key=navMaintenance
+box class="flex-1 bg-canvas"
+  use page-header title.key=maintTitle meta="6 项系统保养任务" meta.class="flex"
+    fill actions
+      use button variant="ghost sm" label.key=selectAll
+      use button variant="ghost sm" label.key=clearSelection
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-4 overflow-hidden"
+    box class="flex-row gap-4"
+      box class="flex-1 gap-3.5 rounded-2xl border border-spruce/30 bg-card p-5 shadow-xs"
+        box class="flex-row items-center justify-between"
+          box class="flex-row items-center gap-2.5"
+            box class="size-10 items-center justify-center rounded-xl bg-spruce-soft"
+              icon globe class="size-4.5 text-spruce"
+            end
+            use badge variant=warn icon=shield label.key=badgeAdmin
+          end
+          box class="h-6 w-10 flex-row items-center justify-end rounded-full bg-spruce p-0.5"
+            box class="size-5 rounded-full bg-white shadow-sm"
+            end
+          end
+        end
+        box class="gap-1"
+          text key=maintDns class="text-[14.5px] font-semibold text-foreground"
+          text key=maintDnsDesc class="text-xs text-muted-foreground"
+        end
+      end
+      box class="flex-1 gap-3.5 rounded-2xl border border-spruce/30 bg-card p-5 shadow-xs"
+        box class="flex-row items-center justify-between"
+          box class="size-10 items-center justify-center rounded-xl bg-spruce-soft"
+            icon hard-drive class="size-4.5 text-spruce"
+          end
+          box class="h-6 w-10 flex-row items-center justify-end rounded-full bg-spruce p-0.5"
+            box class="size-5 rounded-full bg-white shadow-sm"
+            end
+          end
+        end
+        box class="gap-1"
+          text key=maintPurge class="text-[14.5px] font-semibold text-foreground"
+          text key=maintPurgeDesc class="text-xs text-muted-foreground"
+        end
+      end
+    end
+    box class="flex-row gap-4"
+      box class="flex-1 gap-3.5 rounded-2xl border border-spruce/30 bg-card p-5 shadow-xs"
+        box class="flex-row items-center justify-between"
+          box class="size-10 items-center justify-center rounded-xl bg-spruce-soft"
+            icon search class="size-4.5 text-spruce"
+          end
+          box class="h-6 w-10 flex-row items-center justify-end rounded-full bg-spruce p-0.5"
+            box class="size-5 rounded-full bg-white shadow-sm"
+            end
+          end
+        end
+        box class="gap-1"
+          text key=maintSpotlight class="text-[14.5px] font-semibold text-foreground"
+          text key=maintSpotlightDesc class="text-xs text-muted-foreground"
+        end
+      end
+      box class="flex-1 gap-3.5 rounded-2xl border border-line bg-card p-5 shadow-xs"
+        box class="flex-row items-center justify-between"
+          box class="size-10 items-center justify-center rounded-xl bg-surface"
+            icon sparkles class="size-4.5 text-muted-foreground"
+          end
+          box class="h-6 w-10 flex-row items-center justify-start rounded-full bg-surface-hover p-0.5"
+            box class="size-5 rounded-full bg-white shadow-sm"
+            end
+          end
+        end
+        box class="gap-1"
+          text key=maintLaunch class="text-[14.5px] font-semibold text-foreground"
+          text key=maintLaunchDesc class="text-xs text-muted-foreground"
+        end
+      end
+    end
+    box class="flex-row gap-4"
+      box class="flex-1 gap-3.5 rounded-2xl border border-line bg-card p-5 shadow-xs"
+        box class="flex-row items-center justify-between"
+          box class="flex-row items-center gap-2.5"
+            box class="size-10 items-center justify-center rounded-xl bg-info-bg"
+              icon database class="size-4.5 text-info-fg"
+            end
+            use badge variant=info icon=lock label.key=badgeFda
+          end
+          box class="h-6 w-10 flex-row items-center justify-start rounded-full bg-surface-hover p-0.5"
+            box class="size-5 rounded-full bg-white shadow-sm"
+            end
+          end
+        end
+        box class="gap-1"
+          text key=maintDb class="text-[14.5px] font-semibold text-foreground"
+          text key=maintDbDesc class="text-xs text-muted-foreground"
+        end
+      end
+      box class="flex-1 gap-3.5 rounded-2xl border border-line bg-card p-5 shadow-xs"
+        box class="flex-row items-center justify-between"
+          box class="flex-row items-center gap-2.5"
+            box class="size-10 items-center justify-center rounded-xl bg-surface"
+              icon image class="size-4.5 text-muted-foreground"
+            end
+            use badge variant=warn icon=shield label.key=badgeAdmin
+          end
+          box class="h-6 w-10 flex-row items-center justify-start rounded-full bg-surface-hover p-0.5"
+            box class="size-5 rounded-full bg-white shadow-sm"
+            end
+          end
+        end
+        box class="gap-1"
+          text key=maintIcons class="text-[14.5px] font-semibold text-foreground"
+          text key=maintIconsDesc class="text-xs text-muted-foreground"
+        end
+      end
+    end
+  end
+  use action-bar size="3 项" summary.key=maintSelectedSummary
+    fill actions
+      use button icon=play icon.class="flex" label.key=maintRunBtn note="Admin tasks elevate once via ProcessElevator."
+    end
+  end
+end

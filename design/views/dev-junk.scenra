@@ -1,0 +1,113 @@
+design in="main#content" key=navDevJunk
+box class="flex-1 bg-canvas"
+  use page-header title.key=devTitle meta="6 个项目 · 4 个工具缓存" meta.class="flex"
+    fill actions
+      box class="flex-row items-center gap-1 rounded-xl bg-surface p-1"
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab projects"
+          text key=devTabProjects class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+        box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab tools"
+          text key=devTabTools class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+        end
+      end
+      use button variant=secondary icon=refresh-cw icon.class="flex" label.key=recheck
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-4 overflow-hidden" panel=projects
+    box class="flex-row items-center justify-between"
+      box class="flex-row items-center gap-2"
+        use badge variant=safe label.key=devFilterAll
+        use badge label.key=devFilterIdle
+        use badge label.key=devFilterClean
+      end
+      box class="flex-row items-center gap-1.5"
+        use button variant="ghost sm" label.key=selectAll
+        use button variant="ghost sm" label.key=clearSelection
+      end
+    end
+    box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5 hover:bg-surface/50"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+          icon check class="size-3 text-spruce-fg"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          box class="flex-row items-center gap-2"
+            text "engine" class="text-[13.5px] font-semibold text-foreground"
+            text "target" class="rounded-md bg-surface px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground"
+          end
+          text "~/Projects/engine" class="text-[11px] text-muted-foreground truncate"
+        end
+        use badge variant=safe icon=git-branch label.key=badgeGitClean
+        text "6 月 19 日" class="w-20 text-right text-xs text-muted-foreground"
+        text "4.2 GB" class="w-20 text-right text-[14px] font-semibold text-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5 hover:bg-surface/50"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+          icon check class="size-3 text-spruce-fg"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          box class="flex-row items-center gap-2"
+            text "shop" class="text-[13.5px] font-semibold text-foreground"
+            text "node_modules · .next" class="rounded-md bg-surface px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground"
+          end
+          text "~/Projects/shop" class="text-[11px] text-muted-foreground truncate"
+        end
+        use badge variant=safe icon=git-branch label.key=badgeGitClean
+        text "7 月 19 日" class="w-20 text-right text-xs text-muted-foreground"
+        text "2.0 GB" class="w-20 text-right text-[14px] font-semibold text-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5 hover:bg-surface/50"
+        box class="size-4.5 rounded-md border border-line bg-card shrink-0"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          box class="flex-row items-center gap-2"
+            text "blog" class="text-[13.5px] font-semibold text-foreground"
+            text "node_modules · .next" class="rounded-md bg-surface px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground"
+          end
+          text "~/Projects/blog" class="text-[11px] text-muted-foreground truncate"
+        end
+        use badge variant=warn icon=triangle-alert label.key=badgeGitDirty
+        text "8 月 13 日" class="w-20 text-right text-xs text-muted-foreground"
+        text "1.1 GB" class="w-20 text-right text-[14px] font-semibold text-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5 hover:bg-surface/50"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+          icon check class="size-3 text-spruce-fg"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          box class="flex-row items-center gap-2"
+            text "demo" class="text-[13.5px] font-semibold text-foreground"
+            text "node_modules" class="rounded-md bg-surface px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground"
+          end
+          text "~/Projects/demo" class="text-[11px] text-muted-foreground truncate"
+        end
+        use badge label.key=badgeNoGit
+        text "4 月 30 日" class="w-20 text-right text-xs text-muted-foreground"
+        text "610 MB" class="w-20 text-right text-[14px] font-semibold text-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-3.5 px-5 py-3.5 hover:bg-surface/50"
+        box class="size-4.5 rounded-md border border-line bg-card shrink-0"
+        end
+        box class="flex-1 min-w-0 gap-0.5"
+          box class="flex-row items-center gap-2"
+            text "web" class="text-[13.5px] font-semibold text-foreground"
+            text "site/web · node_modules" class="rounded-md bg-surface px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground"
+          end
+          text "~/Projects/web" class="text-[11px] text-muted-foreground truncate"
+        end
+        use badge label.key=badgeNoGit
+        text "11 月 4 日" class="w-20 text-right text-xs text-muted-foreground"
+        text "480 MB" class="w-20 text-right text-[14px] font-semibold text-foreground tabular-nums"
+      end
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-4 overflow-hidden" panel=tools
+    box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+      use rec-row variant=confirm icon=hammer title.key=devToolXcode reason="~/Library/Developer/Xcode/DerivedData" size="17.2 GB" count="1 项"
+      use rec-row variant=command icon=terminal title.key=devToolBrew reason="brew cleanup --prune=all" size="2.4 GB" count="命令" action/label.key=devToolRunCmd
+      use rec-row variant=command icon=terminal title.key=devToolNpm reason="npm cache clean --force" size="1.1 GB" count="命令" action/label.key=devToolRunCmd
+      use rec-row variant=confirm icon=package title.key=devToolCargo reason="~/.cargo/registry/cache" size="890 MB" count="1 项" row.class="border-b-0"
+    end
+  end
+  use action-bar size="6.8 GB" summary.key=devSelectedSummary
+end

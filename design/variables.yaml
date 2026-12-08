@@ -1,0 +1,50 @@
+variables:
+  spruce:
+    light: "#0b9b6c"
+    dark: "#30d19a"
+  spruce-deep:
+    light: "#087f5b"
+    dark: "#10b981"
+  spruce-soft:
+    light: "#e6f7f0"
+    dark: "oklch(0.26 0.06 164)"
+  spruce-fg:
+    light: "#ffffff"
+    dark: "#042419"
+  sidebar:
+    light: "#eceef1"
+    dark: "#15171b"
+  canvas:
+    light: "#f5f5f7"
+    dark: "#111316"
+  card:
+    light: "#ffffff"
+    dark: "#1c1f24"
+  surface:
+    light: "#eceef2"
+    dark: "#24282f"
+  surface-hover:
+    light: "#e4e7ec"
+    dark: "#2c313a"
+  line:
+    light: "#e2e5ea"
+    dark: "#2b3038"
+  warn-bg:
+    light: "#fff4e5"
+    dark: "oklch(0.28 0.06 72)"
+  warn-fg:
+    light: "#d97706"
+    dark: "#ff9f0a"
+  danger-bg:
+    light: "#ffeceb"
+    dark: "oklch(0.27 0.07 24)"
+  danger-fg:
+    light: "#e53935"
+    dark: "#ff453a"
+  info-bg:
+    light: "#e8f3ff"
+    dark: "oklch(0.26 0.06 250)"
+  info-fg:
+    light: "#007aff"
+    dark: "#409cff"
+  font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, sans-serif

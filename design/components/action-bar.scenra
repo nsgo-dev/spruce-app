@@ -1,0 +1,11 @@
+component key=compActionBar width=fill preview=968 backdrop="bg-canvas"
+box class="h-16 shrink-0 flex-row items-center justify-between border-t border-line bg-card px-7 shadow-sm"
+  box class="flex-row items-baseline gap-2.5"
+    text "5.4 GB" name=size class="text-[17px] font-bold tracking-tight text-foreground tabular-nums"
+    text key=sysJunkSelectedSummary name=summary class="text-xs text-muted-foreground"
+  end
+  slot actions class="flex-row items-center gap-2.5"
+    use button variant=ghost label.key=clearSelection
+    use button label.key=cleanSelected
+  end
+end

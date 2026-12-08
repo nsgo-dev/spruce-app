@@ -1,0 +1,43 @@
+component key=compSidebar width=232 height=780
+box class="w-58 shrink-0 bg-sidebar border-r border-line px-3 pt-4 pb-3 justify-between"
+  box class="gap-4"
+    box class="flex-row items-center gap-2 px-2 pb-1"
+      box class="size-3 rounded-full bg-[#ff5f57]"
+      end
+      box class="size-3 rounded-full bg-[#febc2e]"
+      end
+      box class="size-3 rounded-full bg-[#28c840]"
+      end
+    end
+    box class="flex-row items-center gap-2.5 px-2"
+      image "Spruce app icon" src="assets/spruce-icon.png" class="size-7 rounded-lg shadow-xs"
+      box class="gap-0"
+        text key=appName class="text-[14px] font-semibold tracking-tight text-foreground"
+        text "macOS Cleaner" class="text-[10px] font-medium text-muted-foreground"
+      end
+    end
+    box class="gap-0.5"
+      use sidebar-item name=overview icon=compass label.key=navOverview meta="27.5 GB" meta.class="flex rounded-full bg-spruce-soft px-2 py-0.5 text-[10px] font-semibold text-spruce tabular-nums"
+    end
+    box class="gap-1"
+      text key=navGroupClean class="px-2.5 pb-0.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground/80"
+      use sidebar-item name=systemJunk icon=trash label.key=navSystemJunk
+      use sidebar-item name=devJunk icon=code-xml label.key=navDevJunk
+      use sidebar-item name=installers icon=package label.key=navInstallers
+    end
+    box class="gap-1"
+      text key=navGroupStorage class="px-2.5 pb-0.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground/80"
+      use sidebar-item name=space icon=pie-chart label.key=navSpace
+      use sidebar-item name=uninstall icon=layout-grid label.key=navUninstall
+    end
+    box class="gap-1"
+      text key=navGroupSystem class="px-2.5 pb-0.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground/80"
+      use sidebar-item name=maintenance icon=wrench label.key=navMaintenance
+      use sidebar-item name=health icon=activity label.key=navHealth
+    end
+  end
+  box class="gap-0.5 border-t border-line pt-2.5"
+    use sidebar-item name=history icon=clock label.key=navHistory
+    use sidebar-item name=settings icon=settings label.key=navSettings
+  end
+end

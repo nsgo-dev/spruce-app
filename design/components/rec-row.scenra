@@ -1,0 +1,22 @@
+component key=compRecRow width=fill preview=912 backdrop="bg-card"
+box name=row class="group flex-row items-center gap-4 border-b border-line/80 px-5 py-3.5 hover:bg-surface/50"
+  box name=iconBox class="size-10 shrink-0 items-center justify-center rounded-xl bg-spruce-soft"
+    icon folder name=icon class="size-4.5 text-spruce"
+  end
+  box class="flex-1 gap-0.5 min-w-0"
+    box class="flex-row items-center gap-2"
+      text key=recAppCacheTitle name=title class="text-[13.5px] font-semibold text-foreground truncate"
+      use badge name=badge variant=safe icon=rotate-ccw label.key=badgeReversible
+    end
+    text key=recAppCacheReason name=reason class="text-xs text-muted-foreground truncate"
+  end
+  box class="flex-row items-center gap-4 shrink-0"
+    box class="items-end gap-0.5"
+      text "3.6 GB" name=size class="text-[14px] font-semibold text-foreground tabular-nums"
+      text "4 项" name=count class="text-[11px] text-muted-foreground tabular-nums"
+    end
+    use button name=action variant="secondary sm" label.key=moveToTrash
+  end
+end
+variant confirm iconBox.class="bg-warn-bg" icon.class="text-warn-fg" badge.variant=warn badge/icon=triangle-alert badge/label.key=badgeIrreversible action/label.key=deleteConfirm
+variant command iconBox.class="bg-info-bg" icon.class="text-info-fg" badge.variant=info badge/icon=terminal badge/label.key=badgeCommand action/label.key=deleteConfirm

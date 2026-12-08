@@ -1,0 +1,258 @@
+# Navigation & Window
+appName: Spruce
+winMain: Main Window
+navOverview: Overview
+navGroupClean: Clean
+navSystemJunk: System Junk
+navDevJunk: Developer
+navInstallers: Installers
+navGroupStorage: Storage & Apps
+navSpace: Space Lens
+navUninstall: Uninstaller
+navGroupSystem: System
+navMaintenance: Maintenance
+navHealth: Health
+navHistory: History
+navSettings: Settings
+
+# Components
+compSidebar: Layout/Sidebar
+compSidebarItem: Layout/Sidebar Item
+compPageHeader: Layout/Page Header
+compActionBar: Layout/Action Bar
+compButton: Controls/Button
+compBadge: Controls/Badge
+compRecRow: Cards/Recommendation Row
+compToggleRow: Settings/Toggle Row
+
+# Common actions
+recheck: Recheck
+rescan: Rescan
+refresh: Refresh
+cleanSelected: Clean Selected
+moveToTrash: Move to Trash
+deleteConfirm: Clean…
+restore: Put Back
+selectAll: Select All
+clearSelection: Clear
+searchApps: Search apps…
+changeFolder: Change Folder
+openActivityMonitor: Open Activity Monitor
+clearHistory: Clear History
+adjustThreshold: Adjust
+
+# Overview
+overviewTitle: Overview
+overviewReclaimable: Reclaimable Space
+overviewSafeClean: Clean Safe Items (6.3 GB)
+overviewDiskTitle: Macintosh HD
+overviewDiskFree: 128.4 GB free of 994.7 GB
+overviewLastCheck: "Last check: 11 min ago"
+overviewRecSection: Recommendations
+overviewFilterAll: All (7)
+overviewFilterSafe: Reversible (4)
+overviewFilterConfirm: Confirm (3)
+badgeReversible: Trash · Undoable
+badgeIrreversible: Permanent
+badgeCommand: Tool Command
+recXcodeTitle: Xcode Build Cache
+recXcodeReason: Idle 40 days · Xcode rebuilds index on next open
+recAppCacheTitle: App Caches
+recAppCacheReason: 4 apps (Spotify, Slack, etc.) · Regenerated on launch
+recInstallersTitle: Downloaded Installers
+recInstallersReason: 2 installed .dmg / .pkg images in Downloads
+recNodeTitle: Idle Project Builds
+recNodeReason: 3 Git-clean projects idle >30 days (node_modules, target)
+recLogsTitle: System & App Logs
+recLogsReason: Diagnostic logs and crash reports older than 14 days
+diskSegApps: Apps
+diskSegDev: Dev
+diskSegMedia: Media
+diskSegReclaim: Reclaimable
+diskSegFree: Free
+
+# System Junk
+sysJunkTitle: System Junk
+catAppCache: App Caches
+catBrowserCache: Browser Caches
+catLogs: System Logs
+catCrash: Crash Reports
+catIncomplete: Incomplete Downloads
+catTrash: Trash
+colName: Name
+colModified: Modified
+colSize: Size
+sysJunkSelectedSummary: 4 items selected · Move to Trash (undoable for 30 days)
+
+# Developer
+devTitle: Developer
+devTabProjects: Project Builds
+devTabTools: Tool Caches
+devFilterAll: All (6)
+devFilterIdle: Idle >30d (4)
+devFilterClean: Git Clean (4)
+badgeGitClean: Git Clean
+badgeGitDirty: Uncommitted
+badgeNoGit: Not Git
+devSelectedSummary: 3 projects selected · Move to Trash
+devToolXcode: Xcode DerivedData
+devToolBrew: Homebrew Cache
+devToolNpm: npm Global Cache
+devToolCargo: Cargo Registry Cache
+devToolRunCmd: Run Cleanup
+
+# Installers
+installersTitle: Installers
+installersScope: "Scanning: ~/Downloads"
+badgeInstalled: Installed
+badgeNotInstalled: Not Installed
+installersSelectedSummary: 3 installers selected · Move to Trash
+
+# Space Lens
+spaceTitle: Space Lens
+spaceTabMap: Distribution
+spaceTabLarge: Large Files
+spaceTabGrowth: Growth
+spaceGrowth24h: 24 Hours
+spaceGrowth7d: 7 Days
+spaceGrowth30d: 30 Days
+spaceBreadcrumb: Home
+spaceRankTitle: Largest Items
+
+# Uninstall
+uninstallTitle: Uninstaller
+sortSize: Size
+sortName: Name
+sortRecent: Recent
+badgeRunning: Running
+badgeAppStore: App Store
+uninstallMetaSize: App Size
+uninstallMetaLastUsed: Last Used
+uninstallMetaPath: Location
+uninstallLeftovers: Related Leftovers (4/4)
+uninstallBtn: Uninstall to Trash
+uninstallSummary: App 1.2 GB + Leftovers 96.9 MB · Undoable
+
+# Maintenance
+maintTitle: Maintenance
+maintDns: Flush DNS Cache
+maintDnsDesc: Fix stale domain lookups and connection issues
+maintPurge: Free Purgeable Space
+maintPurgeDesc: Reclaim local snapshots and temporary volume caches
+maintSpotlight: Check Spotlight Index
+maintSpotlightDesc: Repair missing search results or slow indexing
+maintLaunch: Rebuild Launch Services
+maintLaunchDesc: Fix duplicate entries in the Open With menu
+maintDb: Optimize Safari & Mail DB
+maintDbDesc: Vacuum local SQLite databases for faster queries
+maintIcons: Rebuild Icon & Thumbnail Cache
+maintIconsDesc: Fix broken app or document icons
+badgeAdmin: Admin
+badgeFda: Full Disk Access
+maintSelectedSummary: 3 tasks selected · Est. 25 sec
+maintRunBtn: Run Tasks
+
+# Health
+healthTitle: Health
+healthTabOverview: Overview
+healthTabCpu: CPU
+healthTabMem: Memory
+healthTabDisk: Disk
+healthTabNet: Network
+healthTabEnergy: Energy
+healthAlertText: "High CPU alert: notify when a process exceeds 40% for 10 min"
+healthCardCpu: CPU
+healthCardMem: Memory
+healthCardDisk: Disk
+healthCardNet: Network
+healthCardBattery: Battery
+healthCardSystem: System
+healthTopCpu: Top CPU Processes
+healthTopMem: Top Memory Processes
+healthPressureNormal: Normal
+healthPressureWarn: Elevated
+healthPerCore: Per-Core Load
+
+# History
+historyTitle: History
+historySummary: 17.2 GB freed total · 5 runs · Kept for 180 days
+historyFilterAll: All
+historyFilterRec: Recommendations
+historyFilterAuto: Auto Clean
+historyFilterInstallers: Installers
+historyFilterUninstall: Uninstall
+historyToday: Today
+historyYesterday: Yesterday
+historyRestored: Put Back
+
+# Settings
+settingsTitle: Settings
+settingsTabGeneral: General
+settingsTabAuto: Auto Clean
+settingsTabCleanup: Scope
+settingsTabHealth: Health
+settingsTabHistory: History
+settingsTabAbout: About
+setLaunchAtLogin: Launch at Login
+setLaunchAtLoginDesc: Run read-only background checks quietly from the menu bar
+setMenuBar: Menu Bar Indicator
+setMenuBarDesc: Show free disk space in the menu bar with low-space alerts
+setBgCheck: Background Checks
+setBgCheckDesc: Read-only scans only on AC power when the system is idle
+setAutoCache: Aged App Caches
+setAutoCacheDesc: Weekly move app caches untouched for 30 days to Trash
+setAutoInstallers: Installed Old Installers
+setAutoInstallersDesc: Daily move installed .dmg/.pkg older than 7 days to Trash
+setAutoDev: Idle Project Builds
+setAutoDevDesc: Weekly move Git-clean build outputs idle for 90 days to Trash
+setAutoDownloads: Stale Downloads
+setAutoDownloadsDesc: Daily move unfinished downloads unchanged for 7 days
+setWeeklySummary: Weekly Summary
+setWeeklySummaryDesc: Notify every Monday with space reclaimed automatically
+setExclusions: Excluded Folders
+setExclusionsDesc: Folders listed here are never scanned or cleaned
+setManageFolders: Manage…
+setCpuThreshold: High CPU Alert Threshold
+setCpuThresholdDesc: Notify when a single process stays above this for 10 min
+setHistoryRetention: History Retention
+setHistoryRetentionDesc: Older records are automatically pruned
+setVersion: Version 1.4.2 (macOS Apple Silicon)
+setLicenses: Open Source Licenses
+
+# Tray / Menu bar popover
+winTray: Menu Bar Popover
+winTrayGlass: Menu Bar Popover · Glass
+trayTabSummary: Summary
+trayOpenApp: Open Spruce
+trayQuit: Quit
+trayGoClean: Review
+trayAutoOn: Auto Clean · 2 rules on
+trayCpuIdle: Steady
+trayCpuUser: User 18%
+trayCpuSys: System 6%
+trayTopProcesses: Top Processes
+trayNetDown: Download
+trayNetUp: Upload
+trayDiskRead: Read
+trayDiskWrite: Write
+trayMemActive: Active 16.4 GB
+trayMemWired: Wired 5.8 GB
+trayMemCompressed: Compressed 3.3 GB
+traySpruce: Tray/Spruce
+trayCpu: Tray/CPU
+trayMemory: Tray/Memory
+trayNetwork: Tray/Network
+trayDisk: Tray/Disk
+trayOpenHealth: Open Health
+trayOpenSpace: Open Space Lens
+trayMenuSettings: Tray Settings
+trayNetSession: Session Traffic
+trayDiskVolume: System Volume
+trayBar: Menu Bar Icons
+trayBarNormal: Default
+trayBarAlert: Low Space / High Load
+traySpruceTitle: Spruce Popover
+trayCpuTitle: CPU Popover
+trayMemoryTitle: Memory Popover
+trayNetworkTitle: Network Popover
+trayDiskTitle: Disk Popover

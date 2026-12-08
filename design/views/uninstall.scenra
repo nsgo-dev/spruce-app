@@ -1,0 +1,161 @@
+design in="main#content" key=navUninstall
+box class="flex-1 bg-canvas"
+  use page-header title.key=uninstallTitle meta="共 9 个第三方应用" meta.class="flex"
+    fill actions
+      use button variant=secondary icon=refresh-cw icon.class="flex" label.key=refresh
+    end
+  end
+  box class="flex-1 flex-row overflow-hidden"
+    box class="w-80 shrink-0 border-r border-line/80 bg-canvas p-4 gap-3 overflow-hidden"
+      box class="h-9 flex-row items-center gap-2 rounded-xl border border-line bg-card px-3 shadow-2xs"
+        icon search class="size-3.5 text-muted-foreground"
+        text key=searchApps class="text-xs text-muted-foreground"
+      end
+      box class="flex-row items-center gap-1.5"
+        use badge variant=safe label.key=sortSize
+        use badge label.key=sortName
+        use badge label.key=sortRecent
+      end
+      box class="flex-1 gap-1 overflow-hidden"
+        box class="flex-row items-center gap-3 rounded-xl bg-card border border-line/80 px-3 py-2.5 shadow-xs"
+          box class="size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 shadow-2xs"
+            icon box class="size-4.5 text-white"
+          end
+          box class="flex-1 min-w-0"
+            text "Blender" class="text-[13px] font-semibold text-foreground truncate"
+            text "4.2.1 · 前天使用过" class="text-[11px] text-muted-foreground truncate"
+          end
+          text "1.2 GB" class="text-xs font-semibold text-foreground tabular-nums"
+        end
+        box class="flex-row items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-hover/70"
+          box class="size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 shadow-2xs"
+            icon presentation class="size-4.5 text-white"
+          end
+          box class="flex-1 min-w-0"
+            text "Keynote" class="text-[13px] font-medium text-foreground truncate"
+            text "14.2 · 10 月 27 日" class="text-[11px] text-muted-foreground truncate"
+          end
+          text "745 MB" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+        box class="flex-row items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-hover/70"
+          box class="size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-2xs"
+            icon code-xml class="size-4.5 text-white"
+          end
+          box class="flex-1 min-w-0"
+            box class="flex-row items-center gap-1.5"
+              text "VS Code" class="text-[13px] font-medium text-foreground truncate"
+              use badge variant=warn label.key=badgeRunning
+            end
+            text "1.95.3 · 11 月 5 日" class="text-[11px] text-muted-foreground truncate"
+          end
+          text "612 MB" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+        box class="flex-row items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-hover/70"
+          box class="size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-pink-600 shadow-2xs"
+            icon globe class="size-4.5 text-white"
+          end
+          box class="flex-1 min-w-0"
+            text "Arc" class="text-[13px] font-medium text-foreground truncate"
+            text "1.68.0 · 9 月 21 日" class="text-[11px] text-muted-foreground truncate"
+          end
+          text "431 MB" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+        box class="flex-row items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-hover/70"
+          box class="size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-zinc-700 to-zinc-900 shadow-2xs"
+            icon pen-tool class="size-4.5 text-white"
+          end
+          box class="flex-1 min-w-0"
+            text "Figma" class="text-[13px] font-medium text-foreground truncate"
+            text "124.6.5 · 9 月 12 日" class="text-[11px] text-muted-foreground truncate"
+          end
+          text "389 MB" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+      end
+    end
+    box class="flex-1 px-7 py-6 gap-5 overflow-hidden"
+      box class="flex-row items-center gap-4"
+        box class="size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 shadow-sm"
+          icon box class="size-7 text-white"
+        end
+        box class="flex-1 gap-0.5"
+          text "Blender" class="text-[20px] font-bold tracking-tight text-foreground"
+          text "4.2.1 · org.blenderfoundation.blender · /Applications/Blender.app" class="text-xs text-muted-foreground truncate"
+        end
+      end
+      box class="flex-row gap-4 rounded-2xl border border-line bg-card p-5 shadow-xs"
+        box class="flex-1 gap-1"
+          text key=uninstallMetaSize class="text-[11px] font-medium text-muted-foreground"
+          text "1.2 GB" class="text-[17px] font-bold tracking-tight text-foreground tabular-nums"
+        end
+        box class="w-px bg-line/80"
+        end
+        box class="flex-1 gap-1"
+          text key=uninstallMetaLastUsed class="text-[11px] font-medium text-muted-foreground"
+          text "前天使用过" class="text-[17px] font-bold tracking-tight text-foreground"
+        end
+        box class="w-px bg-line/80"
+        end
+        box class="flex-1 gap-1"
+          text key=uninstallLeftovers class="text-[11px] font-medium text-muted-foreground"
+          text "96.9 MB" class="text-[17px] font-bold tracking-tight text-spruce tabular-nums"
+        end
+      end
+      box class="gap-3"
+        box class="flex-row items-center justify-between"
+          text key=uninstallLeftovers class="text-[13px] font-semibold text-foreground"
+          box class="flex-row items-center gap-1.5"
+            use button variant="ghost sm" label.key=selectAll
+            use button variant="ghost sm" label.key=clearSelection
+          end
+        end
+        box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+          box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5"
+            box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+              icon check class="size-3 text-spruce-fg"
+            end
+            box class="flex-1 min-w-0 gap-0.5"
+              text "应用支持文件 · Blender" class="text-[13px] font-medium text-foreground truncate"
+              text "~/Library/Application Support/Blender" class="text-[11px] text-muted-foreground truncate"
+            end
+            text "84.2 MB" class="text-xs font-semibold text-foreground tabular-nums"
+          end
+          box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5"
+            box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+              icon check class="size-3 text-spruce-fg"
+            end
+            box class="flex-1 min-w-0 gap-0.5"
+              text "缓存 · org.blenderfoundation.blender" class="text-[13px] font-medium text-foreground truncate"
+              text "~/Library/Caches/org.blenderfoundation.blender" class="text-[11px] text-muted-foreground truncate"
+            end
+            text "12.6 MB" class="text-xs font-semibold text-foreground tabular-nums"
+          end
+          box class="flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5"
+            box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+              icon check class="size-3 text-spruce-fg"
+            end
+            box class="flex-1 min-w-0 gap-0.5"
+              text "偏好设置 · org.blenderfoundation.blender.plist" class="text-[13px] font-medium text-foreground truncate"
+              text "~/Library/Preferences/org.blenderfoundation.blender.plist" class="text-[11px] text-muted-foreground truncate"
+            end
+            text "4 KB" class="text-xs font-semibold text-foreground tabular-nums"
+          end
+          box class="flex-row items-center gap-3.5 px-5 py-3.5"
+            box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+              icon check class="size-3 text-spruce-fg"
+            end
+            box class="flex-1 min-w-0 gap-0.5"
+              text "窗口状态 · savedState" class="text-[13px] font-medium text-foreground truncate"
+              text "~/Library/Saved Application State/org.blenderfoundation.blender.savedState" class="text-[11px] text-muted-foreground truncate"
+            end
+            text "81 KB" class="text-xs font-semibold text-foreground tabular-nums"
+          end
+        end
+      end
+    end
+  end
+  use action-bar size="1.3 GB" summary.key=uninstallSummary
+    fill actions
+      use button variant=danger label.key=uninstallBtn
+    end
+  end
+end

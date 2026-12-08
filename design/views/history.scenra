@@ -1,0 +1,81 @@
+design in="main#content" key=navHistory
+box class="flex-1 bg-canvas"
+  use page-header title.key=historyTitle meta.key=historySummary meta.class="flex"
+    fill actions
+      use button variant=secondary icon=trash-2 icon.class="flex" label.key=clearHistory
+    end
+  end
+  box class="flex-1 px-7 py-6 gap-5 overflow-hidden"
+    box class="flex-row items-center gap-2"
+      use badge variant=safe label.key=historyFilterAll
+      use badge label.key=historyFilterRec
+      use badge label.key=historyFilterAuto
+      use badge label.key=historyFilterInstallers
+      use badge label.key=historyFilterUninstall
+    end
+    box class="gap-2.5"
+      text key=historyToday class="px-1 text-xs font-semibold text-muted-foreground"
+      box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+        box class="flex-row items-center gap-4 border-b border-line/70 px-5 py-4 hover:bg-surface/50"
+          box class="size-10 shrink-0 items-center justify-center rounded-xl bg-info-bg"
+            icon package class="size-4.5 text-info-fg"
+          end
+          box class="flex-1 min-w-0 gap-0.5"
+            text key=navInstallers class="text-[13.5px] font-semibold text-foreground"
+            text "移到废纸篓 2.1 GB · 3 项" class="text-xs text-muted-foreground tabular-nums"
+          end
+          text "10:04" class="text-xs font-medium text-muted-foreground tabular-nums"
+          use button variant="secondary sm" icon=rotate-ccw icon.class="flex" label.key=restore
+        end
+        box class="flex-row items-center gap-4 border-b border-line/70 px-5 py-4 hover:bg-surface/50"
+          box class="size-10 shrink-0 items-center justify-center rounded-xl bg-spruce-soft"
+            icon sparkles class="size-4.5 text-spruce"
+          end
+          box class="flex-1 min-w-0 gap-0.5"
+            text key=historyFilterRec class="text-[13.5px] font-semibold text-foreground"
+            text "释放 17.2 GB · 移到废纸篓 3.1 GB · 41 项" class="text-xs text-muted-foreground tabular-nums"
+          end
+          text "09:31" class="text-xs font-medium text-muted-foreground tabular-nums"
+          use button variant="secondary sm" icon=rotate-ccw icon.class="flex" label.key=restore
+        end
+        box class="flex-row items-center gap-4 px-5 py-4 hover:bg-surface/50"
+          box class="size-10 shrink-0 items-center justify-center rounded-xl bg-surface"
+            icon clock class="size-4.5 text-foreground/75"
+          end
+          box class="flex-1 min-w-0 gap-0.5"
+            text key=setAutoCache class="text-[13.5px] font-semibold text-foreground"
+            text "自动移到废纸篓 4.2 GB · 12 项" class="text-xs text-muted-foreground tabular-nums"
+          end
+          text "03:12" class="text-xs font-medium text-muted-foreground tabular-nums"
+          use button variant="secondary sm" icon=rotate-ccw icon.class="flex" label.key=restore
+        end
+      end
+    end
+    box class="gap-2.5"
+      text key=historyYesterday class="px-1 text-xs font-semibold text-muted-foreground"
+      box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+        box class="flex-row items-center gap-4 border-b border-line/70 px-5 py-4 hover:bg-surface/50"
+          box class="size-10 shrink-0 items-center justify-center rounded-xl bg-spruce-soft"
+            icon rotate-ccw class="size-4.5 text-spruce"
+          end
+          box class="flex-1 min-w-0 gap-0.5"
+            text key=restore class="text-[13.5px] font-semibold text-foreground"
+            text "放回 1 项 (820 MB)" class="text-xs text-muted-foreground tabular-nums"
+          end
+          text "18:45" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+        box class="flex-row items-center gap-4 px-5 py-4 hover:bg-surface/50"
+          box class="size-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/12"
+            icon pie-chart class="size-4.5 text-violet-600 dark:text-violet-400"
+          end
+          box class="flex-1 min-w-0 gap-0.5"
+            text key=navSpace class="text-[13.5px] font-semibold text-foreground"
+            text "移到废纸篓 820 MB · 1 项" class="text-xs text-muted-foreground tabular-nums"
+          end
+          use badge variant=safe label.key=historyRestored
+          text "18:40" class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+      end
+    end
+  end
+end

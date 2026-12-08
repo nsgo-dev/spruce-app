@@ -1,0 +1,100 @@
+design in="main#content" key=navOverview
+box class="flex-1 bg-canvas"
+  use page-header title.key=overviewTitle meta.key=overviewLastCheck meta.class="flex"
+    fill actions
+      use button variant=secondary icon=refresh-cw icon.class="flex" label.key=recheck
+    end
+  end
+  box class="flex-1 gap-6 px-7 py-6 overflow-hidden"
+    box class="flex-row items-center gap-7 rounded-2xl border border-line bg-gradient-to-br from-spruce-soft/55 via-card to-card p-6 shadow-sm"
+      box class="flex-1 flex-row items-center gap-5"
+        svg "<svg viewBox='0 0 88 88'><defs><linearGradient id='heroRing' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#34d399'/><stop offset='100%' stop-color='#0b9b6c'/></linearGradient></defs><circle cx='44' cy='44' r='35' stroke='#e2e5ea' stroke-width='8' fill='none'/><circle cx='44' cy='44' r='35' stroke='url(#heroRing)' stroke-width='8' stroke-linecap='round' stroke-dasharray='156 220' transform='rotate(-90 44 44)' fill='none'/><circle cx='44' cy='44' r='24' fill='#0b9b6c' fill-opacity='0.08'/><path d='M44 31 L50.5 39 H47 L52 46 H36 L41 39 H37.5 Z' fill='#0b9b6c'/><rect x='42.5' y='46' width='3' height='6' rx='1.2' fill='#0b9b6c'/></svg>" class="size-22 shrink-0"
+        box class="flex-1 gap-3"
+          box class="gap-1"
+            text key=overviewReclaimable class="text-xs font-medium text-muted-foreground"
+            box class="flex-row items-baseline gap-3"
+              text "27.5 GB" class="text-[36px] font-bold tracking-tight text-foreground tabular-nums"
+              text "可撤销 6.3 GB · 需确认 21.2 GB" class="text-xs font-medium text-muted-foreground tabular-nums"
+            end
+          end
+          box class="flex-row items-center gap-2.5"
+            use button icon=sparkles icon.class="flex" label.key=overviewSafeClean note="Moves all 4 reversible recommendations to Trash in one step; immediately undoable via toast or Operation History."
+            use button variant=secondary label.key=navSpace tap="open space"
+          end
+        end
+      end
+      box class="w-px h-28 bg-line/80"
+      end
+      box class="w-84 shrink-0 justify-between gap-3.5"
+        box class="flex-row items-baseline justify-between"
+          text key=overviewDiskTitle class="text-[14px] font-semibold text-foreground"
+          text key=overviewDiskFree class="text-xs font-medium text-muted-foreground tabular-nums"
+        end
+        box class="h-3.5 flex-row gap-0.5 rounded-full bg-surface overflow-hidden p-0.5"
+          box class="w-24 rounded-l-full bg-slate-500 dark:bg-slate-400"
+          end
+          box class="w-20 bg-info-fg"
+          end
+          box class="w-16 bg-violet-500 dark:bg-violet-400"
+          end
+          box class="w-10 rounded-r-full bg-gradient-to-r from-spruce to-emerald-400"
+          end
+        end
+        box class="flex-row items-center justify-between pt-0.5"
+          box class="flex-row items-center gap-1.5"
+            box class="size-2 rounded-full bg-slate-500 dark:bg-slate-400"
+            end
+            text key=diskSegApps class="text-[11px] font-medium text-muted-foreground"
+          end
+          box class="flex-row items-center gap-1.5"
+            box class="size-2 rounded-full bg-info-fg"
+            end
+            text key=diskSegDev class="text-[11px] font-medium text-muted-foreground"
+          end
+          box class="flex-row items-center gap-1.5"
+            box class="size-2 rounded-full bg-violet-500 dark:bg-violet-400"
+            end
+            text key=diskSegMedia class="text-[11px] font-medium text-muted-foreground"
+          end
+          box class="flex-row items-center gap-1.5"
+            box class="size-2 rounded-full bg-spruce"
+            end
+            text key=diskSegReclaim class="text-[11px] font-semibold text-spruce"
+          end
+        end
+      end
+    end
+    box class="flex-1 gap-3.5"
+      box class="flex-row items-center justify-between"
+        text key=overviewRecSection class="text-[15px] font-semibold tracking-tight text-foreground"
+        box class="flex-row items-center gap-1 rounded-xl bg-surface p-1"
+          box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab all"
+            text key=overviewFilterAll class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+          end
+          box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab safe"
+            text key=overviewFilterSafe class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+          end
+          box class="group rounded-lg px-3 py-1 selected:bg-card selected:shadow-xs" tap="tab confirm"
+            text key=overviewFilterConfirm class="text-xs font-medium text-muted-foreground group-selected:font-semibold group-selected:text-foreground"
+          end
+        end
+      end
+      box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs" panel=all
+        use rec-row variant=confirm icon=hammer title.key=recXcodeTitle reason.key=recXcodeReason size="17.2 GB" count="1 项" row.tap="open dev-junk"
+        use rec-row icon=database title.key=recAppCacheTitle reason.key=recAppCacheReason size="3.6 GB" count="4 项" row.tap="open system-junk"
+        use rec-row icon=package title.key=recInstallersTitle reason.key=recInstallersReason size="2.1 GB" count="2 项" row.tap="open installers"
+        use rec-row icon=code-xml title.key=recNodeTitle reason.key=recNodeReason size="4.0 GB" count="3 项" row.tap="open dev-junk"
+        use rec-row icon=file-text title.key=recLogsTitle reason.key=recLogsReason size="620 MB" count="18 项" row.class="border-b-0" row.tap="open system-junk"
+      end
+      box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs" panel=safe
+        use rec-row icon=database title.key=recAppCacheTitle reason.key=recAppCacheReason size="3.6 GB" count="4 项" row.tap="open system-junk"
+        use rec-row icon=package title.key=recInstallersTitle reason.key=recInstallersReason size="2.1 GB" count="2 项" row.tap="open installers"
+        use rec-row icon=file-text title.key=recLogsTitle reason.key=recLogsReason size="620 MB" count="18 项" row.class="border-b-0" row.tap="open system-junk"
+      end
+      box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs" panel=confirm
+        use rec-row variant=confirm icon=hammer title.key=recXcodeTitle reason.key=recXcodeReason size="17.2 GB" count="1 项" row.tap="open dev-junk"
+        use rec-row variant=command icon=code-xml title.key=recNodeTitle reason.key=recNodeReason size="4.0 GB" count="3 项" row.class="border-b-0" row.tap="open dev-junk"
+      end
+    end
+  end
+end

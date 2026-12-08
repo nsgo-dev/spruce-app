@@ -1,0 +1,116 @@
+design in="main#content" key=navSystemJunk
+box class="flex-1 bg-canvas"
+  use page-header title.key=sysJunkTitle meta="6 类 · 共 6.8 GB" meta.class="flex"
+    fill actions
+      use button variant=secondary icon=refresh-cw icon.class="flex" label.key=recheck
+    end
+  end
+  box class="flex-1 flex-row overflow-hidden"
+    box class="w-68 shrink-0 border-r border-line/80 bg-canvas p-4 gap-1.5"
+      box class="flex-row items-center gap-2.5 rounded-xl bg-card border border-line/80 px-3.5 py-2.5 shadow-xs"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce"
+          icon check class="size-3 text-spruce-fg"
+        end
+        text key=catAppCache class="flex-1 text-[13px] font-semibold text-foreground truncate"
+        text "3.6 GB" class="text-xs font-semibold text-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-2.5 rounded-xl px-3.5 py-2.5 hover:bg-surface-hover/70"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce"
+          icon check class="size-3 text-spruce-fg"
+        end
+        text key=catBrowserCache class="flex-1 text-[13px] font-medium text-foreground/75 truncate"
+        text "1.2 GB" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-2.5 rounded-xl px-3.5 py-2.5 hover:bg-surface-hover/70"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce"
+          icon check class="size-3 text-spruce-fg"
+        end
+        text key=catLogs class="flex-1 text-[13px] font-medium text-foreground/75 truncate"
+        text "420 MB" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-2.5 rounded-xl px-3.5 py-2.5 hover:bg-surface-hover/70"
+        box class="size-4.5 items-center justify-center rounded-md bg-spruce"
+          icon check class="size-3 text-spruce-fg"
+        end
+        text key=catCrash class="flex-1 text-[13px] font-medium text-foreground/75 truncate"
+        text "180 MB" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-2.5 rounded-xl px-3.5 py-2.5 hover:bg-surface-hover/70"
+        box class="size-4.5 rounded-md border border-line bg-card"
+        end
+        text key=catIncomplete class="flex-1 text-[13px] font-medium text-foreground/75 truncate"
+        text "1.1 GB" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+      box class="flex-row items-center gap-2.5 rounded-xl px-3.5 py-2.5 hover:bg-surface-hover/70"
+        box class="size-4.5 rounded-md border border-line bg-card"
+        end
+        text key=catTrash class="flex-1 text-[13px] font-medium text-foreground/75 truncate"
+        text "320 MB" class="text-xs font-medium text-muted-foreground tabular-nums"
+      end
+    end
+    box class="flex-1 px-7 py-6 gap-4 overflow-hidden"
+      box class="flex-row items-center justify-between"
+        box class="flex-row items-center gap-2.5"
+          text key=catAppCache class="text-[15px] font-semibold tracking-tight text-foreground"
+          use badge variant=safe icon=rotate-ccw label.key=badgeReversible
+        end
+        box class="flex-row items-center gap-1.5"
+          use button variant="ghost sm" label.key=selectAll
+          use button variant="ghost sm" label.key=clearSelection
+        end
+      end
+      box class="rounded-2xl border border-line bg-card overflow-hidden shadow-xs"
+        box class="flex-row items-center border-b border-line/80 bg-surface/50 px-5 py-2.5"
+          text key=colName class="flex-1 text-[11px] font-semibold text-muted-foreground"
+          text key=colModified class="w-28 text-[11px] font-semibold text-muted-foreground"
+          text key=colSize class="w-20 text-right text-[11px] font-semibold text-muted-foreground"
+        end
+        box class="group flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5 hover:bg-surface/50"
+          box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+            icon check class="size-3 text-spruce-fg"
+          end
+          box class="flex-1 min-w-0 gap-0.5"
+            text "com.spotify.client" class="text-[13.5px] font-medium text-foreground truncate"
+            text "~/Library/Caches/com.spotify.client" class="text-[11px] text-muted-foreground truncate"
+          end
+          text "14 天前" class="w-28 text-xs text-muted-foreground"
+          text "1.8 GB" class="w-20 text-right text-[13.5px] font-semibold text-foreground tabular-nums"
+        end
+        box class="group flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5 hover:bg-surface/50"
+          box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+            icon check class="size-3 text-spruce-fg"
+          end
+          box class="flex-1 min-w-0 gap-0.5"
+            text "com.tinyspeck.slackmacgap" class="text-[13.5px] font-medium text-foreground truncate"
+            text "~/Library/Caches/com.tinyspeck.slackmacgap" class="text-[11px] text-muted-foreground truncate"
+          end
+          text "8 天前" class="w-28 text-xs text-muted-foreground"
+          text "940 MB" class="w-20 text-right text-[13.5px] font-semibold text-foreground tabular-nums"
+        end
+        box class="group flex-row items-center gap-3.5 border-b border-line/70 px-5 py-3.5 hover:bg-surface/50"
+          box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+            icon check class="size-3 text-spruce-fg"
+          end
+          box class="flex-1 min-w-0 gap-0.5"
+            text "com.figma.Desktop" class="text-[13.5px] font-medium text-foreground truncate"
+            text "~/Library/Caches/com.figma.Desktop" class="text-[11px] text-muted-foreground truncate"
+          end
+          text "21 天前" class="w-28 text-xs text-muted-foreground"
+          text "560 MB" class="w-20 text-right text-[13.5px] font-semibold text-foreground tabular-nums"
+        end
+        box class="group flex-row items-center gap-3.5 px-5 py-3.5 hover:bg-surface/50"
+          box class="size-4.5 items-center justify-center rounded-md bg-spruce shrink-0"
+            icon check class="size-3 text-spruce-fg"
+          end
+          box class="flex-1 min-w-0 gap-0.5"
+            text "us.zoom.xos" class="text-[13.5px] font-medium text-foreground truncate"
+            text "~/Library/Caches/us.zoom.xos" class="text-[11px] text-muted-foreground truncate"
+          end
+          text "32 天前" class="w-28 text-xs text-muted-foreground"
+          text "310 MB" class="w-20 text-right text-[13.5px] font-semibold text-foreground tabular-nums"
+        end
+      end
+    end
+  end
+  use action-bar size="5.4 GB" summary.key=sysJunkSelectedSummary
+end

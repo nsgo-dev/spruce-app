@@ -1,0 +1,7 @@
+component key=compSidebarItem width=fill preview=208 backdrop="bg-sidebar"
+box name=item class="group h-8.5 flex-row items-center gap-2.5 rounded-xl px-2.5 selected:bg-card selected:shadow-xs hover:bg-surface-hover/70"
+  icon compass name=icon class="size-4 text-muted-foreground group-selected:text-spruce"
+  text key=navOverview name=label class="flex-1 text-[13px] font-normal text-foreground/80 group-selected:font-semibold group-selected:text-foreground truncate"
+  text "" name=meta class="hidden text-[11px] font-medium text-muted-foreground tabular-nums"
+end
+variant selected state=selected

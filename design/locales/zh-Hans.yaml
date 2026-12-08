@@ -1,0 +1,258 @@
+# Navigation & Window
+appName: Spruce
+winMain: 主窗口
+navOverview: 概览
+navGroupClean: 清理
+navSystemJunk: 系统垃圾
+navDevJunk: 开发者
+navInstallers: 安装包
+navGroupStorage: 空间与应用
+navSpace: 空间透视
+navUninstall: 应用卸载
+navGroupSystem: 系统
+navMaintenance: 维护
+navHealth: 健康监测
+navHistory: 操作历史
+navSettings: 设置
+
+# Components
+compSidebar: 布局/侧边栏
+compSidebarItem: 布局/侧边栏项
+compPageHeader: 布局/页面顶栏
+compActionBar: 布局/底部操作栏
+compButton: 控件/按钮
+compBadge: 控件/状态标签
+compRecRow: 卡片/清理建议行
+compToggleRow: 设置/开关行
+
+# Common actions
+recheck: 重新检查
+rescan: 重新扫描
+refresh: 刷新
+cleanSelected: 清理所选
+moveToTrash: 移到废纸篓
+deleteConfirm: 清理…
+restore: 放回原处
+selectAll: 全选
+clearSelection: 取消全选
+searchApps: 搜索应用…
+changeFolder: 更换位置
+openActivityMonitor: 在活动监视器中打开
+clearHistory: 清空历史
+adjustThreshold: 调整阈值
+
+# Overview
+overviewTitle: 概览
+overviewReclaimable: 可释放空间
+overviewSafeClean: 一键清理安全项 (6.3 GB)
+overviewDiskTitle: Macintosh HD
+overviewDiskFree: 可用 128.4 GB / 共 994.7 GB
+overviewLastCheck: 上次检查：11 分钟前
+overviewRecSection: 清理建议
+overviewFilterAll: 全部 (7)
+overviewFilterSafe: 可撤销 (4)
+overviewFilterConfirm: 需确认 (3)
+badgeReversible: 移到废纸篓 · 可撤销
+badgeIrreversible: 直接删除 · 不可撤销
+badgeCommand: 命令清理 · 不可撤销
+recXcodeTitle: Xcode 编译缓存
+recXcodeReason: 40 天未编译 · 重新打开项目时自动重建索引
+recAppCacheTitle: 应用缓存
+recAppCacheReason: 4 个应用（Spotify、Slack 等）· 下次打开重新生成
+recInstallersTitle: 下载里的安装包
+recInstallersReason: 2 个已安装应用的 .dmg / .pkg 映像
+recNodeTitle: 闲置项目构建产物
+recNodeReason: 3 个超过 30 天未改动的 Git 干净项目（node_modules、target）
+recLogsTitle: 系统与应用日志
+recLogsReason: 超过 14 天的诊断日志与旧崩溃报告
+diskSegApps: 应用
+diskSegDev: 开发
+diskSegMedia: 媒体
+diskSegReclaim: 可清理
+diskSegFree: 可用
+
+# System Junk
+sysJunkTitle: 系统垃圾
+catAppCache: 应用缓存
+catBrowserCache: 浏览器缓存
+catLogs: 系统日志
+catCrash: 崩溃报告
+catIncomplete: 未完成下载
+catTrash: 废纸篓
+colName: 名称
+colModified: 修改时间
+colSize: 大小
+sysJunkSelectedSummary: 已选 4 项 · 移到废纸篓（30 天内可放回）
+
+# Developer
+devTitle: 开发者
+devTabProjects: 项目构建产物
+devTabTools: 工具缓存
+devFilterAll: 全部 (6)
+devFilterIdle: 闲置 >30 天 (4)
+devFilterClean: Git 干净 (4)
+badgeGitClean: Git 干净
+badgeGitDirty: 未提交改动
+badgeNoGit: 非 Git 仓库
+devSelectedSummary: 已选 3 个项目 · 移到废纸篓
+devToolXcode: Xcode DerivedData
+devToolBrew: Homebrew 缓存
+devToolNpm: npm 全局缓存
+devToolCargo: Cargo Registry 缓存
+devToolRunCmd: 运行清理命令
+
+# Installers
+installersTitle: 安装包
+installersScope: 扫描范围：~/Downloads
+badgeInstalled: 应用已安装
+badgeNotInstalled: 未检测到应用
+installersSelectedSummary: 已选 3 个安装包 · 移到废纸篓
+
+# Space Lens
+spaceTitle: 空间透视
+spaceTabMap: 空间分布
+spaceTabLarge: 大文件
+spaceTabGrowth: 空间变化
+spaceGrowth24h: 24 小时
+spaceGrowth7d: 7 天
+spaceGrowth30d: 30 天
+spaceBreadcrumb: 个人文件夹
+spaceRankTitle: 占用排行
+
+# Uninstall
+uninstallTitle: 应用卸载
+sortSize: 大小
+sortName: 名称
+sortRecent: 最近使用
+badgeRunning: 运行中
+badgeAppStore: App Store
+uninstallMetaSize: 应用大小
+uninstallMetaLastUsed: 最近使用
+uninstallMetaPath: 位置
+uninstallLeftovers: 相关残留文件 (4/4)
+uninstallBtn: 卸载并移到废纸篓
+uninstallSummary: 应用 1.2 GB + 残留 96.9 MB · 可随时放回
+
+# Maintenance
+maintTitle: 维护
+maintDns: 刷新 DNS 缓存
+maintDnsDesc: 解决域名解析异常或网页无法访问
+maintPurge: 释放可清除空间
+maintPurgeDesc: 清理系统可回收快照与临时卷缓存
+maintSpotlight: 检查 Spotlight 索引
+maintSpotlightDesc: 修复搜索结果缺失或索引缓慢
+maintLaunch: 重建启动服务
+maintLaunchDesc: 修复“打开方式”菜单重复项与文件关联
+maintDb: 优化 Safari 与邮件数据库
+maintDbDesc: 压缩本地 SQLite 数据库以加快检索
+maintIcons: 重建图标与缩略图缓存
+maintIconsDesc: 修复应用或文件图标显示异常
+badgeAdmin: 需管理员
+badgeFda: 需完全磁盘访问
+maintSelectedSummary: 已选 3 项任务 · 预计约 25 秒
+maintRunBtn: 运行所选任务
+
+# Health
+healthTitle: 健康监测
+healthTabOverview: 概览
+healthTabCpu: CPU
+healthTabMem: 内存
+healthTabDisk: 磁盘
+healthTabNet: 网络
+healthTabEnergy: 能耗
+healthAlertText: 高 CPU 提醒：单进程持续 10 分钟超过 40% 时通知
+healthCardCpu: CPU
+healthCardMem: 内存
+healthCardDisk: 磁盘
+healthCardNet: 网络
+healthCardBattery: 电池
+healthCardSystem: 系统
+healthTopCpu: CPU 占用最高
+healthTopMem: 内存占用最高
+healthPressureNormal: 压力正常
+healthPressureWarn: 压力偏高
+healthPerCore: 每核负载分布
+
+# History
+historyTitle: 操作历史
+historySummary: 累计释放 17.2 GB · 共 5 条记录 · 保留 180 天
+historyFilterAll: 全部
+historyFilterRec: 清理建议
+historyFilterAuto: 自动清理
+historyFilterInstallers: 安装包
+historyFilterUninstall: 应用卸载
+historyToday: 今天
+historyYesterday: 昨天
+historyRestored: 已放回原处
+
+# Settings
+settingsTitle: 设置
+settingsTabGeneral: 通用
+settingsTabAuto: 自动清理
+settingsTabCleanup: 清理范围
+settingsTabHealth: 健康监测
+settingsTabHistory: 历史记录
+settingsTabAbout: 关于
+setLaunchAtLogin: 登录时启动
+setLaunchAtLoginDesc: 开机后在菜单栏静默运行后台检查
+setMenuBar: 菜单栏空间指示器
+setMenuBarDesc: 在顶部状态栏显示剩余空间并在不足时提醒
+setBgCheck: 后台定期检查
+setBgCheckDesc: 仅在接通电源且系统空闲时只读扫描
+setAutoCache: 旧的应用缓存
+setAutoCacheDesc: 每周将 30 天未改动的应用缓存移到废纸篓
+setAutoInstallers: 已安装的旧安装包
+setAutoInstallersDesc: 每天将下载中超过 7 天且已安装的 .dmg/.pkg 移到废纸篓
+setAutoDev: 闲置项目构建产物
+setAutoDevDesc: 每周清理 90 天未改动且 Git 干净的构建目录
+setAutoDownloads: 未完成的下载
+setAutoDownloadsDesc: 每天清理超过 7 天无变化的残余下载文件
+setWeeklySummary: 每周清理汇总
+setWeeklySummaryDesc: 每周一通知自动清理释放的空间
+setExclusions: 排除的文件夹
+setExclusionsDesc: 这些目录永远不会被扫描或清理
+setManageFolders: 管理目录…
+setCpuThreshold: 高 CPU 提醒阈值
+setCpuThresholdDesc: 单个进程持续超过该阈值 10 分钟时发送提醒
+setHistoryRetention: 历史记录保留时长
+setHistoryRetentionDesc: 超过保留期的记录将自动移除
+setVersion: 版本 1.4.2 (macOS Apple Silicon)
+setLicenses: 开源许可
+
+# Tray / Menu bar popover
+winTray: 托盘弹窗
+winTrayGlass: 托盘弹窗 · 浅彩玻璃
+trayTabSummary: 概览
+trayOpenApp: 打开 Spruce
+trayQuit: 退出
+trayGoClean: 前往清理
+trayAutoOn: 自动清理 · 已开启 2 条
+trayCpuIdle: 平稳
+trayCpuUser: 用户 18%
+trayCpuSys: 系统 6%
+trayTopProcesses: 高占用进程
+trayNetDown: 下载
+trayNetUp: 上传
+trayDiskRead: 读取
+trayDiskWrite: 写入
+trayMemActive: 活跃 16.4 GB
+trayMemWired: 联动 5.8 GB
+trayMemCompressed: 压缩 3.3 GB
+traySpruce: 托盘/Spruce
+trayCpu: 托盘/CPU
+trayMemory: 托盘/内存
+trayNetwork: 托盘/网络
+trayDisk: 托盘/磁盘
+trayOpenHealth: 打开健康监测
+trayOpenSpace: 打开空间透视
+trayMenuSettings: 托盘设置
+trayNetSession: 本次会话流量
+trayDiskVolume: 系统卷
+trayBar: 菜单栏托盘图标
+trayBarNormal: 常规状态
+trayBarAlert: 低空间 / 高负载状态
+traySpruceTitle: Spruce 主托盘
+trayCpuTitle: CPU 托盘
+trayMemoryTitle: 内存托盘
+trayNetworkTitle: 网络托盘
+trayDiskTitle: 磁盘托盘

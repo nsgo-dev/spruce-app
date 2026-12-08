@@ -1,0 +1,9 @@
+component key=compBadge
+box name=pill class="flex-row items-center gap-1 rounded-full bg-surface px-2.5 py-0.5"
+  icon circle-check name=icon class="hidden size-3 text-muted-foreground"
+  text key=badgeReversible name=label class="text-[11px] font-medium text-muted-foreground"
+end
+variant safe pill.class="bg-spruce-soft" icon.class="flex text-spruce" label.class="text-spruce"
+variant warn pill.class="bg-warn-bg" icon.class="flex text-warn-fg" label.class="text-warn-fg"
+variant danger pill.class="bg-danger-bg" icon.class="flex text-danger-fg" label.class="text-danger-fg"
+variant info pill.class="bg-info-bg" icon.class="flex text-info-fg" label.class="text-info-fg"
