@@ -67,7 +67,7 @@ func (l EntryList) Render(*core.Scope) core.Node {
 		}
 		return app.SpaceEntry{}
 	}
-	return core.View{Role: core.RoleGroup, LabelFunc: l.Label, TestID: l.TestID, Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinHeight: core.Pt(0)},
+	return core.View{Role: core.RoleGroup, LabelFunc: l.Label, TestID: l.TestID, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
 		Children: []core.Node{base.List{
 			Count:     func() int { return len(l.Entries()) },
 			Key:       func(i int) any { return entryKey(at(i)) },
@@ -82,7 +82,7 @@ func (l EntryList) Render(*core.Scope) core.Node {
 				return entryRow(cx, func() app.SpaceEntry { return at(row.Index()) }, l)
 			},
 			EstimatedSize: rowHeight, Ref: l.Ref,
-			Style:     core.Style{FlexGrow: 1, FlexShrink: 1},
+			Style:     core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)},
 			ListStyle: core.Style{Padding: core.Symmetric(4, 0)},
 			ItemStyle: core.Style{Cursor: core.CursorDefault, Hover: &core.Style{Background: kit.SurfaceRowHover}, Selected: &core.Style{Background: rowSelected}},
 		}}}
@@ -128,7 +128,7 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 		glyph = "file"
 	}
 	icon := core.View{AccessibilityElementsHidden: func() bool { return true },
-		Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: 0, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+		Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
 			CornerRadius: kit.RadiusNavIcon, Background: rowIconBackground, Color: iconColor},
 		Children: []core.Node{kit.Glyph{Name: glyph, Size: 16, Color: core.CurrentColor}}}
 
@@ -163,7 +163,7 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 	}
 
 	// The two buttons stand apart, so aiming at one does not hit the other.
-	actions := core.View{Style: core.Style{Width: core.Pt(70), FlexShrink: 0, Direction: core.Row, JustifyContent: core.JustifyEnd, Gap: 10}}
+	actions := core.View{Style: core.Style{Width: core.Pt(70), FlexShrink: core.NoShrink, Direction: core.Row, JustifyContent: core.JustifyEnd, Gap: 10}}
 	if !group {
 		trashRef := new(core.Ref)
 		busy := func() bool { return l.Busy != nil && l.Busy() }
@@ -204,9 +204,9 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, MinHeight: core.Pt(rowHeight), Padding: core.Edges{Top: 6, Right: 10, Bottom: 6, Left: 14}},
 		Children: []core.Node{
 			lead,
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 3}, Children: text},
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: text},
 			core.Text{ContentFunc: func() string { return format.Bytes(entry().Size) },
-				Style: core.Style{FlexShrink: 0, MinWidth: core.Pt(64), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans, FontSize: kit.FontBody,
+				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans, FontSize: kit.FontBody,
 					FontVariant: core.FontTabularNums, Color: kit.ColorText}},
 			actions,
 		}}
@@ -229,7 +229,7 @@ func rowCheck(entry func() app.SpaceEntry, name func() string, sel *base.Selecti
 	checked := func() bool { return sel.Has(entryKey(entry())) }
 	return core.View{Role: core.RoleCheckbox, LabelFunc: func() string { return "选择 " + name() }, NoFocus: true, Checked: checked,
 		OnPress: func(core.PressEvent) { sel.Toggle(entryKey(entry())) },
-		Style:   core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: 0, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Cursor: core.CursorPointer},
+		Style:   core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Cursor: core.CursorPointer},
 		Children: []core.Node{core.View{
 			StyleFunc: func() core.Style {
 				st := core.Style{Width: core.Pt(20), Height: core.Pt(20), CornerRadius: kit.RadiusCheckbox, BorderWidth: 1.5, BorderColor: kit.CheckboxOff,
@@ -259,7 +259,7 @@ func (b rowButton) Render(*core.Scope) core.Node {
 	return core.View{Role: core.RoleButton, LabelFunc: b.Label, Ref: b.Ref, NoFocus: true,
 		Tooltip: core.Dynamic(func(*core.Scope) core.Node { return kit.Tooltip(b.Tip()) }),
 		StyleFunc: func() core.Style {
-			st := core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: 0, CornerRadius: 15, AlignItems: core.AlignCenter,
+			st := core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
 				JustifyContent: core.JustifyCenter, Color: kit.ColorTextSecondary, Cursor: core.CursorPointer,
 				Hover: &core.Style{Background: kit.SurfaceButtonGhost, Color: kit.ColorText}}
 			if b.Dimmed != nil && b.Dimmed() {

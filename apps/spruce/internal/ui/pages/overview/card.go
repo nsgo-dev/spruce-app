@@ -250,11 +250,11 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 	head := core.View{TestID: "rec-" + id + "-head", NoFocus: true, OnPress: func(core.PressEvent) { toggle() },
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignStart, Gap: iconGap, Cursor: core.CursorPointer}, Children: []core.Node{
 			// The icon breathes while the card's clean runs.
-			core.View{Style: core.Style{FlexShrink: 0, Animated: kit.Breathing(cx, busy)}, Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+			core.View{Style: core.Style{FlexShrink: core.NoShrink, Animated: kit.Breathing(cx, busy)}, Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
 				icon := rec().Icon
 				return core.Func(func(*core.Scope) core.Node { return kit.CategoryTile(icon) })
 			})}},
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 3}, Children: []core.Node{
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: []core.Node{
 				core.Text{ContentFunc: title, TestID: "rec-" + id + "-title", Style: core.Style{FontFamily: kit.FontFace(kit.Semibold),
 					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontCardTitle, LineHeightMultiple: 1.4, Color: kit.ColorText}},
 				bodyText(func() string { return ReasonText(rec(), p.now.Get()) }, kit.ColorTextSecondary, "rec-"+id+"-reason"),
@@ -262,7 +262,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 					return bodyText(func() string { return rec().Reason2 }, kit.ColorTextMuted, "rec-"+id+"-held")
 				}},
 			}},
-			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: 0}, Children: []core.Node{
+			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
 				kit.Tabular(core.Text{ContentFunc: func() string { return format.Bytes(rec().Bytes) }, TestID: "rec-" + id + "-size",
 					Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontWeight: kit.FaceWeight(kit.Bold), FontSize: kit.FontCardTitle, Color: kit.ColorText}}),
 				kit.Tabular(kit.TextFunc(func() string { return countText(len(rec().Items)) }, kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
@@ -271,7 +271,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 		}}
 	consequence := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 8, RowGap: 6, Padding: indent},
 		Children: []core.Node{
-			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexShrink: 1, MinWidth: core.Pt(0), Color: kit.ColorTextMuted},
+			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: kit.ColorTextMuted},
 				Children: []core.Node{
 					kit.Glyph{Name: "info", Size: 14, Color: core.CurrentColor},
 					bodyText(func() string { return rec().Consequence }, kit.ColorTextMuted, "rec-"+id+"-consequence"),
@@ -288,11 +288,11 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 	// Cards come in one after another as the page shows them.
 	card := core.View{Role: core.RoleRegion, LabelFunc: title, TestID: "rec-" + id, Ref: ref,
 		Style: core.Style{CornerRadius: kit.RadiusCard, Background: kit.SurfaceCard, BorderWidth: 1, BorderColor: kit.BorderCard, Overflow: core.Hidden,
-			FlexShrink: 0, Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(core.Untracked(cx, index)))},
+			FlexShrink: core.NoShrink, Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(core.Untracked(cx, index)))},
 		Children: []core.Node{top, items}}
 	// A card acted on fades and folds away as it goes.
 	return core.View{StyleFunc: func() core.Style {
-		st := core.Style{FlexShrink: 0, Transition: core.Transition{Duration: leaveTime, Easing: core.Ease, Properties: core.TransitionOpacity | core.TransitionLayout}}
+		st := core.Style{FlexShrink: core.NoShrink, Transition: core.Transition{Duration: leaveTime, Easing: core.Ease, Properties: core.TransitionOpacity | core.TransitionLayout}}
 		if leaving() {
 			st.Opacity, st.Height, st.Overflow = core.Alpha(0), core.Pt(0), core.Hidden
 		}
@@ -320,7 +320,7 @@ func progressRow(prefix string, a func() advice.Action, total func() int64, prog
 	text := kit.Tabular(kit.TextFunc(func() string { return CleanProgressText(a(), progress(), total()) }, kit.FontBody, kit.Regular, kit.ColorTextSecondary))
 	text.TestID = prefix + "-progress-text"
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
-		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(80)}, Children: []core.Node{
+		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(80)}, Children: []core.Node{
 			// The row shows only while the clean runs, so the bar's light always sweeps: one long item or a command stands still until it ends.
 			kit.Meter{Height: 4, Label: "清理进度", TestID: prefix + "-progress", Active: func() bool { return true },
 				Value: func() float64 { return CleanProgressFraction(progress(), total()) }},
@@ -350,7 +350,7 @@ func expandButton(id string, title func() string, open func() bool, toggle func(
 			}
 			return "展开" + title()
 		},
-		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: 0, CornerRadius: 15, AlignItems: core.AlignCenter,
+		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
 			JustifyContent: core.JustifyCenter, Color: kit.ColorTextSecondary, Cursor: core.CursorPointer,
 			FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: kit.ColorText},
 			Hover:        &core.Style{Background: kit.SurfaceButtonGhost, Color: kit.ColorText}},

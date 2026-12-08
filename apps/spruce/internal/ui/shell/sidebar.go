@@ -24,7 +24,7 @@ const blockedOpacity = 0.45
 
 // Render implements core.Node.
 func (s Sidebar) Render(cx *core.Scope) core.Node {
-	strip := core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn}, Style: core.Style{FlexShrink: 0, Height: core.Pt(titleStrip)}}
+	strip := core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn}, Style: core.Style{FlexShrink: core.NoShrink, Height: core.Pt(titleStrip)}}
 	children := []core.Node{strip}
 	var group []core.Node
 	section := "-"
@@ -58,7 +58,7 @@ func (s Sidebar) Render(cx *core.Scope) core.Node {
 	return core.View{Role: core.RoleNavigation, Label: "Spruce", TestID: "sidebar",
 		AccessibilityElementsHidden: s.Block.Blocked,
 		StyleFunc: func() core.Style {
-			st := core.Style{Width: core.Pt(kit.SidebarWidth), FlexShrink: 0, Gap: 22, Padding: core.Edges{Left: 14, Right: 14, Bottom: 20},
+			st := core.Style{Width: core.Pt(kit.SidebarWidth), FlexShrink: core.NoShrink, Gap: 22, Padding: core.Edges{Left: 14, Right: 14, Bottom: 20},
 				Background: kit.SurfaceSidebar, Borders: core.Edges{Right: 1}, BorderColor: kit.BorderSubtle}
 			if !cx.Env().ReduceMotion() {
 				st.Transition = core.Transition{Duration: 200 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}

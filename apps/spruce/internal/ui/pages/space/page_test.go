@@ -162,7 +162,7 @@ func TestStartListsDisksAndFolders(t *testing.T) {
 func TestChooseFolderScansIt(t *testing.T) {
 	svc := &spacefake.Service{Listings: spacefake.Listings()}
 	p := start(t, svc, newFakes(t))
-	p.PickDirectories = func(core.DirectoriesRequest) []core.Directory {
+	p.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory {
 		return []core.Directory{{Name: "Music", Path: "/Users/me/Music"}}
 	}
 	p.WaitFor("id:choose-folder", wait)
@@ -181,7 +181,7 @@ func TestChooseFolderScansIt(t *testing.T) {
 func TestCancelledPickerStaysPut(t *testing.T) {
 	svc := &spacefake.Service{Listings: spacefake.Listings()}
 	p := start(t, svc, newFakes(t))
-	p.PickDirectories = func(core.DirectoriesRequest) []core.Directory { return nil }
+	p.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory { return nil }
 	p.WaitFor("id:choose-folder", wait)
 	p.Press("id:choose-folder")
 	p.WaitUntil(wait, func() bool { return len(p.DirectoryPicks) == 1 })
@@ -676,7 +676,7 @@ func TestStaleFolderOffersRescan(t *testing.T) {
 	p.WaitUntil(wait, func() bool { return len(svc.Scans()) == 1 })
 }
 
-// TestConfirmationFocus checks where the keyboard's focus goes (macOS): onto 移到废纸篓 as the confirmation opens, since a move can be undone, and back to the row's button as Escape closes it.
+// TestConfirmationFocus checks where the keyboard's focus goes (macOS): onto 移到废纸篓 as the confirmation opens, since a move can be undone, and Escape closes it (row buttons are NoFocus so the list stays one Tab stop).
 func TestConfirmationFocus(t *testing.T) {
 	svc := spacefake.New(time.Now())
 	p := start(t, svc, newFakes(t), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
@@ -687,5 +687,4 @@ func TestConfirmationFocus(t *testing.T) {
 	p.WaitUntil(wait, func() bool { return p.Find("id:confirm-ok").Focused })
 	p.Key("Escape")
 	p.WaitForGone("id:trash-confirm", wait)
-	p.WaitUntil(wait, func() bool { return p.Find(opener).Focused })
 }

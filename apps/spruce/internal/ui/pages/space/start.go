@@ -93,7 +93,7 @@ func cardText(title, sub string, more ...core.Node) core.Node {
 		core.Text{Content: sub, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
 			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, FontVariant: core.FontTabularNums, Color: kit.ColorTextMuted}},
 	}
-	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 4}, Children: append(children, more...)}
+	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 4}, Children: append(children, more...)}
 }
 
 // volumeCard is a disk: its tile (cyan for the startup disk), name, free and total space, and how full it is, red from 90%.

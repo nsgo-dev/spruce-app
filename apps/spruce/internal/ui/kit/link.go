@@ -23,7 +23,7 @@ func (l Link) Render(cx *core.Scope) core.Node {
 		Hover:        &core.Style{Color: ColorTextLinkHover},
 		FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: ColorText}}
 	if l.Start {
-		st.AlignSelf, st.FlexShrink, st.Padding.Left = core.AlignStart, 0, 0
+		st.AlignSelf, st.FlexShrink, st.Padding.Left = core.AlignStart, core.NoShrink, 0
 	}
 	return core.View{Role: core.RoleLink, LabelFunc: l.Text, TestID: l.TestID, Style: st,
 		OnPress: func(core.PressEvent) {

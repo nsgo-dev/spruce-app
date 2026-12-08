@@ -326,10 +326,11 @@ func (d *Drill) RequestClean(cats []cleanup.Category, confirm func(cats []cleanu
 // ask opens q, which cleans req when confirmed.
 func (d *Drill) ask(q kit.ConfirmDialog, req cleanup.CleanRequest, action advice.Action, sub string, returnFocus *core.Ref) {
 	// The question goes with Dialog, before it could hand the focus back itself.
+	// Defer past the commit that removes the modal so the button behind it can take focus.
 	done := func() {
 		d.Dialog.Set(nil)
 		if returnFocus != nil {
-			returnFocus.Focus()
+			d.cx.Post(func() { d.cx.Post(returnFocus.Focus) })
 		}
 	}
 	q.OnConfirm = func() {

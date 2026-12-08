@@ -36,7 +36,7 @@ type Button struct {
 // buttonStyle is a variant's look.
 func buttonStyle(v ButtonVariant, large bool) core.Style {
 	st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 6,
-		FontFamily: FontSans, FontSize: FontBody, Cursor: core.CursorPointer, FlexShrink: 0,
+		FontFamily: FontSans, FontSize: FontBody, Cursor: core.CursorPointer, FlexShrink: core.NoShrink,
 		FocusVisible: focusRing(2, 2)}
 	switch v {
 	case ButtonGhost:
@@ -125,7 +125,7 @@ type IconButton struct {
 // Render implements core.Node.
 func (b IconButton) Render(*core.Scope) core.Node {
 	return core.View{Role: core.RoleButton, Label: b.Label, TestID: b.TestID, Tooltip: Tooltip(b.Label), Disabled: b.Disabled,
-		Style: Pressable(core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: 0, CornerRadius: 15, AlignItems: core.AlignCenter,
+		Style: Pressable(core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
 			JustifyContent: core.JustifyCenter, Color: ColorTextSecondary, Cursor: core.CursorPointer, FocusVisible: focusRing(2, 2),
 			Hover:    &core.Style{Background: SurfaceButtonGhost, Color: ColorText},
 			Disabled: &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault}}, 0.9),
@@ -165,7 +165,7 @@ func (b RunButton) Render(*core.Scope) core.Node {
 	bg := core.Gradient{Kind: core.GradientRadial, Circle: true, Space: core.ColorSpaceSRGB,
 		Center: core.ObjectPosition{X: core.PositionAxis{Offset: core.Pct(35)}, Y: core.PositionAxis{Offset: core.Pct(30)}},
 		Stops:  []core.ColorStop{Stop(core.RGB(0xfff6c2), 0), Stop(core.RGB(0xffd23f), 45), Stop(core.RGB(0xe59a0b), 100)}}
-	st := core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: 0, CornerRadius: size / 2,
+	st := core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink, CornerRadius: size / 2,
 		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 6, Gradients: []core.Gradient{bg},
 		Shadows: []core.BoxShadow{
 			{Spread: inner, Color: core.RGBA(0xffffff, 0.07)},

@@ -33,7 +33,7 @@ func (e EmptyState) Render(cx *core.Scope) core.Node {
 	}
 	children = append(children, core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 12, Animated: Enter(cx, EnterRise, 80*time.Millisecond)},
 		Children: text})
-	return core.View{TestID: e.TestID, Style: core.Style{FlexGrow: 1, FlexShrink: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+	return core.View{TestID: e.TestID, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
 		Gap: 12, Padding: core.Symmetric(24, 0)}, Children: children}
 }
 
@@ -46,7 +46,7 @@ type ErrorLine struct {
 // Render implements core.Node.
 func (e ErrorLine) Render(*core.Scope) core.Node {
 	return core.Show{When: func() bool { return e.Text != nil && e.Text() != "" }, Then: func(*core.Scope) core.Node {
-		return Appear{Entrance: EnterFade, Style: core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
+		return Appear{Entrance: EnterFade, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 			core.Text{ContentFunc: e.Text, LiveRegion: core.LiveRegionPolite, TestID: e.TestID, Role: core.RoleAlert,
 				Style: core.Style{FontFamily: FontSans, FontSize: FontBody, LineHeightMultiple: 1.5, Color: ColorWarning}}}}
 	}}

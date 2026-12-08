@@ -26,7 +26,7 @@ func checkProgress(progress func() cleanup.Progress, stop func()) core.Node {
 		rows[i] = sourceRow{ID: id, Index: i, Row: func() SourceRow { return SourceRows(progress())[i] }}
 	}
 	return core.View{Role: core.RoleRegion, Label: "正在检查", TestID: "check-progress", Busy: func() bool { return true },
-		Style: core.Style{FlexShrink: 0, AlignItems: core.AlignCenter, Gap: 14, Padding: core.Edges{Top: 16, Bottom: 8}, TextAlign: core.TextAlignCenter},
+		Style: core.Style{FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, Gap: 14, Padding: core.Edges{Top: 16, Bottom: 8}, TextAlign: core.TextAlignCenter},
 		Children: []core.Node{
 			kit.ProgressRing{Value: overall, Size: 96, Label: "检查进度", Children: []core.Node{percent}, TestID: "check-ring"},
 			kit.Text("正在检查哪些空间可以放心释放…", kit.FontTitle, kit.Bold, kit.ColorText),
@@ -65,7 +65,7 @@ func (r sourceRow) Render(cx *core.Scope) core.Node {
 		if r.Row().Status == RowStatus(cleanup.SourceFailed) {
 			c = kit.ColorWarning
 		}
-		return core.Style{FlexGrow: 0, FlexShrink: 1, FlexBasis: core.Pt(220), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans,
+		return core.Style{FlexGrow: 0, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(220), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans,
 			FontSize: kit.FontBody, LineHeightMultiple: 1.4, Color: c, FontVariant: core.FontTabularNums}
 	}}
 	return core.View{TestID: "row-" + id,
@@ -74,7 +74,7 @@ func (r sourceRow) Render(cx *core.Scope) core.Node {
 			Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(r.Index+1))},
 		Children: []core.Node{
 			kit.IconTile{Tone: meta.Tone, Size: 36, GlyphSize: 18, Glyph: meta.Glyph, Radius: kit.RadiusCardIcon},
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 4}, Children: []core.Node{
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 4}, Children: []core.Node{
 				kit.Text(meta.Title, kit.FontCardTitle, kit.Semibold, kit.ColorText),
 				kit.Text(SourceScope[r.ID], kit.FontSection, kit.Regular, kit.ColorTextSection),
 				core.View{Style: core.Style{Margin: core.Edges{Top: 4}}, Children: []core.Node{bar}},

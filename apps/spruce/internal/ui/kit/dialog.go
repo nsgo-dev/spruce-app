@@ -100,7 +100,7 @@ func (l layer) render(cx *core.Scope) core.Node {
 		},
 		OnClose: func() {
 			if l.returnFocus != nil {
-				l.returnFocus.Focus()
+				cx.Post(func() { cx.Post(l.returnFocus.Focus) })
 			}
 		},
 		LayerStyle: core.Style{Padding: core.Edges{Top: 24, Right: 24, Bottom: 24, Left: SidebarWidth + 24}, FontFamily: FontSans, Color: ColorText,
@@ -152,7 +152,7 @@ type DialogAction struct {
 	TestID  string
 }
 
-// Dialog is the app's modal card (GlassDialog): Title, Children and a row of Actions over the blurred main area. OnClose, when set, is what Escape does; without it Escape does nothing. Return presses the action marked Initial unless it is disabled or busy, except in a Danger dialog, where Return does nothing so a destructive action never fires from it; Danger dialogs still focus the action marked Initial, as any other. ReturnFocus takes the focus back as it closes.
+// Dialog is the app's modal card (GlassDialog): Title, Children and a row of Actions over the blurred main area. OnClose, when set, is what Escape does; without it Escape does nothing. Return presses the action marked Initial unless it is disabled or busy, except in a Danger dialog, where neither initial focus nor Return fires it so a destructive action never runs from Return. ReturnFocus takes the focus back as it closes.
 type Dialog struct {
 	Open        func() bool
 	Title       string
@@ -174,9 +174,9 @@ func (d Dialog) Render(cx *core.Scope) core.Node {
 		row := make([]core.Node, len(d.Actions))
 		for i, a := range d.Actions {
 			ref := new(core.Ref)
-			if a.Initial {
+			if a.Initial && !d.Danger {
 				initial = ref
-				if !d.Danger && a.OnPress != nil {
+				if a.OnPress != nil {
 					onReturn = func() {
 						if !is(a.Disabled) && !is(a.Busy) {
 							a.OnPress()
@@ -280,7 +280,7 @@ func (d DoneDialog) Render(cx *core.Scope) core.Node {
 	}
 	closeRef := new(core.Ref)
 	children := []core.Node{
-		Appear{Entrance: EnterPop, Delay: 80 * time.Millisecond, Style: core.Style{Width: core.Pt(88), Height: core.Pt(88), CornerRadius: 44, FlexShrink: 0,
+		Appear{Entrance: EnterPop, Delay: 80 * time.Millisecond, Style: core.Style{Width: core.Pt(88), Height: core.Pt(88), CornerRadius: 44, FlexShrink: core.NoShrink,
 			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gradients: []core.Gradient{GradientAccent()}, Shadows: []core.BoxShadow{shadow(16, 40, ShadowAccent)}},
 			Children: []core.Node{Glyph{Name: glyph, Size: 44, StrokeWidth: 2.6}}},
 		core.Text{Content: d.Title, Role: core.RoleHeader, Style: core.Style{Margin: core.Edges{Top: 6}, FontFamily: FontFace(Bold), FontSize: FontTitle,
@@ -290,12 +290,12 @@ func (d DoneDialog) Render(cx *core.Scope) core.Node {
 	}
 	// A card whose Children say it all (维护's grid of tasks) has no lines, and no empty line where they would be.
 	if len(d.Lines) > 0 {
-		children = append(children, core.Scroll{Style: core.Style{FlexShrink: 1, MinHeight: core.Pt(0), AlignSelf: core.AlignStretch},
+		children = append(children, core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), AlignSelf: core.AlignStretch},
 			Children: []core.Node{core.Text{Content: strings.Join(d.Lines, "\n"), TestID: "done-lines", Style: core.Style{FontFamily: FontSans,
 				FontSize: FontSubheading, LineHeightMultiple: 1.6, Color: ColorTextNavFooter, TextAlign: core.TextAlignCenter}}}})
 	}
 	children = append(children, d.Children...)
-	children = append(children, core.View{Style: core.Style{Margin: core.Edges{Top: 10}, FlexShrink: 0},
+	children = append(children, core.View{Style: core.Style{Margin: core.Edges{Top: 10}, FlexShrink: core.NoShrink},
 		Children: []core.Node{Button{Text: label, Variant: ButtonLight, Ref: closeRef, OnPress: d.OnClose, TestID: "done-close"}}})
 	return layer{open: d.Open, onReturn: d.OnClose, label: d.Title, description: d.Big + "\n" + strings.Join(d.Lines, "\n"), initial: closeRef,
 		returnFocus: d.ReturnFocus, testID: d.TestID, popup: cardStyle(core.Symmetric(40, 52)), children: children}.render(cx)

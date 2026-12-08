@@ -166,18 +166,18 @@ func growthRow(i int, g growth.Growth, name string, now time.Time, a growthActio
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Padding: core.Symmetric(8, 16)},
 		Children: []core.Node{
 			kit.CategoryTile(icon),
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 				core.Text{Content: name, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold),
 					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontBody, Color: kit.ColorText}},
 				core.Text{Content: GrowthSentence(g, now), TestID: id + "-text", MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
 					Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextMuted}},
 			}},
-			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: 0}, Children: []core.Node{
+			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
 				kit.Tabular(kit.Text("+"+format.Bytes(g.After-g.Before), kit.FontCardTitle, kit.Bold, kit.ColorText)),
 				kit.Tabular(kit.Text(format.Bytes(g.Before)+" → "+format.Bytes(g.After), kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
 			}},
 			// The action column has one width, so the figures beside it line up from row to row.
-			core.View{Style: core.Style{Width: core.Pt(growthActionWidth), FlexShrink: 0, Direction: core.Row, JustifyContent: core.JustifyEnd},
+			core.View{Style: core.Style{Width: core.Pt(growthActionWidth), FlexShrink: core.NoShrink, Direction: core.Row, JustifyContent: core.JustifyEnd},
 				Children: []core.Node{action}},
 			kit.IconButton{Glyph: "reveal", Label: "在" + format.FileManagerName() + "中显示 " + name, TestID: id + "-reveal", OnPress: func() { a.reveal(g.Path) }},
 		}}

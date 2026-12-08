@@ -89,7 +89,7 @@ func (l LeftoverList) row(cx *core.Scope, item func() app.UninstallLeftover) cor
 			kit.Checkbox{Label: label + "：" + name, TestID: "leftover-" + x.ID, Disabled: l.Disabled,
 				Checked:  func() bool { return l.Checked()[item().ID] },
 				OnChange: func(on bool) { l.OnToggle(item().ID, on) }},
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 				core.Text{MaxLines: 1, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorText},
 					Spans: []core.Span{
 						{Content: label + "  ", Style: core.Style{FontFamily: kit.FontFace(kit.Semibold), FontSize: 11, FontWeight: kit.FaceWeight(kit.Semibold),
@@ -99,7 +99,7 @@ func (l LeftoverList) row(cx *core.Scope, item func() app.UninstallLeftover) cor
 				core.Text{ContentFunc: place, MaxLines: 1, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: kit.ColorTextMuted}},
 			}},
 			kit.Tabular(core.Text{ContentFunc: func() string { return format.BytesIn(item().Size, l.Windows) },
-				Style: core.Style{FlexShrink: 0, MinWidth: core.Pt(64), TextAlign: core.TextAlignEnd, FontFamily: kit.FontSans, FontSize: kit.FontBody,
+				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), TextAlign: core.TextAlignEnd, FontFamily: kit.FontSans, FontSize: kit.FontBody,
 					Color: kit.ColorText}}),
 			kit.IconButton{Glyph: "reveal", Label: "在" + fileManagerName(l.Windows) + "中显示 " + name, TestID: "reveal-" + x.ID,
 				OnPress: func() { l.OnReveal(item().Path) }},

@@ -113,7 +113,7 @@ func (p *page) text(id string) string {
 
 // pick answers the next folder picks with paths, one per pick; "" cancels.
 func (p *page) pick(paths ...string) {
-	p.PickDirectories = func(r core.DirectoriesRequest) []core.Directory {
+	p.PickDirectories = func(r nsgotest.DirectoryPick) []core.Directory {
 		if len(paths) == 0 || paths[0] == "" {
 			paths = paths[min(1, len(paths)):]
 			return nil

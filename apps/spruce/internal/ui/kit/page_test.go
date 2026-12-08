@@ -33,7 +33,7 @@ func startPage(t *testing.T, key nav.Route, rows int) *pageApp {
 				list := core.Dynamic(func(*core.Scope) core.Node {
 					children := make([]core.Node, p.rows.Get())
 					for i := range children {
-						children[i] = core.View{Style: core.Style{Height: core.Pt(100), FlexShrink: 0}}
+						children[i] = core.View{Style: core.Style{Height: core.Pt(100), FlexShrink: core.NoShrink}}
 					}
 					return core.View{Style: core.Style{Gap: 18}, Children: children}
 				})

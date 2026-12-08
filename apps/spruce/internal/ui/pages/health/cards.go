@@ -116,10 +116,10 @@ func (r detailRow) Render(*core.Scope) core.Node {
 			c = r.Color()
 		}
 		return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: c, TextAlign: core.TextAlignRight,
-			FontVariant: core.FontTabularNums, FlexShrink: 1, MinWidth: core.Pt(0)}
+			FontVariant: core.FontTabularNums, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}
 	}}
 	return core.View{Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, Gap: 12}, Children: []core.Node{
-		core.Text{Content: r.Label, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextMuted, FlexShrink: 0}},
+		core.Text{Content: r.Label, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextMuted, FlexShrink: core.NoShrink}},
 		value,
 	}}
 }
@@ -141,7 +141,7 @@ func legend(items ...legendItem) core.Node {
 	var children []core.Node
 	for _, it := range items {
 		children = append(children, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
-			core.View{Style: core.Style{Width: core.Pt(10), Height: core.Pt(3), CornerRadius: 2, Background: it.Color, FlexShrink: 0}},
+			core.View{Style: core.Style{Width: core.Pt(10), Height: core.Pt(3), CornerRadius: 2, Background: it.Color, FlexShrink: core.NoShrink}},
 			kit.Tabular(kit.TextFunc(it.Text, kit.FontBody, kit.Regular, kit.ColorTextSecondary)),
 		}})
 	}
@@ -183,7 +183,7 @@ func coreBars(perCore func() []float64) core.Node {
 				return core.Style{Height: core.Pct(float32(p)), Background: coreBarFill,
 					Transition: core.Transition{Duration: 300 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionLayout}}
 			}}
-			return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(0), Height: core.Pct(100), JustifyContent: core.JustifyEnd,
+			return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), Height: core.Pct(100), JustifyContent: core.JustifyEnd,
 				CornerRadius: 2, Background: coreBarTrack, Overflow: core.Hidden}, Children: []core.Node{fill}}
 		})}}
 }

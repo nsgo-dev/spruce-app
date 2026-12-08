@@ -24,7 +24,7 @@ func (g Glyph) Render(*core.Scope) core.Node {
 		c = 0
 	}
 	return core.Icon{SVG: icons.SVG(g.Name, g.StrokeWidth),
-		Style: core.Style{Width: core.Pt(g.Size), Height: core.Pt(g.Size), FlexShrink: 0, Color: c}}
+		Style: core.Style{Width: core.Pt(g.Size), Height: core.Pt(g.Size), FlexShrink: core.NoShrink, Color: c}}
 }
 
 // IconTile is a gradient tile holding a white glyph, as on the sidebar, the page headers and the cards. Radius is its corners' (by its size when 0: 8 at 26, 12 at 42, 14 at 48, 16 above); Glow adds the tone's glow under it, as the page header does.
@@ -54,7 +54,7 @@ func (t IconTile) radius() core.Points {
 
 // Render implements core.Node.
 func (t IconTile) Render(*core.Scope) core.Node {
-	st := core.Style{Width: core.Pt(t.Size), Height: core.Pt(t.Size), FlexShrink: 0, CornerRadius: t.radius(),
+	st := core.Style{Width: core.Pt(t.Size), Height: core.Pt(t.Size), FlexShrink: core.NoShrink, CornerRadius: t.radius(),
 		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gradients: []core.Gradient{t.Tone.Gradient()}}
 	if t.Glow {
 		st.Shadows = []core.BoxShadow{shadow(10, 24, t.Tone.Glow())}

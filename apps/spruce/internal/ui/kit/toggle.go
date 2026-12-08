@@ -29,7 +29,7 @@ type Switch struct {
 // Render implements core.Node.
 func (s Switch) Render(*core.Scope) core.Node {
 	return base.Switch{Checked: s.Checked, Disabled: s.Disabled, OnChange: s.OnChange, Label: s.Label, TestID: s.TestID,
-		Style: core.Style{FlexShrink: 0, CornerRadius: 13, Cursor: core.CursorPointer, FocusVisible: focusRing(2, 2),
+		Style: core.Style{FlexShrink: core.NoShrink, CornerRadius: 13, Cursor: core.CursorPointer, FocusVisible: focusRing(2, 2),
 			Disabled: &core.Style{Cursor: core.CursorDefault}},
 		TrackStyle: core.Style{Width: core.Pt(44), Height: core.Pt(26), CornerRadius: 13, Padding: core.All(3), Direction: core.Row,
 			JustifyContent: core.JustifyStart, Background: SwitchOff, Transition: controlFade,
@@ -78,7 +78,7 @@ func (c Checkbox) checkbox() base.Checkbox {
 	})
 	return base.Checkbox{Checked: c.Checked, Indeterminate: c.Indeterminate, Disabled: c.Disabled, OnChange: c.OnChange,
 		Label: c.Label, TestID: c.TestID,
-		Style: core.Style{FlexShrink: 0, CornerRadius: RadiusCheckbox, Cursor: core.CursorPointer, FocusVisible: focusRing(2, 2),
+		Style: core.Style{FlexShrink: core.NoShrink, CornerRadius: RadiusCheckbox, Cursor: core.CursorPointer, FocusVisible: focusRing(2, 2),
 			Disabled: &core.Style{Cursor: core.CursorDefault}},
 		IndicatorStyle: core.Style{Width: core.Pt(20), Height: core.Pt(20), CornerRadius: RadiusCheckbox, BorderWidth: 1.5,
 			BorderColor: CheckboxOff, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Transition: controlFade,

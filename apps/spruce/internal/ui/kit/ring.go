@@ -102,7 +102,7 @@ func (p ProgressRing) Render(cx *core.Scope) core.Node {
 			}
 			return core.AccessibilityValue{Min: 0, Max: 100, Now: float32(math.Round(f * 100))}
 		},
-		Style:    core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: 0, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
+		Style:    core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
 		Children: children}
 }
 

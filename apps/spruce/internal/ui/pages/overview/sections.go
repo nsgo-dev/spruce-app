@@ -123,9 +123,9 @@ func trashRow(cx *core.Scope, p *page) core.Node {
 			}
 			return bin + "里有 " + format.Bytes(c.Size) + "。移到" + bin + "的文件，清空" + bin + "后才真正腾出空间。"
 		}
-		return kit.Card{Variant: kit.CardMuted, TestID: "trash-row", Padding: core.Symmetric(14, 20), Style: core.Style{FlexShrink: 0}, Children: []core.Node{
+		return kit.Card{Variant: kit.CardMuted, TestID: "trash-row", Padding: core.Symmetric(14, 20), Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 14, RowGap: 8}, Children: []core.Node{
-				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(260), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12},
+				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(260), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12},
 					Children: []core.Node{
 						kit.CategoryTile("trash"),
 						core.Text{ContentFunc: text, TestID: "trash-text", StyleFunc: func() core.Style {
@@ -133,7 +133,7 @@ func trashRow(cx *core.Scope, p *page) core.Node {
 							if !has() {
 								c = kit.ColorWarning
 							}
-							return core.Style{FlexShrink: 1, FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: c}
+							return core.Style{FlexShrink: core.Shrink(1), FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: c}
 						}},
 					}},
 				core.Show{When: has, Then: func(*core.Scope) core.Node { return button }},
@@ -180,7 +180,7 @@ func browse(cx *core.Scope, p *page) core.Node {
 				mutedText(func() string { return BrowseNote(b()) }, func() bool { return b().Error != "" }, "browse-note-"+string(id)),
 			}}
 	}
-	section := core.View{Role: core.RoleRegion, Label: "按类别查看", Style: core.Style{Gap: 12, FlexShrink: 0}, Children: []core.Node{
+	section := core.View{Role: core.RoleRegion, Label: "按类别查看", Style: core.Style{Gap: 12, FlexShrink: core.NoShrink}, Children: []core.Node{
 		kit.SectionTitle("按类别查看"),
 		cardGrid("按类别查看", "browse", cards...),
 	}}
@@ -255,7 +255,7 @@ func growthCard(cx *core.Scope, p *page) core.Node {
 		})
 	})
 	return core.Show{When: func() bool { return s.Get().loaded }, Then: func(*core.Scope) core.Node {
-		return kit.Card{TestID: "growth", Padding: core.Symmetric(16, 20), Gap: 10, Style: core.Style{FlexShrink: 0}, Children: []core.Node{
+		return kit.Card{TestID: "growth", Padding: core.Symmetric(16, 20), Gap: 10, Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
 				kit.Text("空间变化", kit.FontCardTitle, kit.Semibold, kit.ColorText),
 				kit.Text("最近 7 天", kit.FontBody, kit.Regular, kit.ColorTextMuted),
@@ -288,12 +288,12 @@ func growthRow(p *page, i int, g growth.Growth, reveal func(string)) core.Node {
 	return core.View{TestID: "growth-row-" + strconv.Itoa(i), Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Padding: core.Symmetric(6, 0)},
 		Children: []core.Node{
 			kit.CategoryTile(icon),
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 				core.Text{Content: name, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold),
 					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontBody, Color: kit.ColorText}},
 				bodyText(func() string { return GrowthSentence(g, p.now.Get()) }, kit.ColorTextMuted, "growth-row-"+strconv.Itoa(i)+"-text"),
 			}},
-			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: 0}, Children: []core.Node{
+			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
 				kit.Tabular(kit.Text("+"+format.Bytes(g.After-g.Before), kit.FontCardTitle, kit.Bold, kit.ColorText)),
 				kit.Tabular(kit.Text(format.Bytes(g.Before)+" → "+format.Bytes(g.After), kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
 			}},

@@ -51,7 +51,7 @@ func (f Field) Render(*core.Scope) core.Node {
 			if is(f.Invalid) {
 				border = ColorWarning
 			}
-			return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1, FlexShrink: 1, FlexBasis: core.Pt(140),
+			return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(140),
 				MinWidth: core.Pt(0), Height: core.Pt(34), Padding: core.Symmetric(0, 14), CornerRadius: 17, BorderWidth: 1, BorderColor: border,
 				Background: InputBackground, FocusWithin: focusRing(2, 1)}
 		},

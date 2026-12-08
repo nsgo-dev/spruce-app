@@ -502,5 +502,5 @@ func withLines(rows []core.Node) []core.Node {
 
 // line is the line between two rows of a group, inset from the left as the rows' text is.
 func line() core.Node {
-	return core.View{Style: core.Style{Height: core.Pt(1), FlexShrink: 0, Margin: core.Edges{Left: 18}, Background: kit.BorderSubtle}}
+	return core.View{Style: core.Style{Height: core.Pt(1), FlexShrink: core.NoShrink, Margin: core.Edges{Left: 18}, Background: kit.BorderSubtle}}
 }

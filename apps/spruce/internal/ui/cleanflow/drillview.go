@@ -167,7 +167,7 @@ func DrillStatus(d *Drill) core.Node {
 			Color: kit.ColorTextMuted}}
 	}
 	row := func(children ...core.Node) core.View {
-		return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 8, RowGap: 4, FlexShrink: 0},
+		return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 8, RowGap: 4, FlexShrink: core.NoShrink},
 			Children: children}
 	}
 	return core.Group{

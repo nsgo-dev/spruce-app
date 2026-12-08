@@ -96,7 +96,7 @@ func (t Toast) Render(cx *core.Scope) core.Node {
 	}}
 
 	children := []core.Node{core.Text{ContentFunc: t.Text, TestID: "toast-text", LiveRegion: core.LiveRegionPolite, Role: core.RoleText,
-		Style: core.Style{FlexShrink: 1, FontFamily: FontSans, FontSize: FontBody, Color: ColorText, LineHeightMultiple: 1.3}}}
+		Style: core.Style{FlexShrink: core.Shrink(1), FontFamily: FontSans, FontSize: FontBody, Color: ColorText, LineHeightMultiple: 1.3}}}
 	for _, a := range t.Actions {
 		children = append(children, Button{Variant: ButtonLink, Text: a.Text, TestID: a.TestID, OnPress: a.OnPress, Busy: a.Busy})
 	}
