@@ -1,4 +1,10 @@
-<h1 align="center">Spruce</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/banner/zh-dark.webp">
+    <source media="(prefers-color-scheme: light)" srcset=".github/banner/zh-light.webp">
+    <img alt="Spruce — 先看清，再清理。" src=".github/banner/zh-light.webp" width="100%">
+  </picture>
+</p>
 
 <p align="center">
   <a href="README.md">English</a> |
