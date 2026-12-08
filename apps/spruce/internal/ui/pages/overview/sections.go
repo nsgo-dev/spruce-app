@@ -46,8 +46,8 @@ func review(cx *core.Scope, p *page) core.Node {
 			})
 		})
 		return kit.Card{Variant: kit.CardMuted, TestID: "review", Padding: core.Symmetric(16, 20), Gap: 8, Children: []core.Node{
-			kit.Text("需要你判断", kit.FontCardTitle, kit.Semibold, kit.ColorText),
-			bodyText(func() string { return ReviewText(r.Get()) }, kit.ColorTextMuted, "review-text"),
+			kit.Text("需要你判断", kit.FontCardTitle, kit.Semibold, kit.PaletteOf(cx).Text),
+			bodyText(func() string { return ReviewText(r.Get()) }, kit.PaletteOf(cx).TextMuted, "review-text"),
 			links,
 		}}
 	}}
@@ -129,9 +129,10 @@ func trashRow(cx *core.Scope, p *page) core.Node {
 					Children: []core.Node{
 						kit.CategoryTile("trash"),
 						core.Text{ContentFunc: text, TestID: "trash-text", StyleFunc: func() core.Style {
-							c := kit.ColorTextSecondary
+							pal := kit.PaletteOf(cx)
+							c := pal.TextSecondary
 							if !has() {
-								c = kit.ColorWarning
+								c = pal.Warning
 							}
 							return core.Style{FlexShrink: core.Shrink(1), FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: c}
 						}},
@@ -153,6 +154,7 @@ func browse(cx *core.Scope, p *page) core.Node {
 	shown := core.NewMemo(cx, func() bool {
 		return slices.ContainsFunc(list.Get(), func(b Browse) bool { return b.Items > 0 || b.Error != "" })
 	})
+	pal := kit.PaletteOf(cx)
 	cards := make([]core.Node, len(Sources))
 	for i, id := range Sources {
 		meta := nav.Route(id).Meta()
@@ -166,22 +168,22 @@ func browse(cx *core.Scope, p *page) core.Node {
 		if id == app.CleanerDevJunk {
 			tab = nav.DevProjects
 		}
-		st := cardStyle()
+		st := cardStyle(pal)
 		st.Cursor = core.CursorPointer
-		st.Hover = &core.Style{Background: kit.SurfaceRowHover}
-		st.FocusVisible = &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: kit.ColorText}
+		st.Hover = &core.Style{Background: pal.SurfaceRowHover}
+		st.FocusVisible = kit.FocusRingOf(pal, 2, 2)
 		cards[i] = core.View{Role: core.RoleLink, Label: meta.Title, TestID: "browse-" + string(id), Style: st,
 			OnPress: func(core.PressEvent) { p.drill(string(id), "", tab) },
 			Children: []core.Node{
-				cardHead(meta.Tone, meta.Glyph, 36, 18, meta.Title),
+				cardHead(pal, meta.Tone, meta.Glyph, 36, 18, meta.Title),
 				core.Text{ContentFunc: func() string { return format.Bytes(b().Bytes) }, TestID: "browse-size-" + string(id),
 					Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontWeight: kit.FaceWeight(kit.Bold), FontSize: kit.FontStat,
-						LetterSpacingEm: kit.LetterSpacingStat, FontVariant: core.FontTabularNums, Color: kit.ColorText}},
-				mutedText(func() string { return BrowseNote(b()) }, func() bool { return b().Error != "" }, "browse-note-"+string(id)),
+						LetterSpacingEm: kit.LetterSpacingStat, FontVariant: core.FontTabularNums, Color: pal.Text}},
+				mutedText(pal, func() string { return BrowseNote(b()) }, func() bool { return b().Error != "" }, "browse-note-"+string(id)),
 			}}
 	}
 	section := core.View{Role: core.RoleRegion, Label: "按类别查看", Style: core.Style{Gap: 12, FlexShrink: core.NoShrink}, Children: []core.Node{
-		kit.SectionTitle("按类别查看"),
+		kit.SectionTitleOf(pal, "按类别查看"),
 		cardGrid("按类别查看", "browse", cards...),
 	}}
 	return core.Show{When: shown.Get, Then: func(*core.Scope) core.Node { return section }}
@@ -228,13 +230,14 @@ func growthCard(cx *core.Scope, p *page) core.Node {
 				}
 			})
 	}
+	pal := kit.PaletteOf(cx)
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		g := s.Get()
 		switch {
 		// Fewer than two snapshots, or no controller to keep them; any other error is records that cannot be read, as 空间透视's 最近变化 says.
 		case errors.Is(g.err, growth.ErrNoHistory), g.err != nil && !p.ov.Connected():
 			return core.Func(func(*core.Scope) core.Node {
-				return bodyText(fixed("Spruce 会定期记下主要位置的大小，过一两天这里就会显示哪些位置在变大。"), kit.ColorTextMuted, "growth-empty")
+				return bodyText(fixed("Spruce 会定期记下主要位置的大小，过一两天这里就会显示哪些位置在变大。"), pal.TextMuted, "growth-empty")
 			})
 		case g.err != nil:
 			return core.Func(func(*core.Scope) core.Node {
@@ -242,14 +245,14 @@ func growthCard(cx *core.Scope, p *page) core.Node {
 			})
 		case len(g.list) == 0:
 			return core.Func(func(*core.Scope) core.Node {
-				return bodyText(fixed("最近 7 天没有明显变大的位置。"), kit.ColorTextMuted, "growth-empty")
+				return bodyText(fixed("最近 7 天没有明显变大的位置。"), pal.TextMuted, "growth-empty")
 			})
 		}
 		list := g.list[:min(growthRows, len(g.list))]
 		return core.Func(func(cx *core.Scope) core.Node {
 			rows := make([]core.Node, len(list))
 			for i, item := range list {
-				rows[i] = growthRow(p, i, item, reveal)
+				rows[i] = growthRow(pal, p, i, item, reveal)
 			}
 			return core.View{Style: core.Style{Gap: 4}, Children: rows}
 		})
@@ -257,8 +260,8 @@ func growthCard(cx *core.Scope, p *page) core.Node {
 	return core.Show{When: func() bool { return s.Get().loaded }, Then: func(*core.Scope) core.Node {
 		return kit.Card{TestID: "growth", Padding: core.Symmetric(16, 20), Gap: 10, Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
-				kit.Text("空间变化", kit.FontCardTitle, kit.Semibold, kit.ColorText),
-				kit.Text("最近 7 天", kit.FontBody, kit.Regular, kit.ColorTextMuted),
+				kit.Text("空间变化", kit.FontCardTitle, kit.Semibold, pal.Text),
+				kit.Text("最近 7 天", kit.FontBody, kit.Regular, pal.TextMuted),
 			}},
 			body,
 			kit.Link{Start: true, Text: fixed("查看全部"), To: to(nav.Space), TestID: "growth-more"},
@@ -267,7 +270,7 @@ func growthCard(cx *core.Scope, p *page) core.Node {
 }
 
 // growthRow is one location that grew: its tile and name, since when and by how much, the figures and what to do about it.
-func growthRow(p *page, i int, g growth.Growth, reveal func(string)) core.Node {
+func growthRow(pal kit.Palette, p *page, i int, g growth.Growth, reveal func(string)) core.Node {
 	icon := g.Icon
 	if icon == "" {
 		icon = "folder"
@@ -290,12 +293,12 @@ func growthRow(p *page, i int, g growth.Growth, reveal func(string)) core.Node {
 			kit.CategoryTile(icon),
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 				core.Text{Content: name, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold),
-					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontBody, Color: kit.ColorText}},
-				bodyText(func() string { return GrowthSentence(g, p.now.Get()) }, kit.ColorTextMuted, "growth-row-"+strconv.Itoa(i)+"-text"),
+					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontBody, Color: pal.Text}},
+				bodyText(func() string { return GrowthSentence(g, p.now.Get()) }, pal.TextMuted, "growth-row-"+strconv.Itoa(i)+"-text"),
 			}},
 			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
-				kit.Tabular(kit.Text("+"+format.Bytes(g.After-g.Before), kit.FontCardTitle, kit.Bold, kit.ColorText)),
-				kit.Tabular(kit.Text(format.Bytes(g.Before)+" → "+format.Bytes(g.After), kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
+				kit.Tabular(kit.Text("+"+format.Bytes(g.After-g.Before), kit.FontCardTitle, kit.Bold, pal.Text)),
+				kit.Tabular(kit.Text(format.Bytes(g.Before)+" → "+format.Bytes(g.After), kit.FontSmall, kit.Regular, pal.TextMuted)),
 			}},
 			action,
 			kit.IconButton{Glyph: "reveal", Label: "在" + format.FileManagerName() + "中显示 " + name, TestID: "growth-row-" + strconv.Itoa(i) + "-reveal",

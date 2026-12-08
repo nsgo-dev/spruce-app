@@ -19,41 +19,42 @@ type Field struct {
 }
 
 // Render implements core.Node.
-func (f Field) Render(*core.Scope) core.Node {
+func (f Field) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	if f.Suffix != "" {
 		input := core.Input{Value: f.Value, OnChange: f.OnChange, OnBlur: f.OnBlur, OnSubmit: f.OnSubmit, Placeholder: f.Placeholder,
 			Label: f.Label, Invalid: f.Invalid, Disabled: f.Disabled, Ref: f.Ref, TestID: f.TestID, KeyboardType: core.KeyboardNumber,
 			StyleFunc: func() core.Style {
-				border := BorderCard
+				border := p.BorderCard
 				if is(f.Invalid) {
-					border = ColorWarning
+					border = p.Warning
 				}
 				return core.Style{Width: core.Pt(96), MinHeight: core.Pt(34), Padding: core.Symmetric(0, 12), BorderWidth: 1, BorderColor: border,
-					CornerRadius: 10, Background: SurfaceList, Color: ColorText, FontFamily: FontSans, FontSize: FontSubheading,
-					FontVariant: core.FontTabularNums, TextAlign: core.TextAlignEnd, PlaceholderColor: InputPlaceholder,
-					FocusVisible: focusRing(2, 1)}
+					CornerRadius: 10, Background: p.SurfaceList, Color: p.Text, FontFamily: FontSans, FontSize: FontSubheading,
+					FontVariant: core.FontTabularNums, TextAlign: core.TextAlignEnd, PlaceholderColor: p.InputPlaceholder,
+					FocusVisible: FocusRingOf(p, 2, 1)}
 			}}
 		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8},
 			Children: []core.Node{input, core.Text{Content: f.Suffix, Style: core.Style{MinWidth: core.Pt(24), FontFamily: FontSans,
-				FontSize: FontBody, Color: ColorTextSecondary}}}}
+				FontSize: FontBody, Color: p.TextSecondary}}}}
 	}
 	input := core.Input{Value: f.Value, OnChange: f.OnChange, OnBlur: f.OnBlur, OnSubmit: f.OnSubmit, Placeholder: f.Placeholder,
 		Label: f.Label, Invalid: f.Invalid, Disabled: f.Disabled, Ref: f.Ref, TestID: f.TestID,
-		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(34), Color: ColorText, FontFamily: FontSans, FontSize: FontBody,
-			PlaceholderColor: InputPlaceholder}}
+		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(34), Color: p.Text, FontFamily: FontSans, FontSize: FontBody,
+			PlaceholderColor: p.InputPlaceholder}}
 	children := []core.Node{input}
 	if f.Glyph != "" {
-		children = append([]core.Node{Glyph{Name: f.Glyph, Size: 14, Color: InputPlaceholder}}, children...)
+		children = append([]core.Node{Glyph{Name: f.Glyph, Size: 14, Color: p.InputPlaceholder}}, children...)
 	}
 	return core.View{
 		StyleFunc: func() core.Style {
-			border := InputBorder
+			border := p.InputBorder
 			if is(f.Invalid) {
-				border = ColorWarning
+				border = p.Warning
 			}
 			return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(140),
 				MinWidth: core.Pt(0), Height: core.Pt(34), Padding: core.Symmetric(0, 14), CornerRadius: 17, BorderWidth: 1, BorderColor: border,
-				Background: InputBackground, FocusWithin: focusRing(2, 1)}
+				Background: p.InputBackground, FocusWithin: FocusRingOf(p, 2, 1)}
 		},
 		Children: children}
 }

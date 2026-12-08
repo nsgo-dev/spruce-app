@@ -173,8 +173,3 @@ const (
 func shadow(y, blur core.Points, c core.Color) core.BoxShadow {
 	return core.BoxShadow{Offset: core.Point{Y: y}, Blur: blur, Color: c}
 }
-
-// focusRing is the outline the keyboard's focus draws around a control (2 points, white, 2 away).
-func focusRing(width, offset core.Points) *core.Style {
-	return &core.Style{OutlineWidth: width, OutlineOffset: offset, OutlineColor: ColorText}
-}

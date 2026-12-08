@@ -22,6 +22,10 @@ type Field[T any] struct {
 
 // The fields of the page's controls.
 var (
+	FieldAppearance = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.General.Appearance },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.General.Appearance = v; return s },
+	}
 	FieldLaunchAtLogin = Field[bool]{
 		Get: func(s settings.AppSettings) bool { return s.General.LaunchAtLogin },
 		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.General.LaunchAtLogin = v; return s },

@@ -60,7 +60,7 @@ func (l CategoryList) Render(cx *core.Scope) core.Node {
 	}
 	toolbar := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 12}, Children: []core.Node{
 		core.View{Style: core.Style{AutoMargin: core.SideRight}, Children: []core.Node{
-			kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.ColorTextSecondary))}},
+			kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.PaletteOf(cx).TextSecondary))}},
 		kit.Button{Text: "全选", Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-all",
 			OnPress: func() { l.OnChange(SelectAll(core.Untracked(cx, l.Categories))) }},
 		kit.Button{Text: "全不选", Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-none",
@@ -99,6 +99,7 @@ func Revealer(cx *core.Scope, reveal func(ctx context.Context, path string) erro
 
 // categoryCard is one category: its head and, once expanded, its items.
 func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, disabled func() bool, reveal func(string), index int) core.Node {
+	p := kit.PaletteOf(cx)
 	id := core.Untracked(cx, c).ID
 	ref := new(core.Ref)
 	if id == l.Expand && len(core.Untracked(cx, c).Items) > 0 && l.Scroll != nil {
@@ -133,7 +134,7 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 		StyleFunc: func() core.Style {
 			st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14, Padding: core.Symmetric(16, 18)}
 			if !empty() {
-				st.Cursor, st.Hover = core.CursorPointer, &core.Style{Background: kit.SurfaceRowHover}
+				st.Cursor, st.Hover = core.CursorPointer, &core.Style{Background: p.SurfaceRowHover}
 			}
 			return st
 		},
@@ -148,20 +149,20 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 				return core.Func(func(*core.Scope) core.Node { return kit.CategoryTile(icon) })
 			}),
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
-				kit.TextFunc(title, kit.FontCardTitle, kit.Semibold, kit.ColorText),
+				kit.TextFunc(title, kit.FontCardTitle, kit.Semibold, p.Text),
 				core.Text{ContentFunc: line, StyleFunc: func() core.Style {
-					color := kit.ColorTextMuted
+					color := p.TextMuted
 					if c().Warning != "" {
-						color = kit.ColorWarning
+						color = p.Warning
 					}
 					return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: color}
 				}},
 			}},
 			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
-				kit.Tabular(kit.TextFunc(func() string { return format.Bytes(c().Size) }, kit.FontCardTitle, kit.Bold, kit.ColorText)),
-				kit.Tabular(kit.TextFunc(count, kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
+				kit.Tabular(kit.TextFunc(func() string { return format.Bytes(c().Size) }, kit.FontCardTitle, kit.Bold, p.Text)),
+				kit.Tabular(kit.TextFunc(count, kit.FontSmall, kit.Regular, p.TextMuted)),
 			}},
-			expandButton(id, title, open, toggle, empty),
+			expandButton(p, id, title, open, toggle, empty),
 		}}
 	items := core.Show{When: open, Then: func(cx *core.Scope) core.Node {
 		return kit.Appear{Entrance: kit.EnterFade, Children: []core.Node{itemList(cx, c, l, disabled, reveal)}}
@@ -173,7 +174,7 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 }
 
 // expandButton opens and closes a category's items (.icon-button.category-expand): open reports whether they show, toggle opens or closes them.
-func expandButton(id string, title func() string, open func() bool, toggle func(), empty func() bool) core.Node {
+func expandButton(p kit.Palette, id string, title func() string, open func() bool, toggle func(), empty func() bool) core.Node {
 	return core.View{Role: core.RoleButton, TestID: "expand-" + id, Disabled: empty, Expandable: func() bool { return true }, Expanded: open,
 		LabelFunc: func() string {
 			if open() {
@@ -182,9 +183,9 @@ func expandButton(id string, title func() string, open func() bool, toggle func(
 			return "展开" + title()
 		},
 		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
-			JustifyContent: core.JustifyCenter, Color: kit.ColorTextSecondary, Cursor: core.CursorPointer,
-			FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: kit.ColorText},
-			Hover:        &core.Style{Background: kit.SurfaceButtonGhost, Color: kit.ColorText},
+			JustifyContent: core.JustifyCenter, Color: p.TextSecondary, Cursor: core.CursorPointer,
+			FocusVisible: kit.FocusRingOf(p, 2, 2),
+			Hover:        &core.Style{Background: p.SurfaceButtonGhost, Color: p.Text},
 			Disabled:     &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault}},
 		OnPress:  func(core.PressEvent) { toggle() },
 		Children: []core.Node{kit.Chevron{Open: open}},
@@ -193,8 +194,9 @@ func expandButton(id string, title func() string, open func() bool, toggle func(
 
 // itemList is a category's items under its head: in place up to scrollItemsAfter, otherwise in a list that scrolls inside the card and mounts only the rows near view.
 func itemList(cx *core.Scope, c func() cleanup.Category, l CategoryList, disabled func() bool, reveal func(string)) core.Node {
+	p := kit.PaletteOf(cx)
 	cat := core.Untracked(cx, c)
-	st := core.Style{Padding: core.Symmetric(4, 0), Background: kit.SurfaceList, Borders: core.Edges{Top: 1}, BorderColor: kit.BorderSubtle}
+	st := core.Style{Padding: core.Symmetric(4, 0), Background: p.SurfaceList, Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}
 	// anchor is the item the user checked or unchecked last, and how: a Shift-press gives the rows from it to the one pressed the same.
 	anchor, anchorOn := "", false
 	current := func() (cleanup.Category, bool) {
@@ -296,28 +298,29 @@ func (r ItemRow) Render(cx *core.Scope) core.Node {
 		t.MaxLines, t.EllipsizeMode = 1, core.EllipsizeTail
 		return t
 	}
+	pal := kit.PaletteOf(cx)
 	var check core.Node = kit.Checkbox{Label: name, TestID: "item-" + it.ID, Disabled: r.Disabled, Checked: r.Checked, OnChange: r.OnChange, OnShift: r.OnRange}
 	if it.Hold != "" {
-		check = core.View{Tooltip: kit.Tooltip(it.Hold), Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
+		check = core.View{Tooltip: kit.TooltipOf(pal, it.Hold), Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
 			kit.Checkbox{Label: name, TestID: "item-" + it.ID, Disabled: func() bool { return true }, Checked: r.Checked, OnChange: r.OnChange},
 		}}
 	}
 	children := []core.Node{
 		check,
-		core.View{Tooltip: kit.Tooltip(it.Path), Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
-			ellipsis(kit.Text(name, kit.FontBody, kit.Regular, kit.ColorText)),
-			ellipsis(kit.Text(strings.Join(where, " · "), kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
+		core.View{Tooltip: kit.TooltipOf(pal, it.Path), Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
+			ellipsis(kit.Text(name, kit.FontBody, kit.Regular, pal.Text)),
+			ellipsis(kit.Text(strings.Join(where, " · "), kit.FontSmall, kit.Regular, pal.TextMuted)),
 		}},
 	}
 	if age := format.RelativeTime(it.ModTime, timeNow()); age != "" {
-		children = append(children, kit.Tabular(kit.Text(age, kit.FontSmall, kit.Regular, kit.ColorTextSecondary)))
+		children = append(children, kit.Tabular(kit.Text(age, kit.FontSmall, kit.Regular, pal.TextSecondary)))
 	}
-	size := kit.Tabular(kit.Text(format.Bytes(it.Size), kit.FontBody, kit.Regular, kit.ColorText))
+	size := kit.Tabular(kit.Text(format.Bytes(it.Size), kit.FontBody, kit.Regular, pal.Text))
 	size.Style.MinWidth, size.Style.TextAlign = core.Pt(64), core.TextAlignRight
 	children = append(children, size,
 		kit.IconButton{Glyph: "reveal", Label: "在" + format.FileManagerName() + "中显示 " + name, TestID: "reveal-" + it.ID, OnPress: reveal})
 	st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Height: core.Pt(itemRowHeight), Padding: core.Symmetric(0, 18),
-		Hover: &core.Style{Background: kit.SurfaceRowHover}}
+		Hover: &core.Style{Background: pal.SurfaceRowHover}}
 	if it.Hold == "" {
 		st.Cursor = core.CursorPointer
 	}

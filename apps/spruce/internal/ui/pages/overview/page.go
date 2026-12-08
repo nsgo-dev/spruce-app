@@ -593,8 +593,8 @@ func resultBody(cx *core.Scope, p *page) core.Node {
 	hasCards := core.NewMemo(cx, func() bool { return len(displayed.Get()) > 0 })
 	conclusion := core.Dynamic(func(*core.Scope) core.Node {
 		if hasCards.Get() {
-			return core.Func(func(*core.Scope) core.Node {
-				return kit.Appear{Entrance: kit.EnterRise, Style: core.Style{AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{figure(p)}}
+			return core.Func(func(cx *core.Scope) core.Node {
+				return kit.Appear{Entrance: kit.EnterRise, Style: core.Style{AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{figure(cx, p)}}
 			})
 		}
 		return core.Func(func(*core.Scope) core.Node {
@@ -624,7 +624,8 @@ func resultBody(cx *core.Scope, p *page) core.Node {
 }
 
 // figure is the conclusion of a result with cards: 「可以放心释放」, the figure and how many cards.
-func figure(p *page) core.Node {
+func figure(cx *core.Scope, p *page) core.Node {
+	pal := kit.PaletteOf(cx)
 	low := func() bool { d := p.state().Disk; return d != nil && d.Low }
 	auto := func() *app.AutoRun {
 		a := p.state().LastAuto
@@ -637,8 +638,8 @@ func figure(p *page) core.Node {
 	}
 	return core.Group{
 		core.Text{ContentFunc: func() string { return ConclusionLabel(low()) }, TestID: "conclusion-label",
-			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontCardTitle, Color: kit.ColorTextSecondary}},
-		gradientFigure(func() string {
+			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontCardTitle, Color: pal.TextSecondary}},
+		gradientFigure(pal, func() string {
 			if r := p.result(); r != nil {
 				return format.Bytes(r.Headline)
 			}
@@ -646,7 +647,7 @@ func figure(p *page) core.Node {
 		}, "conclusion-value"),
 		core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, MaxWidth: core.Pt(600)},
 			Children: []core.Node{
-				bodyText(func() string { return ConclusionSub(p.recs()) }, kit.ColorTextMuted, "conclusion-sub"),
+				bodyText(func() string { return ConclusionSub(p.recs()) }, pal.TextMuted, "conclusion-sub"),
 				core.Show{When: func() bool { return auto() != nil }, Then: func(*core.Scope) core.Node {
 					return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter}, Children: []core.Node{
 						bodyText(func() string {
@@ -654,7 +655,7 @@ func figure(p *page) core.Node {
 								return AutoJustRanText(a.Trashed)
 							}
 							return ""
-						}, kit.ColorTextMuted, ""),
+						}, pal.TextMuted, ""),
 						kit.Link{Text: fixed("查看"), TestID: "auto-just-ran", OnPress: func() {
 							if a := auto(); a != nil {
 								p.autoSeen.Set(a.At)
@@ -694,9 +695,9 @@ func cleanAllRow(cx *core.Scope, p *page) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		switch {
 		case running.Get():
-			return core.Func(func(*core.Scope) core.Node {
+			return core.Func(func(cx *core.Scope) core.Node {
 				return core.View{Style: box, Children: []core.Node{core.View{Style: core.Style{AlignSelf: core.AlignStretch}, Children: []core.Node{
-					progressRow("clean-all", action.Get, bytes.Get, p.ov.CleanProgress, p.ov.StopClean)}}}}
+					progressRow(kit.PaletteOf(cx), "clean-all", action.Get, bytes.Get, p.ov.CleanProgress, p.ov.StopClean)}}}}
 			})
 		case offered.Get():
 			b := kit.Button{Variant: kit.ButtonLight, Large: true, TestID: "clean-all", OnPress: press, Disabled: cleaning.Get,
@@ -716,11 +717,12 @@ func checkedAt(cx *core.Scope, p *page) core.Node {
 		r := p.result()
 		return r != nil && (r.Stale || p.state().Error != "")
 	}
+	pal := kit.PaletteOf(cx)
 	warn := func() bool { return stale() && !p.checking() }
 	style := func() core.Style {
-		c := kit.ColorTextMuted
+		c := pal.TextMuted
 		if warn() {
-			c = kit.ColorWarning
+			c = pal.Warning
 		}
 		return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: c}
 	}
@@ -759,12 +761,13 @@ func diskRow(cx *core.Scope, p *page) core.Node {
 	offer := func() bool {
 		return low() && p.stores.Settings.Loaded() && !p.stores.Settings.Value().General.LowDiskAlert
 	}
-	return core.Show{When: has, Then: func(*core.Scope) core.Node {
+	return core.Show{When: has, Then: func(cx *core.Scope) core.Node {
+		pal := kit.PaletteOf(cx)
 		return core.View{Role: core.RoleRegion, Label: "磁盘空间", TestID: "disk", Style: core.Style{Gap: 8, FlexShrink: core.NoShrink}, Children: []core.Node{
 			core.Text{TestID: "disk-text", ContentFunc: func() string { return DiskText(disk()) }, StyleFunc: func() core.Style {
-				c := kit.ColorTextSecondary
+				c := pal.TextSecondary
 				if low() {
-					c = kit.ColorWarning
+					c = pal.Warning
 				}
 				return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: c, FontVariant: core.FontTabularNums}
 			}},
@@ -776,12 +779,12 @@ func diskRow(cx *core.Scope, p *page) core.Node {
 					return kit.LevelNormal
 				}},
 			core.Show{When: low, Then: func(*core.Scope) core.Node {
-				v := row(8, bodyText(fixed("空间不多了"), kit.ColorWarning, ""), kit.Link{Text: fixed("看看是什么占用了空间"), To: to(nav.Space), TestID: "space-link"})
+				v := row(8, bodyText(fixed("空间不多了"), pal.Warning, ""), kit.Link{Text: fixed("看看是什么占用了空间"), To: to(nav.Space), TestID: "space-link"})
 				v.TestID = "disk-low"
 				return v
 			}},
 			core.Show{When: offer, Then: func(cx *core.Scope) core.Node {
-				v := row(12, bodyText(fixed("空间不足时让 Spruce 提醒你"), kit.ColorTextMuted, ""),
+				v := row(12, bodyText(fixed("空间不足时让 Spruce 提醒你"), pal.TextMuted, ""),
 					kit.Button{Text: "开启提醒", Variant: kit.ButtonAccent, TestID: "enable-alert", OnPress: func() {
 						next := p.stores.Settings.Value()
 						next.General.LowDiskAlert = true
@@ -861,7 +864,7 @@ func cards(cx *core.Scope, p *page, displayed func() []advice.Recommendation) co
 		return max(0, len(displayed())-shownCards)
 	}
 	return core.View{Role: core.RoleRegion, Label: "建议", TestID: "recs", Style: core.Style{Gap: 12, FlexShrink: core.NoShrink}, Children: []core.Node{
-		kit.SectionTitle("建议"),
+		kit.SectionTitleOf(kit.PaletteOf(cx), "建议"),
 		core.Each(shown.Get, func(r advice.Recommendation) string { return r.ID }, func(cx *core.Scope, r func() advice.Recommendation, i func() int) core.Node {
 			return recCard(cx, p, r, i)
 		}),

@@ -11,10 +11,11 @@ type Badge struct {
 }
 
 // Render implements core.Node.
-func (b Badge) Render(*core.Scope) core.Node {
-	color := ColorTextSecondary
+func (b Badge) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
+	color := p.TextSecondary
 	if b.Level > LevelNormal {
-		color = ColorWarning
+		color = p.Warning
 	}
 	var children []core.Node
 	if b.Glyph != "" {
@@ -23,7 +24,7 @@ func (b Badge) Render(*core.Scope) core.Node {
 	children = append(children, core.Text{Content: b.Text, MaxLines: 1})
 	return core.View{TestID: b.TestID,
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, AlignSelf: core.AlignStart, Gap: 4, Height: core.Pt(22), FlexShrink: core.NoShrink,
-			Padding: core.Symmetric(0, 9), CornerRadius: 11, Background: SurfaceButtonGhost, FontFamily: FontSans, FontSize: FontSmall, Color: color,
+			Padding: core.Symmetric(0, 9), CornerRadius: 11, Background: p.SurfaceButtonGhost, FontFamily: FontSans, FontSize: FontSmall, Color: color,
 			WhiteSpace: core.WhiteSpaceNoWrap},
 		Children: children}
 }

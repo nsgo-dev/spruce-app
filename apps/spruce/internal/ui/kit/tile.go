@@ -15,11 +15,11 @@ type Glyph struct {
 }
 
 // Render implements core.Node.
-func (g Glyph) Render(*core.Scope) core.Node {
+func (g Glyph) Render(cx *core.Scope) core.Node {
 	c := g.Color
 	switch c {
 	case 0:
-		c = ColorText
+		c = PaletteOf(cx).Text
 	case core.CurrentColor:
 		c = 0
 	}
@@ -53,14 +53,17 @@ func (t IconTile) radius() core.Points {
 }
 
 // Render implements core.Node.
-func (t IconTile) Render(*core.Scope) core.Node {
+func (t IconTile) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	st := core.Style{Width: core.Pt(t.Size), Height: core.Pt(t.Size), FlexShrink: core.NoShrink, CornerRadius: t.radius(),
-		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gradients: []core.Gradient{t.Tone.Gradient()}}
+		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gradients: []core.Gradient{t.Tone.Gradient()},
+		BorderWidth: 1, BorderColor: p.TileBorder,
+		Shadows: []core.BoxShadow{shadow(2, 6, p.TileShadow)}}
 	if t.Glow {
-		st.Shadows = []core.BoxShadow{shadow(10, 24, t.Tone.Glow())}
+		st.Shadows = []core.BoxShadow{shadow(2, 6, p.TileShadow), shadow(8, 20, t.Tone.Glow())}
 	}
 	return core.View{Style: st, AccessibilityElementsHidden: func() bool { return true },
-		Children: []core.Node{Glyph{Name: t.Glyph, Size: t.GlyphSize, StrokeWidth: t.StrokeWidth}}}
+		Children: []core.Node{Glyph{Name: t.Glyph, Size: t.GlyphSize, StrokeWidth: t.StrokeWidth, Color: core.RGB(0xffffff)}}}
 }
 
 // categoryTones are the tones of the cleaner lists' category glyphs (Category.Icon keys).

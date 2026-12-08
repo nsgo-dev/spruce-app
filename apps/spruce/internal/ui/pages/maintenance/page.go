@@ -47,7 +47,7 @@ func Page(cx *core.Scope) core.Node {
 		Children: []core.Node{core.Each(s.Catalog.Get, func(t app.TaskView) string { return t.ID }, func(cx *core.Scope, task func() app.TaskView, index func() int) core.Node {
 			// The cards come in one after another.
 			return kit.Appear{Entrance: kit.EnterRise, Delay: kit.StaggerDelay(core.Untracked(cx, index)), Style: core.Style{MinWidth: core.Pt(0)},
-				Children: []core.Node{taskCard(task(), s, missing, onGuided)}}
+				Children: []core.Node{taskCard(kit.PaletteOf(cx), task(), s, missing, onGuided)}}
 		})}}
 
 	bar := kit.ActionBar{
@@ -96,14 +96,14 @@ func Page(cx *core.Scope) core.Node {
 }
 
 // taskCard is one maintenance card: the tile, the switch, the title and either the description or, for a task with a prerequisite, the hint in the warning color on a dashed card, and the Full Disk Access prompt while the task needs it and is on.
-func taskCard(t app.TaskView, s *State, missing func() bool, onGuided func(maintenance.PermissionState)) core.Node {
-	variant, text, color := kit.CardDefault, t.Description, kit.ColorTextMuted
+func taskCard(p kit.Palette, t app.TaskView, s *State, missing func() bool, onGuided func(maintenance.PermissionState)) core.Node {
+	variant, text, color := kit.CardDefault, t.Description, p.TextMuted
 	if t.Hint != "" {
-		variant, text, color = kit.CardHint, t.Hint, kit.ColorWarning
+		variant, text, color = kit.CardHint, t.Hint, p.Warning
 	}
 	on := func() bool { return s.On(t) }
 	children := []core.Node{
-		kit.Text(t.Title, kit.FontCardTitle, kit.Semibold, kit.ColorText),
+		kit.Text(t.Title, kit.FontCardTitle, kit.Semibold, p.Text),
 		core.Text{Content: text, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: color}},
 	}
 	if NeedsFullDiskAccess(t.ID) {
@@ -143,7 +143,7 @@ func doneCard(s *State, missing func() bool, perm *store.Permission, onGuided fu
 				})
 			case perm.FullDiskAccess() == maintenance.PermissionGranted && s.Guided.Get():
 				return core.Text{Content: grantedText, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5,
-					Color: kit.ColorTextMuted}}
+					Color: kit.PaletteOf(cx).TextMuted}}
 			}
 			return core.Group{}
 		}))
@@ -160,29 +160,33 @@ func doneCard(s *State, missing func() bool, perm *store.Permission, onGuided fu
 
 // TaskGrid lists a run's tasks in one grid of three columns, so the statuses and messages line up whatever the length of a title: each task's title (TestID task-<id>), how it ended (in the warning color when it needs attention; task-<id>-status) and its message (task-<id>-message). st adds to the grid's own style (its padding, its text alignment). The cells align at the start, not on their baseline: baseline alignment in a grid misplaces whole rows when a cell's text can wrap (https://github.com/nsgo-dev/nsgo/issues/280), so the smaller status is set on the title's baseline here.
 func TaskGrid(lines []TaskLine, st core.Style, testID string) core.Node {
-	st.Display, st.GridTemplateColumns, st.ColumnGap, st.RowGap, st.AlignItems = core.DisplayGrid, "max-content max-content 1fr", 12, 8, core.AlignStart
-	var cells []core.Node
-	for _, l := range lines {
-		cells = append(cells, taskCells(l)...)
-	}
-	return core.View{Style: st, TestID: testID, Children: cells}
+	return core.Func(func(cx *core.Scope) core.Node {
+		p := kit.PaletteOf(cx)
+		gridStyle := st
+		gridStyle.Display, gridStyle.GridTemplateColumns, gridStyle.ColumnGap, gridStyle.RowGap, gridStyle.AlignItems = core.DisplayGrid, "max-content max-content 1fr", 12, 8, core.AlignStart
+		var cells []core.Node
+		for _, l := range lines {
+			cells = append(cells, taskCells(p, l)...)
+		}
+		return core.View{Style: gridStyle, TestID: testID, Children: cells}
+	})
 }
 
 // taskCells are one task's three cells of TaskGrid.
-func taskCells(l TaskLine) []core.Node {
+func taskCells(p kit.Palette, l TaskLine) []core.Node {
 	id := "task-" + l.TaskID
 	text := func(content string, size core.Points, weight core.FontWeight, color core.Color, st core.Style, testID string) core.Node {
 		st.FontFamily, st.FontWeight, st.FontSize, st.LineHeightMultiple, st.Color = kit.FontFace(weight), kit.FaceWeight(weight), size, 1.5, color
 		return core.Text{Content: content, TestID: testID, Style: st}
 	}
-	status := kit.ColorTextMuted
+	status := p.TextMuted
 	if l.Attention {
-		status = kit.ColorWarning
+		status = p.Warning
 	}
 	return []core.Node{
-		text(l.Title, kit.FontBody, kit.Semibold, kit.ColorText, core.Style{}, id),
+		text(l.Title, kit.FontBody, kit.Semibold, p.Text, core.Style{}, id),
 		// The smaller status sits on the title's baseline: its line starts lower by what the larger lines take more.
 		text(l.Status, kit.FontSmall, kit.Regular, status, core.Style{Padding: core.Edges{Top: (kit.FontBody - kit.FontSmall) * 1.5}}, id+"-status"),
-		text(l.Message, kit.FontBody, kit.Regular, kit.ColorTextSecondary, core.Style{MinWidth: core.Pt(0)}, id+"-message"),
+		text(l.Message, kit.FontBody, kit.Regular, p.TextSecondary, core.Style{MinWidth: core.Pt(0)}, id+"-message"),
 	}
 }

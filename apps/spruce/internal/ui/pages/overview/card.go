@@ -218,17 +218,18 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 			})
 		}}
 	}}
+	pal := kit.PaletteOf(cx)
 	actions := core.Dynamic(func(*core.Scope) core.Node {
 		if own() && showProgress.Get() {
 			return core.Func(func(*core.Scope) core.Node {
-				return progressRow("rec-"+id, action.Get, bytes.Get, p.ov.CleanProgress, p.ov.StopClean)
+				return progressRow(pal, "rec-"+id, action.Get, bytes.Get, p.ov.CleanProgress, p.ov.StopClean)
 			})
 		}
 		return core.Func(func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 12, RowGap: 6}, Children: []core.Node{
 				actButton, autoLink,
 				core.Show{When: func() bool { return p.kept.failedOf(id).n > 0 && !busy() }, Then: func(*core.Scope) core.Node {
-					return failedLine(p, id)
+					return failedLine(pal, p, id)
 				}},
 			}}
 		})
@@ -256,25 +257,25 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 			})}},
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: []core.Node{
 				core.Text{ContentFunc: title, TestID: "rec-" + id + "-title", Style: core.Style{FontFamily: kit.FontFace(kit.Semibold),
-					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontCardTitle, LineHeightMultiple: 1.4, Color: kit.ColorText}},
-				bodyText(func() string { return ReasonText(rec(), p.now.Get()) }, kit.ColorTextSecondary, "rec-"+id+"-reason"),
+					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontCardTitle, LineHeightMultiple: 1.4, Color: pal.Text}},
+				bodyText(func() string { return ReasonText(rec(), p.now.Get()) }, pal.TextSecondary, "rec-"+id+"-reason"),
 				core.Show{When: func() bool { return rec().Reason2 != "" }, Then: func(*core.Scope) core.Node {
-					return bodyText(func() string { return rec().Reason2 }, kit.ColorTextMuted, "rec-"+id+"-held")
+					return bodyText(func() string { return rec().Reason2 }, pal.TextMuted, "rec-"+id+"-held")
 				}},
 			}},
 			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
 				kit.Tabular(core.Text{ContentFunc: func() string { return format.Bytes(rec().Bytes) }, TestID: "rec-" + id + "-size",
-					Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontWeight: kit.FaceWeight(kit.Bold), FontSize: kit.FontCardTitle, Color: kit.ColorText}}),
-				kit.Tabular(kit.TextFunc(func() string { return countText(len(rec().Items)) }, kit.FontSmall, kit.Regular, kit.ColorTextMuted)),
+					Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontWeight: kit.FaceWeight(kit.Bold), FontSize: kit.FontCardTitle, Color: pal.Text}}),
+				kit.Tabular(kit.TextFunc(func() string { return countText(len(rec().Items)) }, kit.FontSmall, kit.Regular, pal.TextMuted)),
 			}},
-			expandButton(id, title, open, toggle),
+			expandButton(pal, id, title, open, toggle),
 		}}
 	consequence := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 8, RowGap: 6, Padding: indent},
 		Children: []core.Node{
-			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: kit.ColorTextMuted},
+			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: pal.TextMuted},
 				Children: []core.Node{
 					kit.Glyph{Name: "info", Size: 14, Color: core.CurrentColor},
-					bodyText(func() string { return rec().Consequence }, kit.ColorTextMuted, "rec-"+id+"-consequence"),
+					bodyText(func() string { return rec().Consequence }, pal.TextMuted, "rec-"+id+"-consequence"),
 				}},
 			badge,
 		}}
@@ -287,7 +288,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 	}}
 	// Cards come in one after another as the page shows them.
 	card := core.View{Role: core.RoleRegion, LabelFunc: title, TestID: "rec-" + id, Ref: ref,
-		Style: core.Style{CornerRadius: kit.RadiusCard, Background: kit.SurfaceCard, BorderWidth: 1, BorderColor: kit.BorderCard, Overflow: core.Hidden,
+		Style: core.Style{CornerRadius: kit.RadiusCard, Background: pal.SurfaceCard, BorderWidth: 1, BorderColor: pal.BorderCard, Overflow: core.Hidden,
 			FlexShrink: core.NoShrink, Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(core.Untracked(cx, index)))},
 		Children: []core.Node{top, items}}
 	// A card acted on fades and folds away as it goes.
@@ -316,8 +317,8 @@ func confirmDialog(c Confirm) kit.ConfirmDialog {
 }
 
 // progressRow is a card's action while it runs past progressAfter, and 全部清理's while it runs: the bar, how far it is (CleanProgressText of the action a and the total bytes it cleans) and 停止; its parts' TestIDs start with prefix.
-func progressRow(prefix string, a func() advice.Action, total func() int64, progress func() cleanup.Progress, stop func()) core.Node {
-	text := kit.Tabular(kit.TextFunc(func() string { return CleanProgressText(a(), progress(), total()) }, kit.FontBody, kit.Regular, kit.ColorTextSecondary))
+func progressRow(pal kit.Palette, prefix string, a func() advice.Action, total func() int64, progress func() cleanup.Progress, stop func()) core.Node {
+	text := kit.Tabular(kit.TextFunc(func() string { return CleanProgressText(a(), progress(), total()) }, kit.FontBody, kit.Regular, pal.TextSecondary))
 	text.TestID = prefix + "-progress-text"
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
 		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(80)}, Children: []core.Node{
@@ -331,10 +332,10 @@ func progressRow(prefix string, a func() advice.Action, total func() int64, prog
 }
 
 // failedLine is 「{n} 项未能处理」 under a card whose last clean left items, with 查看, the run in 操作历史 that tells why, once the toast that offered it is gone.
-func failedLine(p *page, id string) core.Node {
+func failedLine(pal kit.Palette, p *page, id string) core.Node {
 	f := func() failure { return p.kept.failedOf(id) }
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter}, Children: []core.Node{
-		bodyText(func() string { return strconv.Itoa(f().n) + " 项未能处理" }, kit.ColorWarning, "rec-"+id+"-failed"),
+		bodyText(func() string { return strconv.Itoa(f().n) + " 项未能处理" }, pal.Warning, "rec-"+id+"-failed"),
 		core.Show{When: func() bool { return f().run != "" }, Then: func(*core.Scope) core.Node {
 			return kit.Link{Text: fixed("查看"), TestID: "rec-" + id + "-failed-view", OnPress: func() { p.nav.GoHistory("", f().run) }}
 		}},
@@ -342,7 +343,7 @@ func failedLine(p *page, id string) core.Node {
 }
 
 // expandButton opens and closes a card's items (.icon-button.category-expand): open reports whether they show, toggle opens or closes them.
-func expandButton(id string, title func() string, open func() bool, toggle func()) core.Node {
+func expandButton(pal kit.Palette, id string, title func() string, open func() bool, toggle func()) core.Node {
 	return core.View{Role: core.RoleButton, TestID: "rec-" + id + "-expand", Expandable: func() bool { return true }, Expanded: open,
 		LabelFunc: func() string {
 			if open() {
@@ -351,9 +352,9 @@ func expandButton(id string, title func() string, open func() bool, toggle func(
 			return "展开" + title()
 		},
 		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
-			JustifyContent: core.JustifyCenter, Color: kit.ColorTextSecondary, Cursor: core.CursorPointer,
-			FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: kit.ColorText},
-			Hover:        &core.Style{Background: kit.SurfaceButtonGhost, Color: kit.ColorText}},
+			JustifyContent: core.JustifyCenter, Color: pal.TextSecondary, Cursor: core.CursorPointer,
+			FocusVisible: kit.FocusRingOf(pal, 2, 2),
+			Hover:        &core.Style{Background: pal.SurfaceButtonGhost, Color: pal.Text}},
 		OnPress:  func(core.PressEvent) { toggle() },
 		Children: []core.Node{kit.Chevron{Open: open}},
 	}
@@ -361,6 +362,7 @@ func expandButton(id string, title func() string, open func() bool, toggle func(
 
 // cardItems is an expanded card: how much is checked with 全选 and 全不选, what a newer check added unchecked, the items by category, and the link to the drill-down view.
 func cardItems(cx *core.Scope, p *page, id string, rec func() advice.Recommendation, pick *core.Memo[Pick], reveal func(string), disabled func() bool) core.Node {
+	pal := kit.PaletteOf(cx)
 	cats := core.NewMemoFunc(cx, func() []cleanup.Category { return cardCategories(p.scan(), rec()) }, nil)
 	summary := func() string {
 		refs := pick.Get().Refs(rec())
@@ -373,13 +375,13 @@ func cardItems(cx *core.Scope, p *page, id string, rec func() advice.Recommendat
 	toolbar := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 6, ColumnGap: 12, Padding: core.Symmetric(10, 20)},
 		Children: []core.Node{
 			core.View{Style: core.Style{AutoMargin: core.SideRight}, Children: []core.Node{
-				kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.ColorTextSecondary))}},
+				kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, pal.TextSecondary))}},
 			kit.Button{Text: "全选", Variant: kit.ButtonLink, Disabled: disabled, TestID: "rec-" + id + "-all",
 				OnPress: func() { set(DefaultPick(core.Untracked(cx, rec)).Sel) }},
 			kit.Button{Text: "全不选", Variant: kit.ButtonLink, Disabled: disabled, TestID: "rec-" + id + "-none",
 				OnPress: func() { set(cleanflow.NothingSelected) }},
 			core.Show{When: func() bool { return pick.Get().Added > 0 }, Then: func(*core.Scope) core.Node {
-				t := bodyText(func() string { return "检查后新增 " + strconv.Itoa(pick.Get().Added) + " 项，未选中" }, kit.ColorTextMuted, "rec-"+id+"-added")
+				t := bodyText(func() string { return "检查后新增 " + strconv.Itoa(pick.Get().Added) + " 项，未选中" }, pal.TextMuted, "rec-"+id+"-added")
 				t.Style.FlexBasis = core.Pct(100)
 				return t
 			}},
@@ -392,7 +394,7 @@ func cardItems(cx *core.Scope, p *page, id string, rec func() advice.Recommendat
 				if len(groups) > 1 {
 					children = append(children, core.Text{Content: c.Title, Style: core.Style{Padding: core.Edges{Top: 8, Bottom: 4, Left: 20, Right: 20},
 						FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontSection,
-						LetterSpacingEm: kit.LetterSpacingSection, Color: kit.ColorTextSection}})
+						LetterSpacingEm: kit.LetterSpacingSection, Color: pal.TextSection}})
 				}
 				children = append(children, categoryItems(c, pick, set, disabled, reveal))
 			}
@@ -411,7 +413,7 @@ func cardItems(cx *core.Scope, p *page, id string, rec func() advice.Recommendat
 				p.drill(r.Source, cat, devTab(r))
 			}},
 	}}
-	return core.View{Style: core.Style{Background: kit.SurfaceList, Borders: core.Edges{Top: 1}, BorderColor: kit.BorderSubtle},
+	return core.View{Style: core.Style{Background: pal.SurfaceList, Borders: core.Edges{Top: 1}, BorderColor: pal.BorderSubtle},
 		Children: []core.Node{toolbar, list, more}}
 }
 

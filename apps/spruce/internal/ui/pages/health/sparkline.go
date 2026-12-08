@@ -2,6 +2,8 @@ package health
 
 import (
 	"github.com/nsgo-dev/nsgo/core"
+
+	"spruce/apps/spruce/internal/ui/kit"
 )
 
 // chartSeries is one line of a sparkline: its color, and the color of the area under it (none when 0).
@@ -9,18 +11,26 @@ type chartSeries struct {
 	stroke, fill core.Color
 }
 
-// The charts' colors (--chart-* in tokens.css).
-var (
-	cpuSeries     = []chartSeries{{core.RGB(0xffd23f), core.RGBA(0xffd23f, 0.16)}}
-	memorySeries  = []chartSeries{{core.RGB(0xc08bff), core.RGBA(0xc08bff, 0.16)}}
-	diskSeries    = []chartSeries{{stroke: diskReadColor}, {stroke: diskWriteColor}}
-	networkSeries = []chartSeries{{stroke: netDownColor}, {stroke: netUpColor}}
+// withAlpha returns c with alpha replaced by a (0..1).
+func withAlpha(c core.Color, a float32) core.Color {
+	return (c &^ 0xff) | core.Color(uint8(a*255+0.5))
+}
 
-	diskReadColor  = core.RGB(0x5cf0e6)
-	diskWriteColor = core.RGB(0xff8fc8)
-	netDownColor   = core.RGB(0x6cc4ff)
-	netUpColor     = core.RGB(0x4be3a0)
-)
+func cpuSeries(p kit.Palette) []chartSeries {
+	return []chartSeries{{p.ChartCPU, withAlpha(p.ChartCPU, 0.16)}}
+}
+
+func memorySeries(p kit.Palette) []chartSeries {
+	return []chartSeries{{p.ChartMemory, withAlpha(p.ChartMemory, 0.16)}}
+}
+
+func diskSeries(p kit.Palette) []chartSeries {
+	return []chartSeries{{stroke: p.ChartDiskRead}, {stroke: p.ChartDiskWrite}}
+}
+
+func networkSeries(p kit.Palette) []chartSeries {
+	return []chartSeries{{stroke: p.ChartNetDown}, {stroke: p.ChartNetUp}}
+}
 
 const (
 	// windowSeconds is the span of every sparkline: the two minutes the sampler keeps.

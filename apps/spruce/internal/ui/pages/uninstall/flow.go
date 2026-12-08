@@ -97,7 +97,7 @@ func flow(cx *core.Scope, s *State, actionRef *core.Ref) core.Node {
 							return "再次检查"
 						}}}}
 			case StepLeftovers:
-				return leftoversDialog(s, at(StepLeftovers))
+				return leftoversDialog(cx, s, at(StepLeftovers))
 			case StepDone:
 				sum := s.Summary.GetUntracked()
 				var undo []core.Node
@@ -122,14 +122,15 @@ func removingLines(p cleanup.Progress, windows bool) []string {
 }
 
 // leftoversDialog offers what a Windows program left in the user's folders once its uninstaller removed it. Escape keeps them.
-func leftoversDialog(s *State, open func() bool) core.Node {
+func leftoversDialog(cx *core.Scope, s *State, open func() bool) core.Node {
+	pal := kit.PaletteOf(cx)
 	windows := s.Windows()
 	bin := trashName(windows)
 	name := s.Target.GetUntracked().Name
 	totals := func() (int, int64) { return CheckedTotals(s.Found.Get().Leftovers, s.FoundChecked.Get()) }
 	return kit.Dialog{Open: open, Title: "「" + name + "」留下的文件", OnClose: s.Keep, TestID: "leftovers-dialog", Children: []core.Node{
 		core.Text{Content: "卸载程序已移除「" + name + "」。下面是它在你的用户文件夹里留下的文件，勾选的会移到" + bin + "，可以随时放回。",
-			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSubheading, LineHeightMultiple: 1.6, Color: kit.ColorTextNavFooter}},
+			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSubheading, LineHeightMultiple: 1.6, Color: pal.TextNavFooter}},
 		core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), AlignSelf: core.AlignStretch}, Children: []core.Node{
 			LeftoverList{
 				Leftovers: func() []app.UninstallLeftover { return s.Found.Get().Leftovers },

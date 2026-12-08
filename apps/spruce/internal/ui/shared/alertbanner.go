@@ -53,7 +53,8 @@ func (AlertBanner) Render(cx *core.Scope) core.Node {
 	alerts := store.Use(cx).Alerts
 	failed := core.NewSignal(cx, false)
 	m := Monitor()
-	return core.Show{When: func() bool { return len(alerts.List()) > 0 }, Then: func(*core.Scope) core.Node {
+	return core.Show{When: func() bool { return len(alerts.List()) > 0 }, Then: func(cx *core.Scope) core.Node {
+		p := kit.PaletteOf(cx)
 		// The texts update once more as the last alert goes, before the Show takes the banner away (https://github.com/nsgo-dev/nsgo/issues/400: a Show's branch reruns its text functions after When turned false).
 		top := func() health.Alert {
 			if list := alerts.List(); len(list) > 0 {
@@ -63,14 +64,14 @@ func (AlertBanner) Render(cx *core.Scope) core.Node {
 		}
 		return core.View{Role: core.RoleRegion, Label: "CPU 占用提醒", LiveRegion: core.LiveRegionPolite, TestID: "alert-banner",
 			Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 16, Padding: core.Symmetric(16, 20),
-				CornerRadius: kit.RadiusCard, Background: kit.SurfaceBanner, BorderWidth: 1, BorderColor: kit.BorderBanner},
+				CornerRadius: kit.RadiusCard, Background: p.SurfaceBanner, BorderWidth: 1, BorderColor: p.BorderBanner},
 			Children: []core.Node{
 				core.View{Style: core.Style{Width: core.Pt(44), Height: core.Pt(44), CornerRadius: 22, FlexShrink: core.NoShrink, AlignItems: core.AlignCenter,
-					JustifyContent: core.JustifyCenter, Background: kit.SurfaceBannerIcon},
-					Children: []core.Node{kit.Glyph{Name: "alert", Size: 22, Color: kit.ColorWarning}}},
+					JustifyContent: core.JustifyCenter, Background: p.SurfaceBannerIcon},
+					Children: []core.Node{kit.Glyph{Name: "alert", Size: 22, Color: p.Warning}}},
 				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(280), Gap: 2}, Children: []core.Node{
-					kit.TextFunc(func() string { return AlertTitle(top()) }, kit.FontCardTitle, kit.Semibold, kit.ColorText),
-					kit.TextFunc(func() string { return AlertSub(len(alerts.List())-1, m) }, kit.FontBody, kit.Regular, kit.ColorTextSecondary),
+					kit.TextFunc(func() string { return AlertTitle(top()) }, kit.FontCardTitle, kit.Semibold, p.Text),
+					kit.TextFunc(func() string { return AlertSub(len(alerts.List())-1, m) }, kit.FontBody, kit.Regular, p.TextSecondary),
 					kit.ErrorLine{Text: func() string {
 						if failed.Get() {
 							return "无法打开" + m.Name

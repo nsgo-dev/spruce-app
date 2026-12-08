@@ -65,6 +65,6 @@ func (m Meter) Render(cx *core.Scope) core.Node {
 		AccessibilityValue: func() core.AccessibilityValue {
 			return core.AccessibilityValue{Min: 0, Max: 100, Now: float32(math.Round(value() * 100))}
 		},
-		Style:    core.Style{Height: core.Pt(h), CornerRadius: h / 2, Background: MeterTrack, Overflow: core.Hidden, Direction: core.Row},
+		Style:    core.Style{Height: core.Pt(h), CornerRadius: h / 2, Background: PaletteOf(cx).MeterTrack, Overflow: core.Hidden, Direction: core.Row},
 		Children: children}
 }

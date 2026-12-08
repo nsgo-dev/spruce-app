@@ -39,10 +39,11 @@ const layerFade = 200 * time.Millisecond
 var popupHidden = core.Style{Opacity: core.Alpha(0), Transform: core.Transform{Scale: 0.96}}
 
 func (l layer) render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	fill := core.Style{Position: core.Absolute, Top: core.Pt(0), Bottom: core.Pt(0)}
 	scrim := fill
 	scrim.Left, scrim.Right = core.Pt(SidebarWidth), core.Pt(0)
-	scrim.Background, scrim.BackdropFilters = Scrim, []core.Filter{core.Blur(BlurOverlay)}
+	scrim.Background, scrim.BackdropFilters = p.Scrim, []core.Filter{core.Blur(BlurOverlay)}
 	// The scrim fades in after its first frame, as the popup does.
 	scrimView := core.Func(func(cx *core.Scope) core.Node {
 		entered := core.NewSignal(cx, cx.Env().ReduceMotion())
@@ -70,7 +71,7 @@ func (l layer) render(cx *core.Scope) core.Node {
 	var tip core.Node
 	if l.sidebarTip != "" {
 		// Beside the sidebar: a view's own tooltip goes above it, out of the window for one this tall.
-		tip = base.Tooltip{Placement: core.PlaceRight, Children: []core.Node{Tooltip(l.sidebarTip)}}
+		tip = base.Tooltip{Placement: core.PlaceRight, Children: []core.Node{TooltipOf(p, l.sidebarTip)}}
 	}
 	hold := core.Func(func(cx *core.Scope) core.Node {
 		if b := BlockerKey.Use(cx); b != nil {
@@ -103,7 +104,7 @@ func (l layer) render(cx *core.Scope) core.Node {
 				cx.Post(func() { cx.Post(l.returnFocus.Focus) })
 			}
 		},
-		LayerStyle: core.Style{Padding: core.Edges{Top: 24, Right: 24, Bottom: 24, Left: SidebarWidth + 24}, FontFamily: FontSans, Color: ColorText,
+		LayerStyle: core.Style{Padding: core.Edges{Top: 24, Right: 24, Bottom: 24, Left: SidebarWidth + 24}, FontFamily: FontSans, Color: p.Text,
 			TextAlign: core.TextAlignCenter},
 		Before: []core.Node{
 			core.View{Style: sidebar, OnPress: absorb, NoFocus: true, Tooltip: tip, TestID: "sidebar-absorber"},
@@ -129,16 +130,16 @@ func returnKey(fn func()) core.Node {
 	})
 }
 
-// cardStyle is the glass card of the dialogs (.glass-card).
-func cardStyle(padding core.Edges) core.Style {
+// cardStyle is the glass card of the dialogs (.glass-card) in palette p.
+func cardStyle(p Palette, padding core.Edges) core.Style {
 	return core.Style{AlignItems: core.AlignCenter, Gap: 12, MaxWidth: core.Pt(480), MaxHeight: core.Pct(100), Padding: padding,
-		CornerRadius: RadiusDialog, Background: SurfaceDialog, BorderWidth: 1, BorderColor: BorderDialog,
-		Shadows: []core.BoxShadow{shadow(30, 80, ShadowDialog)}}
+		CornerRadius: RadiusDialog, Background: p.SurfaceDialog, BorderWidth: 1, BorderColor: p.BorderDialog,
+		Shadows: []core.BoxShadow{shadow(30, 80, p.ShadowDialog)}}
 }
 
-// title is a dialog's heading.
-func title(s string) core.Node {
-	return core.Text{Content: s, Role: core.RoleHeader, Style: textStyle(FontTitle, Bold, ColorText)}
+// title is a dialog's heading in palette p.
+func title(p Palette, s string) core.Node {
+	return core.Text{Content: s, Role: core.RoleHeader, Style: textStyle(FontTitle, Bold, p.Text)}
 }
 
 // DialogAction is one of a Dialog's buttons.
@@ -166,9 +167,10 @@ type Dialog struct {
 
 // Render implements core.Node.
 func (d Dialog) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	var initial *core.Ref
 	var onReturn func()
-	children := []core.Node{title(d.Title)}
+	children := []core.Node{title(p, d.Title)}
 	children = append(children, d.Children...)
 	if len(d.Actions) > 0 {
 		row := make([]core.Node, len(d.Actions))
@@ -189,7 +191,7 @@ func (d Dialog) Render(cx *core.Scope) core.Node {
 		children = append(children, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Margin: core.Edges{Top: 10}}, Children: row})
 	}
 	return layer{open: d.Open, onClose: d.OnClose, onReturn: onReturn, label: d.Title, initial: initial, returnFocus: d.ReturnFocus, testID: d.TestID,
-		popup: cardStyle(core.Symmetric(32, 40)), children: children}.render(cx)
+		popup: cardStyle(p, core.Symmetric(32, 40)), children: children}.render(cx)
 }
 
 // ConfirmDialog asks before an action: a title, the message (Lines, one per line, or Message) and 取消 and the confirmation. Return is the confirmation, except that Danger draws it red, focuses 取消 first and has Return do nothing, for what cannot be undone. Busy disables both buttons, Escape and Return while the action starts; Escape is 取消 otherwise.
@@ -243,16 +245,17 @@ func (c ConfirmDialog) Render(cx *core.Scope) core.Node {
 			}
 		}
 	}
+	p := PaletteOf(cx)
 	children := []core.Node{
-		title(c.Title),
-		core.View{Style: core.Style{MaxWidth: core.Pt(380), FontSize: FontSubheading, LineHeightMultiple: 1.6, Color: ColorTextNavFooter}, Children: []core.Node{message}},
+		title(p, c.Title),
+		core.View{Style: core.Style{MaxWidth: core.Pt(380), FontSize: FontSubheading, LineHeightMultiple: 1.6, Color: p.TextNavFooter}, Children: []core.Node{message}},
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Margin: core.Edges{Top: 10}}, Children: []core.Node{
 			Button{Text: cancel, Variant: ButtonGhost, Large: true, Ref: cancelRef, Disabled: busy.Get, OnPress: c.OnCancel, TestID: "confirm-cancel"},
 			Button{Text: confirm, Variant: variant, Large: true, Ref: confirmRef, Disabled: busy.Get, OnPress: c.OnConfirm, TestID: "confirm-ok"},
 		}},
 	}
 	return layer{open: c.Open, onClose: onClose, onReturn: onReturn, label: c.Title, initial: initial, returnFocus: c.ReturnFocus, testID: c.TestID,
-		popup: cardStyle(core.Symmetric(32, 40)), children: children}.render(cx)
+		popup: cardStyle(p, core.Symmetric(32, 40)), children: children}.render(cx)
 }
 
 // DoneDialog is the card at the end of a run or a clean, as the 维护 design draws it: the badge (a check mark when Succeeded, else an exclamation mark), which pops in as the card comes, the title, the big figure, the lines when there are any (scrolling when they outgrow the window), Children (a permission prompt) and 完成 (CloseLabel), which has the focus and which Return presses.
@@ -278,25 +281,26 @@ func (d DoneDialog) Render(cx *core.Scope) core.Node {
 	if d.Succeeded {
 		glyph = "check"
 	}
+	p := PaletteOf(cx)
 	closeRef := new(core.Ref)
 	children := []core.Node{
 		Appear{Entrance: EnterPop, Delay: 80 * time.Millisecond, Style: core.Style{Width: core.Pt(88), Height: core.Pt(88), CornerRadius: 44, FlexShrink: core.NoShrink,
-			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gradients: []core.Gradient{GradientAccent()}, Shadows: []core.BoxShadow{shadow(16, 40, ShadowAccent)}},
-			Children: []core.Node{Glyph{Name: glyph, Size: 44, StrokeWidth: 2.6}}},
+			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gradients: []core.Gradient{GradientAccent()}, Shadows: []core.BoxShadow{shadow(16, 40, p.ShadowAccent)}},
+			Children: []core.Node{Glyph{Name: glyph, Size: 44, StrokeWidth: 2.6, Color: core.RGB(0xffffff)}}},
 		core.Text{Content: d.Title, Role: core.RoleHeader, Style: core.Style{Margin: core.Edges{Top: 6}, FontFamily: FontFace(Bold), FontSize: FontTitle,
-			FontWeight: FaceWeight(Bold), Color: ColorText}},
+			FontWeight: FaceWeight(Bold), Color: p.Text}},
 		core.Text{Content: d.Big, Style: core.Style{FontFamily: FontFace(Bold), FontSize: FontDone, FontWeight: FaceWeight(Bold), LetterSpacingEm: LetterSpacingStat,
-			LineHeightMultiple: 1.1, Color: ColorText}},
+			LineHeightMultiple: 1.1, Color: p.Text}},
 	}
 	// A card whose Children say it all (维护's grid of tasks) has no lines, and no empty line where they would be.
 	if len(d.Lines) > 0 {
 		children = append(children, core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), AlignSelf: core.AlignStretch},
 			Children: []core.Node{core.Text{Content: strings.Join(d.Lines, "\n"), TestID: "done-lines", Style: core.Style{FontFamily: FontSans,
-				FontSize: FontSubheading, LineHeightMultiple: 1.6, Color: ColorTextNavFooter, TextAlign: core.TextAlignCenter}}}})
+				FontSize: FontSubheading, LineHeightMultiple: 1.6, Color: p.TextNavFooter, TextAlign: core.TextAlignCenter}}}})
 	}
 	children = append(children, d.Children...)
 	children = append(children, core.View{Style: core.Style{Margin: core.Edges{Top: 10}, FlexShrink: core.NoShrink},
 		Children: []core.Node{Button{Text: label, Variant: ButtonLight, Ref: closeRef, OnPress: d.OnClose, TestID: "done-close"}}})
 	return layer{open: d.Open, onReturn: d.OnClose, label: d.Title, description: d.Big + "\n" + strings.Join(d.Lines, "\n"), initial: closeRef,
-		returnFocus: d.ReturnFocus, testID: d.TestID, popup: cardStyle(core.Symmetric(40, 52)), children: children}.render(cx)
+		returnFocus: d.ReturnFocus, testID: d.TestID, popup: cardStyle(p, core.Symmetric(40, 52)), children: children}.render(cx)
 }

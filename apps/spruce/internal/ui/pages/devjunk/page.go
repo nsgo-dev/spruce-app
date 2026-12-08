@@ -211,8 +211,10 @@ func confirmMessage(c Confirmation, projects string) core.Node {
 }
 
 // heading is a section's title, with its TestID.
-func heading(title, testID string) core.Text {
-	t := kit.SectionTitle(title)
-	t.TestID = testID
-	return t
+func heading(title, testID string) core.Node {
+	return core.Func(func(cx *core.Scope) core.Node {
+		t := kit.SectionTitleOf(kit.PaletteOf(cx), title)
+		t.TestID = testID
+		return t
+	})
 }

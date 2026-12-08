@@ -29,7 +29,7 @@ func (statusCards) Render(cx *core.Scope) core.Node {
 	}
 	cards = append(cards, maintenanceCard(cx, st))
 	return core.View{Role: core.RoleRegion, Label: "其他检查", TestID: "status", Style: core.Style{Gap: 12}, Children: []core.Node{
-		kit.SectionTitle("其他检查"),
+		kit.SectionTitleOf(kit.PaletteOf(cx), "其他检查"),
 		cardGrid("其他检查", "", cards...),
 	}}
 }
@@ -48,19 +48,20 @@ type statusCard struct {
 }
 
 // Render implements core.Node.
-func (c statusCard) Render(*core.Scope) core.Node {
+func (c statusCard) Render(cx *core.Scope) core.Node {
+	pal := kit.PaletteOf(cx)
 	value := core.Text{ContentFunc: c.Value, TestID: c.TestID + "-value", StyleFunc: func() core.Style {
-		color := kit.ColorText
+		color := pal.Text
 		if c.Warning != nil && c.Warning() {
-			color = kit.ColorWarning
+			color = pal.Warning
 		}
 		return core.Style{FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontCardTitle,
 			LineHeightMultiple: 1.4, Color: color}
 	}}
-	children := []core.Node{cardHead(c.Tone, c.Glyph, 32, 17, c.Title), value}
+	children := []core.Node{cardHead(pal, c.Tone, c.Glyph, 32, 17, c.Title), value}
 	if c.Note != nil {
 		children = append(children, core.Show{When: func() bool { return c.Note() != "" }, Then: func(*core.Scope) core.Node {
-			return mutedText(c.Note, nil, c.TestID+"-note")
+			return mutedText(pal, c.Note, nil, c.TestID+"-note")
 		}})
 	}
 	if len(c.Actions) > 0 {
@@ -74,7 +75,7 @@ func (c statusCard) Render(*core.Scope) core.Node {
 			children = append(children, core.Show{When: c.HasActions, Then: actions})
 		}
 	}
-	return core.View{Role: core.RoleRegion, Label: c.Title, TestID: c.TestID, Style: cardStyle(), Children: children}
+	return core.View{Role: core.RoleRegion, Label: c.Title, TestID: c.TestID, Style: cardStyle(pal), Children: children}
 }
 
 func cpuCard(cx *core.Scope, st *store.Stores) core.Node {

@@ -19,19 +19,29 @@ func radialGlow(rx, ry core.Points, x, y core.Length, c core.Color) core.Node {
 }
 
 // Render implements core.Node.
-func (b PageBackground) Render(*core.Scope) core.Node {
+func (b PageBackground) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	fill := core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)}
 	base := fill
-	base.Gradients = []core.Gradient{Linear(160, Stop(core.RGB(0x8a4a12), 0), Stop(core.RGB(0x4a2238), 45), Stop(ColorBgDeep, 100))}
+	var glowBottom, glowTop core.Node
+	if p.Dark {
+		base.Gradients = []core.Gradient{Linear(160, Stop(core.RGB(0x8a4a12), 0), Stop(core.RGB(0x4a2238), 45), Stop(p.BgDeep, 100))}
+		glowBottom = radialGlow(700, 600, core.Pct(10), core.Pct(100), core.RGBA(0xd64678, 0.4))
+		glowTop = radialGlow(900, 600, core.Pct(80), core.Pct(0), core.RGBA(0xffc83c, 0.42))
+	} else {
+		base.Gradients = []core.Gradient{Linear(160, Stop(core.RGB(0xfff5e6), 0), Stop(core.RGB(0xf8eef2), 48), Stop(core.RGB(0xf2edf7), 100))}
+		glowBottom = radialGlow(700, 600, core.Pct(10), core.Pct(100), core.RGBA(0xd64678, 0.11))
+		glowTop = radialGlow(900, 600, core.Pct(80), core.Pct(0), core.RGBA(0xf5a623, 0.16))
+	}
 	// FlexShrink 1 and MinWidth 0: otherwise the row takes its children's full width, so a page that cannot be narrower than the window (a long file name in 空间透视's list) widens the main area past the window's right edge instead of being clipped by it.
 	content := core.View{Style: core.Style{Position: core.Relative, FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, MinWidth: core.Pt(0), MinHeight: core.Pt(0)}, Children: b.Children}
 	return core.View{
-		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, Background: ColorBgDeep, Overflow: core.Hidden,
-			FontFamily: FontSans, Color: ColorText},
+		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, Background: p.BgDeep, Overflow: core.Hidden,
+			FontFamily: FontSans, Color: p.Text},
 		Children: []core.Node{
 			core.View{Style: base, PointerEvents: core.PointerEventsNone},
-			radialGlow(700, 600, core.Pct(10), core.Pct(100), core.RGBA(0xd64678, 0.4)),
-			radialGlow(900, 600, core.Pct(80), core.Pct(0), core.RGBA(0xffc83c, 0.42)),
+			glowBottom,
+			glowTop,
 			content,
 		},
 	}

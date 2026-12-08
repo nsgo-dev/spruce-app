@@ -27,19 +27,22 @@ func Root(cx *core.Scope, block *store.Block, keepFrame func(core.WindowFrame), 
 			keepFrame(f)
 		}
 	})
-	main := core.View{TestID: "main",
-		Style: core.Style{FlexGrow: 999, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(kit.MainMinWidth), MinWidth: core.Pt(0), Overflow: core.Hidden,
-			Position: core.Relative},
-		Children: []core.Node{
-			core.Dynamic(func(cx *core.Scope) core.Node {
-				// core.Func mounts the page untracked: what the page reads as it is made does not remake it. Each page comes in rising as it is shown.
-				return kit.Appear{Entrance: kit.EnterRise, TestID: "page-area",
-					Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), MinWidth: core.Pt(0), Position: core.Relative},
-					Children: []core.Node{core.Func(pages[navigator.Current()])}}
-			}),
-			toastLayer(cx, store.Use(cx), navigator),
-		}}
-	return kit.PageBackground{Children: []core.Node{Sidebar{Nav: navigator, Block: block}, main, quitConfirm(asking, quit)}}
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		_ = cx.Dark()
+		main := core.View{TestID: "main",
+			Style: core.Style{FlexGrow: 999, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(kit.MainMinWidth), MinWidth: core.Pt(0), Overflow: core.Hidden,
+				Position: core.Relative},
+			Children: []core.Node{
+				core.Dynamic(func(cx *core.Scope) core.Node {
+					// core.Func mounts the page untracked: what the page reads as it is made does not remake it. Each page comes in rising as it is shown.
+					return kit.Appear{Entrance: kit.EnterRise, TestID: "page-area",
+						Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), MinWidth: core.Pt(0), Position: core.Relative},
+						Children: []core.Node{core.Func(pages[navigator.Current()])}}
+				}),
+				toastLayer(cx, store.Use(cx), navigator),
+			}}
+		return kit.PageBackground{Children: []core.Node{Sidebar{Nav: navigator, Block: block}, main, quitConfirm(asking, quit)}}
+	})
 }
 
 // quitConfirm asks before Spruce quits while a run is active: 继续清理, which has the focus, keeps it running; 停止并退出 calls quit, and the run stops after its current item. Either answer closes the question.

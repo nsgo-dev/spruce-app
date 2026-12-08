@@ -24,20 +24,20 @@ type Card struct {
 	Style core.Style
 }
 
-// cardSurface is the background and border of a variant.
-func cardSurface(v CardVariant) core.Style {
+// cardSurface is the background and border of a variant in palette p.
+func cardSurface(p Palette, v CardVariant) core.Style {
 	switch v {
 	case CardMuted:
-		return core.Style{Background: SurfaceCardMuted, BorderWidth: 1, BorderColor: BorderCard}
+		return core.Style{Background: p.SurfaceCardMuted, BorderWidth: 1, BorderColor: p.BorderCard}
 	case CardHint:
-		return core.Style{Background: SurfaceCardMuted, BorderWidth: 1, BorderColor: BorderCardHint, BorderStyle: core.BorderDashed}
+		return core.Style{Background: p.SurfaceCardMuted, BorderWidth: 1, BorderColor: p.BorderCardHint, BorderStyle: core.BorderDashed}
 	}
-	return core.Style{Background: SurfaceCard, BorderWidth: 1, BorderColor: BorderCard}
+	return core.Style{Background: p.SurfaceCard, BorderWidth: 1, BorderColor: p.BorderCard}
 }
 
 // Render implements core.Node.
-func (c Card) Render(*core.Scope) core.Node {
-	st := cardSurface(c.Variant)
+func (c Card) Render(cx *core.Scope) core.Node {
+	st := cardSurface(PaletteOf(cx), c.Variant)
 	st.CornerRadius, st.Padding, st.Gap = RadiusCard, c.Padding, c.Gap
 	if c.Clip {
 		st.Overflow = core.Hidden

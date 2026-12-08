@@ -21,17 +21,18 @@ const (
 )
 
 // stops are each tone's two colors, top left to bottom right, and its glow.
+// Luminance is balanced so white duotone glyphs maintain clear contrast on both light and dark surfaces.
 var stops = [...]struct{ from, to, glow core.Color }{
-	Violet:   {core.RGB(0xc08bff), core.RGB(0x7a3cff), core.RGBA(0x7a3cff, 0.45)},
-	Green:    {core.RGB(0x4be3a0), core.RGB(0x13a86b), core.RGBA(0x13a86b, 0.45)},
-	Orange:   {core.RGB(0xffb25c), core.RGB(0xff6b2c), core.RGBA(0xff6b2c, 0.45)},
-	Pink:     {core.RGB(0xff8fc8), core.RGB(0xe63e8c), core.RGBA(0xe63e8c, 0.45)},
-	Blue:     {core.RGB(0x6cc4ff), core.RGB(0x2f6bff), core.RGBA(0x2f6bff, 0.45)},
-	Cyan:     {core.RGB(0x5cf0e6), core.RGB(0x10a3c4), core.RGBA(0x10a3c4, 0.45)},
-	Amber:    {core.RGB(0xffe066), core.RGB(0xf5a623), core.RGBA(0xf5a623, 0.45)},
-	Red:      {core.RGB(0xff8a80), core.RGB(0xf0435a), core.RGBA(0xf0435a, 0.45)},
-	Slate:    {core.RGB(0xa9b8d6), core.RGB(0x5a6b93), core.RGBA(0x5a6b93, 0.45)},
-	Graphite: {core.RGB(0xc4bcd8), core.RGB(0x6f668c), core.RGBA(0x6f668c, 0.45)},
+	Violet:   {core.RGB(0xb37eff), core.RGB(0x6d35f5), core.RGBA(0x6d35f5, 0.38)},
+	Green:    {core.RGB(0x38d996), core.RGB(0x0f9d63), core.RGBA(0x0f9d63, 0.38)},
+	Orange:   {core.RGB(0xffa447), core.RGB(0xf25c19), core.RGBA(0xf25c19, 0.38)},
+	Pink:     {core.RGB(0xff78ba), core.RGB(0xd93280), core.RGBA(0xd93280, 0.38)},
+	Blue:     {core.RGB(0x5ab4ff), core.RGB(0x2563eb), core.RGBA(0x2563eb, 0.38)},
+	Cyan:     {core.RGB(0x38d9d9), core.RGB(0x0c94b8), core.RGBA(0x0c94b8, 0.38)},
+	Amber:    {core.RGB(0xffcf40), core.RGB(0xe58e09), core.RGBA(0xe58e09, 0.38)},
+	Red:      {core.RGB(0xff7a70), core.RGB(0xe5354c), core.RGBA(0xe5354c, 0.38)},
+	Slate:    {core.RGB(0x94a6c8), core.RGB(0x4e6088), core.RGBA(0x4e6088, 0.35)},
+	Graphite: {core.RGB(0xb0a7c6), core.RGB(0x625a7e), core.RGBA(0x625a7e, 0.35)},
 }
 
 // Colors returns the tone's two gradient colors.

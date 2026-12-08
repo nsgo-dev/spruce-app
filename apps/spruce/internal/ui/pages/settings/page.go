@@ -12,6 +12,7 @@ import (
 	enginehist "spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/engine/rules"
+	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
@@ -141,12 +142,15 @@ func confirmMessage(text string, err func() string, testID string) core.Node {
 
 // group is a titled group of rows: its title over a glass card holding the rows, with a line between each two. A row that is itself several rows (a folder list) draws its own lines.
 func group(title, testID string, rows ...core.Node) core.Node {
-	var head []core.Node
-	if title != "" {
-		head = []core.Node{core.View{Style: core.Style{Padding: core.Edges{Left: 4}}, Children: []core.Node{kit.SectionTitle(title)}}}
-	}
-	return core.View{Role: core.RoleGroup, Label: title, TestID: testID, Style: core.Style{Gap: 8},
-		Children: append(head, kit.Card{Clip: true, Children: withLines(rows)})}
+	return core.Func(func(cx *core.Scope) core.Node {
+		p := kit.PaletteOf(cx)
+		var head []core.Node
+		if title != "" {
+			head = []core.Node{core.View{Style: core.Style{Padding: core.Edges{Left: 4}}, Children: []core.Node{kit.SectionTitleOf(p, title)}}}
+		}
+		return core.View{Role: core.RoleGroup, Label: title, TestID: testID, Style: core.Style{Gap: 8},
+			Children: append(head, kit.Card{Clip: true, Children: withLines(p, rows)})}
+	})
 }
 
 // resetText is what 恢复默认设置 says it does, on its row and in its dialog.
@@ -155,10 +159,17 @@ const resetText = "所有设置回到初始值，「登录时启动」和自动�
 // notifyDeniedText is the line under a setting that sends notifications while the system does not let Spruce send them.
 const notifyDeniedText = "通知没有开启，可以在系统设置里允许 Spruce 发送通知"
 
+var appearanceOptions = []kit.Option[string]{
+	{Value: enginesettings.AppearanceSystem, Label: "跟随系统", TestID: "appearance-system"},
+	{Value: enginesettings.AppearanceLight, Label: "浅色", TestID: "appearance-light"},
+	{Value: enginesettings.AppearanceDark, Label: "深色", TestID: "appearance-dark"},
+}
+
 func generalTab(stores *store.Stores, notify *notifyPermission, windows bool, resetRef *core.Ref, onReset func()) []core.Node {
 	st := stores.Settings
 	limits := st.Limits()
 	general := []core.Node{
+		choiceSetting{Field: FieldAppearance, Label: "外观", Description: "切换浅色、深色或跟随系统外观。", Options: appearanceOptions, TestID: "appearance"},
 		switchSetting{Field: FieldLaunchAtLogin, Label: "登录时启动 Spruce", TestID: "launch-at-login", Fix: loginApproval,
 			DescriptionFunc: func() string {
 				if !windows && st.Value().General.KeepInTray {
@@ -207,17 +218,18 @@ func loginApproval(failure func() error) core.Node {
 
 // autoTab is 设置 → 自动清理: on macOS what the rules do, a switch per rule with what it would take now or what it did last, and the weekly summary; on Windows only why there are none.
 func autoTab(cx *core.Scope, stores *store.Stores, notify *notifyPermission, windows bool) []core.Node {
+	p := kit.PaletteOf(cx)
 	if windows {
 		return []core.Node{kit.Card{Variant: kit.CardMuted, TestID: "auto-unsupported", Padding: core.Symmetric(16, 18), Children: []core.Node{
 			core.Text{Content: "Windows 版暂不提供自动清理。Windows 在回收站放不下某个项目时会询问是否直接删除，无人值守时无法保证只移到回收站。",
-				Style: lineStyle(kit.ColorTextSecondary)},
+				Style: lineStyle(p.TextSecondary)},
 		}}}
 	}
 	st := stores.Settings
 	trash := format.TrashName()
 	intro := core.Text{Content: "自动清理只会把文件移到" + trash + "，不会运行命令，也不会直接删除。每次运行都会记在操作历史里，在清空" + trash +
 		"之前可以放回原处。只在接通电源、电脑不忙时运行。你放回原处的项目不会再被自动清理。",
-		Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.ColorTextMuted, Padding: core.Edges{Left: 4, Right: 4}}}
+		Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: p.TextMuted, Padding: core.Edges{Left: 4, Right: 4}}}
 	var ruleRows []core.Node
 	for _, spec := range rules.Catalog() {
 		field := RuleField(spec.ID)
@@ -406,9 +418,10 @@ func permissionsGroup(perm *store.Permission, windows bool) core.Node {
 				return PermissionText(perm.FullDiskAccess())
 			}, TestID: "permission-state",
 				StyleFunc: func() core.Style {
-					c := kit.ColorWarning
+					p := kit.PaletteOf(cx)
+					c := p.Warning
 					if granted() {
-						c = kit.ColorTextSecondary
+						c = p.TextSecondary
 					}
 					return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: c}
 				}}
@@ -455,14 +468,15 @@ func aboutTab(cx *core.Scope, ctx context.Context, st *store.Settings, deps Deps
 	if len(deps.Icon) > 0 {
 		icon = core.Image{Source: core.ImageSource{Data: deps.Icon}, ElementsHidden: true, Style: core.Style{Width: core.Pt(88), Height: core.Pt(88)}}
 	}
+	p := kit.PaletteOf(cx)
 	hero := core.View{TestID: "version", Style: core.Style{AlignItems: core.AlignCenter, Gap: 6, Padding: core.Edges{Top: 8, Bottom: 6}},
 		Children: []core.Node{
 			icon,
 			core.View{Style: core.Style{Height: core.Pt(6)}},
 			core.Text{Content: "Spruce", Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontSize: kit.FontTitle,
-				FontWeight: kit.FaceWeight(kit.Bold), Color: kit.ColorText}},
-			kit.Tabular(kit.Text(Version(about.Version), kit.FontBody, kit.Regular, kit.ColorTextSecondary)),
-			kit.Text("清理磁盘、保养系统的桌面工具。", kit.FontBody, kit.Regular, kit.ColorTextMuted),
+				FontWeight: kit.FaceWeight(kit.Bold), Color: p.Text}},
+			kit.Tabular(kit.Text(Version(about.Version), kit.FontBody, kit.Regular, p.TextSecondary)),
+			kit.Text("清理磁盘、保养系统的桌面工具。", kit.FontBody, kit.Regular, p.TextMuted),
 		}}
 
 	licenses := make([]core.Node, len(Licenses))
@@ -470,8 +484,8 @@ func aboutTab(cx *core.Scope, ctx context.Context, st *store.Settings, deps Deps
 		licenses[i] = core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 12,
 			MinHeight: core.Pt(40), Padding: core.Symmetric(8, 18)},
 			Children: []core.Node{
-				kit.Text(l.Name, kit.FontBody, kit.Regular, kit.ColorText),
-				kit.Text(l.License, kit.FontSmall, kit.Regular, kit.ColorTextMuted),
+				kit.Text(l.Name, kit.FontBody, kit.Regular, p.Text),
+				kit.Text(l.License, kit.FontSmall, kit.Regular, p.TextMuted),
 			}}
 	}
 
@@ -489,11 +503,11 @@ func aboutTab(cx *core.Scope, ctx context.Context, st *store.Settings, deps Deps
 }
 
 // withLines puts a line between each two of rows.
-func withLines(rows []core.Node) []core.Node {
+func withLines(p kit.Palette, rows []core.Node) []core.Node {
 	out := make([]core.Node, 0, 2*len(rows))
 	for i, r := range rows {
 		if i > 0 {
-			out = append(out, line())
+			out = append(out, line(p))
 		}
 		out = append(out, r)
 	}
@@ -501,6 +515,6 @@ func withLines(rows []core.Node) []core.Node {
 }
 
 // line is the line between two rows of a group, inset from the left as the rows' text is.
-func line() core.Node {
-	return core.View{Style: core.Style{Height: core.Pt(1), FlexShrink: core.NoShrink, Margin: core.Edges{Left: 18}, Background: kit.BorderSubtle}}
+func line(p kit.Palette) core.Node {
+	return core.View{Style: core.Style{Height: core.Pt(1), FlexShrink: core.NoShrink, Margin: core.Edges{Left: 18}, Background: p.BorderSubtle}}
 }

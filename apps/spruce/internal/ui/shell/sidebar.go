@@ -24,6 +24,7 @@ const blockedOpacity = 0.45
 
 // Render implements core.Node.
 func (s Sidebar) Render(cx *core.Scope) core.Node {
+	p := kit.PaletteOf(cx)
 	strip := core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn}, Style: core.Style{FlexShrink: core.NoShrink, Height: core.Pt(titleStrip)}}
 	children := []core.Node{strip}
 	var group []core.Node
@@ -38,7 +39,7 @@ func (s Sidebar) Render(cx *core.Scope) core.Node {
 	for _, r := range nav.Pages {
 		m := r.Meta()
 		if m.Footer {
-			footer = append(footer, s.item(r, true))
+			footer = append(footer, s.item(p, r, true))
 			continue
 		}
 		if m.Section != section {
@@ -47,19 +48,19 @@ func (s Sidebar) Render(cx *core.Scope) core.Node {
 			if section != "" {
 				group = append(group, core.Text{Content: section, Style: core.Style{Padding: core.Edges{Left: 10, Right: 10, Bottom: 6},
 					FontFamily: kit.FontFace(kit.Semibold), FontSize: kit.FontSection, FontWeight: kit.FaceWeight(kit.Semibold), LetterSpacingEm: kit.LetterSpacingSection,
-					Color: kit.ColorTextSection}})
+					Color: p.TextSection}})
 			}
 		}
-		group = append(group, s.item(r, false))
+		group = append(group, s.item(p, r, false))
 	}
 	flush()
 	children = append(children, core.View{Style: core.Style{AutoMargin: core.SideTop, Gap: 2, Padding: core.Edges{Top: 12},
-		Borders: core.Edges{Top: 1}, BorderColor: kit.BorderSubtle}, Children: footer})
+		Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: footer})
 	return core.View{Role: core.RoleNavigation, Label: "Spruce", TestID: "sidebar",
 		AccessibilityElementsHidden: s.Block.Blocked,
 		StyleFunc: func() core.Style {
 			st := core.Style{Width: core.Pt(kit.SidebarWidth), FlexShrink: core.NoShrink, Gap: 22, Padding: core.Edges{Left: 14, Right: 14, Bottom: 20},
-				Background: kit.SurfaceSidebar, Borders: core.Edges{Right: 1}, BorderColor: kit.BorderSubtle}
+				Background: p.SurfaceSidebar, Borders: core.Edges{Right: 1}, BorderColor: p.BorderSubtle}
 			if !cx.Env().ReduceMotion() {
 				st.Transition = core.Transition{Duration: 200 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}
 			}
@@ -72,27 +73,27 @@ func (s Sidebar) Render(cx *core.Scope) core.Node {
 }
 
 // item is one page's entry: a 26-point tile, or in the footer an 18-point glyph, and the title.
-func (s Sidebar) item(r nav.Route, footer bool) core.Node {
+func (s Sidebar) item(p kit.Palette, r nav.Route, footer bool) core.Node {
 	m := r.Meta()
 	// A drill-down view lights the page it belongs to.
 	current := func() bool { cur := s.Nav.Current(); return cur == r || cur.Meta().Parent == r }
-	var icon core.Node = kit.IconTile{Tone: m.Tone, Size: 26, GlyphSize: 15, Glyph: m.Glyph, StrokeWidth: 2.2}
-	height, size, color := core.Points(40), kit.FontNav, kit.ColorTextNav
+	var icon core.Node = kit.IconTile{Tone: m.Tone, Size: 26, GlyphSize: 15, Glyph: m.Glyph, StrokeWidth: 1.9}
+	height, size, color := core.Points(40), kit.FontNav, p.TextNav
 	if footer {
-		icon = core.View{Style: core.Style{Margin: core.Symmetric(0, 4)}, Children: []core.Node{kit.Glyph{Name: m.Glyph, Size: 18, StrokeWidth: 1.9, Color: core.CurrentColor}}}
-		height, size, color = 38, kit.FontNavFooter, kit.ColorTextNavFooter
+		icon = core.View{Style: core.Style{Margin: core.Symmetric(0, 4)}, Children: []core.Node{kit.Glyph{Name: m.Glyph, Size: 18, StrokeWidth: 1.8, Color: core.CurrentColor}}}
+		height, size, color = 38, kit.FontNavFooter, p.TextNavFooter
 	}
 	return core.View{Role: core.RoleLink, Label: m.Title, TestID: "nav-" + string(r), Selected: current, Disabled: s.Block.Blocked,
 		OnPress: func(core.PressEvent) { s.Nav.Go(r) },
 		StyleFunc: func() core.Style {
 			st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(height), Padding: core.Symmetric(0, 10),
 				CornerRadius: kit.RadiusNavItem, FontFamily: kit.FontSans, FontSize: size, Color: color, Cursor: core.CursorPointer,
-				FocusVisible: &core.Style{OutlineWidth: 2, OutlineOffset: 2, OutlineColor: kit.ColorText},
+				FocusVisible: kit.FocusRingOf(p, 2, 2),
 				Disabled:     &core.Style{Cursor: core.CursorDefault}}
 			if current() {
-				st.FontFamily, st.FontWeight, st.Color, st.Background = kit.FontFace(kit.Semibold), kit.FaceWeight(kit.Semibold), kit.ColorText, kit.SurfaceNavActive
+				st.FontFamily, st.FontWeight, st.Color, st.Background = kit.FontFace(kit.Semibold), kit.FaceWeight(kit.Semibold), p.Text, p.SurfaceNavActive
 			} else {
-				st.Hover = kit.HoverEntry()
+				st.Hover = kit.HoverEntryOf(p)
 			}
 			// The highlight fades from the page left to the page opened, and the entry gives a little under a press.
 			return kit.Pressable(st, 0.98)

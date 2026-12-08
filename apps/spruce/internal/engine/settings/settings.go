@@ -56,6 +56,8 @@ type HistorySettings struct {
 
 // GeneralSettings are app-wide preferences.
 type GeneralSettings struct {
+	// Appearance is the color scheme: AppearanceSystem (default), AppearanceLight or AppearanceDark.
+	Appearance string `json:"appearance"`
 	// LaunchAtLogin starts Spruce when the user logs in.
 	LaunchAtLogin bool `json:"launchAtLogin"`
 	// ConfirmBeforeClean is kept in the file for older builds and no longer read: trash moves have undo and irreversible actions always confirm.
@@ -82,6 +84,13 @@ type AutomationSettings struct {
 	IncompleteDownloads bool `json:"incompleteDownloads"`
 	WeeklySummary       bool `json:"weeklySummary"`
 }
+
+// Appearance values GeneralSettings.Appearance accepts.
+const (
+	AppearanceSystem = "system"
+	AppearanceLight  = "light"
+	AppearanceDark   = "dark"
+)
 
 // Ranges Normalize clamps to.
 const (
@@ -120,7 +129,7 @@ func Defaults(home string) AppSettings {
 			LargeFileMinMB:        500,
 		},
 		History:    HistorySettings{RetentionDays: 180},
-		General:    GeneralSettings{LaunchAtLogin: false, ConfirmBeforeClean: true, KeepInTray: true, LowDiskAlert: false, LowDiskGB: 20},
+		General:    GeneralSettings{Appearance: AppearanceSystem, LaunchAtLogin: false, ConfirmBeforeClean: true, KeepInTray: true, LowDiskAlert: false, LowDiskGB: 20},
 		Background: BackgroundSettings{Enabled: true},
 		Automation: AutomationSettings{WeeklySummary: true},
 	}
@@ -137,8 +146,18 @@ func Normalize(s AppSettings, home string) AppSettings {
 	s.Cleanup.DevArtifactMinAgeDays = clamp(s.Cleanup.DevArtifactMinAgeDays, MinDevArtifactMinAge, MaxDevArtifactMinAge)
 	s.Cleanup.LargeFileMinMB = clamp(s.Cleanup.LargeFileMinMB, MinLargeFileMB, MaxLargeFileMB)
 	s.History.RetentionDays = clamp(s.History.RetentionDays, MinRetentionDays, MaxRetentionDays)
+	s.General.Appearance = normalizeAppearance(s.General.Appearance)
 	s.General.LowDiskGB = clamp(s.General.LowDiskGB, MinLowDiskGB, MaxLowDiskGB)
 	return s
+}
+
+func normalizeAppearance(a string) string {
+	switch a {
+	case AppearanceLight, AppearanceDark:
+		return a
+	default:
+		return AppearanceSystem
+	}
 }
 
 func clamp(v, lo, hi int) int { return min(max(v, lo), hi) }

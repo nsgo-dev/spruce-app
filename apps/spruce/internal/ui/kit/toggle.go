@@ -27,15 +27,16 @@ type Switch struct {
 }
 
 // Render implements core.Node.
-func (s Switch) Render(*core.Scope) core.Node {
+func (s Switch) Render(cx *core.Scope) core.Node {
+	p := PaletteOf(cx)
 	return base.Switch{Checked: s.Checked, Disabled: s.Disabled, OnChange: s.OnChange, Label: s.Label, TestID: s.TestID,
-		Style: core.Style{FlexShrink: core.NoShrink, CornerRadius: 13, Cursor: core.CursorPointer, FocusVisible: focusRing(2, 2),
+		Style: core.Style{FlexShrink: core.NoShrink, CornerRadius: 13, Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 2),
 			Disabled: &core.Style{Cursor: core.CursorDefault}},
 		TrackStyle: core.Style{Width: core.Pt(44), Height: core.Pt(26), CornerRadius: 13, Padding: core.All(3), Direction: core.Row,
-			JustifyContent: core.JustifyStart, Background: SwitchOff, Transition: controlFade,
-			Checked:  &core.Style{JustifyContent: core.JustifyEnd, Background: SwitchOn},
+			JustifyContent: core.JustifyStart, Background: p.SwitchOff, Transition: controlFade,
+			Checked:  &core.Style{JustifyContent: core.JustifyEnd, Background: p.SwitchOn},
 			Disabled: &core.Style{Opacity: core.Alpha(0.45)}},
-		ThumbStyle: core.Style{Width: core.Pt(20), Height: core.Pt(20), CornerRadius: 10, Background: SwitchThumb, Transition: thumbSlide},
+		ThumbStyle: core.Style{Width: core.Pt(20), Height: core.Pt(20), CornerRadius: 10, Background: p.SwitchThumb, Transition: thumbSlide},
 	}
 }
 
@@ -51,7 +52,7 @@ type Checkbox struct {
 
 // Render implements core.Node.
 func (c Checkbox) Render(cx *core.Scope) core.Node {
-	v := c.checkbox().Render(cx).(core.View)
+	v := c.checkbox(PaletteOf(cx)).Render(cx).(core.View)
 	if c.OnShift != nil {
 		// base.Checkbox hands OnChange only the value a press asks for, not the press, so its view's OnPress is wrapped to see Shift (https://github.com/nsgo-dev/nsgo/issues/398).
 		change := v.OnPress
@@ -67,21 +68,23 @@ func (c Checkbox) Render(cx *core.Scope) core.Node {
 }
 
 // checkbox is the base.Checkbox c draws.
-func (c Checkbox) checkbox() base.Checkbox {
-	on := &core.Style{Background: CheckboxOn, BorderColor: CheckboxOn}
+func (c Checkbox) checkbox(p Palette) base.Checkbox {
+	on := &core.Style{Background: p.CheckboxOn, BorderColor: p.CheckboxOn}
 	mark := core.Dynamic(func(cx *core.Scope) core.Node {
 		name := "check"
 		if is(c.Indeterminate) {
 			name = "dash"
 		}
-		return core.Func(func(*core.Scope) core.Node { return Glyph{Name: name, Size: 12, StrokeWidth: 3.4, Color: CheckboxMark} })
+		return core.Func(func(*core.Scope) core.Node {
+			return Glyph{Name: name, Size: 12, StrokeWidth: 3.4, Color: p.CheckboxMark}
+		})
 	})
 	return base.Checkbox{Checked: c.Checked, Indeterminate: c.Indeterminate, Disabled: c.Disabled, OnChange: c.OnChange,
 		Label: c.Label, TestID: c.TestID,
-		Style: core.Style{FlexShrink: core.NoShrink, CornerRadius: RadiusCheckbox, Cursor: core.CursorPointer, FocusVisible: focusRing(2, 2),
+		Style: core.Style{FlexShrink: core.NoShrink, CornerRadius: RadiusCheckbox, Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 2),
 			Disabled: &core.Style{Cursor: core.CursorDefault}},
 		IndicatorStyle: core.Style{Width: core.Pt(20), Height: core.Pt(20), CornerRadius: RadiusCheckbox, BorderWidth: 1.5,
-			BorderColor: CheckboxOff, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Transition: controlFade,
+			BorderColor: p.CheckboxOff, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Transition: controlFade,
 			Checked: on, Indeterminate: on, Disabled: &core.Style{Opacity: core.Alpha(0.45)}},
 		Indicator: core.View{StyleFunc: func() core.Style {
 			if is(c.Checked) || is(c.Indeterminate) {

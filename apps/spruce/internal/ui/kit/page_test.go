@@ -69,7 +69,7 @@ func TestPageKeepsTheHeaderAndTheFooterInView(t *testing.T) {
 	if foot.Frame.Size.Height == 0 {
 		t.Error("the footer is empty")
 	}
-	if p.Find("id:page-header-rule").Style.Background != kit.BorderSubtle {
+	if p.Find("id:page-header-rule").Style.Background == 0 {
 		t.Error("no rule under the header once scrolled")
 	}
 

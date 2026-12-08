@@ -65,7 +65,7 @@ func Page(cx *core.Scope) core.Node {
 		case PhaseStart:
 			return core.Func(func(cx *core.Scope) core.Node { return startView(cx, s, deps.Files) })
 		case PhaseScanning:
-			return core.Func(func(*core.Scope) core.Node { return scanningView(s) })
+			return core.Func(func(cx *core.Scope) core.Node { return scanningView(cx, s) })
 		case PhaseResults:
 			return core.Func(func(cx *core.Scope) core.Node { return resultsPhase(cx, s, deps.Files) })
 		}
@@ -84,7 +84,8 @@ func Page(cx *core.Scope) core.Node {
 }
 
 // scanningView takes the page's place while a scan of a new location runs: the ring, which fills against the disk's used space for a disk and spins for a folder (a walk cannot know its length in advance), the files and space counted so far, the folder being read and 停止 (Escape too).
-func scanningView(s *State) core.Node {
+func scanningView(cx *core.Scope, s *State) core.Node {
+	pal := kit.PaletteOf(cx)
 	req := s.Scanning.GetUntracked()
 	title := "正在分析「" + req.Name + "」…"
 	return core.View{Role: core.RoleGroup, Label: title, Busy: func() bool { return true }, TestID: "space-scanning",
@@ -92,9 +93,9 @@ func scanningView(s *State) core.Node {
 		Children: []core.Node{
 			kit.ProgressRing{Size: 120, Label: title, Value: s.Fraction, TestID: "space-scan-ring", Children: []core.Node{
 				kit.Tabular(core.Text{ContentFunc: s.Percent, TestID: "space-scan-percent",
-					Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontSize: kit.FontCardTitle, FontWeight: kit.FaceWeight(kit.Bold), Color: kit.ColorText}}),
+					Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontSize: kit.FontCardTitle, FontWeight: kit.FaceWeight(kit.Bold), Color: pal.Text}}),
 			}},
-			kit.Text(title, kit.FontTitle, kit.Bold, kit.ColorText),
+			kit.Text(title, kit.FontTitle, kit.Bold, pal.Text),
 			core.Text{ContentFunc: func() string {
 				p := s.Progress.Get()
 				if p == nil {
@@ -102,7 +103,7 @@ func scanningView(s *State) core.Node {
 				}
 				return "已扫描 " + FileCount(p.Files) + " · " + format.Bytes(p.Bytes)
 			}, Style: core.Style{MaxWidth: core.Pt(440), TextAlign: core.TextAlignCenter, LineHeightMultiple: 1.5, FontFamily: kit.FontSans,
-				FontSize: kit.FontSubheading, FontVariant: core.FontTabularNums, Color: kit.ColorTextOverlaySub}},
+				FontSize: kit.FontSubheading, FontVariant: core.FontTabularNums, Color: pal.TextOverlaySub}},
 			core.Text{ContentFunc: func() string {
 				if p := s.Progress.Get(); p != nil && p.Path != "" {
 					return format.TruncateMiddle(p.Path, 64)
@@ -110,7 +111,7 @@ func scanningView(s *State) core.Node {
 				return " "
 			}, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, TestID: "space-scan-path",
 				Style: core.Style{MaxWidth: core.Pt(520), FontFamily: kit.FontSans, FontSize: kit.FontBody, FontVariant: core.FontTabularNums,
-					Color: kit.ColorTextMuted}},
+					Color: pal.TextMuted}},
 			kit.Button{Text: "停止", Variant: kit.ButtonGhost, TestID: "space-stop", OnPress: s.Stop},
 		}}
 }
@@ -286,13 +287,13 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 	mapPanel := core.Show{When: func() bool { return r.Tab.Get() == TabMap }, Then: func(cx *core.Scope) core.Node {
 		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{mapView(cx, r, actions)}}
 	}}
-	largePanel := core.Show{When: func() bool { return r.Tab.Get() == TabLarge }, Then: func(*core.Scope) core.Node {
+	largePanel := core.Show{When: func() bool { return r.Tab.Get() == TabLarge }, Then: func(cx *core.Scope) core.Node {
 		settings := func() {
 			if navigator != nil {
 				navigator.GoSettings(nav.SettingsCleanup)
 			}
 		}
-		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{largeView(r, actions, summary, settings)}}
+		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{largeView(cx, r, actions, summary, settings)}}
 	}}
 
 	trash := format.TrashName()
@@ -333,13 +334,14 @@ func mapView(cx *core.Scope, r *Results, actions EntryActions) core.Node {
 	children := func() []app.SpaceEntry { return listing().Children }
 	total := func() int64 { return listing().Entry.Size }
 	folderName := func() string { return listing().Entry.Name }
+	pal := kit.PaletteOf(cx)
 	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 12}, Children: []core.Node{
-		core.Show{When: has, Then: func(*core.Scope) core.Node { return breadcrumb(r, listing) }},
+		core.Show{When: has, Then: func(*core.Scope) core.Node { return breadcrumb(pal, r, listing) }},
 		core.Show{When: func() bool { return r.ListingErr.Get() != "" }, Then: func(*core.Scope) core.Node {
 			return core.View{Role: core.RoleAlert, Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 12},
 				Children: []core.Node{
 					core.Text{ContentFunc: r.ListingErr.Get, TestID: "space-listing-error",
-						Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.ColorWarning}},
+						Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: pal.Warning}},
 					kit.Button{Text: "重新扫描", Variant: kit.ButtonGhost, OnPress: r.page.Rescan},
 				}}
 		}},
@@ -363,7 +365,7 @@ func mapView(cx *core.Scope, r *Results, actions EntryActions) core.Node {
 				Children: []core.Node{
 					Treemap{Entries: children, Total: total, Label: folderName, OnOpen: actions.OnOpen, OnPick: r.Highlight, Menu: actions.Menu},
 					core.View{TestID: "space-list-box",
-						Style: core.Style{MinWidth: core.Pt(0), MinHeight: core.Pt(0), CornerRadius: kit.RadiusCard, Background: kit.SurfaceCard, BorderWidth: 1, BorderColor: kit.BorderCard,
+						Style: core.Style{MinWidth: core.Pt(0), MinHeight: core.Pt(0), CornerRadius: kit.RadiusCard, Background: pal.SurfaceCard, BorderWidth: 1, BorderColor: pal.BorderCard,
 							Overflow: core.Hidden},
 						Children: []core.Node{EntryList{Label: func() string { return folderName() + " 的内容" }, Entries: children, Detail: DetailShare,
 							Total: total, Actions: actions, Selection: r.Cursor, Busy: r.Busy, Ref: r.List, TestID: "space-list"}}},
@@ -373,9 +375,9 @@ func mapView(cx *core.Scope, r *Results, actions EntryActions) core.Node {
 }
 
 // breadcrumb is the path from the scanned location to the open folder, each folder above it a link, and the open folder's size.
-func breadcrumb(r *Results, listing func() app.SpaceListing) core.Node {
+func breadcrumb(pal kit.Palette, r *Results, listing func() app.SpaceListing) core.Node {
 	sep := func() core.Node {
-		return core.Text{Content: "›", Style: core.Style{Margin: core.Symmetric(0, 4), FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextSection}}
+		return core.Text{Content: "›", Style: core.Style{Margin: core.Symmetric(0, 4), FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextSection}}
 	}
 	crumbs := core.Dynamic(func(*core.Scope) core.Node {
 		anc := listing().Ancestors
@@ -387,7 +389,7 @@ func breadcrumb(r *Results, listing func() app.SpaceListing) core.Node {
 			if i == len(anc)-1 {
 				out = append(out, core.Text{Content: a.Name, TestID: "space-path-current",
 					Style: core.Style{Padding: core.Symmetric(2, 4), FontFamily: kit.FontFace(kit.Semibold), FontSize: kit.FontBody,
-						FontWeight: kit.FaceWeight(kit.Semibold), Color: kit.ColorText}})
+						FontWeight: kit.FaceWeight(kit.Semibold), Color: pal.Text}})
 				continue
 			}
 			out = append(out, kit.Button{Text: a.Name, Variant: kit.ButtonLink, TestID: "crumb-" + strconv.Itoa(a.ID), OnPress: func() { r.Open(a) }})
@@ -400,14 +402,15 @@ func breadcrumb(r *Results, listing func() app.SpaceListing) core.Node {
 			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 2, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 				Children: []core.Node{crumbs}},
 			kit.Tabular(core.Text{ContentFunc: func() string { return format.Bytes(listing().Entry.Size) },
-				Style: core.Style{AutoMargin: core.SideLeft, FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextSecondary}}),
+				Style: core.Style{AutoMargin: core.SideLeft, FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextSecondary}}),
 		}}
 }
 
 // largeView is the 大文件 tab: what it lists, with a link to 设置 where its size is set (settings), and the files, largest first, any number of them chosen to move together.
-func largeView(r *Results, actions EntryActions, summary func() app.SpaceSummary, settings func()) core.Node {
+func largeView(cx *core.Scope, r *Results, actions EntryActions, summary func() app.SpaceSummary, settings func()) core.Node {
+	pal := kit.PaletteOf(cx)
 	large := func() []app.SpaceEntry { return r.Large.Get() }
-	note := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.ColorTextMuted}
+	note := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextMuted}
 	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 12}, Children: []core.Node{
 		core.View{TestID: "space-large-note", Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter}, Children: []core.Node{
 			core.Text{ContentFunc: func() string {
@@ -425,7 +428,7 @@ func largeView(r *Results, actions EntryActions, summary func() app.SpaceSummary
 			// The list's card is as tall as its rows, up to the height the page leaves it (a height of 0 to grow from, as the map's row), where it scrolls.
 			return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, FlexBasis: core.Pt(0), Height: core.Pt(0), MinHeight: core.Pt(340)},
 				Children: []core.Node{core.View{Style: core.Style{MaxHeight: core.Pct(100), CornerRadius: kit.RadiusCard,
-					Background: kit.SurfaceCard, BorderWidth: 1, BorderColor: kit.BorderCard, Overflow: core.Hidden},
+					Background: pal.SurfaceCard, BorderWidth: 1, BorderColor: pal.BorderCard, Overflow: core.Hidden},
 					Children: []core.Node{EntryList{Label: func() string { return "大文件" }, Entries: large, Detail: DetailLocation,
 						Actions: actions, Selection: r.Chosen, Checks: true, Busy: r.Busy, TestID: "space-large"}}}}}
 		}},
@@ -434,6 +437,7 @@ func largeView(r *Results, actions EntryActions, summary func() app.SpaceSummary
 
 // deniedBanner says how many folders the scan could not read and, on macOS without Full Disk Access, offers 去授权 (the same guide as the 维护 page); once granted it offers 重新扫描.
 func deniedBanner(cx *core.Scope, summary func() app.SpaceSummary, rescan func()) core.Node {
+	pal := kit.PaletteOf(cx)
 	perm := store.Use(cx).Permission
 	// The state is read again whenever the banner shows, as the React page's query did.
 	perm.Recheck()
@@ -451,18 +455,18 @@ func deniedBanner(cx *core.Scope, summary func() app.SpaceSummary, rescan func()
 		return "这些文件夹的大小没有算进结果"
 	}
 	text := []core.Node{
-		kit.TextFunc(func() string { return format.Thousands(summary().Denied) + " 个文件夹无权读取" }, kit.FontCardTitle, kit.Semibold, kit.ColorText),
-		kit.TextFunc(sub, kit.FontBody, kit.Regular, kit.ColorTextSecondary),
+		kit.TextFunc(func() string { return format.Thousands(summary().Denied) + " 个文件夹无权读取" }, kit.FontCardTitle, kit.Semibold, pal.Text),
+		kit.TextFunc(sub, kit.FontBody, kit.Regular, pal.TextSecondary),
 		core.Show{When: func() bool { return len(summary().DeniedPaths) > 0 }, Then: func(*core.Scope) core.Node {
-			return core.View{Tooltip: core.Dynamic(func(*core.Scope) core.Node { return kit.Tooltip(strings.Join(summary().DeniedPaths, "\n")) }), Children: []core.Node{
+			return core.View{Tooltip: core.Dynamic(func(*core.Scope) core.Node { return kit.TooltipOf(pal, strings.Join(summary().DeniedPaths, "\n")) }), Children: []core.Node{
 				core.Text{ContentFunc: func() string { return "例如 " + format.TruncateMiddle(summary().DeniedPaths[0], 60) }, MaxLines: 1,
-					EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: kit.ColorTextMuted}},
+					EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextMuted}},
 			}}
 		}},
 	}
 	return core.View{TestID: "denied-banner",
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 12, ColumnGap: 16, Padding: core.Symmetric(14, 18),
-			CornerRadius: kit.RadiusCard, Background: kit.SurfaceBanner, BorderWidth: 1, BorderColor: kit.BorderBanner},
+			CornerRadius: kit.RadiusCard, Background: pal.SurfaceBanner, BorderWidth: 1, BorderColor: pal.BorderBanner},
 		Children: []core.Node{
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(280), MinWidth: core.Pt(0), Gap: 2}, Children: text},
 			core.Show{When: func() bool { return access() == maintenance.PermissionDenied && !granted() }, Then: func(*core.Scope) core.Node {

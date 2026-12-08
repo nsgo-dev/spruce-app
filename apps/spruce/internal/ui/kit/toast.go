@@ -26,12 +26,9 @@ type Toast struct {
 	OnGone  func()
 }
 
-// toastBase is the toast's opaque ground: unlike a dialog it has no scrim behind it, so the dialogs' translucent surface alone would let the page show through its text.
-var toastBase = core.RGBA(0x2a1f33, 0.97)
-
-// toastSheen is SurfaceDialog over the ground, the dialogs' tint.
-func toastSheen() core.Gradient {
-	return core.LinearGradient(180, SurfaceDialog, SurfaceDialog)
+// toastSheen is the subtle overlay over the toast ground in palette p.
+func toastSheen(p Palette) core.Gradient {
+	return core.LinearGradient(180, p.ToastSheen, p.ToastSheen)
 }
 
 // Render implements core.Node.
@@ -95,8 +92,9 @@ func (t Toast) Render(cx *core.Scope) core.Node {
 		return core.Group{}
 	}}
 
+	p := PaletteOf(cx)
 	children := []core.Node{core.Text{ContentFunc: t.Text, TestID: "toast-text", LiveRegion: core.LiveRegionPolite, Role: core.RoleText,
-		Style: core.Style{FlexShrink: core.Shrink(1), FontFamily: FontSans, FontSize: FontBody, Color: ColorText, LineHeightMultiple: 1.3}}}
+		Style: core.Style{FlexShrink: core.Shrink(1), FontFamily: FontSans, FontSize: FontBody, Color: p.Text, LineHeightMultiple: 1.3}}}
 	for _, a := range t.Actions {
 		children = append(children, Button{Variant: ButtonLink, Text: a.Text, TestID: a.TestID, OnPress: a.OnPress, Busy: a.Busy})
 	}
@@ -112,7 +110,7 @@ func (t Toast) Render(cx *core.Scope) core.Node {
 		OnFocusIn:    func() { focused.Set(true); sync() },
 		OnFocusOut:   func() { focused.Set(false); sync() },
 		Style: core.Style{Position: core.Relative, Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, MinHeight: core.Pt(44), MaxWidth: core.Pt(520),
-			Padding: core.Edges{Left: 18, Right: 8}, CornerRadius: RadiusPill, Background: toastBase, Gradients: []core.Gradient{toastSheen()},
-			BorderWidth: 1, BorderColor: BorderDialog, Shadows: []core.BoxShadow{shadow(12, 32, ShadowDialog)}, Animated: motion.Style()},
+			Padding: core.Edges{Left: 18, Right: 8}, CornerRadius: RadiusPill, Background: p.ToastBase, Gradients: []core.Gradient{toastSheen(p)},
+			BorderWidth: 1, BorderColor: p.BorderDialog, Shadows: []core.BoxShadow{shadow(12, 32, p.ShadowDialog)}, Animated: motion.Style()},
 		Children: children}
 }
