@@ -2,6 +2,17 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.3.0 - 2026-12-09
+
+### Features
+
+- Support light/dark appearance and refine in-app icons
+- Add menu bar performance indicators and hardware sidebar pages
+
+### Fixes
+
+- Resolve check, packaging, smoke test, and site media failures
+
 ## 0.2.0 - 2026-11-17
 
 ### Features
