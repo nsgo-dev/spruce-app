@@ -118,4 +118,4 @@ make check  # 运行全部 CI 验收检查（apps/spruce/scripts/check.sh）
 
 ## 许可证
 
-[MIT](LICENSE)。内置 Inter 字体采用 SIL Open Font License 1.1（[Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)）。第三方库许可证与声明可在应用内「设置 → 关于 → 开源许可」查看，并随安装包附带于 [THIRD_PARTY_NOTICES.txt](apps/spruce/resources/THIRD_PARTY_NOTICES.txt)。
+[MIT](LICENSE)。内置 Inter 字体采用 SIL Open Font License 1.1（[Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)）。第三方库许可证与声明可在应用内「设置 → 关于 → 开源许可」查看，并随安装包附带于 `THIRD_PARTY_NOTICES.txt`。

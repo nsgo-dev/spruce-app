@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # apps/spruce/scripts/check.sh, the acceptance checks of the app: gofmt, vet and build for macOS and Windows on both architectures without cgo, the third-party notices, the tests with the race detector, golangci-lint for macOS and Windows, the headless nsgo tests and nsgo check. It runs on macOS, where the app's own tests run.
+  # apps/spruce/scripts/check.sh, the acceptance checks of the app: gofmt, vet and build for macOS and Windows on both architectures without cgo, the tests with the race detector, golangci-lint for macOS and Windows, the headless nsgo tests and nsgo check. It runs on macOS, where the app's own tests run.
   check:
     name: Check (macOS)
     runs-on: macos-latest

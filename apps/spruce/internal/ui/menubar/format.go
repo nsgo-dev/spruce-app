@@ -57,15 +57,6 @@ func formatRate(bps float64) string {
 	return format.Bytes(int64(math.Round(bps))) + "/s"
 }
 
-// splitRate splits formatRate into number and unit ("38.4", "MB/s").
-func splitRate(bps float64) (value, unit string) {
-	s := formatRate(bps)
-	if v, u, ok := strings.Cut(s, " "); ok {
-		return v, u
-	}
-	return s, ""
-}
-
 // formatUptime formats a system boot time relative to now (e.g. "1天 10小时", "45 分钟").
 func formatUptime(boot, now time.Time) string {
 	if boot.IsZero() || !now.After(boot) {
