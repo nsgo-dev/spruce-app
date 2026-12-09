@@ -12,7 +12,7 @@ Spruce is a Go desktop disk cleaner and system maintenance application for macOS
 | `apps/spruce/internal/cli/` | Command-line interface, JSON output and exit codes over the shared engine |
 | `apps/spruce/internal/host/` | OS integration: data directory, single-instance lock/socket, login item, Full Disk Access check and folder read gate |
 | `apps/spruce/internal/ui/` | NSGo window shell, menu bar, notifications, pages, shared design system (`kit`) and app stores |
-| `apps/spruce/scripts/` | Local acceptance check (`check.sh`) and third-party notices verification (`notices.sh`) |
+| `apps/spruce/scripts/` | Local acceptance check (`check.sh`) |
 | `apps/site/` | Product website source and build configuration |
 | `docs/assets/` | Shared app icon and screenshots referenced by READMEs and the website |
 | `.github/` | CI, packaging, site deploy and release automation workflows and scripts |
@@ -59,6 +59,6 @@ Clearing history in the app also removes undo records (preserving the restored-i
 
 ## Verification
 
-- **Automated suite (`make check`).** Runs `apps/spruce/scripts/check.sh`: `gofmt`, `CGO_ENABLED=0` `go vet`/`go build` (darwin/windows, arm64/amd64), `notices.sh --check`, `go test -race`, `golangci-lint`, headless `nsgo test` and `nsgo check`.
+- **Automated suite (`make check`).** Runs `apps/spruce/scripts/check.sh`: `gofmt`, `CGO_ENABLED=0` `go vet`/`go build` (darwin/windows, arm64/amd64), `go test -race`, `golangci-lint`, headless `nsgo test` and `nsgo check`.
 - **Window screenshot tests.** `go tool nsgo test -target macos apps/spruce` renders each page from fixture data in a real macOS window and writes screenshots under `apps/spruce/.nsgo/test/screenshots/<target>`.
 - **Manual bundle checks.** `nsgo dev` and `nsgo test` sign ad hoc and run from the terminal, so identity-dependent behaviors (Full Disk Access, login item, elevated maintenance) must be verified in a bundle produced by `make build`.

@@ -118,4 +118,4 @@ On Windows without `make`, run `go tool nsgo build -target windows_x64 apps/spru
 
 ## License
 
-[MIT](LICENSE). Bundled Inter fonts are licensed under the SIL Open Font License 1.1 ([Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)). Third-party library licenses and notices are listed in-app under 设置 → 关于 → 开源许可 and ship in [THIRD_PARTY_NOTICES.txt](apps/spruce/resources/THIRD_PARTY_NOTICES.txt).
+[MIT](LICENSE). Bundled Inter fonts are licensed under the SIL Open Font License 1.1 ([Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)). Third-party library licenses and notices are listed in-app under 设置 → 关于 → 开源许可 and ship in `THIRD_PARTY_NOTICES.txt` inside each package.

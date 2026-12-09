@@ -10,6 +10,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/shell"
 )
 
@@ -40,8 +41,8 @@ func TestSmoke(t *testing.T) {
 	a.WaitFor("text:Spruce 会在后台定期检查，告诉你哪些空间可以放心释放", 10*time.Second)
 	// Opening 概览 asks the controller for a check, which waits for the loop that is not running: 概览 shows it stopped and offers 开始检查.
 	a.WaitFor("id:overview-page >> id:check-start", 10*time.Second)
-	if got := len(a.Query("id:sidebar >> role:link")); got != 7 {
-		t.Errorf("the sidebar has %d entries, want 7", got)
+	if got, want := len(a.Query("id:sidebar >> role:link")), len(nav.Pages); got != want {
+		t.Errorf("the sidebar has %d entries, want %d", got, want)
 	}
 	a.Screenshot("smoke-home")
 

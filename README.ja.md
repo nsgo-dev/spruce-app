@@ -118,4 +118,4 @@ make check  # CI の全検証スイートを実行（apps/spruce/scripts/check.s
 
 ## ライセンス
 
-[MIT](LICENSE)。同梱の Inter フォントは SIL Open Font License 1.1（[Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)）です。サードパーティのライセンスと通知はアプリ内「设置 → 关于 → 开源许可」および [THIRD_PARTY_NOTICES.txt](apps/spruce/resources/THIRD_PARTY_NOTICES.txt) に記載されています。
+[MIT](LICENSE)。同梱の Inter フォントは SIL Open Font License 1.1（[Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)）です。サードパーティのライセンスと通知はアプリ内「设置 → 关于 → 开源许可」および各パッケージ同梱の `THIRD_PARTY_NOTICES.txt` に記載されています。

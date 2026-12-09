@@ -118,4 +118,4 @@ make check  # 전체 CI 검증 스위트 실행(apps/spruce/scripts/check.sh)
 
 ## 라이선스
 
-[MIT](LICENSE). 포함된 Inter 폰트는 SIL Open Font License 1.1([Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt))을 따릅니다. 서드파티 라이브러리 라이선스와 고지는 앱 내 「设置 → 关于 → 开源许可」 및 [THIRD_PARTY_NOTICES.txt](apps/spruce/resources/THIRD_PARTY_NOTICES.txt)에서 확인할 수 있습니다.
+[MIT](LICENSE). 포함된 Inter 폰트는 SIL Open Font License 1.1([Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt))을 따릅니다. 서드파티 라이브러리 라이선스와 고지는 앱 내 「设置 → 关于 → 开源许可」 및 각 패키지에 포함된 `THIRD_PARTY_NOTICES.txt`에서 확인할 수 있습니다.

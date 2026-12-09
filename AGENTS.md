@@ -6,7 +6,6 @@ Spruce is a Go desktop disk cleaner and system maintenance application for macOS
 
 - Keep `apps/spruce/internal/engine/` free of UI and NSGo view dependencies so the CLI and headless tests share it directly.
 - Never weaken safety invariants: background checks remain read-only and never prompt for folder access, items are re-checked right before removal, protected paths are never permanently deleted, and automatic rules only move items to the Trash.
-- Keep `apps/spruce/resources/THIRD_PARTY_NOTICES.txt` in sync with linked Go modules (`apps/spruce/scripts/notices.sh --check`).
 - Preserve cross-platform builds (`darwin`/`windows`, `arm64`/`amd64`, `CGO_ENABLED=0`) and platform-specific guardrails.
 - Use Conventional Commits so the release workflow calculates versions accurately (`site` scope does not trigger an app release).
 
