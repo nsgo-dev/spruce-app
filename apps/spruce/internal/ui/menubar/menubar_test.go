@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
+	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit"
 )
@@ -141,16 +142,38 @@ func TestRenderTrayPresentation(t *testing.T) {
 		},
 	}
 	for _, kind := range []Kind{KindCPU, KindMemory, KindNetwork, KindDisk} {
-		p := renderTrayPresentation(kind, samples)
+		p := renderTrayPresentation(kind, enginesettings.TrayStyleIconText, samples)
 		if p.title == "" || p.iconKey == "" || len(p.icon) == 0 {
-			t.Fatalf("%s returned incomplete presentation: title=%q key=%q bytes=%d", kind, p.title, p.iconKey, len(p.icon))
+			t.Fatalf("%s icon-text returned incomplete presentation: title=%q key=%q bytes=%d", kind, p.title, p.iconKey, len(p.icon))
 		}
 		img, err := png.Decode(bytes.NewReader(p.icon))
 		if err != nil {
-			t.Fatalf("%s invalid PNG: %v", kind, err)
+			t.Fatalf("%s icon-text invalid PNG: %v", kind, err)
 		}
 		if b := img.Bounds(); b.Dx() != iconPx || b.Dy() != iconPx {
-			t.Fatalf("%s PNG size = %v, want %dx%d", kind, b, iconPx, iconPx)
+			t.Fatalf("%s icon-text PNG size = %v, want %dx%d", kind, b, iconPx, iconPx)
+		}
+
+		pIcon := renderTrayPresentation(kind, enginesettings.TrayStyleIcon, samples)
+		if pIcon.title != "" || len(pIcon.icon) == 0 {
+			t.Fatalf("%s icon style: title=%q bytes=%d", kind, pIcon.title, len(pIcon.icon))
+		}
+
+		pText := renderTrayPresentation(kind, enginesettings.TrayStyleText, samples)
+		if pText.title == "" || len(pText.icon) != 0 || pText.iconKey != "none" {
+			t.Fatalf("%s text style: title=%q key=%q bytes=%d", kind, pText.title, pText.iconKey, len(pText.icon))
+		}
+
+		pChart := renderTrayPresentation(kind, enginesettings.TrayStyleChart, samples)
+		if pChart.title != "" || len(pChart.icon) == 0 {
+			t.Fatalf("%s chart style: title=%q bytes=%d", kind, pChart.title, len(pChart.icon))
+		}
+		cImg, err := png.Decode(bytes.NewReader(pChart.icon))
+		if err != nil {
+			t.Fatalf("%s chart invalid PNG: %v", kind, err)
+		}
+		if b := cImg.Bounds(); b.Dx() != chartWidthPx || b.Dy() != iconPx {
+			t.Fatalf("%s chart PNG size = %v, want %dx%d", kind, b, chartWidthPx, iconPx)
 		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 
+	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/store"
@@ -62,6 +63,7 @@ const (
 
 type slot struct {
 	kind    Kind
+	style   string
 	tray    *desktop.Tray
 	panel   *desktop.Window
 	iconKey string
@@ -72,8 +74,8 @@ func (s *slot) update(samples []sysinfo.Vitals) {
 	if s == nil || s.tray == nil {
 		return
 	}
-	p := renderTrayPresentation(s.kind, samples)
-	if p.iconKey != s.iconKey && len(p.icon) > 0 {
+	p := renderTrayPresentation(s.kind, s.style, samples)
+	if p.iconKey != s.iconKey {
 		s.iconKey = p.iconKey
 		s.tray.SetIcon(p.icon, true)
 	}
@@ -150,24 +152,27 @@ func Mount(app *core.Scope, cfg Config) {
 		s := core.Untracked(app, cfg.Settings.Value)
 		switch kind {
 		case KindCPU:
-			s.Health.Indicators.CPU = false
+			s.Tray.CPU.Enabled = false
 		case KindMemory:
-			s.Health.Indicators.Memory = false
+			s.Tray.Memory.Enabled = false
 		case KindNetwork:
-			s.Health.Indicators.Network = false
+			s.Tray.Network.Enabled = false
 		case KindDisk:
-			s.Health.Indicators.Disk = false
+			s.Tray.Disk.Enabled = false
 		}
 		cfg.Settings.Save(s, nil)
 	}
 
-	syncSlot := func(kind Kind, want bool) {
+	syncSlot := func(kind Kind, item enginesettings.TrayItemSettings) {
 		cur := slots[kind]
-		if want && cur == nil {
-			slots[kind] = createSlot(app, kind, st, cfg, func() { disable(kind) })
-		} else if !want && cur != nil {
+		if item.Enabled && cur == nil {
+			slots[kind] = createSlot(app, kind, item.Style, st, cfg, func() { disable(kind) })
+		} else if !item.Enabled && cur != nil {
 			cur.close()
 			delete(slots, kind)
+		} else if item.Enabled && cur != nil && cur.style != item.Style {
+			cur.style = item.Style
+			cur.update(core.Untracked(app, st.samples.Get))
 		}
 	}
 
@@ -176,17 +181,17 @@ func Mount(app *core.Scope, cfg Config) {
 		if !cfg.Settings.Loaded() {
 			return
 		}
-		ind := cfg.Settings.Value().Health.Indicators
+		tray := cfg.Settings.Value().Tray
 		app.Untrack(func() {
-			if ind.Any() {
+			if tray.AnyIndicator() {
 				startWatch()
 			} else {
 				stopWatch()
 			}
-			syncSlot(KindDisk, ind.Disk)
-			syncSlot(KindNetwork, ind.Network)
-			syncSlot(KindMemory, ind.Memory)
-			syncSlot(KindCPU, ind.CPU)
+			syncSlot(KindDisk, tray.Disk)
+			syncSlot(KindNetwork, tray.Network)
+			syncSlot(KindMemory, tray.Memory)
+			syncSlot(KindCPU, tray.CPU)
 		})
 	})
 
@@ -209,7 +214,7 @@ func Mount(app *core.Scope, cfg Config) {
 	})
 }
 
-func createSlot(app *core.Scope, kind Kind, st *state, cfg Config, onHide func()) *slot {
+func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config, onHide func()) *slot {
 	var panel *desktop.Window
 	openHealth := func() {
 		if panel != nil {
@@ -262,7 +267,7 @@ func createSlot(app *core.Scope, kind Kind, st *state, cfg Config, onHide func()
 	}, content)
 
 	initialSamples := core.Untracked(app, st.samples.Get)
-	initPres := renderTrayPresentation(kind, initialSamples)
+	initPres := renderTrayPresentation(kind, style, initialSamples)
 
 	tray := desktop.NewTray(app, desktop.TrayOptions{
 		Icon:     initPres.icon,
@@ -282,6 +287,7 @@ func createSlot(app *core.Scope, kind Kind, st *state, cfg Config, onHide func()
 	}
 	return &slot{
 		kind:    kind,
+		style:   style,
 		tray:    tray,
 		panel:   panel,
 		iconKey: initPres.iconKey,
@@ -295,7 +301,7 @@ func indicatorMenu(openHealth, hideThis, openSettings, quit func()) []desktop.Me
 		{Label: "打开健康监测", OnSelect: openHealth},
 		{Label: "隐藏此指示器", OnSelect: hideThis},
 		sep,
-		{Label: "菜单栏指示器设置…", OnSelect: openSettings},
+		{Label: "托盘设置…", OnSelect: openSettings},
 		sep,
 		{Label: "退出 Spruce", OnSelect: quit},
 	}

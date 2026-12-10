@@ -89,29 +89,39 @@ type choiceSetting struct {
 	Field              Field[string]
 	Label, Description string
 	Options            []kit.Option[string]
-	TestID             string
+	// Disabled, when set, turns the choice off and dims its row while it reports true.
+	Disabled func() bool
+	TestID   string
 }
 
 // Render implements core.Node.
 func (c choiceSetting) Render(cx *core.Scope) core.Node {
 	p := kit.PaletteOf(cx)
 	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalString, func(v string) string { return "已调整为 " + v })
+	disabled := func() bool { return c.Disabled != nil && c.Disabled() }
 	buttons := make([]core.Node, len(c.Options))
 	for i, o := range c.Options {
 		selected := func() bool { return s.value() == o.Value }
-		buttons[i] = core.View{Role: core.RoleButton, Label: o.Label, TestID: o.TestID, Pressed: selected,
+		buttons[i] = core.View{Role: core.RoleButton, Label: o.Label, TestID: o.TestID, Pressed: selected, Disabled: disabled,
 			OnPress: func(core.PressEvent) {
-				if !selected() {
+				if !disabled() && !selected() {
 					s.change(o.Value)
 				}
 			},
 			StyleFunc: func() core.Style {
+				off := disabled()
 				st := core.Style{MinHeight: core.Pt(30), Padding: core.Symmetric(0, 14), CornerRadius: 15, JustifyContent: core.JustifyCenter,
 					FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(p, 2, 2)}
+				if off {
+					st.Cursor = core.CursorDefault
+				}
 				if selected() {
 					st.Background, st.Color, st.FontFamily, st.FontWeight = p.SurfaceNavActive, p.Text, kit.FontFace(kit.Semibold), kit.FaceWeight(kit.Semibold)
-				} else {
+				} else if !off {
 					st.Hover = kit.HoverEntryOf(p)
+				}
+				if off {
+					return st
 				}
 				return kit.Pressable(st, 0.96)
 			},
@@ -120,7 +130,7 @@ func (c choiceSetting) Render(cx *core.Scope) core.Node {
 	control := core.View{Role: core.RoleGroup, Label: c.Label,
 		Style:    core.Style{Direction: core.Row, Gap: 4, Padding: core.All(3), CornerRadius: kit.RadiusPill, Background: p.SurfaceBanner},
 		Children: buttons}
-	return row{Label: c.Label, Description: c.Description, Error: s.err.Get, Note: s.note.Get, TestID: c.TestID,
+	return row{Label: c.Label, Description: c.Description, Error: s.err.Get, Note: s.note.Get, Disabled: c.Disabled, TestID: c.TestID,
 		Control: []core.Node{control}}
 }
 

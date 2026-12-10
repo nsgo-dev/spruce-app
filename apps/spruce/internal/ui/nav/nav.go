@@ -97,6 +97,7 @@ type SettingsTab string
 // The 设置 page's tabs, in their order.
 const (
 	SettingsGeneral SettingsTab = "general"
+	SettingsTray    SettingsTab = "tray"
 	SettingsAuto    SettingsTab = "auto"
 	SettingsCleanup SettingsTab = "cleanup"
 	SettingsHealth  SettingsTab = "health"

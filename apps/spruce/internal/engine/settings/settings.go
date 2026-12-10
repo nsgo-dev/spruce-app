@@ -22,9 +22,11 @@ type AppSettings struct {
 	Background BackgroundSettings `json:"background"`
 	// Automation is the automatic rules and their weekly summary.
 	Automation AutomationSettings `json:"automation"`
+	// Tray configures which icons appear in the menu bar and how each is presented.
+	Tray TraySettings `json:"tray"`
 }
 
-// HealthSettings tunes the CPU monitor of 健康监测, the alert banner and the macOS menu bar performance indicators.
+// HealthSettings tunes the CPU monitor of 健康监测 and the alert banner.
 type HealthSettings struct {
 	// CPUThreshold is the alert threshold in percent of one logical CPU, MinCPUThreshold to MaxCPUThreshold.
 	CPUThreshold int `json:"cpuThreshold"`
@@ -32,21 +34,26 @@ type HealthSettings struct {
 	SustainMinutes int `json:"sustainMinutes"`
 	// Enabled turns the monitor on.
 	Enabled bool `json:"enabled"`
-	// Indicators controls which live performance indicators show in the macOS menu bar.
-	Indicators IndicatorSettings `json:"indicators"`
 }
 
-// IndicatorSettings controls which live performance indicators show in the macOS menu bar.
-type IndicatorSettings struct {
-	CPU     bool `json:"cpu"`
-	Memory  bool `json:"memory"`
-	Network bool `json:"network"`
-	Disk    bool `json:"disk"`
+// TrayItemSettings configures one menu bar tray icon.
+type TrayItemSettings struct {
+	Enabled bool   `json:"enabled"`
+	Style   string `json:"style"`
 }
 
-// Any reports whether at least one menu bar indicator is turned on.
-func (s IndicatorSettings) Any() bool {
-	return s.CPU || s.Memory || s.Network || s.Disk
+// TraySettings configures the Spruce menu bar icon and live performance indicators.
+type TraySettings struct {
+	App     TrayItemSettings `json:"app"`
+	CPU     TrayItemSettings `json:"cpu"`
+	Memory  TrayItemSettings `json:"memory"`
+	Network TrayItemSettings `json:"network"`
+	Disk    TrayItemSettings `json:"disk"`
+}
+
+// AnyIndicator reports whether at least one performance indicator is turned on.
+func (s TraySettings) AnyIndicator() bool {
+	return s.CPU.Enabled || s.Memory.Enabled || s.Network.Enabled || s.Disk.Enabled
 }
 
 // CleanupSettings tunes the cleaner pages.
@@ -107,6 +114,20 @@ const (
 	AppearanceDark   = "dark"
 )
 
+// Tray appearance values TrayItemSettings.Style accepts.
+const (
+	// Spruce main tray icon styles.
+	TrayAppIcon      = "icon"
+	TrayAppIconSpace = "icon-space"
+	TrayAppSpace     = "space"
+
+	// Performance indicator styles.
+	TrayStyleIconText = "icon-text"
+	TrayStyleIcon     = "icon"
+	TrayStyleText     = "text"
+	TrayStyleChart    = "chart"
+)
+
 // Ranges Normalize clamps to.
 const (
 	MinCPUThreshold      = 20
@@ -139,7 +160,6 @@ func Defaults(home string) AppSettings {
 			CPUThreshold:   40,
 			SustainMinutes: 10,
 			Enabled:        true,
-			Indicators:     IndicatorSettings{CPU: true, Memory: true},
 		},
 		Cleanup: CleanupSettings{
 			Exclusions:            []string{},
@@ -152,6 +172,13 @@ func Defaults(home string) AppSettings {
 		General:    GeneralSettings{Appearance: AppearanceSystem, LaunchAtLogin: false, ConfirmBeforeClean: true, KeepInTray: true, LowDiskAlert: false, LowDiskGB: 20},
 		Background: BackgroundSettings{Enabled: true},
 		Automation: AutomationSettings{WeeklySummary: true},
+		Tray: TraySettings{
+			App:     TrayItemSettings{Enabled: true, Style: TrayAppIcon},
+			CPU:     TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
+			Memory:  TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
+			Network: TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+			Disk:    TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+		},
 	}
 }
 
@@ -168,6 +195,11 @@ func Normalize(s AppSettings, home string) AppSettings {
 	s.History.RetentionDays = clamp(s.History.RetentionDays, MinRetentionDays, MaxRetentionDays)
 	s.General.Appearance = normalizeAppearance(s.General.Appearance)
 	s.General.LowDiskGB = clamp(s.General.LowDiskGB, MinLowDiskGB, MaxLowDiskGB)
+	s.Tray.App.Style = normalizeTrayAppStyle(s.Tray.App.Style)
+	s.Tray.CPU.Style = normalizeTrayIndicatorStyle(s.Tray.CPU.Style)
+	s.Tray.Memory.Style = normalizeTrayIndicatorStyle(s.Tray.Memory.Style)
+	s.Tray.Network.Style = normalizeTrayIndicatorStyle(s.Tray.Network.Style)
+	s.Tray.Disk.Style = normalizeTrayIndicatorStyle(s.Tray.Disk.Style)
 	return s
 }
 
@@ -177,6 +209,24 @@ func normalizeAppearance(a string) string {
 		return a
 	default:
 		return AppearanceSystem
+	}
+}
+
+func normalizeTrayAppStyle(v string) string {
+	switch v {
+	case TrayAppIconSpace, TrayAppSpace:
+		return v
+	default:
+		return TrayAppIcon
+	}
+}
+
+func normalizeTrayIndicatorStyle(v string) string {
+	switch v {
+	case TrayStyleIcon, TrayStyleText, TrayStyleChart:
+		return v
+	default:
+		return TrayStyleIconText
 	}
 }
 

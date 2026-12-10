@@ -203,10 +203,10 @@ func (w *windows) automation() {
 	}
 }
 
-// healthSettings opens 设置 → 健康监测 for the menu bar performance indicators, or only the window while an overlay holds the sidebar.
-func (w *windows) healthSettings() {
+// traySettings opens 设置 → 托盘 for the menu bar performance indicators, or only the window while an overlay holds the sidebar.
+func (w *windows) traySettings() {
 	w.show("")
 	if !w.held() {
-		w.nav.GoSettings(nav.SettingsHealth)
+		w.nav.GoSettings(nav.SettingsTray)
 	}
 }

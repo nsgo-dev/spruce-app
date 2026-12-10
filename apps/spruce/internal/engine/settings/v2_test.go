@@ -56,7 +56,57 @@ func TestNormalizeAppearance(t *testing.T) {
 	}
 }
 
-// TestEqualSeesEveryNewSwitch: a change to any rule, the summary, scheduled checks or the alert is a change (the Store writes and notifies).
+func TestNormalizeTrayStyles(t *testing.T) {
+	for in, want := range map[string]string{
+		"":           TrayAppIcon,
+		"icon":       TrayAppIcon,
+		"icon-space": TrayAppIconSpace,
+		"space":      TrayAppSpace,
+		"unknown":    TrayAppIcon,
+	} {
+		got := Normalize(AppSettings{Tray: TraySettings{App: TrayItemSettings{Style: in}}}, "").Tray.App.Style
+		if got != want {
+			t.Errorf("App style %q → %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{
+		"":          TrayStyleIconText,
+		"icon-text": TrayStyleIconText,
+		"icon":      TrayStyleIcon,
+		"text":      TrayStyleText,
+		"chart":     TrayStyleChart,
+		"unknown":   TrayStyleIconText,
+	} {
+		got := Normalize(AppSettings{Tray: TraySettings{
+			CPU:     TrayItemSettings{Style: in},
+			Memory:  TrayItemSettings{Style: in},
+			Network: TrayItemSettings{Style: in},
+			Disk:    TrayItemSettings{Style: in},
+		}}, "").Tray
+		if got.CPU.Style != want || got.Memory.Style != want || got.Network.Style != want || got.Disk.Style != want {
+			t.Errorf("Indicator style %q → %+v, want %q", in, got, want)
+		}
+	}
+}
+
+func TestLegacyHealthIndicatorsMigrateToTray(t *testing.T) {
+	s, path, _ := newStore(t)
+	raw := `{"version":2,"health":{"cpuThreshold":40,"sustainMinutes":10,"enabled":true,"indicators":{"cpu":false,"memory":true,"network":true,"disk":true}}}`
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := s.Get().Tray
+	if !got.App.Enabled || got.App.Style != TrayAppIcon ||
+		got.CPU.Enabled || !got.Memory.Enabled || !got.Network.Enabled || !got.Disk.Enabled ||
+		got.CPU.Style != TrayStyleIconText {
+		t.Fatalf("migrated tray = %+v", got)
+	}
+}
+
+// TestEqualSeesEveryNewSwitch: a change to any rule, the summary, scheduled checks, alert or tray setting is a change (the Store writes and notifies).
 func TestEqualSeesEveryNewSwitch(t *testing.T) {
 	base := Defaults(t.TempDir())
 	changes := []func(*AppSettings){
@@ -70,6 +120,13 @@ func TestEqualSeesEveryNewSwitch(t *testing.T) {
 		func(s *AppSettings) { s.General.KeepInTray = false },
 		func(s *AppSettings) { s.General.LowDiskAlert = true },
 		func(s *AppSettings) { s.General.LowDiskGB = 50 },
+		func(s *AppSettings) { s.Tray.App.Enabled = false },
+		func(s *AppSettings) { s.Tray.App.Style = TrayAppIconSpace },
+		func(s *AppSettings) { s.Tray.CPU.Enabled = false },
+		func(s *AppSettings) { s.Tray.CPU.Style = TrayStyleChart },
+		func(s *AppSettings) { s.Tray.Memory.Style = TrayStyleIcon },
+		func(s *AppSettings) { s.Tray.Network.Enabled = true },
+		func(s *AppSettings) { s.Tray.Disk.Style = TrayStyleText },
 	}
 	for i, change := range changes {
 		next := clone(base)

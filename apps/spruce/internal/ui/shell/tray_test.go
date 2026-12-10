@@ -12,6 +12,7 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/rules"
+	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/store/storefake"
 )
@@ -100,6 +101,32 @@ func TestTrayTooltip(t *testing.T) {
 		if got := trayTooltip(c.d, c.checking); got != c.want {
 			t.Errorf("trayTooltip(%+v, %v) = %q, want %q", c.d, c.checking, got, c.want)
 		}
+	}
+}
+
+func TestTrayAppPresentation(t *testing.T) {
+	normalIcon := []byte("normal")
+	alertIcon := []byte("alert")
+	disk := &app.DiskState{Free: 120 * gb}
+	low := &app.DiskState{Free: 8 * gb, Low: true}
+
+	if k, img, title := trayAppPresentation(enginesettings.TrayAppIcon, disk, normalIcon, alertIcon); k != "normal" || string(img) != "normal" || title != "" {
+		t.Errorf("icon normal = (%q, %q, %q)", k, img, title)
+	}
+	if k, img, title := trayAppPresentation(enginesettings.TrayAppIcon, low, normalIcon, alertIcon); k != "alert" || string(img) != "alert" || title != "" {
+		t.Errorf("icon low = (%q, %q, %q)", k, img, title)
+	}
+	if k, img, title := trayAppPresentation(enginesettings.TrayAppIconSpace, disk, normalIcon, alertIcon); k != "normal" || string(img) != "normal" || title != " "+format.Bytes(120*gb) {
+		t.Errorf("icon-space = (%q, %q, %q)", k, img, title)
+	}
+	if k, img, title := trayAppPresentation(enginesettings.TrayAppSpace, nil, normalIcon, alertIcon); k != "none" || img != nil || title != "Spruce" {
+		t.Errorf("space nil = (%q, %v, %q)", k, img, title)
+	}
+	if k, img, title := trayAppPresentation(enginesettings.TrayAppSpace, disk, normalIcon, alertIcon); k != "none" || img != nil || title != "可用 "+format.Bytes(120*gb) {
+		t.Errorf("space disk = (%q, %v, %q)", k, img, title)
+	}
+	if k, img, title := trayAppPresentation(enginesettings.TrayAppSpace, low, normalIcon, alertIcon); k != "none" || img != nil || title != "空间 "+format.Bytes(8*gb) {
+		t.Errorf("space low = (%q, %v, %q)", k, img, title)
 	}
 }
 

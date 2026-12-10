@@ -1,4 +1,4 @@
-// Package settings is the 设置 page: a tab per area (通用, 自动清理, 清理, 健康监测, 历史记录, 关于), each a column of grouped rows with the label and its description on the left and the control on the right. Every control saves on its own as it changes; there is no Save button.
+// Package settings is the 设置 page: a tab per area (通用, 托盘, 自动清理, 清理, 健康监测, 历史记录, 关于), each a column of grouped rows with the label and its description on the left and the control on the right. Every control saves on its own as it changes; there is no Save button.
 package settings
 
 import (
@@ -24,6 +24,7 @@ import (
 // tabs are the page's tabs, in order.
 var tabs = []kit.Option[nav.SettingsTab]{
 	{Value: nav.SettingsGeneral, Label: "通用", TestID: "tab-general"},
+	{Value: nav.SettingsTray, Label: "托盘", TestID: "tab-tray"},
 	{Value: nav.SettingsAuto, Label: "自动清理", TestID: "tab-auto"},
 	{Value: nav.SettingsCleanup, Label: "清理", TestID: "tab-cleanup"},
 	{Value: nav.SettingsHealth, Label: "健康监测", TestID: "tab-health"},
@@ -86,12 +87,14 @@ func Page(cx *core.Scope) core.Node {
 			return core.Func(func(cx *core.Scope) core.Node {
 				var groups []core.Node
 				switch t {
+				case nav.SettingsTray:
+					groups = trayTab(cx, stores.Settings, windows)
 				case nav.SettingsAuto:
 					groups = autoTab(cx, stores, notify, windows)
 				case nav.SettingsCleanup:
 					groups = cleanupTab(stores.Settings)
 				case nav.SettingsHealth:
-					groups = healthTab(stores.Settings, windows)
+					groups = healthTab(stores.Settings)
 				case nav.SettingsHistory:
 					groups = historyTab(stores.Settings, clearRef, func() { clearing.Set(true) })
 				case nav.SettingsAbout:
@@ -312,10 +315,63 @@ func cleanupTab(st *store.Settings) []core.Node {
 	}
 }
 
-func healthTab(st *store.Settings, windows bool) []core.Node {
+func trayAppOptions() []kit.Option[string] {
+	return []kit.Option[string]{
+		{Value: enginesettings.TrayAppIcon, Label: "仅图标", TestID: "tray-app-style-icon"},
+		{Value: enginesettings.TrayAppIconSpace, Label: "图标和空间", TestID: "tray-app-style-icon-space"},
+		{Value: enginesettings.TrayAppSpace, Label: "仅空间", TestID: "tray-app-style-space"},
+	}
+}
+
+func trayIndicatorOptions(prefix string) []kit.Option[string] {
+	return []kit.Option[string]{
+		{Value: enginesettings.TrayStyleIconText, Label: "图标和数值", TestID: prefix + "-icon-text"},
+		{Value: enginesettings.TrayStyleIcon, Label: "仅图标", TestID: prefix + "-icon"},
+		{Value: enginesettings.TrayStyleText, Label: "仅数值", TestID: prefix + "-text"},
+		{Value: enginesettings.TrayStyleChart, Label: "走势图", TestID: prefix + "-chart"},
+	}
+}
+
+func trayTab(cx *core.Scope, st *store.Settings, windows bool) []core.Node {
+	p := kit.PaletteOf(cx)
+	if windows {
+		return []core.Node{kit.Card{Variant: kit.CardMuted, TestID: "tray-unsupported", Padding: core.Symmetric(16, 18), Children: []core.Node{
+			core.Text{Content: "Windows 版暂不提供托盘图标设置。", Style: lineStyle(p.TextSecondary)},
+		}}}
+	}
+	return []core.Node{
+		group("Spruce 图标", "section-tray-app",
+			switchSetting{Field: FieldTrayApp, Label: "显示 Spruce 图标", Description: "在菜单栏显示 Spruce 主图标，可查看可用空间、立即检查和快速打开窗口。", TestID: "tray-app"},
+			choiceSetting{Field: FieldTrayAppStyle, Label: "外观", Options: trayAppOptions(),
+				Disabled: func() bool { return !st.Value().Tray.App.Enabled }, TestID: "tray-app-style"},
+		),
+		group("CPU", "section-tray-cpu",
+			switchSetting{Field: FieldTrayCPU, Label: "显示 CPU 指示器", Description: "在菜单栏显示实时 CPU 使用率，点击查看核心与进程。", TestID: "tray-cpu"},
+			choiceSetting{Field: FieldTrayCPUStyle, Label: "外观", Options: trayIndicatorOptions("tray-cpu-style"),
+				Disabled: func() bool { return !st.Value().Tray.CPU.Enabled }, TestID: "tray-cpu-style"},
+		),
+		group("内存", "section-tray-memory",
+			switchSetting{Field: FieldTrayMemory, Label: "显示内存指示器", Description: "在菜单栏显示内存占用，点击查看内存构成与进程。", TestID: "tray-memory"},
+			choiceSetting{Field: FieldTrayMemoryStyle, Label: "外观", Options: trayIndicatorOptions("tray-memory-style"),
+				Disabled: func() bool { return !st.Value().Tray.Memory.Enabled }, TestID: "tray-memory-style"},
+		),
+		group("网络", "section-tray-network",
+			switchSetting{Field: FieldTrayNetwork, Label: "显示网络指示器", Description: "在菜单栏显示实时上传与下载速率。", TestID: "tray-network"},
+			choiceSetting{Field: FieldTrayNetworkStyle, Label: "外观", Options: trayIndicatorOptions("tray-network-style"),
+				Disabled: func() bool { return !st.Value().Tray.Network.Enabled }, TestID: "tray-network-style"},
+		),
+		group("磁盘", "section-tray-disk",
+			switchSetting{Field: FieldTrayDisk, Label: "显示磁盘指示器", Description: "在菜单栏显示磁盘读写速率与可用空间。", TestID: "tray-disk"},
+			choiceSetting{Field: FieldTrayDiskStyle, Label: "外观", Options: trayIndicatorOptions("tray-disk-style"),
+				Disabled: func() bool { return !st.Value().Tray.Disk.Enabled }, TestID: "tray-disk-style"},
+		),
+	}
+}
+
+func healthTab(st *store.Settings) []core.Node {
 	limits := st.Limits()
 	off := func() bool { return !st.Value().Health.Enabled }
-	groups := []core.Node{
+	return []core.Node{
 		group("高 CPU 提醒", "section-health",
 			switchSetting{Field: FieldHealthEnabled, Label: "启用高 CPU 提醒", Description: "有进程长时间占用大量 CPU 时提醒你。只提醒，不会结束进程。",
 				TestID: "health-enabled"},
@@ -325,15 +381,6 @@ func healthTab(st *store.Settings, windows bool) []core.Node {
 				Range: limits.SustainMinutes, Step: 1, Format: func(v int) string { return strconv.Itoa(v) + " 分钟" }, Disabled: off, TestID: "sustain-minutes"},
 		),
 	}
-	if !windows {
-		groups = append(groups, group("菜单栏性能指示器", "section-indicators",
-			switchSetting{Field: FieldIndicatorCPU, Label: "CPU", Description: "在菜单栏显示实时 CPU 使用率，点击查看核心与进程。", TestID: "indicator-cpu"},
-			switchSetting{Field: FieldIndicatorMemory, Label: "内存", Description: "在菜单栏显示内存占用，点击查看内存构成与进程。", TestID: "indicator-memory"},
-			switchSetting{Field: FieldIndicatorNetwork, Label: "网络", Description: "在菜单栏显示实时上传与下载速率。", TestID: "indicator-network"},
-			switchSetting{Field: FieldIndicatorDisk, Label: "磁盘", Description: "在菜单栏显示磁盘读写速率与可用空间。", TestID: "indicator-disk"},
-		))
-	}
-	return groups
 }
 
 func historyTab(st *store.Settings, clearRef *core.Ref, onClear func()) []core.Node {
