@@ -104,6 +104,26 @@ func TestFieldsWriteTheirOwnPart(t *testing.T) {
 	if got.Automation.WeeklySummary || got.Automation.AppCaches != base.Automation.AppCaches {
 		t.Error("weekly summary")
 	}
+	got = FieldTrayAppStyle.Put(FieldTrayApp.Put(base, false), settings.TrayAppIconSpace)
+	if got.Tray.App.Enabled || got.Tray.App.Style != settings.TrayAppIconSpace || got.Tray.CPU != base.Tray.CPU {
+		t.Error("tray app")
+	}
+	got = FieldTrayCPUStyle.Put(FieldTrayCPU.Put(base, false), settings.TrayStyleChart)
+	if got.Tray.CPU.Enabled || got.Tray.CPU.Style != settings.TrayStyleChart || got.Tray.Memory != base.Tray.Memory {
+		t.Error("tray cpu")
+	}
+	got = FieldTrayMemoryStyle.Put(FieldTrayMemory.Put(base, false), settings.TrayStyleIcon)
+	if got.Tray.Memory.Enabled || got.Tray.Memory.Style != settings.TrayStyleIcon || got.Tray.Network != base.Tray.Network {
+		t.Error("tray memory")
+	}
+	got = FieldTrayNetworkStyle.Put(FieldTrayNetwork.Put(base, true), settings.TrayStyleText)
+	if !got.Tray.Network.Enabled || got.Tray.Network.Style != settings.TrayStyleText || got.Tray.Disk != base.Tray.Disk {
+		t.Error("tray network")
+	}
+	got = FieldTrayDiskStyle.Put(FieldTrayDisk.Put(base, true), settings.TrayStyleChart)
+	if !got.Tray.Disk.Enabled || got.Tray.Disk.Style != settings.TrayStyleChart || got.Tray.App != base.Tray.App {
+		t.Error("tray disk")
+	}
 	// Each rule's switch writes its own flag and nothing else.
 	for _, spec := range rules.Catalog() {
 		got := RuleField(spec.ID).Put(base, true)

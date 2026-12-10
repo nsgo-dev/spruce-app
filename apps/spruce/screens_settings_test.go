@@ -65,6 +65,10 @@ func TestScreensSettings(t *testing.T) {
 	a.Screenshot("settings-login-approval")
 	svc.SetUpdateErr(nil)
 
+	a.Press("id:tab-tray")
+	a.WaitFor("id:section-tray-app", wait)
+	a.Screenshot("settings-tray")
+
 	a.Press("id:tab-auto")
 	a.WaitFor("id:rule-app-caches-status", wait)
 	a.Screenshot("settings-auto-off")

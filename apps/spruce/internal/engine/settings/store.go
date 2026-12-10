@@ -125,7 +125,39 @@ func (s *Store) loadLocked() {
 	if file.Version > SchemaVersion {
 		s.log.Info("settings file is from a newer version; reading what this version knows", "path", s.path, "version", file.Version)
 	}
+	migrateLegacyIndicators(data, &file)
 	s.cur = Normalize(file, s.home)
+}
+
+// migrateLegacyIndicators preserves v0.3.0 health.indicators booleans when loading a settings file that does not yet have a tray section.
+func migrateLegacyIndicators(data []byte, dst *AppSettings) {
+	var legacy struct {
+		Tray   json.RawMessage `json:"tray"`
+		Health struct {
+			Indicators *struct {
+				CPU     *bool `json:"cpu"`
+				Memory  *bool `json:"memory"`
+				Network *bool `json:"network"`
+				Disk    *bool `json:"disk"`
+			} `json:"indicators"`
+		} `json:"health"`
+	}
+	if err := json.Unmarshal(data, &legacy); err != nil || len(legacy.Tray) > 0 || legacy.Health.Indicators == nil {
+		return
+	}
+	ind := legacy.Health.Indicators
+	if ind.CPU != nil {
+		dst.Tray.CPU.Enabled = *ind.CPU
+	}
+	if ind.Memory != nil {
+		dst.Tray.Memory.Enabled = *ind.Memory
+	}
+	if ind.Network != nil {
+		dst.Tray.Network.Enabled = *ind.Network
+	}
+	if ind.Disk != nil {
+		dst.Tray.Disk.Enabled = *ind.Disk
+	}
 }
 
 // writeLocked replaces the file through a temporary file in the same folder and a rename.
@@ -206,7 +238,7 @@ func clone(s AppSettings) AppSettings {
 
 func equal(a, b AppSettings) bool {
 	return a.Version == b.Version && a.Health == b.Health && a.History == b.History && a.General == b.General &&
-		a.Background == b.Background && a.Automation == b.Automation &&
+		a.Background == b.Background && a.Automation == b.Automation && a.Tray == b.Tray &&
 		a.Cleanup.DevArtifactMinAgeDays == b.Cleanup.DevArtifactMinAgeDays && a.Cleanup.LargeFileMinMB == b.Cleanup.LargeFileMinMB &&
 		slices.Equal(a.Cleanup.Exclusions, b.Cleanup.Exclusions) && slices.Equal(a.Cleanup.DevProjectRoots, b.Cleanup.DevProjectRoots) &&
 		slices.Equal(a.Cleanup.InstallerRoots, b.Cleanup.InstallerRoots)

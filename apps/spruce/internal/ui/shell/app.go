@@ -121,7 +121,7 @@ func App(d Deps) func(app *core.Scope) {
 							w.show(nav.Health)
 						}
 					},
-					OpenSettings: w.healthSettings,
+					OpenSettings: w.traySettings,
 					Quit:         w.quit,
 				})
 			}
@@ -180,13 +180,13 @@ func openAtLaunch(app *core.Scope, launched func() (atLogin, known bool), stayIn
 	try()
 }
 
-// trayIcon adds the menu bar icon, which lives as long as the app: its tooltip follows the free space and says when a check runs, its icon the free space, and its menu (TrayMenu) is made each time it opens; its 立即检查 tells how the check ended while the window is hidden (trayCheck). Without the icons (tests) or a platform that has none (headless, and Windows, where NSGo's NewTray answers nil) there is none.
+// trayIcon keeps the Spruce menu bar icon mounted according to Tray.App settings: its tooltip follows the free space and says when a check runs, its icon and title follow Tray.App.Style and low-space state, and its menu (TrayMenu) is made each time it opens; its 立即检查 tells how the check ended while the window is hidden (trayCheck). Without the icons (tests) or a platform that has none (headless, and Windows, where NSGo's NewTray answers nil) there is none.
 func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows) {
 	if len(d.TrayIcon) == 0 {
 		return
 	}
 	check := trayCheck(app, stores.Overview, w.away)
-	tray := desktop.NewTray(app, desktop.TrayOptions{Icon: d.TrayIcon, Template: true, Tooltip: trayTooltip(nil, false), Menu: func() []desktop.MenuItem {
+	menu := func() []desktop.MenuItem {
 		st := core.Untracked(app, stores.Overview.State)
 		s := TrayState{Disk: st.Disk, Checking: st.Phase == spruceapp.OverviewChecking, HasResult: st.Result != nil,
 			Cleaning: w.active(),
@@ -201,26 +201,67 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows) {
 			s.Headline = st.Result.Headline
 		}
 		return TrayMenu(s)
-	}})
-	if tray == nil {
-		return
 	}
-	// Each call makes a new NSImage, so only a change is sent.
-	tip, low := trayTooltip(nil, false), false
-	app.Effect(func() {
-		st := stores.Overview.State()
-		disk := st.Disk
-		if t := trayTooltip(disk, st.Phase == spruceapp.OverviewChecking); t != tip {
-			tip = t
-			tray.SetTooltip(t)
-		}
-		if l := disk != nil && disk.Low; l != low {
-			low = l
-			icon := d.TrayIcon
-			if l && len(d.TrayAlertIcon) > 0 {
-				icon = d.TrayAlertIcon
+
+	var (
+		tray    *desktop.Tray
+		tip     string
+		iconKey string
+		title   string
+	)
+
+	sync := func(cfg enginesettings.TrayItemSettings, st spruceapp.OverviewState) {
+		if !cfg.Enabled {
+			if tray != nil {
+				tray.Remove()
+				tray = nil
 			}
-			tray.SetIcon(icon, true)
+			return
+		}
+		wantTip := trayTooltip(st.Disk, st.Phase == spruceapp.OverviewChecking)
+		wantIconKey, wantIcon, wantTitle := trayAppPresentation(cfg.Style, st.Disk, d.TrayIcon, d.TrayAlertIcon)
+		if tray == nil {
+			tray = desktop.NewTray(app, desktop.TrayOptions{
+				Icon:     wantIcon,
+				Template: true,
+				Title:    wantTitle,
+				Tooltip:  wantTip,
+				Menu:     menu,
+			})
+			if tray == nil {
+				return
+			}
+			tip, iconKey, title = wantTip, wantIconKey, wantTitle
+			return
+		}
+		// Each call makes a new NSImage, so only a change is sent.
+		if wantTip != tip {
+			tip = wantTip
+			tray.SetTooltip(wantTip)
+		}
+		if wantIconKey != iconKey {
+			iconKey = wantIconKey
+			tray.SetIcon(wantIcon, true)
+		}
+		if wantTitle != title {
+			title = wantTitle
+			tray.SetTitle(wantTitle)
+		}
+	}
+
+	app.Effect(func() {
+		if !stores.Settings.Loaded() {
+			return
+		}
+		cfg := stores.Settings.Value().Tray.App
+		st := stores.Overview.State()
+		app.Untrack(func() { sync(cfg, st) })
+	})
+
+	app.Cleanup(func() {
+		if tray != nil {
+			tray.Remove()
+			tray = nil
 		}
 	})
 }

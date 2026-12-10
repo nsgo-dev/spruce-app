@@ -7,13 +7,19 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"strings"
 
+	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 )
 
-// Template icons are rendered at 2x Retina (36x36 px -> 18x18 pt) using black + alpha only.
+// Template icons are rendered at 2x Retina (36x36 px -> 18x18 pt, or 56x36 px -> 28x18 pt for mini charts) using black + alpha only.
 // Passing Template: true lets macOS NSStatusBarButton tint them automatically for light/dark menu bars and wallpaper vibrancy.
-const iconPx = 36
+const (
+	iconPx       = 36
+	chartWidthPx = 56
+	chartBars    = 12
+)
 
 // trayPresentation holds the native template icon PNG and native status bar title for one indicator.
 type trayPresentation struct {
@@ -22,7 +28,54 @@ type trayPresentation struct {
 	title   string
 }
 
-func renderTrayPresentation(kind Kind, samples []sysinfo.Vitals) trayPresentation {
+func renderTrayPresentation(kind Kind, style string, samples []sysinfo.Vitals) trayPresentation {
+	switch style {
+	case enginesettings.TrayStyleText:
+		return trayPresentation{iconKey: "none", title: renderTextOnlyTitle(kind, samples)}
+	case enginesettings.TrayStyleChart:
+		bars := chartSeries(kind, samples)
+		key := fmt.Sprintf("chart:%s:%v", kind, bars)
+		return trayPresentation{iconKey: key, icon: encodePNG(drawChartTemplate(bars))}
+	}
+
+	p := renderIconAndTitle(kind, samples)
+	if style == enginesettings.TrayStyleIcon {
+		p.title = ""
+	}
+	return p
+}
+
+func renderTextOnlyTitle(kind Kind, samples []sysinfo.Vitals) string {
+	var latest *sysinfo.Vitals
+	if len(samples) > 0 {
+		latest = &samples[len(samples)-1]
+	}
+	switch kind {
+	case KindCPU:
+		if latest != nil && latest.CPU != nil {
+			return fmt.Sprintf("CPU %.0f%%", math.Round(latest.CPU.Percent))
+		}
+		return "CPU —%"
+	case KindMemory:
+		if latest != nil && latest.Memory != nil {
+			return fmt.Sprintf("内存 %.0f%%", math.Round(latest.Memory.Percent))
+		}
+		return "内存 —%"
+	case KindNetwork:
+		if latest != nil && latest.Network != nil {
+			return strings.TrimSpace(networkTitle(latest.Network))
+		}
+		return "网络 —"
+	case KindDisk:
+		if t := diskTitle(latest); t != " —" {
+			return strings.TrimSpace(t)
+		}
+		return "磁盘 —"
+	}
+	return ""
+}
+
+func renderIconAndTitle(kind Kind, samples []sysinfo.Vitals) trayPresentation {
 	var latest *sysinfo.Vitals
 	if len(samples) > 0 {
 		latest = &samples[len(samples)-1]
@@ -59,46 +112,114 @@ func renderTrayPresentation(kind Kind, samples []sysinfo.Vitals) trayPresentatio
 		title := " —"
 		var upActive, downActive bool
 		if latest != nil && latest.Network != nil {
-			up, down := latest.Network.UploadPerSec, latest.Network.DownloadPerSec
-			upActive = up >= 1024
-			downActive = down >= 1024
-			switch {
-			case down >= 1000 && up >= 1000:
-				title = " ↓" + compactRate(down) + " ↑" + compactRate(up)
-			case down >= 1000:
-				title = " ↓" + compactRate(down)
-			case up >= 1000:
-				title = " ↑" + compactRate(up)
-			default:
-				title = " 0B"
-			}
+			upActive = latest.Network.UploadPerSec >= 1024
+			downActive = latest.Network.DownloadPerSec >= 1024
+			title = networkTitle(latest.Network)
 		}
 		key := fmt.Sprintf("net:%v,%v", downActive, upActive)
 		return trayPresentation{iconKey: key, icon: encodePNG(drawNetworkTemplate(downActive, upActive)), title: title}
 
 	case KindDisk:
-		title := " —"
+		title := diskTitle(latest)
 		var readActive, writeActive bool
 		if latest != nil && latest.DiskIO != nil {
-			sum := latest.DiskIO.ReadPerSec + latest.DiskIO.WritePerSec
 			readActive = latest.DiskIO.ReadPerSec >= 4096
 			writeActive = latest.DiskIO.WritePerSec >= 4096
-			if sum >= 1000 {
-				title = " " + compactRate(sum) + "/s"
-			} else if latest.Disk != nil {
-				v, u := splitBytes(latest.Disk.Free)
-				title = " " + v + u
-			} else {
-				title = " 0B/s"
-			}
-		} else if latest != nil && latest.Disk != nil {
-			v, u := splitBytes(latest.Disk.Free)
-			title = " " + v + u
 		}
 		key := fmt.Sprintf("disk:%v,%v", readActive, writeActive)
 		return trayPresentation{iconKey: key, icon: encodePNG(drawDiskTemplate(readActive, writeActive)), title: title}
 	}
 	return trayPresentation{}
+}
+
+func networkTitle(n *sysinfo.NetworkIO) string {
+	up, down := n.UploadPerSec, n.DownloadPerSec
+	switch {
+	case down >= 1000 && up >= 1000:
+		return " ↓" + compactRate(down) + " ↑" + compactRate(up)
+	case down >= 1000:
+		return " ↓" + compactRate(down)
+	case up >= 1000:
+		return " ↑" + compactRate(up)
+	default:
+		return " 0B"
+	}
+}
+
+func diskTitle(latest *sysinfo.Vitals) string {
+	if latest == nil {
+		return " —"
+	}
+	if latest.DiskIO != nil {
+		sum := latest.DiskIO.ReadPerSec + latest.DiskIO.WritePerSec
+		if sum >= 1000 {
+			return " " + compactRate(sum) + "/s"
+		}
+		if latest.Disk != nil {
+			v, u := splitBytes(latest.Disk.Free)
+			return " " + v + u
+		}
+		return " 0B/s"
+	}
+	if latest.Disk != nil {
+		v, u := splitBytes(latest.Disk.Free)
+		return " " + v + u
+	}
+	return " —"
+}
+
+func chartSeries(kind Kind, samples []sysinfo.Vitals) [chartBars]int {
+	var bars [chartBars]int
+	if len(samples) == 0 {
+		return bars
+	}
+	window := samples
+	if len(window) > chartBars {
+		window = window[len(window)-chartBars:]
+	}
+	topRate := minRateScale
+	if kind == KindNetwork || kind == KindDisk {
+		for _, v := range window {
+			switch kind {
+			case KindNetwork:
+				if v.Network != nil {
+					if sum := v.Network.DownloadPerSec + v.Network.UploadPerSec; sum > topRate {
+						topRate = sum
+					}
+				}
+			case KindDisk:
+				if v.DiskIO != nil {
+					if sum := v.DiskIO.ReadPerSec + v.DiskIO.WritePerSec; sum > topRate {
+						topRate = sum
+					}
+				}
+			}
+		}
+	}
+	offset := chartBars - len(window)
+	for i, v := range window {
+		var frac float64
+		switch kind {
+		case KindCPU:
+			if v.CPU != nil {
+				frac = v.CPU.Percent / 100
+			}
+		case KindMemory:
+			if v.Memory != nil {
+				frac = v.Memory.Percent / 100
+			}
+		case KindNetwork:
+			if v.Network != nil {
+				frac = (v.Network.DownloadPerSec + v.Network.UploadPerSec) / topRate
+			}
+		case KindDisk:
+			if v.DiskIO != nil {
+				frac = (v.DiskIO.ReadPerSec + v.DiskIO.WritePerSec) / topRate
+			}
+		}
+		bars[offset+i] = int(math.Round(clamp01(frac) * 10))
+	}
+	return bars
 }
 
 func encodePNG(img *image.NRGBA) []byte {
@@ -109,7 +230,8 @@ func encodePNG(img *image.NRGBA) []byte {
 
 // blendAlpha composites a black pixel with alpha a (0..255) onto img using Porter-Duff over.
 func blendAlpha(img *image.NRGBA, x, y int, a uint8) {
-	if x < 0 || y < 0 || x >= iconPx || y >= iconPx || a == 0 {
+	b := img.Bounds()
+	if x < b.Min.X || y < b.Min.Y || x >= b.Max.X || y >= b.Max.Y || a == 0 {
 		return
 	}
 	cur := img.NRGBAAt(x, y).A
@@ -122,10 +244,11 @@ func blendAlpha(img *image.NRGBA, x, y int, a uint8) {
 
 // fillRoundedBox draws an anti-aliased rounded rectangle into a template image.
 func fillRoundedBox(img *image.NRGBA, x0, y0, x1, y1, r float64, alpha uint8) {
-	minX := max(0, int(math.Floor(x0))-1)
-	maxX := min(iconPx-1, int(math.Ceil(x1))+1)
-	minY := max(0, int(math.Floor(y0))-1)
-	maxY := min(iconPx-1, int(math.Ceil(y1))+1)
+	b := img.Bounds()
+	minX := max(b.Min.X, int(math.Floor(x0))-1)
+	maxX := min(b.Max.X-1, int(math.Ceil(x1))+1)
+	minY := max(b.Min.Y, int(math.Floor(y0))-1)
+	maxY := min(b.Max.Y-1, int(math.Ceil(y1))+1)
 	cx, cy := (x0+x1)/2, (y0+y1)/2
 	hx, hy := (x1-x0)/2-r, (y1-y0)/2-r
 	for y := minY; y <= maxY; y++ {
@@ -262,5 +385,33 @@ func drawDiskTemplate(readActive, writeActive bool) *image.NRGBA {
 	// Read & write activity pills on the top half
 	fillRoundedBox(img, 8.5, 12.5, 16.5, 16.5, 2, rA)
 	fillRoundedBox(img, 19.5, 12.5, 27.5, 16.5, 2, wA)
+	return img
+}
+
+// drawChartTemplate draws a wide 2x Retina miniature bar sparkline (chartWidthPx x iconPx) for the chart tray appearance.
+func drawChartTemplate(bars [chartBars]int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, chartWidthPx, iconPx))
+	// Soft outer frame and baseline
+	fillRoundedBox(img, 2.5, 5.5, float64(chartWidthPx)-2.5, 30.5, 5, 36)
+	fillRoundedBox(img, 5, 28, float64(chartWidthPx)-5, 29.5, 0.75, 90)
+	barW := 2.4
+	gap := 1.4
+	startX := 5.9
+	bottomY := 27.0
+	maxH := 18.0
+	for i, level := range bars {
+		x0 := startX + float64(i)*(barW+gap)
+		h := 2.4
+		if level > 0 {
+			h = max(3.0, maxH*float64(level)/10.0)
+		}
+		alpha := uint8(135 + i*10)
+		if level == 0 {
+			alpha = 65
+		} else if alpha > 245 {
+			alpha = 245
+		}
+		fillRoundedBox(img, x0, bottomY-h, x0+barW, bottomY, 1.1, alpha)
+	}
 	return img
 }

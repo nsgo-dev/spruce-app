@@ -26,7 +26,15 @@ func TestDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := Defaults(home)
-	if d.Health != (HealthSettings{CPUThreshold: 40, SustainMinutes: 10, Enabled: true, Indicators: IndicatorSettings{CPU: true, Memory: true}}) ||
+	wantTray := TraySettings{
+		App:     TrayItemSettings{Enabled: true, Style: TrayAppIcon},
+		CPU:     TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
+		Memory:  TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
+		Network: TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+		Disk:    TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+	}
+	if d.Health != (HealthSettings{CPUThreshold: 40, SustainMinutes: 10, Enabled: true}) ||
+		d.Tray != wantTray ||
 		d.Cleanup.DevArtifactMinAgeDays != 30 || d.Cleanup.LargeFileMinMB != 500 ||
 		d.History.RetentionDays != 180 || !d.General.ConfirmBeforeClean || d.General.LaunchAtLogin {
 		t.Errorf("defaults %+v", d)

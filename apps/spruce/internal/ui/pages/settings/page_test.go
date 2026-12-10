@@ -894,6 +894,7 @@ func TestEscapeWhileResettingKeepsTheDialog(t *testing.T) {
 
 func equal(a, b enginesettings.AppSettings) bool {
 	return a.Version == b.Version && a.Health == b.Health && a.History == b.History && a.General == b.General &&
+		a.Tray == b.Tray &&
 		a.Cleanup.DevArtifactMinAgeDays == b.Cleanup.DevArtifactMinAgeDays && a.Cleanup.LargeFileMinMB == b.Cleanup.LargeFileMinMB &&
 		slices.Equal(a.Cleanup.Exclusions, b.Cleanup.Exclusions) && slices.Equal(a.Cleanup.DevProjectRoots, b.Cleanup.DevProjectRoots) &&
 		slices.Equal(a.Cleanup.InstallerRoots, b.Cleanup.InstallerRoots)
@@ -1155,13 +1156,69 @@ func TestAutoTabOnWindows(t *testing.T) {
 	}
 }
 
+func TestTrayTabSwitchesAndStyles(t *testing.T) {
+	p := start(t, options{})
+	p.tab("tray")
+
+	// Defaults: App, CPU, Memory on; Network, Disk off (their style choices are disabled).
+	if !p.checked("显示 Spruce 图标") || !p.checked("显示 CPU 指示器") || !p.checked("显示内存指示器") ||
+		p.checked("显示网络指示器") || p.checked("显示磁盘指示器") {
+		t.Fatalf("unexpected default tray switches")
+	}
+	if !p.Enabled("id:tray-app-style-icon-space") || !p.Enabled("id:tray-cpu-style-chart") {
+		t.Error("enabled tray item style choice is disabled")
+	}
+	if p.Enabled("id:tray-network-style-text") || p.Enabled("id:tray-disk-style-chart") {
+		t.Error("disabled tray item style choice is enabled")
+	}
+
+	// Change Spruce app icon style.
+	p.Press("id:tray-app-style-icon-space")
+	if got := p.updates(1).Tray.App; !got.Enabled || got.Style != enginesettings.TrayAppIconSpace {
+		t.Fatalf("tray app = %+v", got)
+	}
+
+	// Change CPU indicator style to chart.
+	p.Press("id:tray-cpu-style-chart")
+	if got := p.updates(2).Tray.CPU; !got.Enabled || got.Style != enginesettings.TrayStyleChart {
+		t.Fatalf("tray cpu = %+v", got)
+	}
+
+	// Enable Network indicator, then pick text-only style.
+	p.Press("role:switch 显示网络指示器")
+	if got := p.updates(3).Tray.Network; !got.Enabled {
+		t.Fatalf("tray network = %+v", got)
+	}
+	p.WaitUntil(wait, func() bool { return p.Enabled("id:tray-network-style-text") })
+	p.Press("id:tray-network-style-text")
+	if got := p.updates(4).Tray.Network; !got.Enabled || got.Style != enginesettings.TrayStyleText {
+		t.Fatalf("tray network style = %+v", got)
+	}
+
+	// Disable Spruce app icon: its style choices turn off.
+	p.Press("role:switch 显示 Spruce 图标")
+	if got := p.updates(5).Tray.App; got.Enabled {
+		t.Fatalf("tray app still enabled: %+v", got)
+	}
+	p.WaitUntil(wait, func() bool { return !p.Enabled("id:tray-app-style-icon-space") })
+}
+
+func TestTrayTabOnWindows(t *testing.T) {
+	p := start(t, options{goos: "windows"})
+	p.tab("tray")
+	p.Find("id:tray-unsupported >> text:Windows 版暂不提供托盘图标设置。")
+	if p.Exists("id:section-tray-app") || len(p.Query("id:settings-tab-tray >> role:switch")) != 0 {
+		t.Error("Windows shows tray switches")
+	}
+}
+
 func TestTabsAndDeveloperGroup(t *testing.T) {
 	p := start(t, options{})
 	var ids []string
 	for _, tab := range p.Query("role:tab") {
 		ids = append(ids, tab.Props.TestID)
 	}
-	if want := []string{"tab-general", "tab-auto", "tab-cleanup", "tab-health", "tab-history", "tab-about"}; !slices.Equal(ids, want) {
+	if want := []string{"tab-general", "tab-tray", "tab-auto", "tab-cleanup", "tab-health", "tab-history", "tab-about"}; !slices.Equal(ids, want) {
 		t.Errorf("tabs %v, want %v", ids, want)
 	}
 	p.tab("cleanup")

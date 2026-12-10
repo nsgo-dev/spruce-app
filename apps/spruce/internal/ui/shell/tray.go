@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 
 	"spruce/apps/spruce/internal/app"
+	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/format"
 )
 
@@ -75,4 +76,33 @@ func trayTooltip(d *app.DiskState, checking bool) string {
 		return "Spruce · 空间不足，只剩 " + format.Bytes(d.Free)
 	}
 	return "Spruce · 可用 " + format.Bytes(d.Free)
+}
+
+// trayAppPresentation returns the icon key, icon bytes and status bar title for the Spruce menu bar icon according to style and disk state.
+func trayAppPresentation(style string, d *app.DiskState, icon, alertIcon []byte) (iconKey string, img []byte, title string) {
+	pickIcon := func() (string, []byte) {
+		if d != nil && d.Low && len(alertIcon) > 0 {
+			return "alert", alertIcon
+		}
+		return "normal", icon
+	}
+	switch style {
+	case enginesettings.TrayAppIconSpace:
+		k, b := pickIcon()
+		if d != nil {
+			title = " " + format.Bytes(d.Free)
+		}
+		return k, b, title
+	case enginesettings.TrayAppSpace:
+		if d == nil {
+			return "none", nil, "Spruce"
+		}
+		if d.Low {
+			return "none", nil, "空间 " + format.Bytes(d.Free)
+		}
+		return "none", nil, "可用 " + format.Bytes(d.Free)
+	default:
+		k, b := pickIcon()
+		return k, b, ""
+	}
 }

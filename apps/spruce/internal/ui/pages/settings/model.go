@@ -62,21 +62,45 @@ var (
 		Get: func(s settings.AppSettings) int { return s.Health.SustainMinutes },
 		Put: func(s settings.AppSettings, v int) settings.AppSettings { s.Health.SustainMinutes = v; return s },
 	}
-	FieldIndicatorCPU = Field[bool]{
-		Get: func(s settings.AppSettings) bool { return s.Health.Indicators.CPU },
-		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Health.Indicators.CPU = v; return s },
+	FieldTrayApp = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Tray.App.Enabled },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.App.Enabled = v; return s },
 	}
-	FieldIndicatorMemory = Field[bool]{
-		Get: func(s settings.AppSettings) bool { return s.Health.Indicators.Memory },
-		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Health.Indicators.Memory = v; return s },
+	FieldTrayAppStyle = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.Tray.App.Style },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.App.Style = v; return s },
 	}
-	FieldIndicatorNetwork = Field[bool]{
-		Get: func(s settings.AppSettings) bool { return s.Health.Indicators.Network },
-		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Health.Indicators.Network = v; return s },
+	FieldTrayCPU = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Tray.CPU.Enabled },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.CPU.Enabled = v; return s },
 	}
-	FieldIndicatorDisk = Field[bool]{
-		Get: func(s settings.AppSettings) bool { return s.Health.Indicators.Disk },
-		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Health.Indicators.Disk = v; return s },
+	FieldTrayCPUStyle = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.Tray.CPU.Style },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.CPU.Style = v; return s },
+	}
+	FieldTrayMemory = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Tray.Memory.Enabled },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.Memory.Enabled = v; return s },
+	}
+	FieldTrayMemoryStyle = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.Tray.Memory.Style },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.Memory.Style = v; return s },
+	}
+	FieldTrayNetwork = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Tray.Network.Enabled },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.Network.Enabled = v; return s },
+	}
+	FieldTrayNetworkStyle = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.Tray.Network.Style },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.Network.Style = v; return s },
+	}
+	FieldTrayDisk = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Tray.Disk.Enabled },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.Disk.Enabled = v; return s },
+	}
+	FieldTrayDiskStyle = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.Tray.Disk.Style },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.Disk.Style = v; return s },
 	}
 	FieldExclusions = Field[[]string]{
 		Get: func(s settings.AppSettings) []string { return s.Cleanup.Exclusions },
