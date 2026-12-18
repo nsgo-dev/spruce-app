@@ -1,13 +1,13 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/banner/en-dark.webp">
-    <source media="(prefers-color-scheme: light)" srcset=".github/banner/en-light.webp">
-    <img alt="Spruce — Know what you can delete, before you delete it." src=".github/banner/en-light.webp" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/banner/en-dark.webp">
+    <source media="(prefers-color-scheme: light)" srcset="../../.github/banner/en-light.webp">
+    <img alt="Spruce — Know what you can delete, before you delete it." src="../../.github/banner/en-light.webp" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
+  <a href="../../README.md">English</a> |
   <a href="README.zh-CN.md">简体中文</a> |
   <a href="README.zh-TW.md">繁體中文</a> |
   <a href="README.ja.md">日本語</a> |
@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yldm-tech/spruce/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yldm-tech/spruce/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/yldm-tech/spruce/actions/workflows/release.yml"><img alt="릴리스" src="https://github.com/yldm-tech/spruce/actions/workflows/release.yml/badge.svg"></a>
-  <a href="https://github.com/yldm-tech/spruce/releases"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/yldm-tech/spruce?sort=semver"></a>
-  <a href="LICENSE"><img alt="라이선스" src="https://img.shields.io/github/license/yldm-tech/spruce"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nsgo-dev/spruce-app/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/actions/workflows/release.yml"><img alt="릴리스" src="https://github.com/nsgo-dev/spruce-app/actions/workflows/release.yml/badge.svg"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/releases"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/nsgo-dev/spruce-app?sort=semver"></a>
+  <a href="../../LICENSE"><img alt="라이선스" src="https://img.shields.io/github/license/nsgo-dev/spruce-app"></a>
   <a href="#지원-플랫폼"><img alt="플랫폼" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey"></a>
 </p>
 
@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/overview-ready.png" alt="Spruce 개요 화면: 확보 가능한 공간과 추천 카드">
+  <img src="../../docs/assets/overview-ready.png" alt="Spruce 개요 화면: 확보 가능한 공간과 추천 카드">
 </p>
 
 앱 UI는 간체 중국어로 제공되며, 아래 인용된 라벨은 실제 UI 텍스트를 기준으로 합니다.
@@ -39,8 +39,8 @@
 - **공간 분석 및 증가 추적.** 폴더별 트리맵과 대용량 파일 목록을 제공하며, 90일간 일일 스냅샷을 기록해 24시간·7일·30일 용량 변화를 보여줍니다.
 - **개발자 정리.** 유휴 프로젝트의 빌드 산출물(Node, Rust, Maven, Gradle, Python, .NET, SwiftPM, Flutter 등)을 Git 상태와 함께 감지하고, Xcode·Homebrew·npm·Cargo 등 도구 캐시는 각 도구의 명령으로 정리합니다.
 - **시스템 정크 및 앱 제거.** 쿠키와 로그인 정보를 건드리지 않고 캐시·로그·충돌 보고서를 정리하며, 앱과 잔여 파일을 함께 제거합니다(macOS는 휴지통, Windows는 기본 제거 후 휴지통).
-- **유지관리 및 상태 모니터링.** DNS 플러시, 아이콘/썸네일 캐시 재구축, Spotlight/Windows Search 점검을 수행하고 코어별 CPU, 메모리, 디스크, 네트워크, 배터리 및 상위 프로세스를 모니터링합니다(프로세스 강제 종료 없음).
-- **자동 규칙 및 메뉴 막대 (macOS).** 기본 비활성화된 4개 백그라운드 규칙이 오래된 캐시·설치 파일·유휴 Git 클린 빌드 출력 등을 휴지통으로만 이동하며, 메뉴 막대 여유 공간 표시와 부족 알림을 제공합니다.
+- **유지관리 및 상태 모니터링.** DNS 플러시, 아이콘/썸네일 캐시 재구축, Spotlight/Windows Search 점검을 수행하고 실시간 하드웨어 페이지에서 CPU, 메모리, GPU, 디스크, 네트워크, 배터리 및 상위 프로세스를 모니터링합니다(프로세스 강제 종료 없음).
+- **자동 규칙 및 메뉴 막대 (macOS).** 기본 비활성화된 4개 백그라운드 규칙이 오래된 캐시·설치 파일·유휴 Git 클린 빌드 출력 등을 휴지통으로만 이동하며, 메뉴 막대 여유 공간·CPU·메모리·네트워크·디스크 표시기와 부족 알림을 제공합니다.
 - **명령줄.** 동일한 실행 파일로 스캔, 추천 목록, 미리 보기/확인 정리, 기록 조회, 복원을 실행할 수 있습니다([명령줄](#명령줄) 참고).
 
 ## 안전성
@@ -49,7 +49,7 @@
 - **실행 전 명확한 안내.** 영구 삭제, 도구 명령 실행, 휴지통 비우기는 항상 확인을 거치며 되돌릴 수 없음을 카드에 표시합니다.
 - **직전 재검증.** 제거 직전에 각 항목을 다시 확인해 변경되었거나 사용 중이거나 새 변경이 생긴 Git 프로젝트는 건너뜁니다.
 - **엄격한 범위와 보호 경로.** 심볼릭 링크를 따라 범위 밖으로 나가지 않으며 제외 규칙을 준수합니다. 시스템 폴더, 키체인, 클라우드, 메일, 메시지, `~/.ssh`, 데스크톱, 문서, 사진은 영구 삭제하지 않고 휴지통만 사용합니다.
-- **로컬 전용 데이터.** 계정이 필요 없으며 설정, 기록, 스냅샷은 현재 사용자만 읽을 수 있는 로컬 파일에 저장됩니다([ARCHITECTURE.md](ARCHITECTURE.md#data-and-state)).
+- **로컬 전용 데이터.** 계정이 필요 없으며 설정, 기록, 스냅샷은 현재 사용자만 읽을 수 있는 로컬 파일에 저장됩니다([ARCHITECTURE.md](../../ARCHITECTURE.md#data-and-state)).
 
 ## 지원 플랫폼
 
@@ -64,7 +64,7 @@ Windows 버전에서는 무인 실행이나 복구 보장이 어려운 다음 ma
 
 ## 설치
 
-[GitHub Releases](https://github.com/yldm-tech/spruce/releases) 또는 [spruce.yldm.ai](https://spruce.yldm.ai)에서 패키지를 내려받으세요.
+[GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) 또는 [spruce.yldm.ai](https://spruce.yldm.ai)에서 패키지를 내려받으세요.
 
 - **macOS:** Apple Silicon은 `spruce-<version>-macos-arm64.dmg`, Intel은 `spruce-<version>-macos-x64.dmg`(Developer ID 서명 및 Apple 공증 완료). Applications 폴더로 드래그합니다.
 - **Windows:** `spruce-<version>-windows-x64-setup.exe` 또는 `spruce-<version>-windows-arm64-setup.exe`(현재 사용자 전용 설치, 미서명이므로 SmartScreen 경고 시 추가 정보 → 실행 선택).
@@ -72,13 +72,13 @@ Windows 버전에서는 무인 실행이나 복구 보장이 어려운 다음 ma
 `.sha256` 검증 후 설치하는 스크립트도 사용할 수 있습니다. macOS:
 
 ```sh
-curl -fsSL https://github.com/yldm-tech/spruce/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://github.com/yldm-tech/spruce/releases/latest/download/install.ps1 | iex
+irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
 각 릴리스에 `checksums.txt`가 포함됩니다. 자동 업데이트는 없으므로 새 버전을 다시 설치하세요. macOS의 전체 디스크 접근 권한은 선택 사항이며 Safari/메일/메시지 DB 최적화, 휴지통 읽기, 일부 잔여 파일 및 컨테이너 스냅샷에만 필요합니다.
@@ -103,19 +103,19 @@ CLI는 앱과 정리 잠금을 공유하며 Ctrl+C/SIGTERM/SIGHUP 시 안전하�
 
 ## 개발
 
-Go 1.27.3 이상이 필요합니다(`nsgo`는 `apps/spruce/go.mod`에 Go tool 의존성으로 선언되어 있습니다).
+Go 1.27.4 이상이 필요합니다(`nsgo`는 `apps/spruce/go.mod`에 Go tool 의존성으로 선언되어 있습니다).
 
 ```sh
-git clone https://github.com/yldm-tech/spruce.git
-cd spruce
+git clone https://github.com/nsgo-dev/spruce-app.git
+cd spruce-app
 make dev    # 변경 시 자동 재빌드 및 재시작하며 실행
 make test   # go test ./apps/spruce/...
 make build  # 현재 플랫폼용 빌드(TARGET=windows_x64 등으로 크로스 빌드 가능)
 make check  # 전체 CI 검증 스위트 실행(apps/spruce/scripts/check.sh)
 ```
 
-`make`가 없는 Windows 환경에서는 저장소 루트에서 `go tool nsgo build -target windows_x64 apps/spruce`를 실행하세요. 아키텍처와 검증 세부 사항은 [ARCHITECTURE.md](ARCHITECTURE.md), 기여 및 Agent 규칙은 [AGENTS.md](AGENTS.md), 릴리스 기록은 [GitHub Releases](https://github.com/yldm-tech/spruce/releases)를 참고하세요.
+`make`가 없는 Windows 환경에서는 저장소 루트에서 `go tool nsgo build -target windows_x64 apps/spruce`를 실행하세요. 아키텍처와 검증 세부 사항은 [ARCHITECTURE.md](../../ARCHITECTURE.md), 기여 및 Agent 규칙은 [AGENTS.md](../../AGENTS.md), 릴리스 기록은 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases)를 참고하세요.
 
 ## 라이선스
 
-[MIT](LICENSE). 포함된 Inter 폰트는 SIL Open Font License 1.1([Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt))을 따릅니다. 서드파티 라이브러리 라이선스와 고지는 앱 내 「设置 → 关于 → 开源许可」 및 각 패키지에 포함된 `THIRD_PARTY_NOTICES.txt`에서 확인할 수 있습니다.
+[MIT](../../LICENSE). 포함된 Inter 폰트는 SIL Open Font License 1.1([Inter-LICENSE.txt](../../apps/spruce/resources/fonts/Inter-LICENSE.txt))을 따릅니다. 서드파티 라이브러리 라이선스와 고지는 앱 내 「设置 → 关于 → 开源许可」 및 각 패키지에 포함된 `THIRD_PARTY_NOTICES.txt`에서 확인할 수 있습니다.

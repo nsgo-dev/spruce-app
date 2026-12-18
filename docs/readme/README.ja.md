@@ -1,13 +1,13 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/banner/en-dark.webp">
-    <source media="(prefers-color-scheme: light)" srcset=".github/banner/en-light.webp">
-    <img alt="Spruce — Know what you can delete, before you delete it." src=".github/banner/en-light.webp" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/banner/en-dark.webp">
+    <source media="(prefers-color-scheme: light)" srcset="../../.github/banner/en-light.webp">
+    <img alt="Spruce — Know what you can delete, before you delete it." src="../../.github/banner/en-light.webp" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
+  <a href="../../README.md">English</a> |
   <a href="README.zh-CN.md">简体中文</a> |
   <a href="README.zh-TW.md">繁體中文</a> |
   <strong>日本語</strong> |
@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yldm-tech/spruce/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yldm-tech/spruce/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/yldm-tech/spruce/actions/workflows/release.yml"><img alt="リリース" src="https://github.com/yldm-tech/spruce/actions/workflows/release.yml/badge.svg"></a>
-  <a href="https://github.com/yldm-tech/spruce/releases"><img alt="最新リリース" src="https://img.shields.io/github/v/release/yldm-tech/spruce?sort=semver"></a>
-  <a href="LICENSE"><img alt="ライセンス" src="https://img.shields.io/github/license/yldm-tech/spruce"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nsgo-dev/spruce-app/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/actions/workflows/release.yml"><img alt="リリース" src="https://github.com/nsgo-dev/spruce-app/actions/workflows/release.yml/badge.svg"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/releases"><img alt="最新リリース" src="https://img.shields.io/github/v/release/nsgo-dev/spruce-app?sort=semver"></a>
+  <a href="../../LICENSE"><img alt="ライセンス" src="https://img.shields.io/github/license/nsgo-dev/spruce-app"></a>
   <a href="#対応プラットフォーム"><img alt="プラットフォーム" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey"></a>
 </p>
 
@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/overview-ready.png" alt="Spruce の概要画面：解放可能な容量と推奨カード">
+  <img src="../../docs/assets/overview-ready.png" alt="Spruce の概要画面：解放可能な容量と推奨カード">
 </p>
 
 アプリの UI は簡体字中国語のみです。以下の引用ラベルは UI 原文に対応しています。
@@ -39,8 +39,8 @@
 - **スペース解析と増加推移。** 任意のフォルダーをツリーマップと大容量ファイル一覧で可視化し、90 日間の日次スナップショットで 24 時間・7 日・30 日の増加を表示します。
 - **開発者向けクリーンアップ。** 休止プロジェクトのビルド出力（Node、Rust、Maven、Gradle、Python、.NET、SwiftPM、Flutter など）を Git 状態付きで検出し、Xcode や Homebrew などのツールキャッシュは専用コマンドで削除します。
 - **システム不要ファイルとアンインストール。** Cookie やログイン情報に触れずキャッシュやログを削除。アプリ本体と関連ファイルもまとめて削除できます（macOS はゴミ箱、Windows は標準アンインストーラー後にごみ箱）。
-- **メンテナンスとヘルス監視。** DNS フラッシュやアイコンキャッシュ再構築、Spotlight / Windows 検索チェックを実行し、コア別 CPU、メモリ、ディスク、ネットワーク、バッテリー、上位プロセスを監視します（プロセス強制終了はしません）。
-- **自動ルールとメニューバー（macOS）。** デフォルト無効の 4 ルールで古いキャッシュや不要インストーラー等をゴミ箱へ移動でき、メニューバー空き容量表示と容量低下通知を備えます。
+- **メンテナンスとヘルス監視。** DNS フラッシュやアイコンキャッシュ再構築、Spotlight / Windows 検索チェックを実行し、リアルタイムのハードウェアページで CPU、メモリ、GPU、ディスク、ネットワーク、バッテリー、上位プロセスを監視します（プロセス強制終了はしません）。
+- **自動ルールとメニューバー（macOS）。** デフォルト無効の 4 ルールで古いキャッシュや不要インストーラー等をゴミ箱へ移動でき、メニューバーの空き容量・CPU・メモリ・ネットワーク・ディスク表示と容量低下通知を備えます。
 - **コマンドライン。** 同じ実行ファイルからスキャン、推奨一覧、確認付きクリーン、履歴、復元を実行できます（[コマンドライン](#コマンドライン)を参照）。
 
 ## 安全性
@@ -49,7 +49,7 @@
 - **実行前の明確な表示。** 完全削除、ツールコマンド実行、ゴミ箱を空にする操作は必ず確認を求め、取り消せない旨をカードに明記します。
 - **直前の再検証。** 削除直前に各項目を再チェックし、変更済み・使用中・未コミット変更が増えた Git プロジェクトはスキップします。
 - **厳格な範囲と保護パス。** シンボリックリンク先へ越境せず、除外設定を遵守します。システム領域、キーチェーン、クラウド、メール、メッセージ、`~/.ssh`、デスクトップ、書類、ピクチャは完全削除せずゴミ箱のみを使用します。
-- **ローカル完結。** アカウント不要で、設定・履歴・スナップショットはユーザー専用権限のローカルファイルに保存されます（[ARCHITECTURE.md](ARCHITECTURE.md#data-and-state)）。
+- **ローカル完結。** アカウント不要で、設定・履歴・スナップショットはユーザー専用権限のローカルファイルに保存されます（[ARCHITECTURE.md](../../ARCHITECTURE.md#data-and-state)）。
 
 ## 対応プラットフォーム
 
@@ -64,7 +64,7 @@ Windows 版では、無人実行や取り消し保証が難しい以下の macOS
 
 ## インストール
 
-[GitHub Releases](https://github.com/yldm-tech/spruce/releases) または [spruce.yldm.ai](https://spruce.yldm.ai) からダウンロードします。
+[GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) または [spruce.yldm.ai](https://spruce.yldm.ai) からダウンロードします。
 
 - **macOS:** Apple Silicon は `spruce-<version>-macos-arm64.dmg`、Intel は `spruce-<version>-macos-x64.dmg`（Developer ID 署名・Apple 公証済み）。Applications へドラッグしてください。
 - **Windows:** `spruce-<version>-windows-x64-setup.exe` または `spruce-<version>-windows-arm64-setup.exe`（ユーザー単位インストール。未署名のため SmartScreen 警告時は詳細情報から実行）。
@@ -72,13 +72,13 @@ Windows 版では、無人実行や取り消し保証が難しい以下の macOS
 `.sha256` を検証して導入するスクリプトも利用できます。macOS：
 
 ```sh
-curl -fsSL https://github.com/yldm-tech/spruce/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.sh | sh
 ```
 
 Windows（PowerShell）：
 
 ```powershell
-irm https://github.com/yldm-tech/spruce/releases/latest/download/install.ps1 | iex
+irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
 各リリースに `checksums.txt` が含まれます。自動更新はないため、新版を再導入してください。macOS のフルディスクアクセスは任意で、Safari/メール/メッセージ DB 最適化、ゴミ箱読み取り、一部残存ファイル検出にのみ必要です。
@@ -103,19 +103,19 @@ CLI はアプリとクリーンロックを共有し、Ctrl+C/SIGTERM/SIGHUP で
 
 ## 開発
 
-Go 1.27.3 以降が必要です（`nsgo` は `apps/spruce/go.mod` の Go tool 依存として管理されています）。
+Go 1.27.4 以降が必要です（`nsgo` は `apps/spruce/go.mod` の Go tool 依存として管理されています）。
 
 ```sh
-git clone https://github.com/yldm-tech/spruce.git
-cd spruce
+git clone https://github.com/nsgo-dev/spruce-app.git
+cd spruce-app
 make dev    # 変更時に自動再ビルド・再起動して実行
 make test   # go test ./apps/spruce/...
 make build  # 現在のプラットフォーム向けにビルド（TARGET=windows_x64 等でクロスビルド可）
 make check  # CI の全検証スイートを実行（apps/spruce/scripts/check.sh）
 ```
 
-`make` がない Windows 環境では、リポジトリルートから `go tool nsgo build -target windows_x64 apps/spruce` を実行します。設計と検証詳細は [ARCHITECTURE.md](ARCHITECTURE.md)、開発・Agent ルールは [AGENTS.md](AGENTS.md)、リリース履歴は [GitHub Releases](https://github.com/yldm-tech/spruce/releases) を参照してください。
+`make` がない Windows 環境では、リポジトリルートから `go tool nsgo build -target windows_x64 apps/spruce` を実行します。設計と検証詳細は [ARCHITECTURE.md](../../ARCHITECTURE.md)、開発・Agent ルールは [AGENTS.md](../../AGENTS.md)、リリース履歴は [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) を参照してください。
 
 ## ライセンス
 
-[MIT](LICENSE)。同梱の Inter フォントは SIL Open Font License 1.1（[Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)）です。サードパーティのライセンスと通知はアプリ内「设置 → 关于 → 开源许可」および各パッケージ同梱の `THIRD_PARTY_NOTICES.txt` に記載されています。
+[MIT](../../LICENSE)。同梱の Inter フォントは SIL Open Font License 1.1（[Inter-LICENSE.txt](../../apps/spruce/resources/fonts/Inter-LICENSE.txt)）です。サードパーティのライセンスと通知はアプリ内「设置 → 关于 → 开源许可」および各パッケージ同梱の `THIRD_PARTY_NOTICES.txt` に記載されています。

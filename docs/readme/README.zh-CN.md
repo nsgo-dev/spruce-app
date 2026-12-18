@@ -1,13 +1,13 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/banner/zh-dark.webp">
-    <source media="(prefers-color-scheme: light)" srcset=".github/banner/zh-light.webp">
-    <img alt="Spruce — 先看清，再清理。" src=".github/banner/zh-light.webp" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/banner/zh-dark.webp">
+    <source media="(prefers-color-scheme: light)" srcset="../../.github/banner/zh-light.webp">
+    <img alt="Spruce — 先看清，再清理。" src="../../.github/banner/zh-light.webp" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
+  <a href="../../README.md">English</a> |
   <strong>简体中文</strong> |
   <a href="README.zh-TW.md">繁體中文</a> |
   <a href="README.ja.md">日本語</a> |
@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yldm-tech/spruce/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yldm-tech/spruce/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/yldm-tech/spruce/actions/workflows/release.yml"><img alt="发布" src="https://github.com/yldm-tech/spruce/actions/workflows/release.yml/badge.svg"></a>
-  <a href="https://github.com/yldm-tech/spruce/releases"><img alt="最新版本" src="https://img.shields.io/github/v/release/yldm-tech/spruce?sort=semver"></a>
-  <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/yldm-tech/spruce"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nsgo-dev/spruce-app/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/actions/workflows/release.yml"><img alt="发布" src="https://github.com/nsgo-dev/spruce-app/actions/workflows/release.yml/badge.svg"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/releases"><img alt="最新版本" src="https://img.shields.io/github/v/release/nsgo-dev/spruce-app?sort=semver"></a>
+  <a href="../../LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/nsgo-dev/spruce-app"></a>
   <a href="#支持的平台"><img alt="平台" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey"></a>
 </p>
 
@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/overview-ready.png" alt="Spruce 概览：显示可释放空间和清理建议卡片">
+  <img src="../../docs/assets/overview-ready.png" alt="Spruce 概览：显示可释放空间和清理建议卡片">
 </p>
 
 应用界面为简体中文，下方引用的名称与界面保持一致。
@@ -39,8 +39,8 @@
 - **空间透视与增长追踪。** 用树状图与最大文件列表查看任意文件夹占用，并每天记录主要位置快照（保留 90 天），查看 24 小时、7 天和 30 天的空间变化。
 - **开发者清理。** 识别闲置项目的构建产物（Node、Rust、Maven、Gradle、Python、.NET、SwiftPM、Flutter 等）并核查 Git 状态；工具缓存（Xcode、Homebrew、npm、Cargo 等）优先调用工具自带命令清理。
 - **系统垃圾与应用卸载。** 清理应用与浏览器缓存、日志和崩溃报告，不触碰 Cookie 与登录信息。卸载应用时可选移除残留文件（macOS 移至废纸篓；Windows 先调用自带卸载程序，再清理残留到回收站）。
-- **系统维护与健康监测。** 执行平台维护任务（刷新 DNS、重建图标/缩略图缓存、检查 Spotlight 或 Windows 搜索），并监测各核心 CPU、内存、磁盘、网络、电池和热门进程（只展示，不结束进程）。
-- **自动清理与菜单栏（macOS）。** 四条默认关闭的后台规则仅将旧缓存、已安装的安装包、闲置且 Git 干净的构建产物及未完成下载移到废纸篓，并配有菜单栏可用空间显示与空间不足提醒。
+- **系统维护与健康监测。** 执行平台维护任务（刷新 DNS、重建图标/缩略图缓存、检查 Spotlight 或 Windows 搜索），并在实时硬件页面中监测 CPU、内存、GPU、磁盘、网络、电池和热门进程（只展示，不结束进程）。
+- **自动清理与菜单栏（macOS）。** 四条默认关闭的后台规则仅将旧缓存、已安装的安装包、闲置且 Git 干净的构建产物及未完成下载移到废纸篓，并配有菜单栏可用空间、CPU、内存、网络和磁盘指示器与空间不足提醒。
 - **命令行。** 同一个可执行文件支持扫描、建议列表、试运行或确认清理、历史记录和恢复，见[命令行](#命令行)。
 
 ## 安全
@@ -49,7 +49,7 @@
 - **动手前标明后果。** 直接删除、运行工具命令和清空废纸篓一律先确认，并在卡片上标明无法撤销。
 - **清理前再次校验。** 移除前会重新检查每一项；期间发生变化、正在使用或新增了未提交改动的项目会被跳过。
 - **严格限定范围与受保护路径。** 绝不跟随符号链接越界，遵守排除规则；系统目录、钥匙串、云盘、邮件、信息、`~/.ssh`、桌面、文稿和图片内的项目绝不直接删除，只能移到废纸篓。
-- **数据留在本地。** 无需账号，所有设置、历史与快照均以仅当前用户可读的权限保存在本地（见 [ARCHITECTURE.md](ARCHITECTURE.md#data-and-state)）。
+- **数据留在本地。** 无需账号，所有设置、历史与快照均以仅当前用户可读的权限保存在本地（见 [ARCHITECTURE.md](../../ARCHITECTURE.md#data-and-state)）。
 
 ## 支持的平台
 
@@ -64,7 +64,7 @@ Spruce 支持 macOS（Apple 芯片和 Intel）与 Windows（x64 和 arm64），�
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/yldm-tech/spruce/releases) 或 [spruce.yldm.ai](https://spruce.yldm.ai/zh-CN/) 下载安装包：
+从 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) 或 [spruce.yldm.ai](https://spruce.yldm.ai/zh-CN/) 下载安装包：
 
 - **macOS：** Apple 芯片选 `spruce-<version>-macos-arm64.dmg`，Intel 选 `spruce-<version>-macos-x64.dmg`（已使用 Developer ID 签名并经 Apple 公证），拖入「应用程序」即可。
 - **Windows：** 选 `spruce-<version>-windows-x64-setup.exe` 或 `spruce-<version>-windows-arm64-setup.exe`（仅当前用户安装；暂未代码签名，SmartScreen 提示时请选「更多信息 → 仍要运行」）。
@@ -72,13 +72,13 @@ Spruce 支持 macOS（Apple 芯片和 Intel）与 Windows（x64 和 arm64），�
 也可以使用发布附带的安装脚本（自动校验 `.sha256` 后安装）。macOS：
 
 ```sh
-curl -fsSL https://github.com/yldm-tech/spruce/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.sh | sh
 ```
 
 Windows（PowerShell）：
 
 ```powershell
-irm https://github.com/yldm-tech/spruce/releases/latest/download/install.ps1 | iex
+irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
 每个版本均提供 `checksums.txt`。Spruce 不自动更新，重新运行安装脚本或下载新版即可。macOS 的完全磁盘访问权限为可选项，仅在优化 Safari/邮件/信息数据库、读取废纸篓、查找部分应用残留及统计容器大小快照时需要。
@@ -103,19 +103,19 @@ irm https://github.com/yldm-tech/spruce/releases/latest/download/install.ps1 | i
 
 ## 开发
 
-需要 Go 1.27.3 或更高版本（`nsgo` 作为 Go 工具依赖声明在 `apps/spruce/go.mod` 中）。
+需要 Go 1.27.4 或更高版本（`nsgo` 作为 Go 工具依赖声明在 `apps/spruce/go.mod` 中）。
 
 ```sh
-git clone https://github.com/yldm-tech/spruce.git
-cd spruce
+git clone https://github.com/nsgo-dev/spruce-app.git
+cd spruce-app
 make dev    # 运行应用并在改动后自动重建重启
 make test   # go test ./apps/spruce/...
 make build  # 为当前平台构建（可用 TARGET=windows_x64 等交叉编译）
 make check  # 运行全部 CI 验收检查（apps/spruce/scripts/check.sh）
 ```
 
-在没有 `make` 的 Windows 环境下，可在仓库根目录运行 `go tool nsgo build -target windows_x64 apps/spruce`。代码结构、架构边界与验证方式见 [ARCHITECTURE.md](ARCHITECTURE.md)，贡献与 Agent 协作规则见 [AGENTS.md](AGENTS.md)。发布历史见 [GitHub Releases](https://github.com/yldm-tech/spruce/releases)。
+在没有 `make` 的 Windows 环境下，可在仓库根目录运行 `go tool nsgo build -target windows_x64 apps/spruce`。代码结构、架构边界与验证方式见 [ARCHITECTURE.md](../../ARCHITECTURE.md)，贡献与 Agent 协作规则见 [AGENTS.md](../../AGENTS.md)。发布历史见 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases)。
 
 ## 许可证
 
-[MIT](LICENSE)。内置 Inter 字体采用 SIL Open Font License 1.1（[Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)）。第三方库许可证与声明可在应用内「设置 → 关于 → 开源许可」查看，并随安装包附带于 `THIRD_PARTY_NOTICES.txt`。
+[MIT](../../LICENSE)。内置 Inter 字体采用 SIL Open Font License 1.1（[Inter-LICENSE.txt](../../apps/spruce/resources/fonts/Inter-LICENSE.txt)）。第三方库许可证与声明可在应用内「设置 → 关于 → 开源许可」查看，并随安装包附带于 `THIRD_PARTY_NOTICES.txt`。
