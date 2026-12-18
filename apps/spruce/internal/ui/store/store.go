@@ -114,8 +114,11 @@ type Settings struct {
 	loaded *core.Signal[bool]
 	gen    *core.Signal[int]
 	seq    int
-	limits app.SettingsLimits
-	about  app.AppAbout
+	// writing is set while the service stores a Save or a Reset; writes are those asked for since, in order.
+	writing bool
+	writes  []func()
+	limits  app.SettingsLimits
+	about   app.AppAbout
 }
 
 func newSettings(cx *core.Scope, ctx context.Context, svc SettingsService, feed SettingsFeed) *Settings {
@@ -160,12 +163,12 @@ func (s *Settings) About() app.AppAbout { return s.about }
 // Generation counts the resets, so controls drop their drafts.
 func (s *Settings) Generation() int { return s.gen.Get() }
 
-// Save shows next at once, stores it on a goroutine and then shows what was stored (clamped), and calls done with it. Only the latest Save's answer replaces Value; done runs for every Save. On an error Value is what the service still holds and err is a sentence to show.
+// Save shows next at once, stores it on a goroutine once the writes asked for before it have answered, then shows what was stored (clamped), and calls done with it. Only the latest Save's answer replaces Value; done runs for every Save. On an error Value is what the service still holds and err is a sentence to show.
 func (s *Settings) Save(next settings.AppSettings, done func(saved settings.AppSettings, err error)) {
 	s.seq++
 	seq := s.seq
 	s.value.Set(next)
-	async.Do(s.cx, s.ctx, func(context.Context) (settings.AppSettings, error) { return s.svc.Update(next) },
+	s.write(func() (settings.AppSettings, error) { return s.svc.Update(next) },
 		func(saved settings.AppSettings, err error) {
 			if seq == s.seq {
 				s.value.Set(saved)
@@ -191,7 +194,7 @@ func (s *Settings) Reload() {
 func (s *Settings) Reset(done func(error)) {
 	s.seq++
 	seq := s.seq
-	async.Do(s.cx, s.ctx, func(context.Context) (settings.AppSettings, error) { return s.svc.Reset() },
+	s.write(s.svc.Reset,
 		func(saved settings.AppSettings, err error) {
 			if seq == s.seq {
 				s.value.Set(saved)
@@ -201,6 +204,34 @@ func (s *Settings) Reset(done func(error)) {
 				done(err)
 			}
 		})
+}
+
+// write runs work on a goroutine once the writes asked for before it have answered, then answer on the engine goroutine. Every Save sends the whole settings, so two that overlapped could reach the service in either order, and the older one, stored last, would undo the newer one: two switches flipped in a row would leave the second off on disk and, once the feed reads the settings again, on the page.
+func (s *Settings) write(work func() (settings.AppSettings, error), answer func(settings.AppSettings, error)) {
+	run := func() {
+		async.Do(s.cx, s.ctx, func(context.Context) (settings.AppSettings, error) { return work() },
+			func(v settings.AppSettings, err error) {
+				answer(v, err)
+				s.writeNext()
+			})
+	}
+	if s.writing {
+		s.writes = append(s.writes, run)
+		return
+	}
+	s.writing = true
+	run()
+}
+
+// writeNext starts the oldest waiting write, if any.
+func (s *Settings) writeNext() {
+	if len(s.writes) == 0 {
+		s.writing = false
+		return
+	}
+	run := s.writes[0]
+	s.writes = s.writes[1:]
+	run()
 }
 
 // History counts the runs the history records, so the pages that show it load it again.

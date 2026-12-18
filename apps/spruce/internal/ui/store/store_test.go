@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -211,15 +212,16 @@ func TestSettingsSaveKeepsOnlyTheLatestAnswer(t *testing.T) {
 	if got := st.Settings.Value().Health.CPUThreshold; got != 70 {
 		t.Fatalf("optimistic value %d", got)
 	}
+	// The second Save goes out once the first has answered, so the service stores them in the order they were made.
 	fs.release <- struct{}{}
+	h.until(t, func() bool { return len(answers) == 1 })
+	if got := st.Settings.Value().Health.CPUThreshold; got != 70 {
+		t.Fatalf("the first answer replaced the latest Save: %d", got)
+	}
 	fs.release <- struct{}{}
 	h.until(t, func() bool { return len(answers) == 2 })
-	if got := st.Settings.Value().Health.CPUThreshold; got != 70 && got != 10 {
-		t.Fatalf("value %d", got)
-	}
-	// Whatever order the answers came in, the value is the last Save's answer.
-	if fs.Get().Health.CPUThreshold == 70 && st.Settings.Value().Health.CPUThreshold != 70 {
-		t.Errorf("an older answer overwrote the latest: %d", st.Settings.Value().Health.CPUThreshold)
+	if !slices.Equal(answers, []int{10, 70}) || fs.Get().Health.CPUThreshold != 70 || st.Settings.Value().Health.CPUThreshold != 70 {
+		t.Errorf("answers %v, stored %d, value %d", answers, fs.Get().Health.CPUThreshold, st.Settings.Value().Health.CPUThreshold)
 	}
 
 	gen := st.Settings.Generation()
@@ -231,14 +233,18 @@ func TestSettingsSaveKeepsOnlyTheLatestAnswer(t *testing.T) {
 	}
 }
 
-// orderedSettings answers each Update when its value's channel is closed, so a test decides the order of the answers; a value in fail fails.
+// orderedSettings answers each Update when its value's channel is closed, so a test decides when each answers; a value in fail fails. got records the values in the order they reached it.
 type orderedSettings struct {
 	fakeSettings
 	gates map[int]chan struct{}
 	fail  map[int]bool
+	got   []int
 }
 
 func (f *orderedSettings) Update(next settings.AppSettings) (settings.AppSettings, error) {
+	f.mu.Lock()
+	f.got = append(f.got, next.Health.CPUThreshold)
+	f.mu.Unlock()
 	<-f.gates[next.Health.CPUThreshold]
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -249,8 +255,14 @@ func (f *orderedSettings) Update(next settings.AppSettings) (settings.AppSetting
 	return f.cur, nil
 }
 
-// TestSettingsOlderSaveAnswersLast: the newer save answers first, then the older one fails; once the older answer has been delivered (its done ran) the value is still the newer one.
-func TestSettingsOlderSaveAnswersLast(t *testing.T) {
+func (f *orderedSettings) reached() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.got)
+}
+
+// TestSettingsNewerSaveWaitsForTheOlder: two switches flipped in a row save twice; the newer save reaches the service only once the older one, which fails here, has answered, so the older can never be stored over the newer, and the value stays the newer one throughout.
+func TestSettingsNewerSaveWaitsForTheOlder(t *testing.T) {
 	h := newHost(t)
 	fs := &orderedSettings{gates: map[int]chan struct{}{50: make(chan struct{}), 70: make(chan struct{})}, fail: map[int]bool{50: true}}
 	fs.cur.Health.CPUThreshold = 40
@@ -266,15 +278,22 @@ func TestSettingsOlderSaveAnswersLast(t *testing.T) {
 	olderDone, newerDone := false, false
 	st.Settings.Save(older, func(_ settings.AppSettings, err error) { olderErr, olderDone = err, true })
 	st.Settings.Save(newer, func(settings.AppSettings, error) { newerDone = true })
-	close(fs.gates[70])
-	h.until(t, func() bool { return newerDone })
-	if got := st.Settings.Value().Health.CPUThreshold; got != 70 {
-		t.Fatalf("after the newer answer: %d", got)
+	h.until(t, func() bool { return len(fs.reached()) > 0 })
+	if got := fs.reached(); !slices.Equal(got, []int{50}) {
+		t.Fatalf("while the older save waits the service got %v", got)
 	}
 	close(fs.gates[50])
 	h.until(t, func() bool { return olderDone })
 	if got := st.Settings.Value().Health.CPUThreshold; olderErr == nil || got != 70 {
 		t.Errorf("after the older, failed answer: value %d, err %v", got, olderErr)
+	}
+	close(fs.gates[70])
+	h.until(t, func() bool { return newerDone })
+	if got := fs.reached(); !slices.Equal(got, []int{50, 70}) {
+		t.Errorf("the service got %v", got)
+	}
+	if got := st.Settings.Value().Health.CPUThreshold; got != 70 || fs.Get().Health.CPUThreshold != 70 {
+		t.Errorf("after the newer answer: value %d, stored %d", got, fs.Get().Health.CPUThreshold)
 	}
 }
 
