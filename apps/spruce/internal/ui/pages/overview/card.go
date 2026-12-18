@@ -274,7 +274,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: pal.TextMuted},
 				Children: []core.Node{
-					kit.Glyph{Name: "info", Size: 14, Color: core.CurrentColor},
+					kit.Glyph{Name: "info", Size: 14, DeferredColor: core.CurrentColor},
 					bodyText(func() string { return rec().Consequence }, pal.TextMuted, "rec-"+id+"-consequence"),
 				}},
 			badge,

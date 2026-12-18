@@ -103,7 +103,7 @@ CLI はアプリとクリーンロックを共有し、Ctrl+C/SIGTERM/SIGHUP で
 
 ## 開発
 
-Go 1.27.4 以降が必要です（`nsgo` は `apps/spruce/go.mod` の Go tool 依存として管理されています）。
+Go 1.27.5 以降が必要です（`nsgo` は `apps/spruce/go.mod` の Go tool 依存として管理されています）。
 
 ```sh
 git clone https://github.com/nsgo-dev/spruce-app.git

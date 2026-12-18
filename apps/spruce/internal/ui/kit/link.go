@@ -18,7 +18,8 @@ type Link struct {
 // Render implements core.Node.
 func (l Link) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
-	text := TextFunc(l.Text, FontBody, Regular, core.CurrentColor)
+	text := TextFunc(l.Text, FontBody, Regular, 0)
+	text.Style.DeferredColors = &core.DeferredColors{Color: core.CurrentColor}
 	text.Style.TextDecoration = core.TextDecorationUnderline
 	st := core.Style{Padding: core.Symmetric(2, 4), Color: p.TextSecondary, Cursor: core.CursorPointer,
 		Hover:        &core.Style{Color: p.TextLinkHover},

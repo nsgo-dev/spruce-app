@@ -6,25 +6,26 @@ import (
 	"spruce/apps/spruce/internal/ui/kit/icons"
 )
 
-// Glyph draws one of the app's line icons (package icons) Size points square in Color (white when 0, the inherited text color when core.CurrentColor), StrokeWidth units wide on its 24-unit grid (2 when 0). It is decorative: assistive technology does not see it.
+// Glyph draws one of the app's line icons (package icons) Size points square in Color (the palette's text color when 0), or in DeferredColor when it is set (core.CurrentColor for the inherited text color), StrokeWidth units wide on its 24-unit grid (2 when 0). It is decorative: assistive technology does not see it.
 type Glyph struct {
-	Name        string
-	Size        core.Points
-	Color       core.Color
-	StrokeWidth float32
+	Name          string
+	Size          core.Points
+	Color         core.Color
+	DeferredColor core.DeferredColor
+	StrokeWidth   float32
 }
 
 // Render implements core.Node.
 func (g Glyph) Render(cx *core.Scope) core.Node {
-	c := g.Color
-	switch c {
-	case 0:
-		c = PaletteOf(cx).Text
-	case core.CurrentColor:
-		c = 0
+	st := core.Style{Width: core.Pt(g.Size), Height: core.Pt(g.Size), FlexShrink: core.NoShrink, Color: g.Color}
+	switch {
+	case g.DeferredColor.IsSet():
+		st.Color = 0
+		st.DeferredColors = &core.DeferredColors{Color: g.DeferredColor}
+	case st.Color == 0:
+		st.Color = PaletteOf(cx).Text
 	}
-	return core.Icon{SVG: icons.SVG(g.Name, g.StrokeWidth),
-		Style: core.Style{Width: core.Pt(g.Size), Height: core.Pt(g.Size), FlexShrink: core.NoShrink, Color: c}}
+	return core.Icon{SVG: icons.SVG(g.Name, g.StrokeWidth), Style: st}
 }
 
 // IconTile is a gradient tile holding a white glyph, as on the sidebar, the page headers and the cards. Radius is its corners' (by its size when 0: 8 at 26, 12 at 42, 14 at 48, 16 above); Glow adds the tone's glow under it, as the page header does.

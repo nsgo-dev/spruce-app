@@ -207,5 +207,5 @@ func (c Chevron) Render(*core.Scope) core.Node {
 			st.Transform = core.Transform{Rotate: 180}
 		}
 		return st
-	}, Children: []core.Node{Glyph{Name: "chevron-down", Size: size, Color: core.CurrentColor}}}
+	}, Children: []core.Node{Glyph{Name: "chevron-down", Size: size, DeferredColor: core.CurrentColor}}}
 }

@@ -124,7 +124,7 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 	icon := core.View{AccessibilityElementsHidden: func() bool { return true },
 		Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
 			CornerRadius: kit.RadiusNavIcon, Background: pal.RowIconBg, Color: iconColor},
-		Children: []core.Node{kit.Glyph{Name: glyph, Size: 16, Color: core.CurrentColor}}}
+		Children: []core.Node{kit.Glyph{Name: glyph, Size: 16, DeferredColor: core.CurrentColor}}}
 
 	textStyle := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.Text}
 	var title core.Node = core.Text{ContentFunc: name, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: textStyle}
@@ -263,5 +263,5 @@ func (b rowButton) Render(cx *core.Scope) core.Node {
 			return st
 		},
 		OnPress:  func(core.PressEvent) { b.OnPress() },
-		Children: []core.Node{kit.Glyph{Name: b.Glyph, Size: 16, Color: core.CurrentColor}}}
+		Children: []core.Node{kit.Glyph{Name: b.Glyph, Size: 16, DeferredColor: core.CurrentColor}}}
 }

@@ -90,7 +90,7 @@ func (s Sidebar) item(p kit.Palette, r nav.Route, footer bool) core.Node {
 	var icon core.Node = kit.IconTile{Tone: m.Tone, Size: 24, GlyphSize: 14, Glyph: m.Glyph, StrokeWidth: 1.9}
 	height, size, color := core.Points(35), kit.FontNav, p.TextNav
 	if footer {
-		icon = core.View{Style: core.Style{Margin: core.Symmetric(0, 4)}, Children: []core.Node{kit.Glyph{Name: m.Glyph, Size: 18, StrokeWidth: 1.8, Color: core.CurrentColor}}}
+		icon = core.View{Style: core.Style{Margin: core.Symmetric(0, 4)}, Children: []core.Node{kit.Glyph{Name: m.Glyph, Size: 18, StrokeWidth: 1.8, DeferredColor: core.CurrentColor}}}
 		height, size, color = 36, kit.FontNavFooter, p.TextNavFooter
 	}
 	return core.View{Role: core.RoleLink, Label: m.Title, TestID: "nav-" + string(r), Selected: current, Disabled: s.Block.Blocked,

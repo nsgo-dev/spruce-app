@@ -103,7 +103,7 @@ The CLI shares a clean lock with the app, stops cleanly on Ctrl+C/SIGTERM/SIGHUP
 
 ## Development
 
-Requires Go 1.27.4 or later (`nsgo` is managed as a Go tool dependency in `apps/spruce/go.mod`).
+Requires Go 1.27.5 or later (`nsgo` is managed as a Go tool dependency in `apps/spruce/go.mod`).
 
 ```sh
 git clone https://github.com/nsgo-dev/spruce-app.git

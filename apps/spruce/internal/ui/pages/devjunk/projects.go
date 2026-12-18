@@ -268,7 +268,7 @@ func expandButton(pal kit.Palette, testID string, title func() string, open func
 			if open() {
 				glyph = "chevron-up"
 			}
-			return core.Func(func(*core.Scope) core.Node { return kit.Glyph{Name: glyph, Size: 16, Color: core.CurrentColor} })
+			return core.Func(func(*core.Scope) core.Node { return kit.Glyph{Name: glyph, Size: 16, DeferredColor: core.CurrentColor} })
 		})},
 	}
 }
