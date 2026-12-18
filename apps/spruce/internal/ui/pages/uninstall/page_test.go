@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -616,6 +617,36 @@ func TestComingBackToThePageChecksARunningAppAgain(t *testing.T) {
 	p.show(false)
 	plan.Running = false
 	svc.SetPlan(plan, nil)
+	p.show(true)
+	p.WaitForGone("id:running", wait)
+	p.WaitUntil(wait, func() bool { return p.Enabled("id:uninstall") })
+}
+
+// The lookup that started as Runner was picked found it running but has not answered when the user comes back, Runner quit meanwhile: the page looks it up again rather than wait for that answer.
+func TestComingBackWhileALookupIsOnItsWayChecksAgain(t *testing.T) {
+	svc := macService()
+	running, quit := fooPlan(), fooPlan()
+	running.AppID, running.Running = "run", true
+	quit.AppID = "run"
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	var lookups atomic.Int32
+	svc.OnLeftovers = func(ctx context.Context, _ string) (app.UninstallPlan, error) {
+		if lookups.Add(1) > 1 {
+			return quit, nil
+		}
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return running, nil
+	}
+	p := start(t, svc, uninstall.PlatformMac)
+	p.waitList()
+	p.pick("Runner")
+	p.WaitFor("id:running", wait)
+	p.WaitUntil(wait, func() bool { return lookups.Load() == 1 })
+	p.show(false)
 	p.show(true)
 	p.WaitForGone("id:running", wait)
 	p.WaitUntil(wait, func() bool { return p.Enabled("id:uninstall") })

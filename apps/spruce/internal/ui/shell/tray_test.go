@@ -14,6 +14,7 @@ import (
 	"spruce/apps/spruce/internal/engine/rules"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
 )
 
@@ -177,27 +178,32 @@ func TestCheckNoticeText(t *testing.T) {
 }
 
 // startTrayCheck runs trayCheck over a fake controller in state st, with the window away or not, and returns its 立即检查.
-func startTrayCheck(t *testing.T, st app.OverviewState, away *bool) (*nsgotest.App, *storefake.Overview, func()) {
+// startTrayCheck also returns checking, which broadcasts that the check runs and waits until the store holds it: the fake, like the controller, keeps only the latest state for the store, so a state that ended the check, broadcast before the store read this one, would replace it, and the check would never have been seen to run.
+func startTrayCheck(t *testing.T, st app.OverviewState, away *bool) (a *nsgotest.App, ov *storefake.Overview, check, checking func()) {
 	t.Helper()
 	fakes := storefake.New(t.TempDir())
-	ov := storefake.NewOverview(st)
+	ov = storefake.NewOverview(st)
 	fakes.Overview = ov
-	var check func()
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		stores := storefake.Provide(cx, fakes.Deps())
+	var stores *store.Stores
+	a = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		stores = storefake.Provide(cx, fakes.Deps())
 		check = trayCheck(cx, stores.Overview, func() bool { return *away })
 		return core.Text{Content: "Spruce"}
 	})
 	a.NotificationPermission = core.NotificationsGranted
-	return a, ov, check
+	checking = func() {
+		t.Helper()
+		ov.Set(app.OverviewState{Phase: app.OverviewChecking})
+		a.WaitUntil(5*time.Second, func() bool { return stores.Overview.State().Phase == app.OverviewChecking })
+	}
+	return a, ov, check, checking
 }
 
 func TestTrayCheckTellsHowItEndedWhileTheWindowIsAway(t *testing.T) {
-	a, ov, check := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, new(true))
+	a, ov, check, checking := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, new(true))
 	a.Post(check)
 	a.WaitUntil(5*time.Second, func() bool { checks, _, _, _, _ := ov.Calls(); return checks == 1 })
-	ov.Set(app.OverviewState{Phase: app.OverviewChecking})
-	a.Settle()
+	checking()
 	if len(a.Notifications) != 0 {
 		t.Fatalf("a notification while the check runs: %v", a.Notifications)
 	}
@@ -218,11 +224,10 @@ func TestTrayCheckTellsHowItEndedWhileTheWindowIsAway(t *testing.T) {
 // The window coming back while the check runs shows how it went, so no notification follows.
 func TestTrayCheckSaysNothingOnceTheWindowIsBack(t *testing.T) {
 	away := true
-	a, ov, check := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, &away)
+	a, ov, check, checking := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, &away)
 	a.Post(check)
 	a.WaitUntil(5*time.Second, func() bool { checks, _, _, _, _ := ov.Calls(); return checks == 1 })
-	ov.Set(app.OverviewState{Phase: app.OverviewChecking})
-	a.Settle()
+	checking()
 	a.Post(func() { away = false })
 	a.Settle()
 	ov.Set(app.OverviewState{Phase: app.OverviewIdle, Result: &app.OverviewResult{CheckedAt: time.Now(), Headline: 18 * gb}})
@@ -234,11 +239,10 @@ func TestTrayCheckSaysNothingOnceTheWindowIsBack(t *testing.T) {
 }
 
 func TestTrayCheckSaysWhyItDidNotFinish(t *testing.T) {
-	a, ov, check := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, new(true))
+	a, ov, check, checking := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, new(true))
 	a.Post(check)
 	a.WaitUntil(5*time.Second, func() bool { checks, _, _, _, _ := ov.Calls(); return checks == 1 })
-	ov.Set(app.OverviewState{Phase: app.OverviewChecking})
-	a.Settle()
+	checking()
 	ov.Set(app.OverviewState{Phase: app.OverviewIdle, Error: "无法读取磁盘"})
 	a.WaitUntil(5*time.Second, func() bool { return len(a.Notifications) == 1 })
 	if n := a.Notifications[0]; n.Title != "检查没有完成" || n.Body != "无法读取磁盘" {
@@ -246,7 +250,7 @@ func TestTrayCheckSaysWhyItDidNotFinish(t *testing.T) {
 	}
 
 	// Refused at once (a clean runs): it says so without waiting.
-	b, ov2, check2 := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, new(true))
+	b, ov2, check2, _ := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, new(true))
 	ov2.CheckErr = errors.New("正在清理，完成后再检查")
 	b.Post(check2)
 	b.WaitUntil(5*time.Second, func() bool { return len(b.Notifications) == 1 })
@@ -256,11 +260,10 @@ func TestTrayCheckSaysWhyItDidNotFinish(t *testing.T) {
 }
 
 func TestTrayCheckWithTheWindowInSightSaysNothing(t *testing.T) {
-	a, ov, check := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, new(false))
+	a, ov, check, checking := startTrayCheck(t, app.OverviewState{Phase: app.OverviewIdle}, new(false))
 	a.Post(check)
 	a.WaitUntil(5*time.Second, func() bool { checks, _, _, _, _ := ov.Calls(); return checks == 1 })
-	ov.Set(app.OverviewState{Phase: app.OverviewChecking})
-	a.Settle()
+	checking()
 	ov.Set(app.OverviewState{Phase: app.OverviewIdle, Result: &app.OverviewResult{CheckedAt: time.Now()}})
 	a.Settle()
 	a.Advance(time.Second)
