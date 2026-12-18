@@ -6,7 +6,7 @@ export const siteURL = "https://spruce.yldm.ai";
 // themeColor is the deepest violet of the app's background (apps/spruce/internal/ui/kit/tokens.go, ColorBgDeep), the browser's color around the page and the web app manifest's theme and background.
 export const themeColor = "#1c0f26";
 
-export const repoURL = "https://github.com/yldm-tech/spruce";
+export const repoURL = "https://github.com/nsgo-dev/spruce-app";
 export const releasesURL = repoURL + "/releases";
 // latestURL redirects to the newest published release, for what has to stay current after a release comes out: the install commands and the structured data's download link. Drafts and prereleases are not "latest", so it never lands on a release that 404s for visitors.
 export const latestURL = releasesURL + "/latest";
@@ -56,10 +56,10 @@ export type OtherLangCode = (typeof otherLangCodes)[number];
 
 export const languages: readonly Language[] = [
   { code: "en", tag: "en", locale: "en_US", name: "English", readme: "README.md", cliSection: "command-line" },
-  { code: "zh-CN", tag: "zh-Hans", locale: "zh_CN", name: "简体中文", readme: "README.zh-CN.md", cliSection: "命令行" },
-  { code: "zh-TW", tag: "zh-Hant", locale: "zh_TW", name: "繁體中文", readme: "README.zh-TW.md", cliSection: "命令列" },
-  { code: "ja", tag: "ja", locale: "ja_JP", name: "日本語", readme: "README.ja.md", cliSection: "コマンドライン" },
-  { code: "ko", tag: "ko", locale: "ko_KR", name: "한국어", readme: "README.ko.md", cliSection: "명령줄" },
+  { code: "zh-CN", tag: "zh-Hans", locale: "zh_CN", name: "简体中文", readme: "docs/readme/README.zh-CN.md", cliSection: "命令行" },
+  { code: "zh-TW", tag: "zh-Hant", locale: "zh_TW", name: "繁體中文", readme: "docs/readme/README.zh-TW.md", cliSection: "命令列" },
+  { code: "ja", tag: "ja", locale: "ja_JP", name: "日本語", readme: "docs/readme/README.ja.md", cliSection: "コマンドライン" },
+  { code: "ko", tag: "ko", locale: "ko_KR", name: "한국어", readme: "docs/readme/README.ko.md", cliSection: "명령줄" },
 ];
 
 // sourceLang is the language the other content files are translated from, and the page at the root.

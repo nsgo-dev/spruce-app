@@ -12,7 +12,7 @@ Use only Keep a Changelog `###` headings (`Added`, `Changed`, `Deprecated`, `Rem
 - Keep the caret position after switching tabs. (#12 by @alice)
 ```
 
-- Write one short clause per bullet starting with a verb (at most 160 characters before references).
+- Write one short sentence per bullet starting with a verb (at most 120 characters before references), with no root causes or internals.
 - Record only user-visible outcomes; omit refactors, tests, CI, tooling, docs and internal changes.
 - Prefix breaking changes with `Breaking:` under `### Changed` or `### Removed`.
 - End each bullet with its issue/PR numbers and author credit when available, such as `(#41 by @alice)`.

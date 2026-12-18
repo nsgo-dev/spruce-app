@@ -24,10 +24,10 @@ Run the build, test and acceptance commands in [README.md](README.md#development
 - Update a document only when a fact its reader needs changes.
 - Avoid secondary labels and descriptions that restate a heading or value; let the layout explain.
 - Write only what code and comments cannot show: purpose, boundaries and reasons, not names, fields, defaults or step-by-step behavior.
-- Keep each document within its budget (`README*.md` 16 KiB, `ARCHITECTURE.md` 12 KiB, `AGENTS.md` 4 KiB); trim over-budget documents before handoff.
-- Record user-visible outcomes as one-clause bullets with author credits (`(#12 by @alice)`) in kebab-case fragments under `changelog.d/` (`### Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), never in root `CHANGELOG.md`.
+- Keep each document within its budget (each README 16 KiB, `ARCHITECTURE.md` 12 KiB, `AGENTS.md` 4 KiB); check its size after editing and trim it before handoff when it is over.
+- Record user-visible outcomes as one-sentence bullets (≤120 characters, no internals) with author credits (`(#12 by @alice)`) in kebab-case fragments under `changelog.d/` (`### Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), never in root `CHANGELOG.md`.
 - Preserve `apps/spruce/CHANGELOG.md` for the automated release workflow.
 - Do not write or maintain roadmap files in the repository; track planned work and gaps in GitHub Issues.
 - Repair documents you touch instead of only appending to them.
-- Keep `README.md`, `README.zh-CN.md`, `README.zh-TW.md`, `README.ja.md` and `README.ko.md` equivalent; everything else, including code comments, is English.
+- Keep `README.md` at the root and its translations under `docs/readme/` (`README.zh-CN.md`, `README.zh-TW.md`, `README.ja.md`, `README.ko.md`) equivalent; everything else, including code comments, is English.
 - Keep documentation on the code branch and reconcile it during merges.

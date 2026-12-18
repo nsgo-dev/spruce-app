@@ -9,8 +9,14 @@ it("colours the command, subcommand, flags, links and operators", () => {
     highlight(line)
       .filter((t) => t.kind !== "")
       .map((t) => `${t.kind}:${t.text}`);
-  expect(kinds(macInstallCommand)).toEqual(["k:curl", "f:-fsSL", "u:https://github.com/yldm-tech/spruce/releases/latest/download/install.sh", "o:|", "k:sh"]);
-  expect(kinds(windowsInstallCommand)).toEqual(["k:irm", "u:https://github.com/yldm-tech/spruce/releases/latest/download/install.ps1", "o:|", "k:iex"]);
+  expect(kinds(macInstallCommand)).toEqual([
+    "k:curl",
+    "f:-fsSL",
+    "u:https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.sh",
+    "o:|",
+    "k:sh",
+  ]);
+  expect(kinds(windowsInstallCommand)).toEqual(["k:irm", "u:https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1", "o:|", "k:iex"]);
   expect(kinds("spruce clean --dry-run")).toEqual(["k:spruce", "s:clean", "f:--dry-run"]);
   expect(kinds("# a comment")).toEqual(["c:# a comment"]);
   for (const line of [macInstallCommand, windowsInstallCommand, "  cd  spruce ", "# note", ""]) {

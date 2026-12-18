@@ -8,17 +8,17 @@
 
 <p align="center">
   <strong>English</strong> |
-  <a href="README.zh-CN.md">简体中文</a> |
-  <a href="README.zh-TW.md">繁體中文</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.ko.md">한국어</a>
+  <a href="docs/readme/README.zh-CN.md">简体中文</a> |
+  <a href="docs/readme/README.zh-TW.md">繁體中文</a> |
+  <a href="docs/readme/README.ja.md">日本語</a> |
+  <a href="docs/readme/README.ko.md">한국어</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yldm-tech/spruce/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yldm-tech/spruce/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/yldm-tech/spruce/actions/workflows/release.yml"><img alt="Release" src="https://github.com/yldm-tech/spruce/actions/workflows/release.yml/badge.svg"></a>
-  <a href="https://github.com/yldm-tech/spruce/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/yldm-tech/spruce?sort=semver"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/yldm-tech/spruce"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nsgo-dev/spruce-app/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/actions/workflows/release.yml"><img alt="Release" src="https://github.com/nsgo-dev/spruce-app/actions/workflows/release.yml/badge.svg"></a>
+  <a href="https://github.com/nsgo-dev/spruce-app/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/nsgo-dev/spruce-app?sort=semver"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/nsgo-dev/spruce-app"></a>
   <a href="#platforms"><img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey"></a>
 </p>
 
@@ -39,8 +39,8 @@ The app interface is in Simplified Chinese; labels quoted below reflect the UI w
 - **Space Lens and growth tracking.** Visualizes any folder as a treemap with a largest-files list, and records daily size snapshots for 90 days to show 24-hour, 7-day and 30-day growth.
 - **Developer cleanup.** Detects idle project build outputs (Node, Rust, Maven, Gradle, Python, .NET, SwiftPM, Flutter and more) with Git state checks, and runs native cleanup commands for tool caches such as Xcode, Homebrew, npm and Cargo.
 - **System junk and uninstall.** Cleans app/browser caches, logs and crash reports without touching cookies or logins. Uninstalls apps with selectable leftovers (Trash on macOS; native uninstaller plus Recycle Bin leftovers on Windows).
-- **Maintenance and health.** Runs platform maintenance tasks (DNS flush, icon/thumbnail caches, Spotlight or Windows Search checks) and monitors per-core CPU, memory, disk, network, battery and top processes without killing them.
-- **Automatic rules and menu bar (macOS).** Four opt-in background rules move aged caches, installed installers, idle Git-clean build outputs and stale downloads to the Trash, paired with a menu bar free-space indicator and low-space alert.
+- **Maintenance and health.** Runs platform maintenance tasks (DNS flush, icon/thumbnail caches, Spotlight or Windows Search checks) and monitors CPU, memory, GPU, disk, network, battery and top processes on live hardware pages without killing them.
+- **Automatic rules and menu bar (macOS).** Four opt-in background rules move aged caches, installed installers, idle Git-clean build outputs and stale downloads to the Trash, paired with menu bar free-space, CPU, memory, network and disk indicators and a low-space alert.
 - **Command line.** Run scans, recommendations, dry-run or confirmed cleans, history and restore from the same executable; see [Command line](#command-line).
 
 ## Safety
@@ -64,7 +64,7 @@ Windows currently omits features that rely on unattended or reversible macOS flo
 
 ## Install
 
-Download packages from [GitHub Releases](https://github.com/yldm-tech/spruce/releases) or [spruce.yldm.ai](https://spruce.yldm.ai):
+Download packages from [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) or [spruce.yldm.ai](https://spruce.yldm.ai):
 
 - **macOS:** `spruce-<version>-macos-arm64.dmg` (Apple silicon) or `spruce-<version>-macos-x64.dmg` (Intel), signed with a Developer ID and notarized by Apple. Drag Spruce to Applications.
 - **Windows:** `spruce-<version>-windows-x64-setup.exe` or `spruce-<version>-windows-arm64-setup.exe` (per-user installer; not yet code-signed, so SmartScreen may require More info -> Run anyway).
@@ -72,13 +72,13 @@ Download packages from [GitHub Releases](https://github.com/yldm-tech/spruce/rel
 Or install via the release script, which verifies `.sha256` before installing. On macOS:
 
 ```sh
-curl -fsSL https://github.com/yldm-tech/spruce/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.sh | sh
 ```
 
 On Windows (PowerShell):
 
 ```powershell
-irm https://github.com/yldm-tech/spruce/releases/latest/download/install.ps1 | iex
+irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
 Each release includes `checksums.txt`. Spruce does not self-update; re-run the installer or download the new release. Full Disk Access on macOS is optional and only needed for Safari/Mail/Messages database optimization, reading the Trash, some app leftovers and container size snapshots.
@@ -103,18 +103,18 @@ The CLI shares a clean lock with the app, stops cleanly on Ctrl+C/SIGTERM/SIGHUP
 
 ## Development
 
-Requires Go 1.27.3 or later (`nsgo` is managed as a Go tool dependency in `apps/spruce/go.mod`).
+Requires Go 1.27.4 or later (`nsgo` is managed as a Go tool dependency in `apps/spruce/go.mod`).
 
 ```sh
-git clone https://github.com/yldm-tech/spruce.git
-cd spruce
+git clone https://github.com/nsgo-dev/spruce-app.git
+cd spruce-app
 make dev    # run the app and rebuild on changes
 make test   # go test ./apps/spruce/...
 make build  # build for this platform (set TARGET=windows_x64 etc. to cross-build)
 make check  # run the full CI acceptance suite (apps/spruce/scripts/check.sh)
 ```
 
-On Windows without `make`, run `go tool nsgo build -target windows_x64 apps/spruce` from the repository root. Read [ARCHITECTURE.md](ARCHITECTURE.md) for the code map, invariants and verification details, and [AGENTS.md](AGENTS.md) for contributor and Agent rules. Release history is published on [GitHub Releases](https://github.com/yldm-tech/spruce/releases).
+On Windows without `make`, run `go tool nsgo build -target windows_x64 apps/spruce` from the repository root. Read [ARCHITECTURE.md](ARCHITECTURE.md) for the code map, invariants and verification details, and [AGENTS.md](AGENTS.md) for contributor and Agent rules. Release history is published on [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases).
 
 ## License
 

@@ -15,6 +15,8 @@ Spruce is a Go desktop disk cleaner and system maintenance application for macOS
 | `apps/spruce/scripts/` | Local acceptance check (`check.sh`) |
 | `apps/site/` | Product website source and build configuration |
 | `docs/assets/` | Shared app icon and screenshots referenced by READMEs and the website |
+| `docs/readme/` | README translations |
+| `design/` | Scenra designs of the app window and menu bar |
 | `.github/` | CI, packaging, site deploy and release automation workflows and scripts |
 
 ## Boundaries
