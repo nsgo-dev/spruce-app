@@ -103,7 +103,7 @@ CLI는 앱과 정리 잠금을 공유하며 Ctrl+C/SIGTERM/SIGHUP 시 안전하�
 
 ## 개발
 
-Go 1.27.4 이상이 필요합니다(`nsgo`는 `apps/spruce/go.mod`에 Go tool 의존성으로 선언되어 있습니다).
+Go 1.27.5 이상이 필요합니다(`nsgo`는 `apps/spruce/go.mod`에 Go tool 의존성으로 선언되어 있습니다).
 
 ```sh
 git clone https://github.com/nsgo-dev/spruce-app.git

@@ -431,5 +431,5 @@ func (b addRow) Render(cx *core.Scope) core.Node {
 				b.OnPress()
 			}
 		},
-		Children: []core.Node{kit.Glyph{Name: "plus", Size: 18, Color: core.CurrentColor}, core.Text{ContentFunc: b.Text}}}}
+		Children: []core.Node{kit.Glyph{Name: "plus", Size: 18, DeferredColor: core.CurrentColor}, core.Text{ContentFunc: b.Text}}}}
 }

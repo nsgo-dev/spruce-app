@@ -19,7 +19,7 @@ func (b Badge) Render(cx *core.Scope) core.Node {
 	}
 	var children []core.Node
 	if b.Glyph != "" {
-		children = append(children, Glyph{Name: b.Glyph, Size: 12, Color: core.CurrentColor})
+		children = append(children, Glyph{Name: b.Glyph, Size: 12, DeferredColor: core.CurrentColor})
 	}
 	children = append(children, core.Text{Content: b.Text, MaxLines: 1})
 	return core.View{TestID: b.TestID,

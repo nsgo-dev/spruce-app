@@ -90,7 +90,7 @@ func (b Button) Render(cx *core.Scope) core.Node {
 	text := core.Text{Content: b.Text, ContentFunc: b.TextFunc}
 	var children []core.Node
 	if b.Glyph != "" {
-		children = append(children, Glyph{Name: b.Glyph, Size: 16, Color: core.CurrentColor})
+		children = append(children, Glyph{Name: b.Glyph, Size: 16, DeferredColor: core.CurrentColor})
 	}
 	children = append(children, text)
 	disabled := func() bool { return is(b.Disabled) || is(b.Busy) }
@@ -136,7 +136,7 @@ func (b IconButton) Render(cx *core.Scope) core.Node {
 				b.OnPress()
 			}
 		},
-		Children: []core.Node{Glyph{Name: b.Glyph, Size: 16, Color: core.CurrentColor}}}
+		Children: []core.Node{Glyph{Name: b.Glyph, Size: 16, DeferredColor: core.CurrentColor}}}
 }
 
 // RunButton is the design's round button with its glowing rings, the one main action of a page: 92 points (运行, 扫描, 清理) or 148 (智能扫描's hero, with a glyph above the text).
@@ -181,7 +181,7 @@ func (b RunButton) Render(cx *core.Scope) core.Node {
 	}
 	var children []core.Node
 	if b.Glyph != "" {
-		children = append(children, Glyph{Name: b.Glyph, Size: 40, StrokeWidth: 2.2, Color: core.CurrentColor})
+		children = append(children, Glyph{Name: b.Glyph, Size: 40, StrokeWidth: 2.2, DeferredColor: core.CurrentColor})
 	}
 	children = append(children, core.Text{Content: b.Text})
 	// The round button swells a little under the pointer and gives under a press.

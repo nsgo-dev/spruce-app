@@ -103,7 +103,7 @@ irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 
 
 ## 开发
 
-需要 Go 1.27.4 或更高版本（`nsgo` 作为 Go 工具依赖声明在 `apps/spruce/go.mod` 中）。
+需要 Go 1.27.5 或更高版本（`nsgo` 作为 Go 工具依赖声明在 `apps/spruce/go.mod` 中）。
 
 ```sh
 git clone https://github.com/nsgo-dev/spruce-app.git

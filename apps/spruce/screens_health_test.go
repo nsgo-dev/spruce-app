@@ -35,7 +35,7 @@ func healthScreensApp(t *testing.T, fakes *storefake.Services, d shell.Deps) *ns
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := cx.RegisterFont(data); err != nil {
+			if _, err := cx.RegisterFont(data); err != nil {
 				t.Fatal(err)
 			}
 		}

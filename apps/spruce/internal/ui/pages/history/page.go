@@ -191,7 +191,7 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 					st.Transform.Rotate = 90
 				}
 				return st
-			}, Children: []core.Node{kit.Glyph{Name: "chevron-right", Size: 16, Color: core.CurrentColor}}},
+			}, Children: []core.Node{kit.Glyph{Name: "chevron-right", Size: 16, DeferredColor: core.CurrentColor}}},
 		}}
 	details := core.Show{When: open, Then: func(cx *core.Scope) core.Node {
 		return kit.Appear{Entrance: kit.EnterFade, Children: []core.Node{runDetails(cx, s, run)}}
