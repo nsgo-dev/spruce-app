@@ -478,9 +478,9 @@ func (s *State) setRunning(id string, running bool) {
 	s.Apps.Set(next)
 }
 
-// Active is called as the app becomes active again: the picked app may have been quit meanwhile, so a running one is looked up again.
+// Active is called as the app becomes active again: the picked app may have been quit meanwhile, so a running one is looked up again. A lookup still on its way is started over, since it may have found the app before it was quit, and its answer would keep 卸载 off.
 func (s *State) Active() {
-	if _, ok := s.picked(); ok && !s.PlanLoading.GetUntracked() && core.Untracked(s.cx, s.Running) {
+	if _, ok := s.picked(); ok && core.Untracked(s.cx, s.Running) {
 		s.LoadPlan()
 	}
 }

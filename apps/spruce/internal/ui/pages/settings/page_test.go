@@ -274,22 +274,28 @@ func TestOnlyTheLatestSaveCounts(t *testing.T) {
 	p := start(t, options{svc: svc})
 	p.Press("role:switch 在后台定期检查")
 	p.Press("role:switch 在后台定期检查")
-	p.WaitUntil(wait, func() bool { return len(svc.Updates()) == 2 })
+	// The newer save waits until the older one has answered.
+	p.WaitUntil(wait, func() bool { return len(svc.Updates()) == 1 })
 	if !p.checked("在后台定期检查") {
 		t.Fatal("the switch does not show the latest change")
 	}
-	// The newer save answers first, then the older one fails: neither its error nor its value shows.
-	close(on)
-	p.WaitUntil(wait, func() bool { return svc.Answered() == 1 && p.checked("在后台定期检查") })
+	// The older save fails: neither its error nor its value shows, and then the newer one goes out.
 	close(off)
-	p.WaitUntil(wait, func() bool { return svc.Answered() == 2 })
-	// The older answer is posted right after Update returns; nothing it brings may show. When exactly it lands cannot be seen from here, so the order itself is tested at the store layer (store.TestSettingsOlderSaveAnswersLast); this checks the page once it settled.
-	p.Settle()
+	p.WaitUntil(wait, func() bool { return len(svc.Updates()) == 2 })
 	if p.Exists("id:background-check-error") {
 		t.Fatalf("the older save's error shows: %q", p.text("background-check-error"))
 	}
 	if !p.checked("在后台定期检查") {
 		t.Fatal("the older save's value shows")
+	}
+	close(on)
+	p.WaitUntil(wait, func() bool { return svc.Answered() == 2 })
+	p.Settle()
+	if p.Exists("id:background-check-error") || !p.checked("在后台定期检查") {
+		t.Fatalf("after the newer answer: error %v, checked %v", p.Exists("id:background-check-error"), p.checked("在后台定期检查"))
+	}
+	if last, _ := svc.Last(); !last.Background.Enabled || !svc.Get().Background.Enabled {
+		t.Error("the newer save is not what was stored")
 	}
 }
 
