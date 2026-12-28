@@ -6,23 +6,18 @@ import (
 	"spruce/apps/spruce/internal/ui/kit/icons"
 )
 
-// Glyph draws one of the app's line icons (package icons) Size points square in Color (the palette's text color when 0), or in DeferredColor when it is set (core.CurrentColor for the inherited text color), StrokeWidth units wide on its 24-unit grid (2 when 0). It is decorative: assistive technology does not see it.
+// Glyph draws one of the app's line icons (package icons) Size points square in Color (the palette's text color when 0, core.CurrentColor for the inherited one), StrokeWidth units wide on its 24-unit grid (2 when 0). It is decorative: assistive technology does not see it.
 type Glyph struct {
-	Name          string
-	Size          core.Points
-	Color         core.Color
-	DeferredColor core.DeferredColor
-	StrokeWidth   float32
+	Name        string
+	Size        core.Points
+	Color       core.Color
+	StrokeWidth float32
 }
 
 // Render implements core.Node.
 func (g Glyph) Render(cx *core.Scope) core.Node {
 	st := core.Style{Width: core.Pt(g.Size), Height: core.Pt(g.Size), FlexShrink: core.NoShrink, Color: g.Color}
-	switch {
-	case g.DeferredColor.IsSet():
-		st.Color = 0
-		st.DeferredColors = &core.DeferredColors{Color: g.DeferredColor}
-	case st.Color == 0:
+	if st.Color == 0 {
 		st.Color = PaletteOf(cx).Text
 	}
 	return core.Icon{SVG: icons.SVG(g.Name, g.StrokeWidth), Style: st}
