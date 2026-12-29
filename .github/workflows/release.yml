@@ -1,6 +1,6 @@
 name: Release
 
-# Releases main once CI has passed on it, with the version the Conventional Commits since the last tag call for (.github/scripts/next-version.sh: feat a minor bump, fix, perf and revert a patch one, other types none): it writes the version into apps/spruce/nsgo.yaml (.github/scripts/set-version.sh) and the version's release notes, from the same commits, into apps/spruce/CHANGELOG.md (.github/scripts/changelog.sh), commits both to main as chore(release), tags the commit, and creates a draft GitHub release with those notes. The Package workflow then builds, signs and notarizes the installers for macOS and Windows from the tag, and the last job checks the packages of both platforms against the checksums Package took, attests their provenance, uploads them with checksums.txt to the draft and publishes it. Run it by hand from main to force a bump; it releases only a commit main's CI has passed on. Adapted from yldm-ai/kando's Release workflow.
+# Releases main once CI has passed on it, with the version the Conventional Commits since the last tag call for (.github/scripts/next-version.sh: feat a minor bump, fix, perf and revert a patch one, other types none): it writes the version into apps/spruce/nsgo.yaml (.github/scripts/set-version.sh) and the version's release notes, from the same commits, into apps/spruce/CHANGELOG.md (.github/scripts/changelog.sh), commits both to main as chore(release), tags the commit, and creates a draft GitHub release with those notes. The Package workflow then builds all three platforms from the tag and signs and notarizes the macOS disk images, and the last job checks the packages of all three platforms against the checksums Package took, attests their provenance, uploads them with checksums.txt to the draft and publishes it. Run it by hand from main to force a bump; it releases only a commit main's CI has passed on. Adapted from yldm-ai/kando's Release workflow.
 #
 # The jobs run in one workflow, one after another, because a tag pushed with the workflow's GITHUB_TOKEN starts no other workflow. They run on GitHub-hosted runners, and only the jobs that release read the signing secrets.
 on:
@@ -153,6 +153,8 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/notes.md" <<'EOF'
           > [!NOTE]
+          > Linux packages for x64 and arm64 include the monitor only. Choose AppImage, Debian (.deb) or Arch (.pkg.tar.gz).
+          >
           > The macOS disk images are signed with a Developer ID and notarized by Apple. The Windows installers are not signed yet, so SmartScreen warns before the first run: choose More info, then Run anyway. `checksums.txt` lists the SHA-256 of every file, and `gh attestation verify <file> --repo ${{ github.repository }}` checks that a file was built by this repository's Release workflow.
           EOF
           {
@@ -198,7 +200,7 @@ jobs:
       - name: Check every platform is there
         working-directory: dist
         run: |
-          for name in macOS Windows; do
+          for name in macOS Windows Linux; do
             if [ ! -f "checksums-$name.txt" ]; then
               echo "::error::The spruce-$name artifact is missing."
               exit 1

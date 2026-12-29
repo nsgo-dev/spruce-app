@@ -68,6 +68,7 @@ Windows 버전에서는 무인 실행이나 복구 보장이 어려운 다음 ma
 
 - **macOS:** Apple Silicon은 `spruce-<version>-macos-arm64.dmg`, Intel은 `spruce-<version>-macos-x64.dmg`(Developer ID 서명 및 Apple 공증 완료). Applications 폴더로 드래그합니다.
 - **Windows:** `spruce-<version>-windows-x64-setup.exe` 또는 `spruce-<version>-windows-arm64-setup.exe`(현재 사용자 전용 설치, 미서명이므로 SmartScreen 경고 시 추가 정보 → 실행 선택).
+- **Linux** [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases)에서 x64 또는 arm64용 모니터링 전용 버전을 AppImage, Debian 패키지(`.deb`) 또는 Arch 패키지(`.pkg.tar.gz`)로 다운로드할 수 있습니다.
 
 `.sha256` 검증 후 설치하는 스크립트도 사용할 수 있습니다. macOS:
 

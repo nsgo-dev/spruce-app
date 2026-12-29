@@ -68,6 +68,7 @@ Spruce 支援 macOS（Apple 晶片與 Intel）及 Windows（x64 與 arm64）。L
 
 - **macOS：** Apple 晶片選 `spruce-<version>-macos-arm64.dmg`，Intel 選 `spruce-<version>-macos-x64.dmg`（已以 Developer ID 簽章並經 Apple 公證），拖入「應用程式」即可。
 - **Windows：** 選 `spruce-<version>-windows-x64-setup.exe` 或 `spruce-<version>-windows-arm64-setup.exe`（僅為目前使用者安裝；尚未程式碼簽章，SmartScreen 警告時請選「其他資訊 → 仍要執行」）。
+- **Linux** 從 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) 下載 x64 或 arm64 的監控版，可選 AppImage、Debian 套件（`.deb`）或 Arch 套件（`.pkg.tar.gz`）。
 
 也可使用版本隨附的安裝腳本（會驗證 `.sha256` 後安裝）。macOS：
 

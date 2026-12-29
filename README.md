@@ -68,6 +68,7 @@ Download packages from [GitHub Releases](https://github.com/nsgo-dev/spruce-app/
 
 - **macOS:** `spruce-<version>-macos-arm64.dmg` (Apple silicon) or `spruce-<version>-macos-x64.dmg` (Intel), signed with a Developer ID and notarized by Apple. Drag Spruce to Applications.
 - **Windows:** `spruce-<version>-windows-x64-setup.exe` or `spruce-<version>-windows-arm64-setup.exe` (per-user installer; not yet code-signed, so SmartScreen may require More info -> Run anyway).
+- **Linux** The monitor is available for x64 and arm64 on [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) as an AppImage, Debian package (`.deb`) or Arch package (`.pkg.tar.gz`).
 
 Or install via the release script, which verifies `.sha256` before installing. On macOS:
 

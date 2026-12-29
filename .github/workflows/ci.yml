@@ -23,7 +23,7 @@ jobs:
   check:
     name: Check (macOS)
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       GOFLAGS: -trimpath
@@ -114,7 +114,7 @@ jobs:
       - name: Release scripts
         run: .github/scripts/changelog-test.sh
 
-  # Spruce builds for macOS and Windows only, so govulncheck looks at the code each of them compiles.
+  # Linux builds only the monitor. Check its dependencies through its entry point.
   vulncheck:
     name: govulncheck
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
@@ -139,6 +139,7 @@ jobs:
             GOOS=$goos govulncheck -C apps/spruce ./...
             echo "::endgroup::"
           done
+          GOOS=linux govulncheck -C apps/spruce .
 
   # Whether a pull request changes how the packages are made: the workflows and scripts, the Go workspace, or the app's nsgo.yaml, module, changelog, icons or resources. A pull request that changes none of them has its packages built on main after it merges, and again by Release, rather than waiting on the package builds, the macOS one the slowest job of CI, for a change they cannot catch. And whether it changes what the landing page is built from: apps/site, the screenshots, the app's icons, the version in nsgo.yaml, or the workflows that build it.
   changes:
