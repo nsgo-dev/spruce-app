@@ -2,6 +2,17 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.4.0 - 2026-12-29
+
+### Features
+
+- Add tray icon enable and appearance settings
+- Add a cross-platform system monitor and redesign resource views
+
+### Fixes
+
+- Serialize settings saves and recheck a running app with a lookup in flight
+
 ## 0.3.0 - 2026-12-09
 
 ### Features
