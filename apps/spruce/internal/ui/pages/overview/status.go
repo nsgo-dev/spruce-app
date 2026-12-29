@@ -103,7 +103,7 @@ func cpuCard(cx *core.Scope, st *store.Stores) core.Node {
 			case len(alerts) == 1:
 				return "如果不是你正在用它，可以看看是什么在运行"
 			}
-			return "Spruce 只提醒，不会结束进程"
+			return "高占用提醒不会自动结束进程"
 		},
 		Actions: []core.Node{kit.Link{Start: true, TestID: "cpu-link",
 			Text: func() string {

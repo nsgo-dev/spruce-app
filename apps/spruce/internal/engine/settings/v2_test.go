@@ -75,6 +75,7 @@ func TestNormalizeTrayStyles(t *testing.T) {
 		"icon":      TrayStyleIcon,
 		"text":      TrayStyleText,
 		"chart":     TrayStyleChart,
+		"lights":    TrayStyleLights,
 		"unknown":   TrayStyleIconText,
 	} {
 		got := Normalize(AppSettings{Tray: TraySettings{

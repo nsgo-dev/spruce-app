@@ -42,10 +42,10 @@ func AlertSub(others int, m SystemMonitor) string {
 	if others > 0 {
 		s = fmt.Sprintf("另有 %d 个进程也在高占用。", others)
 	}
-	return s + m.Unit + "如果不是你正在用它，可以在" + m.Name + "里看看。Spruce 不会结束进程，只提醒你。"
+	return s + m.Unit + "如果不是你正在用它，可以在" + m.Name + "里看看。高占用提醒不会自动结束进程。"
 }
 
-// AlertBanner warns about a process that has kept the CPU busy for a long time. It only informs: Spruce never ends processes. Its close button hides that process until the app quits (Alerts.Ignore), so the next alert shows, or none. It is absent while there is no alert; screen readers hear it appear.
+// AlertBanner warns about a process that has kept the CPU busy for a long time. Its close button hides that process until the app quits (Alerts.Ignore), so the next alert shows, or none. It is absent while there is no alert; screen readers hear it appear.
 type AlertBanner struct{}
 
 // Render implements core.Node.

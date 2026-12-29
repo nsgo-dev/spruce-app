@@ -37,12 +37,12 @@ func startShell(t *testing.T, fakes *storefake.Services, start nav.Route) (*nsgo
 	return a, stores
 }
 
-func TestSidebarHasSevenPages(t *testing.T) {
+func TestSidebarPageOrder(t *testing.T) {
 	a, _ := startShell(t, storefake.New(t.TempDir()), "")
 	links := a.Query("id:sidebar >> role:link")
 	want := []string{
-		"nav-overview", "nav-uninstall", "nav-space", "nav-maintenance", "nav-health",
-		"nav-cpu", "nav-memory", "nav-gpu", "nav-disk", "nav-network", "nav-energy",
+		"nav-overview", "nav-uninstall", "nav-space", "nav-maintenance", "nav-health", "nav-processes",
+		"nav-cpu", "nav-memory", "nav-gpu", "nav-disk", "nav-network", "nav-connections", "nav-energy",
 		"nav-history", "nav-settings",
 	}
 	if len(links) != len(want) {

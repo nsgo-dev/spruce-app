@@ -4,9 +4,11 @@ import "time"
 
 // Vitals is one sample of the machine. A nil metric could not be read for this sample; the others do not depend on it.
 type Vitals struct {
-	At     time.Time    `json:"at"`
-	CPU    *CPUStats    `json:"cpu"`
-	Memory *MemoryStats `json:"memory"`
+	Sensors    []Sensor
+	Interfaces []Interface
+	At         time.Time    `json:"at"`
+	CPU        *CPUStats    `json:"cpu"`
+	Memory     *MemoryStats `json:"memory"`
 	// Disk is the system volume.
 	Disk   *DiskUsage `json:"disk"`
 	DiskIO *DiskIO    `json:"diskIo"`
@@ -20,6 +22,8 @@ type Vitals struct {
 
 // GPUStats is the active GPU's utilization and memory figures where the OS reports them.
 type GPUStats struct {
+	SharedMemory       uint64
+	Engines            []EngineUsage
 	Model              string  `json:"model,omitempty"`
 	UtilizationPercent float64 `json:"utilizationPercent"`
 	RendererPercent    float64 `json:"rendererPercent,omitempty"`
@@ -37,7 +41,7 @@ type CPUStats struct {
 	SystemPercent float64 `json:"systemPercent,omitempty"`
 	// PerCore is each logical CPU's use, 0 to 100, in the system's order.
 	PerCore []float64 `json:"perCore"`
-	// Load is the load average; only macOS has one.
+	// Load is the load average; absent on Windows.
 	Load *LoadAverage `json:"load,omitempty"`
 }
 
@@ -50,7 +54,8 @@ type LoadAverage struct {
 
 // MemoryStats is the physical memory and swap in use.
 type MemoryStats struct {
-	Total uint64 `json:"total"`
+	StallPercent *float64
+	Total        uint64 `json:"total"`
 	// Used is what the system counts as used physical memory.
 	Used    uint64  `json:"used"`
 	Percent float64 `json:"percent"`
@@ -117,7 +122,8 @@ const (
 
 // BatteryStats is the internal battery (all of them together on a machine with several).
 type BatteryStats struct {
-	Present bool `json:"present"`
+	PowerWatts, SystemWatts *float64
+	Present                 bool `json:"present"`
 	// Percent is the charge, 0 to 100.
 	Percent float64      `json:"percent"`
 	State   BatteryState `json:"state"`
@@ -129,17 +135,23 @@ type BatteryStats struct {
 	HealthPercent *float64 `json:"healthPercent,omitempty"`
 }
 
-// ProcessLists are the processes using the most CPU and the most memory.
+// ProcessLists retains the process table and two bounded rankings.
 type ProcessLists struct {
+	All []ProcessUsage
 	// TopCPU is most CPU first; processes first seen in this sample have no CPU figure yet and are not in it.
 	TopCPU []ProcessUsage `json:"topCpu"`
 	// TopMemory is most memory first.
 	TopMemory []ProcessUsage `json:"topMemory"`
 }
 
-// ProcessUsage is one process in a top list.
+// ProcessUsage describes a process over the latest sampling interval.
 type ProcessUsage struct {
-	PID int32 `json:"pid"`
+	Created             int64
+	Parent              int32
+	Executable, Command string
+	Disk                *DiskIO
+	Watts               *float64
+	PID                 int32 `json:"pid"`
 	// Name is the display name package health uses for alerts, e.g. "Google Chrome" for its helpers on macOS.
 	Name string `json:"name"`
 	// CPUPercent is the share of one logical CPU since the previous sample (a process busy on two cores is 200); nil when unknown.

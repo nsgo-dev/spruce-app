@@ -1,3 +1,5 @@
+//go:build darwin || windows
+
 package main
 
 import (
@@ -22,6 +24,7 @@ import (
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/installers"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/procaction"
 	"spruce/apps/spruce/internal/engine/scancache"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/settings"
@@ -204,13 +207,14 @@ func wire(e env) (shell.Deps, error) {
 	files := app.NewFiles(e.runner, trash.System(), e.log)
 	maint := app.NewMaintenance(svc, historyStore, e.log, activity)
 	healthSvc := app.NewHealth(monitor, func(ctx context.Context) error { return health.OpenSystemMonitor(ctx, e.runner) })
-	uninstaller := app.NewUninstall(uninstall.New(uninstall.Config{
+	installedApps := uninstall.New(uninstall.Config{
 		Home:       e.home,
 		IconCache:  filepath.Join(e.dataDir, iconCache),
 		Runner:     e.runner,
 		Exclusions: func() []string { return settingsStore.Get().Cleanup.Exclusions },
 		Self:       e.exe,
-	}), historyStore, e.home, e.log, activity)
+	})
+	uninstaller := app.NewUninstall(installedApps, historyStore, e.home, e.log, activity)
 	app.SetUninstallLedger(uninstaller, ledger)
 	spaceSvc := app.NewSpace(e.home, settingsStore.Get, trash.System(), historyStore, e.log, activity)
 	app.SetSpaceLedger(spaceSvc, ledger)
@@ -271,7 +275,7 @@ func wire(e env) (shell.Deps, error) {
 		Uninstall:   uiuninstall.Deps{Uninstall: uninstaller, Files: files},
 		Space:       uispace.Deps{Space: spaceSvc, Files: files},
 		Maintenance: uimaintenance.Deps{Maintenance: maint},
-		Health:      uihealth.Deps{Sysinfo: app.NewSysinfo(vitals)},
+		Health:      uihealth.Deps{Sysinfo: app.NewSysinfo(vitals), Runner: e.runner, Quit: procaction.Quit, Icon: installedApps.ProcessIcon},
 		History:     uihistory.Deps{Catalog: maint, Files: files, Home: e.home},
 		Settings:    uisettings.Deps{Files: files, Icon: appIcon},
 		Background: []func(ctx context.Context){

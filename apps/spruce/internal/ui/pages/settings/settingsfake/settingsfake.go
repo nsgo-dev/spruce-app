@@ -39,11 +39,12 @@ func Defaults() settings.AppSettings {
 		Background: settings.BackgroundSettings{Enabled: true},
 		Automation: settings.AutomationSettings{WeeklySummary: true},
 		Tray: settings.TraySettings{
-			App:     settings.TrayItemSettings{Enabled: true, Style: settings.TrayAppIcon},
-			CPU:     settings.TrayItemSettings{Enabled: true, Style: settings.TrayStyleIconText},
-			Memory:  settings.TrayItemSettings{Enabled: true, Style: settings.TrayStyleIconText},
-			Network: settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
-			Disk:    settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
+			App:         settings.TrayItemSettings{Enabled: true, Style: settings.TrayAppIcon},
+			CPU:         settings.TrayItemSettings{Enabled: true, Style: settings.TrayStyleIconText},
+			Memory:      settings.TrayItemSettings{Enabled: true, Style: settings.TrayStyleIconText},
+			Network:     settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
+			Temperature: settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
+			Disk:        settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
 		},
 	}
 }

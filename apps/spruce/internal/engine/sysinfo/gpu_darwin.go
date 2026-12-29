@@ -12,7 +12,7 @@ import (
 // ioregGPU lists IOAccelerator services and their PerformanceStatistics as a plist array.
 var ioregGPU = execx.Command{Name: "/usr/sbin/ioreg", Args: []string{"-r", "-d", "1", "-c", "IOAccelerator", "-a"}, Timeout: ioregTimeout}
 
-func readGPU(ctx context.Context, runner execx.Runner) (*GPUStats, error) {
+func readGPU(ctx context.Context, runner execx.Runner, _ *Readings) (*GPUStats, error) {
 	if runner == nil {
 		return nil, nil
 	}
@@ -42,12 +42,16 @@ func parseIOAccelerator(out []byte) (*GPUStats, error) {
 		}
 		if v, ok := plistFloat(stats["Device Utilization %"]); ok {
 			g.UtilizationPercent = clampPercent(v)
+		} else {
+			continue
 		}
 		if v, ok := plistFloat(stats["Renderer Utilization %"]); ok {
 			g.RendererPercent = clampPercent(v)
+			g.Engines = append(g.Engines, EngineUsage{"渲染器", g.RendererPercent})
 		}
 		if v, ok := plistFloat(stats["Tiler Utilization %"]); ok {
 			g.TilerPercent = clampPercent(v)
+			g.Engines = append(g.Engines, EngineUsage{"分块器", g.TilerPercent})
 		}
 		if v, ok := plistUint64(stats["In use system memory"]); ok {
 			g.MemoryInUse = v

@@ -10,8 +10,6 @@ import (
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
-	"spruce/apps/spruce/internal/ui/shared"
-	"spruce/apps/spruce/internal/ui/store"
 )
 
 func watchErrorBanner(s *State) core.Node {
@@ -175,7 +173,12 @@ func CPUPage(cx *core.Scope) core.Node {
 				},
 			},
 			Sparkline{Chart: c.cpu.Get, Series: cpuSeries(pal), Max: 100, TestID: "cpu-page-chart"},
-			coreBars(pal, func() []float64 { return c.cpuStats().PerCore }),
+			detailRow{Label: "CPU 温度", Value: func() string {
+				if t, ok := s.Latest().CPUHeat(); ok {
+					return fmt.Sprintf("%.1f °C", t)
+				}
+				return "—"
+			}},
 			core.Show{When: func() bool { return CPUFoot(c.info()) != "" }, Then: func(*core.Scope) core.Node {
 				return foot(pal, func() string { return CPUFoot(c.info()) })
 			}},
@@ -183,9 +186,10 @@ func CPUPage(cx *core.Scope) core.Node {
 	}
 
 	return kit.Page{TestID: "cpu-page", ScrollKey: nav.CPU, Header: kit.PageHeader{Route: nav.CPU}, Children: []core.Node{
-		shared.AlertBanner{},
+		cpuAlert(),
 		watchErrorBanner(s),
 		hero,
+		coreDetails(cx, c), topApps(cx, s, "CPU"),
 		processTable{Title: "CPU 占用最高的进程", Sorted: byCPU, TestID: "cpu-page-top", Latest: s.Latest},
 	}}
 }
@@ -251,6 +255,16 @@ func MemoryPage(cx *core.Scope) core.Node {
 			},
 			meter("内存已用", func() float64 { return c.memoryStats().Percent }, func() Level { return PressureLevel(c.memoryStats().Pressure) }, "memory-page-meter"),
 			memoryBreakdownRow(pal, c.memoryStats),
+			detailRow{Label: "内存压力", Value: func() string {
+				m := c.memoryStats()
+				if m.StallPercent != nil {
+					return fmt.Sprintf("10 秒内等待内存的时间占比 %.2f%%", *m.StallPercent)
+				}
+				if m.Pressure != "" {
+					return PressureText(m.Pressure)
+				}
+				return "—"
+			}},
 			Sparkline{Chart: c.memory.Get, Series: memorySeries(pal), Max: 100, TestID: "memory-page-chart"},
 		},
 	}
@@ -258,6 +272,7 @@ func MemoryPage(cx *core.Scope) core.Node {
 	return kit.Page{TestID: "memory-page", ScrollKey: nav.Memory, Header: kit.PageHeader{Route: nav.Memory}, Children: []core.Node{
 		watchErrorBanner(s),
 		hero,
+		topApps(cx, s, "内存"),
 		processTable{Title: "内存占用最高的进程", Sorted: byMemory, TestID: "memory-page-top", Latest: s.Latest},
 	}}
 }
@@ -329,7 +344,7 @@ func GPUPage(cx *core.Scope) core.Node {
 									if g := gpuStats(); g != nil && g.Model != "" {
 										return g.Model
 									}
-									return "集成图形"
+									return "—"
 								}, 0),
 								statBox(cx, "使用中显存", func() string {
 									if g := gpuStats(); g != nil && g.MemoryInUse > 0 {
@@ -337,7 +352,10 @@ func GPUPage(cx *core.Scope) core.Node {
 									}
 									return "—"
 								}, tint),
-								statBox(cx, "已分配显存", func() string {
+								statBox(cx, map[string]string{"linux": "显存容量", "darwin": "已分配显存", "windows": "共享显存"}[runtime.GOOS], func() string {
+									if g := gpuStats(); g != nil && g.SharedMemory > 0 {
+										return FormatBytes(float64(g.SharedMemory))
+									}
 									if g := gpuStats(); g != nil && g.MemoryAllocated > 0 {
 										return FormatBytes(float64(g.MemoryAllocated))
 									}
@@ -348,20 +366,15 @@ func GPUPage(cx *core.Scope) core.Node {
 					},
 				},
 				Sparkline{Chart: gpuChart.Get, Series: []chartSeries{{tint, withAlpha(tint, 0.16)}}, Max: 100, TestID: "gpu-page-chart"},
-				legend(pal,
-					legendItem{tint, func() string {
-						if g := gpuStats(); g != nil {
-							return fmt.Sprintf("渲染器 %.0f%%", math.Round(g.RendererPercent))
+				core.Dynamic(func(*core.Scope) core.Node {
+					var rows []core.Node
+					if g := gpuStats(); g != nil {
+						for _, e := range g.Engines {
+							rows = append(rows, metricLine(pal, e.Name, FormatPercent(e.Percent)), meter(e.Name, func() float64 { return e.Percent }, func() Level { return UsageLevel(e.Percent) }, "engine-"+e.Name))
 						}
-						return "渲染器 —"
-					}},
-					legendItem{pal.ChartCPU, func() string {
-						if g := gpuStats(); g != nil {
-							return fmt.Sprintf("分块器 %.0f%%", math.Round(g.TilerPercent))
-						}
-						return "分块器 —"
-					}},
-				),
+					}
+					return core.View{Style: core.Style{Gap: 6}, Children: rows}
+				}),
 			},
 		}
 	})
@@ -435,10 +448,12 @@ func DiskPage(cx *core.Scope) core.Node {
 						}
 						return "已用 " + FormatBytes(float64(d.Used)) + "，共 " + FormatBytes(float64(d.Total))
 					}),
-					kit.Button{Text: "打开空间透视", Variant: kit.ButtonGhost, OnPress: func() {
-						if n := nav.Use(cx); n != nil {
-							n.Go(nav.Space)
-						}
+					core.Show{When: func() bool { return runtime.GOOS != "linux" }, Then: func(*core.Scope) core.Node {
+						return kit.Button{Text: "打开空间透视", Variant: kit.ButtonGhost, OnPress: func() {
+							if n := nav.Use(cx); n != nil {
+								n.Go(nav.Space)
+							}
+						}}
 					}},
 				},
 			},
@@ -447,7 +462,7 @@ func DiskPage(cx *core.Scope) core.Node {
 
 	return kit.Page{TestID: "disk-page", ScrollKey: nav.Disk, Header: kit.PageHeader{Route: nav.Disk}, Children: []core.Node{
 		watchErrorBanner(s),
-		hero,
+		hero, volumes(cx), topApps(cx, s, "写入"), topApps(cx, s, "读取"),
 	}}
 }
 
@@ -491,14 +506,14 @@ func NetworkPage(cx *core.Scope) core.Node {
 
 	return kit.Page{TestID: "network-page", ScrollKey: nav.Network, Header: kit.PageHeader{Route: nav.Network}, Children: []core.Node{
 		watchErrorBanner(s),
-		hero,
+		hero, kit.Button{Text: "查看所有连接", OnPress: func() { nav.Use(cx).Go(nav.Connections) }}, interfaces(cx, s), appTraffic(cx, s),
 	}}
 }
 
 // EnergyPage is the dedicated 硬件 → 能耗 page.
 func EnergyPage(cx *core.Scope) core.Node {
 	deps := DepsKey.Use(cx)
-	stores := store.Use(cx)
+
 	pal := kit.PaletteOf(cx)
 	s := NewState(cx, deps.Sysinfo)
 	c := newCards(cx, s)
@@ -557,10 +572,10 @@ func EnergyPage(cx *core.Scope) core.Node {
 	})
 
 	return kit.Page{TestID: "energy-page", ScrollKey: nav.Energy, Header: kit.PageHeader{Route: nav.Energy}, Children: []core.Node{
-		shared.AlertBanner{},
-		alertSettings{settings: stores.Settings},
+		cpuAlert(),
+		energyAlert(cx),
 		watchErrorBanner(s),
-		batteryCard,
-		processTable{Title: "高耗能（高 CPU）进程", Sorted: byCPU, TestID: "energy-page-top", Latest: s.Latest},
+		batteryCard, energyDetails(cx, s),
+		processTable{Title: "CPU 占用最高的进程", Sorted: byCPU, TestID: "energy-page-top", Latest: s.Latest},
 	}}
 }

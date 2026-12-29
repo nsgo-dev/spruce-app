@@ -30,7 +30,7 @@ const (
 // numWidth is the width of a process list's CPU and memory columns.
 const numWidth core.Points = 84
 
-// processTable is one of the two top-process lists: name with PID, CPU and memory. It only shows: Spruce never ends processes.
+// processTable is one of the two top-process lists: name with PID, CPU and memory. It has no process controls.
 type processTable struct {
 	Title  string
 	Sorted sortColumn

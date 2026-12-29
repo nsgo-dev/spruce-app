@@ -141,7 +141,7 @@ func TestRenderTrayPresentation(t *testing.T) {
 			DiskIO:  &sysinfo.DiskIO{ReadPerSec: 12_000_000, WritePerSec: 3_000_000},
 		},
 	}
-	for _, kind := range []Kind{KindCPU, KindMemory, KindNetwork, KindDisk} {
+	for _, kind := range []Kind{KindCPU, KindMemory, KindNetwork, KindDisk, KindTemperature} {
 		p := renderTrayPresentation(kind, enginesettings.TrayStyleIconText, samples)
 		if p.title == "" || p.iconKey == "" || len(p.icon) == 0 {
 			t.Fatalf("%s icon-text returned incomplete presentation: title=%q key=%q bytes=%d", kind, p.title, p.iconKey, len(p.icon))
@@ -164,6 +164,10 @@ func TestRenderTrayPresentation(t *testing.T) {
 			t.Fatalf("%s text style: title=%q key=%q bytes=%d", kind, pText.title, pText.iconKey, len(pText.icon))
 		}
 
+		lights := renderTrayPresentation(kind, enginesettings.TrayStyleLights, samples)
+		if _, err := png.Decode(bytes.NewReader(lights.icon)); err != nil || !lights.colored || lights.title != "" {
+			t.Fatalf("%s lights: colored=%t title=%q error=%v", kind, lights.colored, lights.title, err)
+		}
 		pChart := renderTrayPresentation(kind, enginesettings.TrayStyleChart, samples)
 		if pChart.title != "" || len(pChart.icon) == 0 {
 			t.Fatalf("%s chart style: title=%q bytes=%d", kind, pChart.title, len(pChart.icon))

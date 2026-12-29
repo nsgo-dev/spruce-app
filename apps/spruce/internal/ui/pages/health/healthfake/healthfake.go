@@ -38,11 +38,14 @@ func (s *Service) Watch(ctx context.Context, send func(sysinfo.Vitals) error) {
 		s.mu.Unlock()
 		return
 	}
+	watch := s.watches
 	s.send, s.active = send, true
 	s.mu.Unlock()
 	<-ctx.Done()
 	s.mu.Lock()
-	s.send, s.active = nil, false
+	if watch == s.watches {
+		s.send, s.active = nil, false
+	}
 	s.mu.Unlock()
 }
 

@@ -271,3 +271,18 @@ func (e *Engine) runUninstaller(context.Context, App, func()) (UninstallerResult
 func (e *Engine) removedNow(App) (bool, error) {
 	return false, errors.ErrUnsupported
 }
+
+// ProcessIcon resolves only installed applications in non-prompting locations.
+func (e *Engine) ProcessIcon(ctx context.Context, exe string) string {
+	prefix, _, ok := strings.Cut(exe, ".app/")
+	if !ok {
+		return ""
+	}
+	bundle := filepath.Clean(prefix + ".app")
+	if !strings.HasPrefix(bundle, "/Applications/") && !strings.HasPrefix(bundle, "/System/Applications/") && !strings.HasPrefix(bundle, "/System/Library/") {
+		return ""
+	}
+	info := readInfoPlist(filepath.Join(bundle, "Contents", "Info.plist"))
+	_, url := e.bundleIconURL(ctx, App{Path: bundle, BundleID: info["CFBundleIdentifier"], iconFile: bundleIcon(bundle, info["CFBundleIconFile"], info["CFBundleIconName"])})
+	return url
+}

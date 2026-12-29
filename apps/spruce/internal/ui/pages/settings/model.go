@@ -94,6 +94,15 @@ var (
 		Get: func(s settings.AppSettings) string { return s.Tray.Network.Style },
 		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.Network.Style = v; return s },
 	}
+	FieldTrayTemperature = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Tray.Temperature.Enabled },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.Temperature.Enabled = v; return s },
+	}
+	FieldTrayTemperatureStyle = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.Tray.Temperature.Style },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.Temperature.Style = v; return s },
+	}
+
 	FieldTrayDisk = Field[bool]{
 		Get: func(s settings.AppSettings) bool { return s.Tray.Disk.Enabled },
 		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.Disk.Enabled = v; return s },

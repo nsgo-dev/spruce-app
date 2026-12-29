@@ -81,7 +81,7 @@
   "detailMaintTitle": "Card title: the app's 维护 page.",
   "detailMaintBody": "Card text: the maintenance tasks. Use the system's own names for Spotlight, Quick Look and the Open With menu in the language.",
   "detailHealthTitle": "Card title: the app's 健康监测 page.",
-  "detailHealthBody": "Card text: Spruce shows processes and never ends them.",
+  "detailHealthBody": "High CPU alerts are passive. Manual quit requires confirmation.",
   "detailHistoryTitle": "Card title: the app's 操作历史 page.",
   "detailHistoryBody": "Card text: what History records.",
   "detailExclTitle": "Card title: exclusions in Settings.",

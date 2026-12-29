@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 
+	"spruce/apps/spruce/internal/engine/execx"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
@@ -21,6 +22,7 @@ type SysinfoService interface {
 
 // Config wires the menu bar performance indicators into the app shell.
 type Config struct {
+	Runner       execx.Runner
 	Sysinfo      SysinfoService
 	Settings     *store.Settings
 	OpenHealth   func()
@@ -31,6 +33,7 @@ type Config struct {
 
 // state holds the live sysinfo history shared by every mounted indicator tray and popover.
 type state struct {
+	runner  execx.Runner
 	samples *core.Signal[[]sysinfo.Vitals]
 	info    *core.Signal[*sysinfo.SystemInfo]
 	ring    []sysinfo.Vitals
@@ -55,10 +58,11 @@ func (s *state) latest() *sysinfo.Vitals {
 type Kind string
 
 const (
-	KindCPU     Kind = "cpu"
-	KindMemory  Kind = "memory"
-	KindNetwork Kind = "network"
-	KindDisk    Kind = "disk"
+	KindCPU         Kind = "cpu"
+	KindMemory      Kind = "memory"
+	KindNetwork     Kind = "network"
+	KindTemperature Kind = "temperature"
+	KindDisk        Kind = "disk"
 )
 
 type slot struct {
@@ -77,7 +81,7 @@ func (s *slot) update(samples []sysinfo.Vitals) {
 	p := renderTrayPresentation(s.kind, s.style, samples)
 	if p.iconKey != s.iconKey {
 		s.iconKey = p.iconKey
-		s.tray.SetIcon(p.icon, true)
+		s.tray.SetIcon(p.icon, !p.colored)
 	}
 	if p.title != s.title {
 		s.title = p.title
@@ -105,7 +109,8 @@ func Mount(app *core.Scope, cfg Config) {
 		return
 	}
 	st := newState(app)
-	slots := make(map[Kind]*slot, 4)
+	st.runner = cfg.Runner
+	slots := make(map[Kind]*slot, 5)
 
 	var watchCancel context.CancelFunc
 	infoLoaded := false
@@ -157,6 +162,8 @@ func Mount(app *core.Scope, cfg Config) {
 			s.Tray.Memory.Enabled = false
 		case KindNetwork:
 			s.Tray.Network.Enabled = false
+		case KindTemperature:
+			s.Tray.Temperature.Enabled = false
 		case KindDisk:
 			s.Tray.Disk.Enabled = false
 		}
@@ -188,6 +195,7 @@ func Mount(app *core.Scope, cfg Config) {
 			} else {
 				stopWatch()
 			}
+			syncSlot(KindTemperature, tray.Temperature)
 			syncSlot(KindDisk, tray.Disk)
 			syncSlot(KindNetwork, tray.Network)
 			syncSlot(KindMemory, tray.Memory)
@@ -251,6 +259,9 @@ func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config,
 	case KindNetwork:
 		tooltip = "Spruce · 网络"
 		content = func(cx *core.Scope) core.Node { return networkPanel(cx, st, openHealth, openSettings) }
+	case KindTemperature:
+		tooltip = "Spruce · 温度"
+		content = func(cx *core.Scope) core.Node { return temperaturePanel(cx, st, openHealth, openSettings) }
 	case KindDisk:
 		tooltip = "Spruce · 磁盘"
 		content = func(cx *core.Scope) core.Node { return diskPanel(cx, st, openHealth, openSettings) }
@@ -271,7 +282,7 @@ func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config,
 
 	tray := desktop.NewTray(app, desktop.TrayOptions{
 		Icon:     initPres.icon,
-		Template: true,
+		Template: !initPres.colored,
 		Title:    initPres.title,
 		Tooltip:  tooltip,
 		Panel:    panel,

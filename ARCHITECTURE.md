@@ -1,6 +1,6 @@
 # Spruce architecture
 
-Spruce is a Go desktop disk cleaner and system maintenance application for macOS and Windows built on [NSGo](https://github.com/nsgo-dev/nsgo). One executable serves three modes: the GUI app, the CLI, and an elevated child process for admin maintenance tasks. The repository also contains the static product site under `apps/site/`.
+Spruce is a Go desktop disk cleaner and system maintenance application for macOS and Windows built on [NSGo](https://github.com/nsgo-dev/nsgo). On these platforms one executable serves three modes, the GUI app, the CLI, and an elevated child process for admin maintenance tasks. The Linux executable shares the monitor pages and samplers only. It excludes cleaners, the CLI and elevation. The repository also contains the static product site under `apps/site/`.
 
 ## Code map
 
@@ -32,6 +32,8 @@ Spruce is a Go desktop disk cleaner and system maintenance application for macOS
 
 ## Core flows
 
+**Monitoring.** All monitor pages share a bounded, in-memory sample history. Connection details and sleep requests are queried on demand. Address lookups require an explicit click. The inspector targets one process by PID, start time and executable. Only a confirmed foreground request can reach `procaction`, which checks ownership and identity again without elevation. Background alerts remain passive.
+
 **Startup and mode dispatch.** `main.go` inspects arguments before initializing NSGo. An elevated child executes only allowlisted admin maintenance task IDs and exits. A CLI invocation skips the single-instance lock, wires only the engine via `wireEngine`, and runs against `clean.lock`. A GUI launch acquires the single-instance lock (signaling an existing instance to focus if present), wires controllers and UI via `wire`, and starts background goroutines for crash recovery, health monitoring, settings propagation and scheduled Overview checks.
 
 **Overview checks and automatic rules.** On launch, Overview renders `overview-cache.json` for display only while running a fresh check. Scheduled background checks run under power, thermal and CPU guards. On macOS, enabled automatic rules execute after a background check, only move items to the Trash, skip items previously restored by the user, and record every run in history.
@@ -61,6 +63,6 @@ Clearing history in the app also removes undo records (preserving the restored-i
 
 ## Verification
 
-- **Automated suite (`make check`).** Runs `apps/spruce/scripts/check.sh`: `gofmt`, `CGO_ENABLED=0` `go vet`/`go build` (darwin/windows, arm64/amd64), `go test -race`, `golangci-lint`, headless `nsgo test` and `nsgo check`.
+- **Automated suite (`make check`).** Runs `apps/spruce/scripts/check.sh`: `gofmt`, `CGO_ENABLED=0` `go vet`/`go build` (darwin/windows and the Linux monitor, arm64/amd64), `go test -race`, `golangci-lint`, headless `nsgo test` and `nsgo check`.
 - **Window screenshot tests.** `go tool nsgo test -target macos apps/spruce` renders each page from fixture data in a real macOS window and writes screenshots under `apps/spruce/.nsgo/test/screenshots/<target>`.
 - **Manual bundle checks.** `nsgo dev` and `nsgo test` sign ad hoc and run from the terminal, so identity-dependent behaviors (Full Disk Access, login item, elevated maintenance) must be verified in a bundle produced by `make build`.

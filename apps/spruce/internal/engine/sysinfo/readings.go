@@ -34,7 +34,9 @@ const (
 
 // Readings are the raw values of one instant; Vitals are derived from two consecutive ones. A nil field could not be read.
 type Readings struct {
-	At time.Time
+	drm     drmCounters
+	Sensors []Sensor
+	At      time.Time
 	// CPU holds each logical CPU's cumulative times.
 	CPU    []CPUTime
 	Load   *LoadAverage
@@ -74,8 +76,12 @@ type NetCount struct {
 type ProcessSample struct {
 	PID int32
 	// Created tells a reused PID from the process that had it before (Unix milliseconds).
-	Created int64
-	Name    string
+	Created             int64
+	Parent              int32
+	Executable, Command string
+	Disk                *DiskCount
+	EnergyNJ            *uint64
+	Name                string
 	// CPU is the cumulative user plus system time; valid when HasCPU.
 	CPU    time.Duration
 	HasCPU bool
@@ -84,9 +90,9 @@ type ProcessSample struct {
 	HasMemory bool
 }
 
-// derive turns two consecutive readings into a sample: rates come from the change since prev (absent without prev, or when a metric is missing from either), gauges from cur. topN bounds each process list.
+// derive turns two consecutive readings into a sample: rates come from the change since prev (absent without prev, or when a metric is missing from either), gauges from cur. topN bounds the CPU and memory rankings.
 func derive(prev *Readings, cur Readings, topN int) Vitals {
-	v := Vitals{At: cur.At, Memory: cur.Memory, Disk: cur.Disk, GPU: cur.GPU}
+	v := Vitals{Sensors: cur.Sensors, At: cur.At, Memory: cur.Memory, Disk: cur.Disk, GPU: cur.GPU}
 	var secs float64
 	if prev != nil {
 		secs = cur.At.Sub(prev.At).Seconds()
@@ -96,6 +102,9 @@ func derive(prev *Readings, cur Readings, topN int) Vitals {
 	}
 
 	if prev != nil {
+		if v.GPU == nil && len(cur.drm) > 0 {
+			v.GPU = intelGPU(prev.drm, cur.drm, secs)
+		}
 		if c, ok := cpuStats(prev.CPU, cur.CPU); ok {
 			c.Load = cur.Load
 			v.CPU = &c
@@ -107,6 +116,7 @@ func derive(prev *Readings, cur Readings, topN int) Vitals {
 			}
 		}
 		if prev.Network != nil && cur.Network != nil {
+			v.Interfaces = interfaceRates(prev.Network, cur.Network, secs)
 			v.Network = &NetworkIO{
 				UploadPerSec:   float64(sumDelta(prev.Network, cur.Network, func(c NetCount) uint64 { return c.Sent })) / secs,
 				DownloadPerSec: float64(sumDelta(prev.Network, cur.Network, func(c NetCount) uint64 { return c.Received })) / secs,
@@ -187,7 +197,16 @@ func topProcesses(prev, cur []ProcessSample, secs float64, topN int) *ProcessLis
 	}
 	all := make([]ProcessUsage, 0, len(cur))
 	for _, p := range cur {
-		u := ProcessUsage{PID: p.PID, Name: p.Name}
+		u := ProcessUsage{PID: p.PID, Created: p.Created, Parent: p.Parent, Name: p.Name, Executable: p.Executable, Command: p.Command}
+		if b, ok := before[procID{p.PID, p.Created}]; ok && secs > 0 {
+			if p.Disk != nil && b.Disk != nil && p.Disk.Read >= b.Disk.Read && p.Disk.Written >= b.Disk.Written {
+				u.Disk = &DiskIO{ReadPerSec: float64(p.Disk.Read-b.Disk.Read) / secs, WritePerSec: float64(p.Disk.Written-b.Disk.Written) / secs}
+			}
+			if p.EnergyNJ != nil && b.EnergyNJ != nil && *p.EnergyNJ >= *b.EnergyNJ {
+				watts := float64(*p.EnergyNJ-*b.EnergyNJ) / 1e9 / secs
+				u.Watts = &watts
+			}
+		}
 		if p.HasMemory {
 			m := p.Memory
 			u.Memory = &m
@@ -206,13 +225,13 @@ func topProcesses(prev, cur []ProcessSample, secs float64, topN int) *ProcessLis
 		}
 		return cmp.Compare(a.PID, b.PID)
 	})
-	byMemory := slices.DeleteFunc(all, func(u ProcessUsage) bool { return u.Memory == nil })
+	byMemory := slices.DeleteFunc(slices.Clone(all), func(u ProcessUsage) bool { return u.Memory == nil })
 	slices.SortFunc(byMemory, func(a, b ProcessUsage) int {
 		if c := cmp.Compare(*b.Memory, *a.Memory); c != 0 {
 			return c
 		}
 		return cmp.Compare(a.PID, b.PID)
 	})
-	// Clone, so the samples the sampler keeps do not hold on to every process.
-	return &ProcessLists{TopCPU: slices.Clone(byCPU[:min(topN, len(byCPU))]), TopMemory: slices.Clone(byMemory[:min(topN, len(byMemory))])}
+	// Keep the full sample in enumeration order for the inspector.
+	return &ProcessLists{All: all, TopCPU: slices.Clone(byCPU[:min(topN, len(byCPU))]), TopMemory: slices.Clone(byMemory[:min(topN, len(byMemory))])}
 }

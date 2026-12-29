@@ -12,7 +12,7 @@ import (
 
 const (
 	minRateScale = 4096.0 // 4 KB/s floor so idle network/disk doesn't magnify noise
-	maxHistory   = 60
+	maxHistory   = 30
 )
 
 // splitBytes splits format.Bytes output ("23.8 GB") into its number ("23.8") and unit ("GB").

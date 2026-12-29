@@ -194,3 +194,13 @@ func regularFile(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && st.Mode().IsRegular()
 }
+
+func (e *Engine) ProcessIcon(ctx context.Context, exe string) string {
+	if ctx.Err() != nil || !filepath.IsAbs(exe) || strings.HasPrefix(exe, `\\`) {
+		return ""
+	}
+	if png, err := extractIconPNG(exe, 0); err == nil {
+		return dataURL(png)
+	}
+	return ""
+}

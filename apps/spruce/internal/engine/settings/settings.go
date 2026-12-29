@@ -44,16 +44,17 @@ type TrayItemSettings struct {
 
 // TraySettings configures the Spruce menu bar icon and live performance indicators.
 type TraySettings struct {
-	App     TrayItemSettings `json:"app"`
-	CPU     TrayItemSettings `json:"cpu"`
-	Memory  TrayItemSettings `json:"memory"`
-	Network TrayItemSettings `json:"network"`
-	Disk    TrayItemSettings `json:"disk"`
+	App         TrayItemSettings `json:"app"`
+	CPU         TrayItemSettings `json:"cpu"`
+	Memory      TrayItemSettings `json:"memory"`
+	Network     TrayItemSettings `json:"network"`
+	Temperature TrayItemSettings `json:"temperature"`
+	Disk        TrayItemSettings `json:"disk"`
 }
 
 // AnyIndicator reports whether at least one performance indicator is turned on.
 func (s TraySettings) AnyIndicator() bool {
-	return s.CPU.Enabled || s.Memory.Enabled || s.Network.Enabled || s.Disk.Enabled
+	return s.CPU.Enabled || s.Memory.Enabled || s.Network.Enabled || s.Disk.Enabled || s.Temperature.Enabled
 }
 
 // CleanupSettings tunes the cleaner pages.
@@ -126,6 +127,7 @@ const (
 	TrayStyleIcon     = "icon"
 	TrayStyleText     = "text"
 	TrayStyleChart    = "chart"
+	TrayStyleLights   = "lights"
 )
 
 // Ranges Normalize clamps to.
@@ -173,11 +175,12 @@ func Defaults(home string) AppSettings {
 		Background: BackgroundSettings{Enabled: true},
 		Automation: AutomationSettings{WeeklySummary: true},
 		Tray: TraySettings{
-			App:     TrayItemSettings{Enabled: true, Style: TrayAppIcon},
-			CPU:     TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
-			Memory:  TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
-			Network: TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
-			Disk:    TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+			App:         TrayItemSettings{Enabled: true, Style: TrayAppIcon},
+			CPU:         TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
+			Memory:      TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
+			Network:     TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+			Temperature: TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+			Disk:        TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
 		},
 	}
 }
@@ -199,6 +202,7 @@ func Normalize(s AppSettings, home string) AppSettings {
 	s.Tray.CPU.Style = normalizeTrayIndicatorStyle(s.Tray.CPU.Style)
 	s.Tray.Memory.Style = normalizeTrayIndicatorStyle(s.Tray.Memory.Style)
 	s.Tray.Network.Style = normalizeTrayIndicatorStyle(s.Tray.Network.Style)
+	s.Tray.Temperature.Style = normalizeTrayIndicatorStyle(s.Tray.Temperature.Style)
 	s.Tray.Disk.Style = normalizeTrayIndicatorStyle(s.Tray.Disk.Style)
 	return s
 }
@@ -223,7 +227,7 @@ func normalizeTrayAppStyle(v string) string {
 
 func normalizeTrayIndicatorStyle(v string) string {
 	switch v {
-	case TrayStyleIcon, TrayStyleText, TrayStyleChart:
+	case TrayStyleIcon, TrayStyleText, TrayStyleChart, TrayStyleLights:
 		return v
 	default:
 		return TrayStyleIconText

@@ -61,6 +61,12 @@ func screenSamples(end time.Time) []sysinfo.Vitals {
 			perCore[c] = min(100, max(0, cpu+22*math.Sin(f/3+float64(c))))
 		}
 		v.CPU.Percent, v.CPU.PerCore = cpu, perCore
+		v.GPU = &sysinfo.GPUStats{Model: "Apple M4 Pro", UtilizationPercent: 20 + 12*math.Sin(f/5), MemoryInUse: 1400000000}
+		v.Processes.All = []sysinfo.ProcessUsage{
+			{PID: 812, Created: end.Add(-time.Hour).UnixMilli(), Name: "Xcode", Command: "Xcode", Executable: "/Applications/Xcode.app/Contents/MacOS/Xcode", CPUPercent: &cpu, Memory: v.Processes.TopCPU[0].Memory},
+			{PID: 90, Created: end.Add(-10 * time.Minute).UnixMilli(), Name: "Safari", Command: "Safari", Executable: "/Applications/Safari.app/Contents/MacOS/Safari", CPUPercent: v.Processes.TopCPU[1].CPUPercent, Memory: v.Processes.TopCPU[1].Memory},
+			{PID: 815, Parent: 812, Created: end.Add(-5 * time.Minute).UnixMilli(), Name: "Xcode", Command: "SourceKitService", CPUPercent: v.Processes.TopCPU[1].CPUPercent, Memory: v.Processes.TopMemory[1].Memory},
+		}
 		v.Memory.Percent = 70 + 3*math.Sin(f/9)
 		v.Memory.Used = uint64(v.Memory.Percent / 100 * float64(v.Memory.Total))
 		v.DiskIO.ReadPerSec = 2.5e6 + 2e6*math.Sin(f/4)
@@ -114,4 +120,18 @@ func TestScreensHealth(t *testing.T) {
 	waitSamples(a, `id:card-cpu >> text:"12%"`)
 	a.WaitForGone("id:card-battery", 10*time.Second)
 	a.Screenshot("health-no-battery")
+}
+
+func TestScreensProcessInspector(t *testing.T) {
+	svc := &healthfake.Service{SystemInfo: healthfake.Info()}
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc}})
+	a.WaitUntil(10*time.Second, func() bool { _, open := svc.Watches(); return open })
+	a.Press("id:nav-processes")
+	a.WaitFor("id:processes-page", 10*time.Second)
+	a.WaitUntil(10*time.Second, func() bool { n, open := svc.Watches(); return n == 2 && open })
+	svc.Send(screenSamples(time.Now())...)
+	waitSamples(a, "id:process-812")
+	a.Press("id:process-812")
+	a.WaitFor("id:process-inspector", 10*time.Second)
+	a.Screenshot("health-inspector")
 }

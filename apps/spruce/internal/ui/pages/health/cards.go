@@ -78,7 +78,7 @@ func (c vitalCard) Render(cx *core.Scope) core.Node {
 		})
 	})
 	return core.View{Role: core.RoleRegion, Label: c.Title, TestID: c.TestID,
-		Style: core.Style{MinWidth: core.Pt(0), Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(c.Order))}, Children: []core.Node{
+		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(c.Order))}, Children: []core.Node{
 			kit.Card{Padding: core.Symmetric(20, 22), Gap: 10, Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{head, body}},
 		}}
 }

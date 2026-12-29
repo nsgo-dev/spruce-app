@@ -103,11 +103,11 @@ type Palette struct {
 	TileShadow core.Color
 }
 
-// DarkPalette is Spruce's dark appearance: deep plum-violet with warm amber accents and translucent white glass surfaces.
+// DarkPalette is Spruce's dark appearance: deep slate with warm accents and translucent cards.
 var DarkPalette = Palette{
 	Dark: true,
 
-	BgDeep:         core.RGB(0x1c0f26),
+	BgDeep:         core.RGB(0x101622),
 	Text:           core.RGB(0xffffff),
 	TextLinkHover:  core.RGB(0xfff0c2),
 	TextNav:        core.RGBA(0xffffff, 0.88),
@@ -203,19 +203,19 @@ var DarkPalette = Palette{
 	TileShadow: core.RGBA(0x000000, 0.28),
 }
 
-// LightPalette is Spruce's light appearance: warm ivory-cream with soft sunlit amber and plum tints, frosted white cards and deep plum-ink text.
+// LightPalette is Spruce's light appearance: cool neutrals with dark ink and amber accents.
 var LightPalette = Palette{
 	Dark: false,
 
-	BgDeep:         core.RGB(0xf7f2ec),
-	Text:           core.RGB(0x1e1328),
+	BgDeep:         core.RGB(0xf1f5f8),
+	Text:           core.RGB(0x172536),
 	TextLinkHover:  core.RGB(0x9e5b00),
-	TextNav:        core.RGBA(0x1e1328, 0.86),
-	TextNavFooter:  core.RGBA(0x1e1328, 0.72),
-	TextOverlaySub: core.RGBA(0x1e1328, 0.72),
-	TextSecondary:  core.RGBA(0x1e1328, 0.66),
-	TextMuted:      core.RGBA(0x1e1328, 0.56),
-	TextSection:    core.RGBA(0x1e1328, 0.46),
+	TextNav:        core.RGBA(0x172536, 0.86),
+	TextNavFooter:  core.RGBA(0x172536, 0.72),
+	TextOverlaySub: core.RGBA(0x172536, 0.72),
+	TextSecondary:  core.RGBA(0x172536, 0.66),
+	TextMuted:      core.RGBA(0x172536, 0.56),
+	TextSection:    core.RGBA(0x172536, 0.46),
 
 	Accent:           core.RGB(0xd9820b),
 	AccentBright:     core.RGB(0xeb9b14),
@@ -225,7 +225,7 @@ var LightPalette = Palette{
 	ShadowAccentSoft: core.RGBA(0xe08b0a, 0.26),
 
 	SurfaceSidebar:     core.RGBA(0xffffff, 0.52),
-	SurfaceNavActive:   core.RGBA(0x2e1740, 0.09),
+	SurfaceNavActive:   core.RGBA(0x206f86, 0.11),
 	SurfaceCard:        core.RGBA(0xffffff, 0.74),
 	SurfaceCardMuted:   core.RGBA(0xffffff, 0.48),
 	SurfaceBanner:      core.RGBA(0x2e1740, 0.06),
@@ -252,8 +252,8 @@ var LightPalette = Palette{
 	RunButtonText:         core.RGB(0x3a2600),
 	RunButtonRingInner:    core.RGBA(0xd9820b, 0.12),
 	RunButtonRingOuter:    core.RGBA(0xd9820b, 0.06),
-	Scrim:                 core.RGBA(0x1e1328, 0.26),
-	ShadowDialog:          core.RGBA(0x1e1328, 0.18),
+	Scrim:                 core.RGBA(0x172536, 0.26),
+	ShadowDialog:          core.RGBA(0x172536, 0.18),
 	ButtonLightText:       core.RGB(0xffffff),
 	ButtonLightBackground: core.RGB(0x2a183b),
 	ButtonDangerText:      core.RGB(0xffffff),
@@ -268,7 +268,7 @@ var LightPalette = Palette{
 	MeterTrack:       core.RGBA(0x2e1740, 0.1),
 	InputBackground:  core.RGBA(0xffffff, 0.78),
 	InputBorder:      core.RGBA(0x2e1740, 0.16),
-	InputPlaceholder: core.RGBA(0x1e1328, 0.42),
+	InputPlaceholder: core.RGBA(0x172536, 0.42),
 
 	SliderTrack: core.RGBA(0x2e1740, 0.14),
 	SliderEdge:  core.RGBA(0x2e1740, 0.18),
@@ -284,11 +284,11 @@ var LightPalette = Palette{
 	ChartNetDown:   core.RGB(0x2563eb),
 	ChartNetUp:     core.RGB(0x059669),
 	PressureNormal: core.RGB(0x059669),
-	CoreBarTrack:   core.RGBA(0x2e1740, 0.09),
+	CoreBarTrack:   core.RGBA(0x206f86, 0.11),
 
 	RowIconBg:         core.RGBA(0x2e1740, 0.06),
 	DirIcon:           core.RGB(0x0891b2),
-	RowSelected:       core.RGBA(0x2e1740, 0.09),
+	RowSelected:       core.RGBA(0x206f86, 0.11),
 	RowSelectedBorder: core.RGBA(0xd9820b, 0.5),
 	CardHover:         core.RGBA(0xffffff, 0.92),
 	CellGroup:         core.RGBA(0x2e1740, 0.06),
@@ -297,10 +297,10 @@ var LightPalette = Palette{
 	CellTextShadow:    core.RGBA(0x000000, 0.35),
 	BadgeBg:           core.RGBA(0x2e1740, 0.08),
 	BadgeRunning:      core.RGBA(0xd9820b, 0.16),
-	IconShadow:        core.RGBA(0x1e1328, 0.14),
+	IconShadow:        core.RGBA(0x172536, 0.14),
 
 	TileBorder: core.RGBA(0xffffff, 0.42),
-	TileShadow: core.RGBA(0x1e1328, 0.16),
+	TileShadow: core.RGBA(0x172536, 0.16),
 }
 
 // PaletteOf returns the active palette for cx's appearance (LightPalette when cx is light, DarkPalette otherwise).

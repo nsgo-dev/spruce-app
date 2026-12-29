@@ -329,6 +329,7 @@ func trayIndicatorOptions(prefix string) []kit.Option[string] {
 		{Value: enginesettings.TrayStyleIcon, Label: "仅图标", TestID: prefix + "-icon"},
 		{Value: enginesettings.TrayStyleText, Label: "仅数值", TestID: prefix + "-text"},
 		{Value: enginesettings.TrayStyleChart, Label: "走势图", TestID: prefix + "-chart"},
+		{Value: enginesettings.TrayStyleLights, Label: "彩色点阵", TestID: prefix + "-lights"},
 	}
 }
 
@@ -359,6 +360,11 @@ func trayTab(cx *core.Scope, st *store.Settings, windows bool) []core.Node {
 			switchSetting{Field: FieldTrayNetwork, Label: "显示网络指示器", Description: "在菜单栏显示实时上传与下载速率。", TestID: "tray-network"},
 			choiceSetting{Field: FieldTrayNetworkStyle, Label: "外观", Options: trayIndicatorOptions("tray-network-style"),
 				Disabled: func() bool { return !st.Value().Tray.Network.Enabled }, TestID: "tray-network-style"},
+		),
+		group("温度", "section-tray-temperature",
+			switchSetting{Field: FieldTrayTemperature, Label: "显示温度指示器", Description: "在菜单栏显示最高传感器温度和最近一分钟的变化。", TestID: "tray-temperature"},
+			choiceSetting{Field: FieldTrayTemperatureStyle, Label: "外观", Options: trayIndicatorOptions("tray-temperature-style"),
+				Disabled: func() bool { return !st.Value().Tray.Temperature.Enabled }, TestID: "tray-temperature-style"},
 		),
 		group("磁盘", "section-tray-disk",
 			switchSetting{Field: FieldTrayDisk, Label: "显示磁盘指示器", Description: "在菜单栏显示磁盘读写速率与可用空间。", TestID: "tray-disk"},

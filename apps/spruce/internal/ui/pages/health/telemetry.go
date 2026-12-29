@@ -2,7 +2,6 @@ package health
 
 import (
 	"fmt"
-	"math"
 	"runtime"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -12,322 +11,69 @@ import (
 	"spruce/apps/spruce/internal/ui/nav"
 )
 
-// performanceStrip is the top live performance cockpit on 健康监测: four compact telemetry gauges (CPU, Memory, Network, Disk) with a quick link to the macOS menu bar indicator settings.
-type performanceStrip struct {
-	s *State
-}
-
-// Render implements core.Node.
-func (p performanceStrip) Render(cx *core.Scope) core.Node {
+func dashboardGrid(cx *core.Scope, s *State, c cards) core.Node {
 	pal := kit.PaletteOf(cx)
-	c := newCards(cx, p.s)
-
-	cpuGauge := miniGaugeTile(cx, miniGaugeSpec{
-		Title: "CPU",
-		Tint:  pal.ChartCPU,
-		Frac:  func() float64 { return c.cpuStats().Percent / 100 },
-		Value: func() string {
-			if l := p.s.Latest(); l == nil || l.CPU == nil {
-				return "—"
-			}
-			return fmt.Sprintf("%.0f%%", math.Round(c.cpuStats().Percent))
-		},
-		Sub: func() string {
-			l := p.s.Latest()
-			if l == nil || l.CPU == nil {
-				return "正在采集…"
-			}
-			if l.CPU.UserPercent > 0 || l.CPU.SystemPercent > 0 {
-				return fmt.Sprintf("用户 %.0f%% · 系统 %.0f%%", math.Round(l.CPU.UserPercent), math.Round(l.CPU.SystemPercent))
-			}
-			if l.CPU.Load != nil {
-				return "负载 " + FormatLoad(*l.CPU.Load)
-			}
-			return "实时占用"
-		},
-	})
-
-	memGauge := miniGaugeTile(cx, miniGaugeSpec{
-		Title: "内存",
-		Tint:  pal.ChartMemory,
-		Frac:  func() float64 { return c.memoryStats().Percent / 100 },
-		Value: func() string {
-			if l := p.s.Latest(); l == nil || l.Memory == nil {
-				return "—"
-			}
-			return fmt.Sprintf("%.0f%%", math.Round(c.memoryStats().Percent))
-		},
-		Sub: func() string {
-			l := p.s.Latest()
-			if l == nil || l.Memory == nil {
-				return "正在采集…"
-			}
-			s := FormatBytes(float64(l.Memory.Used)) + " / " + FormatBytes(float64(l.Memory.Total))
-			if l.Memory.Pressure != "" {
-				s += " · " + PressureText(l.Memory.Pressure)
-			}
-			return s
-		},
-	})
-
-	netTile := miniRateTile(cx, "网络", pal.ChartNetDown, pal.ChartNetUp,
-		func() string {
-			if l := p.s.Latest(); l == nil || l.Network == nil {
-				return "↓ —"
-			}
-			return "↓ " + FormatRate(c.network().DownloadPerSec)
-		},
-		func() string {
-			if l := p.s.Latest(); l == nil || l.Network == nil {
-				return "↑ —"
-			}
-			return "↑ " + FormatRate(c.network().UploadPerSec)
-		},
-	)
-
-	diskGauge := miniGaugeTile(cx, miniGaugeSpec{
-		Title: "磁盘",
-		Tint:  pal.ChartDiskRead,
-		Frac:  func() float64 { return DiskUsedPercent(c.diskUsage()) / 100 },
-		Value: func() string {
-			if l := p.s.Latest(); l == nil || l.Disk == nil {
-				return "—"
-			}
-			return fmt.Sprintf("%.0f%%", math.Round(DiskUsedPercent(c.diskUsage())))
-		},
-		Sub: func() string {
-			l := p.s.Latest()
-			if l == nil || l.Disk == nil {
-				return "正在采集…"
-			}
-			if l.DiskIO != nil {
-				return "读 " + FormatRate(l.DiskIO.ReadPerSec) + " · 写 " + FormatRate(l.DiskIO.WritePerSec)
-			}
-			return FormatBytes(float64(l.Disk.Free)) + " 可用"
-		},
-	})
-
-	headChildren := []core.Node{
-		core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8},
-			Children: []core.Node{
-				core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 4, Background: pal.PressureNormal}},
-				core.Text{
-					Content: "实时性能指示器",
-					Style: core.Style{
-						FontFamily: kit.FontFace(kit.Semibold),
-						FontWeight: kit.FaceWeight(kit.Semibold),
-						FontSize:   kit.FontBody,
-						Color:      pal.Text,
-					},
-				},
-			},
-		},
+	showBattery := func() bool { l := s.Latest(); return l != nil && (l.Battery == nil || l.Battery.Present) }
+	gpu := func() *sysinfo.GPUStats {
+		if l := s.Latest(); l != nil {
+			return l.GPU
+		}
+		return nil
 	}
+	tint := pal.ChartDiskWrite
+	gpuCard := vitalCard{Title: "GPU", Tone: kit.TonePink, Glyph: "gpu", Order: 2, TestID: "card-gpu",
+		State: func() cardState { return stateOf(s.Latest(), gpu() != nil) },
+		Value: func() string {
+			if g := gpu(); g != nil {
+				return FormatPercent(g.UtilizationPercent)
+			}
+			return "—"
+		},
+		Caption: func() string {
+			if g := gpu(); g != nil {
+				return g.Model
+			}
+			return ""
+		},
+		Body: func(*core.Scope) []core.Node {
+			return []core.Node{
+				Sparkline{TestID: "chart-gpu", Chart: func() Chart {
+					return ChartData(s.Samples.Get(), func(v sysinfo.Vitals) (float64, bool) {
+						if v.GPU == nil {
+							return 0, false
+						}
+						return v.GPU.UtilizationPercent, true
+					})
+				}, Series: []chartSeries{{tint, withAlpha(tint, 0.12)}}, Max: 100},
+				detailRow{Label: "显存占用", Value: func() string {
+					if g := gpu(); g != nil && g.MemoryInUse > 0 {
+						return FormatBytes(float64(g.MemoryInUse))
+					}
+					return "—"
+				}},
+			}
+		}}
+	link := func(r nav.Route, child core.Node) core.Node {
+		return core.View{Role: core.RoleLink, Label: r.Meta().Title + "详情", TestID: "detail-" + string(r), OnPress: func(core.PressEvent) { nav.Use(cx).Go(r) }, Style: core.Style{Cursor: core.CursorPointer, MinWidth: core.Pt(0), CornerRadius: kit.RadiusCard, Hover: &core.Style{Background: pal.SurfaceRowHover}, FocusVisible: kit.FocusRingOf(pal, 2, 2)}, Children: []core.Node{child}}
+	}
+	var actions []core.Node
 	if runtime.GOOS == "darwin" {
-		headChildren = append(headChildren, core.View{
-			Role:   core.RoleLink,
-			Label:  "配置菜单栏指示器",
-			TestID: "indicator-settings-link",
-			OnPress: func(core.PressEvent) {
-				if n := nav.Use(cx); n != nil {
-					n.GoSettings(nav.SettingsHealth)
+		actions = append(actions, kit.Button{Text: "菜单栏指标", Variant: kit.ButtonLink, TestID: "indicator-settings-link", OnPress: func() { nav.Use(cx).GoSettings(nav.SettingsTray) }})
+	}
+	actions = append(actions, kit.Button{Text: "全部进程", Glyph: "apps", OnPress: func() { nav.Use(cx).Go(nav.Processes) }})
+	return core.View{Style: core.Style{Gap: 12}, Children: []core.Node{
+		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14}, Children: append([]core.Node{
+			kit.TextFunc(func() string {
+				if v := s.Latest(); v != nil {
+					return fmt.Sprintf("最近 2 分钟   ·   %s", v.At.Local().Format("15:04:05"))
 				}
-			},
-			Style: core.Style{
-				FontFamily:   kit.FontSans,
-				FontSize:     kit.FontSmall,
-				Color:        pal.Warning,
-				Cursor:       core.CursorPointer,
-				Hover:        &core.Style{Color: pal.TextLinkHover, TextDecoration: core.TextDecorationUnderline},
-				FocusVisible: kit.FocusRingOf(pal, 2, 2),
-			},
-			Children: []core.Node{core.Text{Content: "配置菜单栏指示器"}},
-		})
-	}
-
-	head := core.View{
-		Style: core.Style{
-			Direction:      core.Row,
-			AlignItems:     core.AlignCenter,
-			JustifyContent: core.JustifySpaceBetween,
-			Gap:            12,
-		},
-		Children: headChildren,
-	}
-
-	tiles := core.View{
-		Style: core.Style{
-			Display:             core.DisplayGrid,
-			GridTemplateColumns: "repeat(auto-fit, minmax(195px, 1fr))",
-			Gap:                 10,
-		},
-		Children: []core.Node{cpuGauge, memGauge, netTile, diskGauge},
-	}
-
-	return core.View{
-		Role:   core.RoleRegion,
-		Label:  "实时性能指示器",
-		TestID: "performance-strip",
-		Children: []core.Node{
-			kit.Card{
-				Padding:  core.Symmetric(14, 18),
-				Gap:      12,
-				Children: []core.Node{head, tiles},
-			},
-		},
-	}
-}
-
-type miniGaugeSpec struct {
-	Title string
-	Tint  core.Color
-	Frac  func() float64
-	Value func() string
-	Sub   func() string
-}
-
-func miniGaugeTile(cx *core.Scope, sp miniGaugeSpec) core.Node {
-	pal := kit.PaletteOf(cx)
-	const dialSize core.Points = 44
-	dial := core.Canvas{
-		Style: core.Style{Width: core.Pt(dialSize), Height: core.Pt(dialSize), FlexShrink: core.NoShrink},
-		Draw: func(d *core.Drawing, sz core.Size) {
-			cxp, cyp := float32(sz.Width)/2, float32(sz.Height)/2
-			r := float32(min(sz.Width, sz.Height))/2 - 4
-			const (
-				start = float32(0.75 * math.Pi)
-				span  = float32(1.5 * math.Pi)
-			)
-			d.SetLineWidth(4.5).SetLineCap(core.CapRound)
-			d.BeginPath().Arc(cxp, cyp, r, start, start+span, false).SetStrokeColor(pal.CoreBarTrack).Stroke()
-			f := sp.Frac()
-			if math.IsNaN(f) || f < 0 {
-				f = 0
-			}
-			if f > 1 {
-				f = 1
-			}
-			if f > 0.005 {
-				d.BeginPath().Arc(cxp, cyp, r, start, start+span*float32(f), false).SetStrokeColor(sp.Tint).Stroke()
-			}
-		},
-	}
-	return core.View{
-		Style: core.Style{
-			Direction:    core.Row,
-			AlignItems:   core.AlignCenter,
-			Gap:          10,
-			Padding:      core.Symmetric(10, 12),
-			CornerRadius: 10,
-			Background:   pal.SurfaceCardMuted,
-			BorderWidth:  1,
-			BorderColor:  pal.BorderSubtle,
-			MinWidth:     core.Pt(0),
-		},
-		Children: []core.Node{
-			core.View{
-				Style: core.Style{
-					Width:          core.Pt(dialSize),
-					Height:         core.Pt(dialSize),
-					AlignItems:     core.AlignCenter,
-					JustifyContent: core.JustifyCenter,
-					FlexShrink:     core.NoShrink,
-				},
-				Children: []core.Node{
-					dial,
-					kit.Tabular(core.Text{
-						ContentFunc: sp.Value,
-						Style: core.Style{
-							Position:   core.Absolute,
-							FontFamily: kit.FontFace(kit.Bold),
-							FontWeight: kit.FaceWeight(kit.Bold),
-							FontSize:   11,
-							Color:      pal.Text,
-						},
-					}),
-				},
-			},
-			core.View{
-				Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 2},
-				Children: []core.Node{
-					core.Text{
-						Content: sp.Title,
-						Style: core.Style{
-							FontFamily: kit.FontFace(kit.Semibold),
-							FontWeight: kit.FaceWeight(kit.Semibold),
-							FontSize:   12,
-							Color:      pal.Text,
-						},
-					},
-					kit.Tabular(core.Text{
-						ContentFunc:   sp.Sub,
-						MaxLines:      1,
-						EllipsizeMode: core.EllipsizeTail,
-						Style: core.Style{
-							FontFamily: kit.FontSans,
-							FontSize:   11,
-							Color:      pal.TextMuted,
-						},
-					}),
-				},
-			},
-		},
-	}
-}
-
-func miniRateTile(cx *core.Scope, title string, downTint, upTint core.Color, down, up func() string) core.Node {
-	pal := kit.PaletteOf(cx)
-	return core.View{
-		Style: core.Style{
-			Direction:    core.Row,
-			AlignItems:   core.AlignCenter,
-			Gap:          10,
-			Padding:      core.Symmetric(10, 12),
-			CornerRadius: 10,
-			Background:   pal.SurfaceCardMuted,
-			BorderWidth:  1,
-			BorderColor:  pal.BorderSubtle,
-			MinWidth:     core.Pt(0),
-		},
-		Children: []core.Node{
-			core.View{
-				Style: core.Style{
-					Width:          core.Pt(44),
-					Height:         core.Pt(44),
-					CornerRadius:   22,
-					Background:     withAlpha(downTint, 0.14),
-					AlignItems:     core.AlignCenter,
-					JustifyContent: core.JustifyCenter,
-					FlexShrink:     core.NoShrink,
-				},
-				Children: []core.Node{
-					kit.Glyph{Name: "network", Size: 18, Color: downTint, StrokeWidth: 1.8},
-				},
-			},
-			core.View{
-				Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 2},
-				Children: []core.Node{
-					core.Text{
-						Content: title,
-						Style: core.Style{
-							FontFamily: kit.FontFace(kit.Semibold),
-							FontWeight: kit.FaceWeight(kit.Semibold),
-							FontSize:   12,
-							Color:      pal.Text,
-						},
-					},
-					core.View{
-						Style: core.Style{Direction: core.Row, Gap: 8},
-						Children: []core.Node{
-							kit.Tabular(core.Text{ContentFunc: down, Style: core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: downTint}}),
-							kit.Tabular(core.Text{ContentFunc: up, Style: core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: upTint}}),
-						},
-					},
-				},
-			},
-		},
-	}
+				return "正在读取…"
+			}, kit.FontSmall, kit.Medium, pal.TextSecondary), core.View{Style: core.Style{FlexGrow: 1}}}, actions...)},
+		core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", Gap: 14}, Children: []core.Node{
+			link(nav.CPU, c.CPU()), link(nav.Memory, c.Memory()), link(nav.GPU, gpuCard), link(nav.Disk, c.Disk()), link(nav.Network, c.Network()),
+			core.Show{When: showBattery, Then: func(*core.Scope) core.Node { return link(nav.Energy, c.Battery()) }}, c.System(),
+		}},
+	}}
 }
 
 // memoryBreakdownRow shows App / Wired / Compressed / Cached buckets when available on the platform.
@@ -339,9 +85,15 @@ func memoryBreakdownRow(pal kit.Palette, mem func() sysinfo.MemoryStats) core.No
 	return core.Show{
 		When: has,
 		Then: func(*core.Scope) core.Node {
+			if runtime.GOOS != "darwin" {
+				if runtime.GOOS == "windows" {
+					return core.Group{}
+				}
+				return legend(pal, legendItem{pal.TextMuted, func() string { return "缓存 " + FormatBytes(float64(mem().Cached)) }})
+			}
 			return legend(pal,
 				legendItem{pal.ChartMemory, func() string { return "App " + FormatBytes(float64(mem().App)) }},
-				legendItem{pal.ChartCPU, func() string { return "联动 " + FormatBytes(float64(mem().Wired)) }},
+				legendItem{pal.ChartCPU, func() string { return "不可换出 " + FormatBytes(float64(mem().Wired)) }},
 				legendItem{pal.ChartNetDown, func() string { return "压缩 " + FormatBytes(float64(mem().Compressed)) }},
 				legendItem{pal.TextMuted, func() string { return "缓存 " + FormatBytes(float64(mem().Cached)) }},
 			)

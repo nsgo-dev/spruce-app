@@ -2,7 +2,7 @@ package kit
 
 import "github.com/nsgo-dev/nsgo/core"
 
-// PageBackground is the window's background (--page-background): a 160° linear gradient from rust to plum to the deepest violet, a warm glow at the top right and a pink one at the bottom left. Its children lie over it in a row. Only the shell draws it.
+// PageBackground is the window's background (--page-background): a low-contrast gradient behind the charts. Its children lie over it in a row. Only the shell draws it.
 type PageBackground struct {
 	Children []core.Node
 }
@@ -25,13 +25,13 @@ func (b PageBackground) Render(cx *core.Scope) core.Node {
 	base := fill
 	var glowBottom, glowTop core.Node
 	if p.Dark {
-		base.Gradients = []core.Gradient{Linear(160, Stop(core.RGB(0x8a4a12), 0), Stop(core.RGB(0x4a2238), 45), Stop(p.BgDeep, 100))}
-		glowBottom = radialGlow(700, 600, core.Pct(10), core.Pct(100), core.RGBA(0xd64678, 0.4))
-		glowTop = radialGlow(900, 600, core.Pct(80), core.Pct(0), core.RGBA(0xffc83c, 0.42))
+		base.Gradients = []core.Gradient{Linear(160, Stop(core.RGB(0x182c35), 0), Stop(core.RGB(0x182031), 45), Stop(p.BgDeep, 100))}
+		glowBottom = radialGlow(700, 600, core.Pct(10), core.Pct(100), core.RGBA(0x5567ac, 0.14))
+		glowTop = radialGlow(900, 600, core.Pct(80), core.Pct(0), core.RGBA(0x22b6a3, 0.11))
 	} else {
-		base.Gradients = []core.Gradient{Linear(160, Stop(core.RGB(0xfff5e6), 0), Stop(core.RGB(0xf8eef2), 48), Stop(core.RGB(0xf2edf7), 100))}
-		glowBottom = radialGlow(700, 600, core.Pct(10), core.Pct(100), core.RGBA(0xd64678, 0.11))
-		glowTop = radialGlow(900, 600, core.Pct(80), core.Pct(0), core.RGBA(0xf5a623, 0.16))
+		base.Gradients = []core.Gradient{Linear(160, Stop(core.RGB(0xf1f7f6), 0), Stop(core.RGB(0xf5f7fa), 48), Stop(core.RGB(0xedf1f7), 100))}
+		glowBottom = radialGlow(700, 600, core.Pct(10), core.Pct(100), core.RGBA(0x839de0, 0.08))
+		glowTop = radialGlow(900, 600, core.Pct(80), core.Pct(0), core.RGBA(0x6fd1bb, 0.08))
 	}
 	// FlexShrink 1 and MinWidth 0: otherwise the row takes its children's full width, so a page that cannot be narrower than the window (a long file name in 空间透视's list) widens the main area past the window's right edge instead of being clipped by it.
 	content := core.View{Style: core.Style{Position: core.Relative, FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, MinWidth: core.Pt(0), MinHeight: core.Pt(0)}, Children: b.Children}

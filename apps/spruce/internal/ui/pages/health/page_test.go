@@ -1,3 +1,5 @@
+//go:build darwin || windows
+
 package health_test
 
 import (
@@ -263,10 +265,10 @@ func TestListsTheTopProcesses(t *testing.T) {
 	// The process cell is named for assistive technology.
 	p.Find("id:top-memory-300 >> label:launchd-helper，PID 300")
 	p.Find(`text:"` + health.ProcessFootnote(runtime.GOOS) + `"`)
-	p.Find("text:Spruce 只显示进程，不会结束进程")
+	p.Find("text:仅可在进程页确认后退出自己的进程")
 }
 
-func TestOpensActivityMonitorAndNeverOffersToEndAProcess(t *testing.T) {
+func TestOverviewOpensSystemMonitorWithoutQuitControls(t *testing.T) {
 	fakes := newFakes(t)
 	p := start(t, newService(), fakes)
 	p.send(sample(0, nil))
