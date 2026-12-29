@@ -100,7 +100,7 @@ const (
 	RadiusNavItem    core.Points = 10
 	RadiusCardIcon   core.Points = 12
 	RadiusHeaderIcon core.Points = 14
-	RadiusCard       core.Points = 20
+	RadiusCard       core.Points = 14
 	RadiusCheckbox   core.Points = 6
 	RadiusDialog     core.Points = 28
 	RadiusPill       core.Points = 999

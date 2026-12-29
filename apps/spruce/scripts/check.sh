@@ -16,6 +16,18 @@ for t in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64; do
   GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null .
 done
 
+# Only the monitor and its dependencies run on Linux. The full module also
+# contains platform-specific cleaners and elevated helpers.
+for arch in amd64 arm64; do
+  echo "check: Linux monitor $arch"
+  (
+    export GOOS=linux GOARCH="$arch" CGO_ENABLED=0
+    go vet main_linux.go
+    go vet ./internal/engine/{sysinfo,procaction,health} ./internal/ui/{kit,nav,pages/health}
+    go build -o /dev/null .
+  )
+done
+
 echo "check: go test -race"
 # The root package runs the headless screen tests under go test; the 3,000-row long-list one skips itself under the race detector (it alone took up to 25 minutes on a loaded machine) and runs here once without it.
 go test -race -timeout 25m ./...

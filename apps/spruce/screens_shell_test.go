@@ -37,7 +37,7 @@ func shellScreensApp(t *testing.T, start nav.Route, activity *schedule.Activity)
 	return a, stores
 }
 
-// TestScreensShell shows the seven-page sidebar on 概览, a drill-down view with its link back and its parent lit, the undo toast, and the question before quitting during a clean.
+// TestScreensShell shows the sidebar on 概览, a drill-down view with its link back and its parent lit, the undo toast, and the question before quitting during a clean.
 func TestScreensShell(t *testing.T) {
 	a, stores := shellScreensApp(t, "", nil)
 	a.WaitFor("id:check-start", 10*time.Second)

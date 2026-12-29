@@ -252,3 +252,24 @@ func (s *Sampler) Info(ctx context.Context) SystemInfo {
 	}
 	return info
 }
+
+// Watch forwards history and live samples until cancellation or a send error.
+func (sampler *Sampler) Watch(ctx context.Context, send func(Vitals) error) {
+	history, ch, unsubscribe := sampler.Subscribe()
+	defer unsubscribe()
+	for _, v := range history {
+		if send(v) != nil {
+			return
+		}
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case v, ok := <-ch:
+			if !ok || send(v) != nil {
+				return
+			}
+		}
+	}
+}

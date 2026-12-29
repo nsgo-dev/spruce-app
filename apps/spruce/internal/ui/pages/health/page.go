@@ -1,4 +1,6 @@
-// Package health is the 健康监测 page: the CPU alert (as on 维护), the alert settings, live overview cards with two-minute sparklines, and the processes using the most CPU and memory. It only reads: Spruce never ends processes. Sampling runs while the page is shown and stops when it goes.
+//go:build darwin || windows
+
+// Package health is the 健康监测 page: the CPU alert (as on 维护), the alert settings, live overview cards with two-minute sparklines, and the processes using the most CPU and memory. Sampling runs while the page is shown and stops when it goes.
 package health
 
 import (
@@ -19,34 +21,9 @@ func Page(cx *core.Scope) core.Node {
 	stores := store.Use(cx)
 	s := NewState(cx, deps.Sysinfo)
 	c := newCards(cx, s)
-	// A desktop without a battery has no card; one whose battery could not be read says so.
-	showBattery := core.NewMemo(cx, func() bool {
-		l := s.Latest()
-		return l != nil && (l.Battery == nil || l.Battery.Present)
-	})
-
-	grid := core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", Gap: 14},
-		Children: []core.Node{
-			c.CPU(), c.Memory(), c.Disk(), c.Network(),
-			core.Show{When: showBattery.Get, Then: func(*core.Scope) core.Node { return c.Battery() }},
-			c.System(),
-		}}
-
-	watchError := core.Show{When: s.Failed.Get, Then: func(cx *core.Scope) core.Node {
-		return core.View{Role: core.RoleAlert, LiveRegion: core.LiveRegionPolite, TestID: "watch-error",
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 16},
-			Children: []core.Node{
-				kit.Text("无法读取系统状态", kit.FontBody, kit.Regular, kit.PaletteOf(cx).Warning),
-				kit.Button{Text: "重试", Variant: kit.ButtonGhost, TestID: "watch-retry", OnPress: s.Retry},
-			}}
-	}}
-
 	return kit.Page{TestID: "health-page", ScrollKey: nav.Health, Header: kit.PageHeader{Route: nav.Health}, Children: []core.Node{
 		shared.AlertBanner{},
-		alertSettings{settings: stores.Settings},
-		watchError,
-		performanceStrip{s: s},
-		grid,
+		watchErrorBanner(s), dashboardGrid(cx, s, c), alertSettings{settings: stores.Settings},
 		processSection{s: s, alerts: stores.Alerts},
 	}}
 }
@@ -127,3 +104,6 @@ func (p processSection) Render(cx *core.Scope) core.Node {
 			Color: pal.TextMuted}},
 	}}
 }
+
+func cpuAlert() core.Node                  { return shared.AlertBanner{} }
+func energyAlert(cx *core.Scope) core.Node { return alertSettings{settings: store.Use(cx).Settings} }

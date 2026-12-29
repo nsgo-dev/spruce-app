@@ -59,6 +59,21 @@ func parseSmartBattery(out []byte) (BatteryStats, error) {
 		return BatteryStats{}, errors.New("sysinfo: ioreg battery has no CurrentCapacity or MaxCapacity")
 	}
 	b := BatteryStats{Present: true, Percent: clampPercent(float64(current) / float64(maxCap) * 100)}
+	if power, ok := props["PowerTelemetryData"].(map[string]any); ok {
+		if mw, ok := integer(power["SystemPowerIn"]); ok && mw > 0 && mw < 1e6 {
+			w := float64(mw) / 1000
+			b.SystemWatts = &w
+		}
+	}
+	if ma, ok := lookup("Amperage"); ok && ma != 0 && ma > -100000 && ma < 100000 {
+		if mv, ok := lookup("Voltage"); ok && mv > 0 && mv < 100000 {
+			w := float64(ma*mv) / 1e6
+			if w < 0 {
+				w = -w
+			}
+			b.PowerWatts = &w
+		}
+	}
 
 	external, charging, full := truthy(props["ExternalConnected"]), truthy(props["IsCharging"]), truthy(props["FullyCharged"])
 	var minutes int64

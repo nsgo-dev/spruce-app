@@ -21,8 +21,9 @@ const (
 	chartBars    = 12
 )
 
-// trayPresentation holds the native template icon PNG and native status bar title for one indicator.
+// trayPresentation holds the native icon PNG and native status bar title for one indicator.
 type trayPresentation struct {
+	colored bool
 	iconKey string
 	icon    []byte
 	title   string
@@ -32,6 +33,13 @@ func renderTrayPresentation(kind Kind, style string, samples []sysinfo.Vitals) t
 	switch style {
 	case enginesettings.TrayStyleText:
 		return trayPresentation{iconKey: "none", title: renderTextOnlyTitle(kind, samples)}
+	case enginesettings.TrayStyleLights:
+		bars := chartSeries(kind, samples)
+		var levels [5]int
+		for i, bar := range bars[chartBars-len(levels):] {
+			levels[i] = (bar + 1) / 2
+		}
+		return trayPresentation{colored: true, iconKey: fmt.Sprintf("lights:%s:%v", kind, levels), icon: encodePNG(drawLights(kind, levels))}
 	case enginesettings.TrayStyleChart:
 		bars := chartSeries(kind, samples)
 		key := fmt.Sprintf("chart:%s:%v", kind, bars)
@@ -66,6 +74,8 @@ func renderTextOnlyTitle(kind Kind, samples []sysinfo.Vitals) string {
 			return strings.TrimSpace(networkTitle(latest.Network))
 		}
 		return "网络 —"
+	case KindTemperature:
+		return "温度 " + heatTitle(latest)
 	case KindDisk:
 		if t := diskTitle(latest); t != " —" {
 			return strings.TrimSpace(t)
@@ -119,6 +129,13 @@ func renderIconAndTitle(kind Kind, samples []sysinfo.Vitals) trayPresentation {
 		key := fmt.Sprintf("net:%v,%v", downActive, upActive)
 		return trayPresentation{iconKey: key, icon: encodePNG(drawNetworkTemplate(downActive, upActive)), title: title}
 
+	case KindTemperature:
+		step := int(heatFraction(latest) * 20)
+		img := image.NewNRGBA(image.Rect(0, 0, iconPx, iconPx))
+		fillRoundedBox(img, 12, 2, 24, 29, 6, 105)
+		fillRoundedBox(img, 15, 24-float64(step), 21, 29, 3, 255)
+		fillRoundedBox(img, 10, 19, 26, 35, 8, 255)
+		return trayPresentation{iconKey: fmt.Sprintf("heat:%d", step), icon: encodePNG(img), title: " " + heatTitle(latest)}
 	case KindDisk:
 		title := diskTitle(latest)
 		var readActive, writeActive bool
@@ -212,6 +229,8 @@ func chartSeries(kind Kind, samples []sysinfo.Vitals) [chartBars]int {
 			if v.Network != nil {
 				frac = (v.Network.DownloadPerSec + v.Network.UploadPerSec) / topRate
 			}
+		case KindTemperature:
+			frac = heatFraction(&v)
 		case KindDisk:
 			if v.DiskIO != nil {
 				frac = (v.DiskIO.ReadPerSec + v.DiskIO.WritePerSec) / topRate
@@ -220,6 +239,40 @@ func chartSeries(kind Kind, samples []sysinfo.Vitals) [chartBars]int {
 		bars[offset+i] = int(math.Round(clamp01(frac) * 10))
 	}
 	return bars
+}
+
+// Each column shows one sample. A dark rim keeps active lights visible on a bright menu bar.
+func drawLights(kind Kind, levels [5]int) *image.NRGBA {
+	accent := map[Kind]color.NRGBA{
+		KindCPU:         {255, 159, 30, 255},
+		KindMemory:      {174, 120, 255, 255},
+		KindNetwork:     {66, 166, 255, 255},
+		KindTemperature: {255, 91, 99, 255},
+		KindDisk:        {33, 218, 159, 255},
+	}[kind]
+	img := image.NewNRGBA(image.Rect(0, 0, iconPx, iconPx))
+	for column, level := range levels {
+		for row := 0; row < 5; row++ {
+			x, y := 4+column*7, 32-row*7
+			for dy := -3; dy < 3; dy++ {
+				for dx := -3; dx < 3; dx++ {
+					radius := math.Hypot(float64(dx)+0.5, float64(dy)+0.5)
+					if radius > 3 {
+						continue
+					}
+					dot := color.NRGBA{100, 110, 125, 130}
+					if row < level {
+						dot = accent
+						if radius > 2.2 {
+							dot = color.NRGBA{18, 26, 38, 140}
+						}
+					}
+					img.SetNRGBA(x+dx, y+dy, dot)
+				}
+			}
+		}
+	}
+	return img
 }
 
 func encodePNG(img *image.NRGBA) []byte {

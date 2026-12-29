@@ -71,6 +71,10 @@ func (d *driverBattery) add(b *battery.Battery) {
 
 func (d *driverBattery) stats() BatteryStats {
 	b := BatteryStats{Present: true, State: BatteryUnknown}
+	if d.rate > 0 && d.rate < 1e6 {
+		w := d.rate / 1000
+		b.PowerWatts = &w
+	}
 	if d.full > 0 {
 		b.Percent = clampPercent(d.current / d.full * 100)
 	}

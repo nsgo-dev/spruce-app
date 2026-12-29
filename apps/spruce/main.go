@@ -1,3 +1,5 @@
+//go:build darwin || windows
+
 // Command spruce is the Spruce desktop app: a disk cleaner and system maintenance tool for macOS and Windows.
 //
 // main does four things, in this order: it serves the elevated child when started with elevate.Flag (before any NSGo code runs), it runs the command line when the first argument is one of its commands or looks like one (launchKindOf; without the single-instance lock or any UI), it takes the single-instance lock in the data folder, and it wires the engine into the UI (wire) and runs it with nsgo.Run.

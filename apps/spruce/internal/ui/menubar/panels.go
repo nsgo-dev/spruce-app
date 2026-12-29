@@ -1,13 +1,17 @@
 package menubar
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 )
@@ -325,7 +329,7 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 					Style: core.Style{Direction: core.Row, Gap: 14},
 					Children: []core.Node{
 						chipStat(cx, c.memApp, "App", memField(func(m *sysinfo.MemoryStats) uint64 { return m.App })),
-						chipStat(cx, c.memWired, "联动", memField(func(m *sysinfo.MemoryStats) uint64 { return m.Wired })),
+						chipStat(cx, c.memWired, "不可换出", memField(func(m *sysinfo.MemoryStats) uint64 { return m.Wired })),
 					},
 				},
 				core.View{
@@ -433,7 +437,7 @@ func networkPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Nod
 		},
 	)
 
-	return panelShell(card, panelFooter(cx, onOpen, onSettings))
+	return panelShell(card, trafficLeaders(cx, st, true), panelFooter(cx, onOpen, onSettings))
 }
 
 // diskPanel is Spruce's original glass-cockpit Disk popover.
@@ -524,7 +528,7 @@ func diskPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 		},
 	)
 
-	return panelShell(card, panelFooter(cx, onOpen, onSettings))
+	return panelShell(card, trafficLeaders(cx, st, false), panelFooter(cx, onOpen, onSettings))
 }
 
 func rateTile(cx *core.Scope, tint core.Color, label string, value func() string) core.Node {
@@ -559,4 +563,95 @@ func rateTile(cx *core.Scope, tint core.Color, label string, value func() string
 			}),
 		},
 	}
+}
+
+func heatTitle(v *sysinfo.Vitals) string {
+	if v == nil || len(v.Sensors) == 0 {
+		return "—"
+	}
+	return fmt.Sprintf("%.0f°C", v.Sensors[0].Celsius)
+}
+
+func heatFraction(v *sysinfo.Vitals) float64 {
+	if v == nil || len(v.Sensors) == 0 {
+		return 0
+	}
+	return clamp01(v.Sensors[0].Celsius / 100)
+}
+
+func temperaturePanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
+	pal := kit.PaletteOf(cx)
+	return panelShell(cockpitCard(cx,
+		sectionHeading(cx, "最高温度", func() string { return heatTitle(st.latest()) }),
+		CapsuleChart{TestID: "popover-temperature-matrix", Series: func() []TelemetrySeries {
+			var values []float64
+			for _, v := range st.samples.Get() {
+				values = append(values, heatFraction(&v))
+			}
+			return []TelemetrySeries{{Values: values, Color: pal.ChartCPU}}
+		}},
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			v := st.latest()
+			if v == nil || len(v.Sensors) == 0 {
+				return kit.Text("未读取到温度传感器", kit.FontBody, kit.Regular, pal.TextMuted)
+			}
+			var nodes []core.Node
+			for _, sensor := range v.Sensors[:min(6, len(v.Sensors))] {
+				nodes = append(nodes, kvRow(cx, sensor.Name, func() string { return fmt.Sprintf("%.1f °C", sensor.Celsius) }))
+			}
+			return core.View{Style: core.Style{Gap: 6}, Children: nodes}
+		}),
+	), panelFooter(cx, onOpen, onSettings))
+}
+
+// The network panel reads numeric socket counters only while visible.
+func trafficLeaders(cx *core.Scope, st *state, network bool) core.Node {
+	window := cx.CurrentWindow()
+	return core.Show{When: func() bool { return window != nil && window.Visible() && (!network || st.runner != nil) }, Then: func(cx *core.Scope) core.Node {
+		pal := kit.PaletteOf(cx)
+		rates := core.NewSignalFunc[map[int32]sysinfo.NetworkIO](cx, nil, nil)
+		title := "磁盘读写"
+		if network {
+			title = "网络流量"
+			var prev sysinfo.TrafficSnapshot
+			var sample func()
+			sample = func() {
+				async.Do(cx, cx.Context(), func(ctx context.Context) (sysinfo.TrafficSnapshot, error) { return sysinfo.Connections(ctx, st.runner) }, func(v sysinfo.TrafficSnapshot, _ error) {
+					rates.Set(v.Rates(prev))
+					prev = sysinfo.TrafficSnapshot{At: v.At, Totals: v.Totals}
+					cx.AfterFunc(2*time.Second, sample)
+				})
+			}
+			sample()
+		}
+		return cockpitCard(cx, sectionHeading(cx, title+"最高的应用", nil), core.Dynamic(func(cx *core.Scope) core.Node {
+			current := st.latest()
+			if current == nil || current.Processes == nil {
+				return nil
+			}
+			sums := map[string]float64{}
+			for _, p := range current.Processes.All {
+				if network {
+					if r, ok := rates.Get()[p.PID]; ok {
+						sums[p.Name] += r.DownloadPerSec + r.UploadPerSec
+					}
+				} else if p.Disk != nil {
+					sums[p.Name] += p.Disk.ReadPerSec + p.Disk.WritePerSec
+				}
+			}
+			var names []string
+			for name := range sums {
+				names = append(names, name)
+			}
+			slices.SortFunc(names, func(a, b string) int { return cmp.Or(cmp.Compare(sums[b], sums[a]), cmp.Compare(a, b)) })
+			if len(names) == 0 {
+				return kit.Text("暂无速率数据", kit.FontSmall, kit.Regular, pal.TextMuted)
+			}
+			var rows []core.Node
+			for _, name := range names[:min(len(names), 5)] {
+				rows = append(rows, kvRow(cx, name, func() string { return formatRate(sums[name]) }))
+			}
+			return core.View{Style: core.Style{Gap: 6}, Children: rows}
+		}))
+	}}
 }

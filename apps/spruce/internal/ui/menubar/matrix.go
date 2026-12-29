@@ -1,4 +1,4 @@
-// Package menubar implements the macOS menu bar performance indicators (CPU, Memory, Network, Disk) and their Spruce glass-cockpit popover panels.
+// Package menubar implements the macOS menu bar performance indicators (CPU, Memory, Network, Disk, Temperature) and their Spruce glass-cockpit popover panels.
 package menubar
 
 import (

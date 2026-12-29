@@ -488,7 +488,7 @@ func TestAlertBannerFollowsTheMonitor(t *testing.T) {
 	}
 	fakes.Alert([]health.Alert{xcode})
 	p.WaitFor("text:Xcode 已经持续占用 48% CPU 有 12 分钟", wait)
-	p.Find("text:/Spruce 不会结束进程，只提醒你。/")
+	p.Find("text:/高占用提醒不会自动结束进程。/")
 	p.Press("id:alert-open-monitor")
 	p.WaitUntil(wait, func() bool { m, _ := fakes.Counts(); return m == 1 })
 	fakes.Alert(nil)

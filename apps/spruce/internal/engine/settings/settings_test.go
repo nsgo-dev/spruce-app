@@ -27,11 +27,12 @@ func TestDefaults(t *testing.T) {
 	}
 	d := Defaults(home)
 	wantTray := TraySettings{
-		App:     TrayItemSettings{Enabled: true, Style: TrayAppIcon},
-		CPU:     TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
-		Memory:  TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
-		Network: TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
-		Disk:    TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+		App:         TrayItemSettings{Enabled: true, Style: TrayAppIcon},
+		CPU:         TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
+		Memory:      TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
+		Network:     TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+		Temperature: TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+		Disk:        TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
 	}
 	if d.Health != (HealthSettings{CPUThreshold: 40, SustainMinutes: 10, Enabled: true}) ||
 		d.Tray != wantTray ||

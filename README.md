@@ -39,8 +39,8 @@ The app interface is in Simplified Chinese; labels quoted below reflect the UI w
 - **Space Lens and growth tracking.** Visualizes any folder as a treemap with a largest-files list, and records daily size snapshots for 90 days to show 24-hour, 7-day and 30-day growth.
 - **Developer cleanup.** Detects idle project build outputs (Node, Rust, Maven, Gradle, Python, .NET, SwiftPM, Flutter and more) with Git state checks, and runs native cleanup commands for tool caches such as Xcode, Homebrew, npm and Cargo.
 - **System junk and uninstall.** Cleans app/browser caches, logs and crash reports without touching cookies or logins. Uninstalls apps with selectable leftovers (Trash on macOS; native uninstaller plus Recycle Bin leftovers on Windows).
-- **Maintenance and health.** Runs platform maintenance tasks (DNS flush, icon/thumbnail caches, Spotlight or Windows Search checks) and monitors CPU, memory, GPU, disk, network, battery and top processes on live hardware pages without killing them.
-- **Automatic rules and menu bar (macOS).** Four opt-in background rules move aged caches, installed installers, idle Git-clean build outputs and stale downloads to the Trash, paired with menu bar free-space, CPU, memory, network and disk indicators and a low-space alert.
+- **Maintenance and health.** Runs platform maintenance tasks (DNS flush, icon/thumbnail caches, Spotlight or Windows Search checks) and monitors CPU, memory, GPU, disk, network, battery, temperatures and running processes. Search and group processes, inspect their history and connections, or confirm a quit or force quit for one of your own processes.
+- **Automatic rules and menu bar (macOS).** Four opt-in background rules move aged caches, installed installers, idle Git-clean build outputs and stale downloads to the Trash, paired with menu bar free-space, CPU, memory, network, disk and temperature indicators and a low-space alert.
 - **Command line.** Run scans, recommendations, dry-run or confirmed cleans, history and restore from the same executable; see [Command line](#command-line).
 
 ## Safety
@@ -53,7 +53,7 @@ The app interface is in Simplified Chinese; labels quoted below reflect the UI w
 
 ## Platforms
 
-Spruce supports macOS (Apple silicon and Intel) and Windows (x64 and arm64). There is no Linux build.
+Spruce supports macOS (Apple silicon and Intel) and Windows (x64 and arm64). Linux x64 and arm64 provide the monitor only, built from source with `make build TARGET=linux_x64` or `linux_arm64`. Hardware counters depend on drivers and permissions. Per-app energy and network rates, connection traffic and latency are available on supported Macs. Only an explicit hostname lookup sends an address to the system DNS resolver.
 
 Windows currently omits features that rely on unattended or reversible macOS flows:
 

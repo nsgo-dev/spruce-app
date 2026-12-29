@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	stdnet "net"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -21,15 +22,17 @@ import (
 
 // NewSource returns the gopsutil-backed Source of this platform. On macOS runner runs ioreg for the battery; Windows reads the battery driver and does not use it.
 func NewSource(runner execx.Runner) Source {
-	return &systemSource{runner: runner, names: make(map[procID]string)}
+	return &systemSource{runner: runner, names: make(map[procID]processName)}
 }
+
+type processName struct{ app, exe, command string }
 
 type systemSource struct {
 	runner execx.Runner
 
 	mu sync.Mutex
 	// names caches display names by process, so the executable path (and on Windows its version resource) is read once per process rather than once per sample.
-	names map[procID]string
+	names map[procID]processName
 }
 
 // Read implements Source. The CPU times are read first, closest to Readings.At.
@@ -45,8 +48,12 @@ func (s *systemSource) Read(ctx context.Context) Readings {
 		r.CPU = make([]CPUTime, len(times))
 		for i, t := range times {
 			// macOS reports user, system, nice and idle. Windows reports user, system (kernel minus idle), idle and interrupt, and its interrupt time is already part of the kernel time, so Irq is not added.
-			total := t.User + t.System + t.Nice + t.Idle
-			r.CPU[i] = CPUTime{Busy: total - t.Idle, Total: total, User: t.User + t.Nice, System: t.System}
+			kernel := t.System
+			if runtime.GOOS == "linux" {
+				kernel += t.Irq + t.Softirq
+			}
+			total := t.User + kernel + t.Nice + t.Idle + t.Iowait + t.Steal
+			r.CPU[i] = CPUTime{Busy: total - t.Idle - t.Iowait, Total: total, User: t.User + t.Nice, System: kernel}
 		}
 	}
 	if load, err := loadAverage(ctx); err != nil {
@@ -101,17 +108,18 @@ func (s *systemSource) Read(ctx context.Context) Readings {
 		}
 	}
 
-	if gpu, err := readGPU(ctx, s.runner); err != nil {
-		fail(MetricGPU, err)
-	} else {
-		r.GPU = gpu
-	}
-
+	r.Sensors = readSensors(ctx)
 	if procs, err := s.processes(ctx); err != nil {
 		fail(MetricProcesses, err)
 	} else {
 		r.Processes = procs
 	}
+	if gpu, err := readGPU(ctx, s.runner, &r); err != nil {
+		fail(MetricGPU, err)
+	} else {
+		r.GPU = gpu
+	}
+
 	return r
 }
 
@@ -135,7 +143,7 @@ func isLoopbackName(name string) bool {
 	return name == "lo" || name == "lo0" || strings.HasPrefix(name, "Loopback Pseudo-Interface")
 }
 
-// processes lists every process this user may inspect with its CPU time and memory. A process whose CPU time and memory both cannot be read, or that exits meanwhile, is left out. PID 0 (kernel_task on macOS, System Idle Process on Windows) is not a process the user can do anything about and is left out too.
+// processes lists every process this user may inspect with its CPU time and memory. Protected processes may only have a name. PID 0 (kernel_task on macOS, System Idle Process on Windows) is not a process the user can do anything about and is left out too.
 func (s *systemSource) processes(ctx context.Context) ([]ProcessSample, error) {
 	procs, err := process.ProcessesWithContext(ctx)
 	if err != nil {
@@ -143,7 +151,7 @@ func (s *systemSource) processes(ctx context.Context) ([]ProcessSample, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	names := make(map[procID]string, len(procs))
+	names := make(map[procID]processName, len(procs))
 	out := make([]ProcessSample, 0, len(procs))
 	for _, p := range procs {
 		if err := ctx.Err(); err != nil {
@@ -154,6 +162,9 @@ func (s *systemSource) processes(ctx context.Context) ([]ProcessSample, error) {
 		}
 		created, err := p.CreateTimeWithContext(ctx)
 		if err != nil || created <= 0 {
+			if name, err := p.NameWithContext(ctx); err == nil && name != "" {
+				out = append(out, ProcessSample{PID: p.Pid, Name: name, Command: name})
+			}
 			continue
 		}
 		ps := ProcessSample{PID: p.Pid, Created: created}
@@ -163,18 +174,19 @@ func (s *systemSource) processes(ctx context.Context) ([]ProcessSample, error) {
 		if m, err := p.MemoryInfoWithContext(ctx); err == nil && m != nil {
 			ps.Memory, ps.HasMemory = m.RSS, true
 		}
-		if !ps.HasCPU && !ps.HasMemory {
-			continue
-		}
+		ps.Parent, _ = p.PpidWithContext(ctx)
+		readProcessCounters(ctx, p, &ps)
 		key := procID{p.Pid, created}
 		name, ok := s.names[key]
 		if !ok {
-			if name = health.DisplayName(ctx, p); name == "" {
+			name.exe, _ = p.ExeWithContext(ctx)
+			name.command, _ = p.NameWithContext(ctx)
+			if name.app = health.DisplayName(ctx, p); name.app == "" {
 				continue
 			}
 		}
 		names[key] = name
-		ps.Name = name
+		ps.Name, ps.Executable, ps.Command = name.app, name.exe, name.command
 		out = append(out, ps)
 	}
 	// Keeping only this reading's processes bounds the cache by the number of running processes.

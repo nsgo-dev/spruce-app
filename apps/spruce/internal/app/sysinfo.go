@@ -28,21 +28,5 @@ func (s *Sysinfo) Watch(ctx context.Context, send func(sysinfo.Vitals) error) {
 
 // watch sends the history and then every new sample through send until ctx is done or send fails.
 func watch(ctx context.Context, sampler *sysinfo.Sampler, send func(sysinfo.Vitals) error) {
-	history, ch, unsubscribe := sampler.Subscribe()
-	defer unsubscribe()
-	for _, v := range history {
-		if send(v) != nil {
-			return
-		}
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case v, ok := <-ch:
-			if !ok || send(v) != nil {
-				return
-			}
-		}
-	}
+	sampler.Watch(ctx, send)
 }

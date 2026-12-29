@@ -256,13 +256,13 @@ func SwapLabel(goos string) string {
 	return "交换内存"
 }
 
-// ProcessFootnote is the note under the process lists: what the CPU figure counts on this system, and that Spruce never ends a process.
+// ProcessFootnote is the note under the process lists: what the CPU figure counts on this system, and when a quit is allowed.
 func ProcessFootnote(goos string) string {
-	unit := "CPU 按单个处理器核心计算，100% 即占满一个核心，与活动监视器一致。其他用户和系统的进程（如 WindowServer）无法读取，不在列表中。"
+	unit := "CPU 按单个处理器核心计算，100% 即占满一个核心，与活动监视器一致。系统进程的部分数据可能无法读取。"
 	if goos == "windows" {
 		unit = "CPU 按单个处理器核心计算，100% 即占满一个核心；任务管理器按全部核心显示，数值会更低。受保护的系统进程读不到 CPU 占用。"
 	}
-	return unit + "Spruce 只显示进程，不会结束进程。"
+	return unit + "仅可在进程页确认后退出自己的进程。"
 }
 
 // ProcessCPU is a process list's CPU cell, "—" when unknown.

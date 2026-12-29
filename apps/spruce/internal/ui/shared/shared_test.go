@@ -23,11 +23,11 @@ func TestAlertTitle(t *testing.T) {
 
 func TestAlertSub(t *testing.T) {
 	mac := monitorFor("darwin")
-	if got := AlertSub(0, mac); got != "如果不是你正在用它，可以在活动监视器里看看。Spruce 不会结束进程，只提醒你。" {
+	if got := AlertSub(0, mac); got != "如果不是你正在用它，可以在活动监视器里看看。高占用提醒不会自动结束进程。" {
 		t.Errorf("mac = %q", got)
 	}
 	win := monitorFor("windows")
-	if got := AlertSub(2, win); got != "另有 2 个进程也在高占用。占用按单个处理器核心计算，任务管理器按全部核心显示，数值会更低。如果不是你正在用它，可以在任务管理器里看看。Spruce 不会结束进程，只提醒你。" {
+	if got := AlertSub(2, win); got != "另有 2 个进程也在高占用。占用按单个处理器核心计算，任务管理器按全部核心显示，数值会更低。如果不是你正在用它，可以在任务管理器里看看。高占用提醒不会自动结束进程。" {
 		t.Errorf("windows = %q", got)
 	}
 }

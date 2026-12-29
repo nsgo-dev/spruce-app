@@ -1,6 +1,6 @@
-// Package sysinfo samples the machine for the 健康监测 dashboard: CPU (total, per core, load average on macOS), memory (with swap and, on macOS, the kernel's memory pressure level), the system volume's usage, disk and network throughput, the battery, the processes using the most CPU and memory, and static facts about the system. It only reads: it never changes a setting or touches a process.
+// Package sysinfo samples the machine for the 健康监测 dashboard: CPU (total, per core, load average on macOS and Linux), memory (with swap and, on macOS, the kernel's memory pressure level), the system volume's usage, disk and network throughput, the battery, running processes, and static facts about the system. It only reads: it never changes a setting or touches a process.
 //
-// It is separate from package health, which watches for one process keeping the CPU busy for minutes and runs for as long as the app does. This package runs only while a page listens.
+// It is separate from package health, which watches for one process keeping the CPU busy for minutes and runs for as long as the app does. Sampling runs while a page or menu bar item listens.
 //
 // # API
 //
@@ -26,7 +26,7 @@
 //
 // # Platform notes
 //
-// macOS: the system volume is the Data volume (/System/Volumes/Data), whose free space is the APFS container's, so used is total minus free as Finder shows it. Disk throughput sums the physical disks (gopsutil reads IOBlockStorageDriver statistics, which APFS volumes on top of them do not repeat). Processes of other users (root daemons such as WindowServer) cannot be inspected without privileges and are left out. The battery comes from `ioreg -rn AppleSmartBattery -a`; on Apple Silicon CurrentCapacity and MaxCapacity are percentages and the capacities in mAh are AppleRawMaxCapacity and DesignCapacity, which recent macOS versions keep under BatteryData instead of at the top level.
+// macOS: the system volume is the Data volume (/System/Volumes/Data), whose free space is the APFS container's, so used is total minus free as Finder shows it. Disk throughput sums the physical disks (gopsutil reads IOBlockStorageDriver statistics, which APFS volumes on top of them do not repeat). Protected processes may report only a name and PID. The battery comes from `ioreg -rn AppleSmartBattery -a`; on Apple Silicon CurrentCapacity and MaxCapacity are percentages and the capacities in mAh are AppleRawMaxCapacity and DesignCapacity, which recent macOS versions keep under BatteryData instead of at the top level.
 //
 // Windows: the system volume is %SystemDrive%. There is no load average or memory pressure. The battery comes from the battery driver (github.com/distatus/battery) and its cycle count, when the firmware reports one, from WMI (root\WMI BatteryCycleCount). The model is the BIOS manufacturer and product name from the registry.
 package sysinfo

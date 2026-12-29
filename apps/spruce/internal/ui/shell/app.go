@@ -104,7 +104,7 @@ func App(d Deps) func(app *core.Scope) {
 			trayIcon(app, d, stores, w)
 			if len(d.TrayIcon) > 0 && d.Health.Sysinfo != nil {
 				menubar.Mount(app, menubar.Config{
-					Sysinfo:    d.Health.Sysinfo,
+					Sysinfo: d.Health.Sysinfo, Runner: d.Health.Runner,
 					Settings:   stores.Settings,
 					OpenHealth: func() { w.show(nav.Health) },
 					OpenKind: func(k menubar.Kind) {
@@ -115,6 +115,8 @@ func App(d Deps) func(app *core.Scope) {
 							w.show(nav.Memory)
 						case menubar.KindNetwork:
 							w.show(nav.Network)
+						case menubar.KindTemperature:
+							w.show(nav.Energy)
 						case menubar.KindDisk:
 							w.show(nav.Disk)
 						default:

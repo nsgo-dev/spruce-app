@@ -1,6 +1,6 @@
 // Package nav names the app's pages and moves between them: the routes, what the sidebar and each page's header show for a page (the one port of src/components/common/pages.tsx), and the Navigator the shell provides.
 //
-// The sidebar has seven pages (Pages). 系统垃圾, 开发者 and 安装包 are drill-down views of 概览: routes with a Parent, outside the sidebar, which light their parent's entry and draw a link back.
+// The sidebar lists the pages (Pages). 系统垃圾, 开发者 and 安装包 are drill-down views of 概览: routes with a Parent, outside the sidebar, which light their parent's entry and draw a link back.
 package nav
 
 import (
@@ -25,6 +25,8 @@ const (
 	Space       Route = "space"
 	Maintenance Route = "maintenance"
 	Health      Route = "health"
+	Processes   Route = "processes"
+	Connections Route = "connections"
 	CPU         Route = "cpu"
 	Memory      Route = "memory"
 	GPU         Route = "gpu"
@@ -36,7 +38,7 @@ const (
 )
 
 // Pages lists the sidebar's pages in its order; the drill-down views (SystemJunk, DevJunk, Installers) are not among them.
-var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, CPU, Memory, GPU, Disk, Network, Energy, History, Settings}
+var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, Processes, CPU, Memory, GPU, Disk, Network, Connections, Energy, History, Settings}
 
 // Start is the page the app opens on.
 const Start = Overview
@@ -63,6 +65,8 @@ var metas = map[Route]Meta{
 	Space:       {Title: "空间透视", Subtitle: "看看磁盘空间都被什么占用了", Tone: tone.Cyan, Section: "应用与空间"},
 	Maintenance: {Title: "维护", Subtitle: "给系统做一次轻量保养，不会动你的文档和照片", Tone: tone.Amber, Section: "性能"},
 	Health:      {Title: "健康监测", Subtitle: "实时查看 CPU、内存、磁盘、网络和电池，找出最占资源的进程", Tone: tone.Red, Section: "性能"},
+	Processes:   {Title: "进程", Subtitle: "按应用或进程查看实时占用、历史和父子关系", Tone: tone.Violet, Glyph: "apps", Section: "性能"},
+	Connections: {Title: "连接", Subtitle: "查看本机进程的网络端点、服务和流量", Tone: tone.Cyan, Glyph: "task/network", Section: "硬件"},
 	CPU:         {Title: "CPU", Subtitle: "实时处理器负载、每核热力分布与占用最高的进程", Tone: tone.Amber, Glyph: "cpu", Section: "硬件"},
 	Memory:      {Title: "内存", Subtitle: "物理内存构成、压力状态、交换空间与内存占用最高的进程", Tone: tone.Violet, Glyph: "memory", Section: "硬件"},
 	GPU:         {Title: "GPU", Subtitle: "图形处理器实时利用率与显存占用", Tone: tone.Pink, Glyph: "gpu", Section: "硬件"},
@@ -85,7 +89,7 @@ func (r Route) Meta() Meta {
 // IsLiveHardware reports whether r runs a live sysinfo monitor while shown.
 func (r Route) IsLiveHardware() bool {
 	switch r {
-	case Health, CPU, Memory, GPU, Disk, Network, Energy:
+	case Health, Processes, CPU, Memory, GPU, Disk, Network, Connections, Energy:
 		return true
 	}
 	return false

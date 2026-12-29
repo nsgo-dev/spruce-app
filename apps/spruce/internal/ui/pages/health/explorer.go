@@ -1,0 +1,408 @@
+package health
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"os"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+
+	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/nav"
+)
+
+type processRow struct {
+	sysinfo.ProcessUsage
+	Count int
+}
+
+type order struct {
+	column  string
+	reverse bool
+}
+
+func allProcesses(v *sysinfo.Vitals) []sysinfo.ProcessUsage {
+	if v == nil || v.Processes == nil {
+		return nil
+	}
+	return v.Processes.All
+}
+
+func sum[T uint64 | float64](a, b *T) *T {
+	if a == nil {
+		return b
+	}
+	if b == nil {
+		return a
+	}
+	v := *a + *b
+	return &v
+}
+
+func processRows(list []sysinfo.ProcessUsage, query string, group bool, sort order) []processRow {
+	q := strings.ToLower(strings.TrimSpace(query))
+	var rows []processRow
+	indices := map[string]int{}
+	for _, p := range list {
+		if q != "" && !strings.Contains(strings.ToLower(p.Name+" "+p.Command+" "+p.Executable+" "+strconv.Itoa(int(p.PID))), q) {
+			continue
+		}
+		if i, ok := indices[p.Name]; group && ok {
+			g := &rows[i]
+			g.Count++
+			g.PID, g.Created = 0, 0
+			g.CPUPercent = sum(g.CPUPercent, p.CPUPercent)
+			g.Memory = sum(g.Memory, p.Memory)
+			g.Watts = sum(g.Watts, p.Watts)
+			if io := p.Disk; io != nil {
+				d := *io
+				if g.Disk != nil {
+					d.ReadPerSec += g.Disk.ReadPerSec
+					d.WritePerSec += g.Disk.WritePerSec
+				}
+				g.Disk = &d
+			}
+			continue
+		}
+		indices[p.Name] = len(rows)
+		rows = append(rows, processRow{p, 1})
+	}
+	slices.SortFunc(rows, func(a, b processRow) int {
+		var c int
+		switch sort.column {
+		case "名称":
+			c = strings.Compare(a.Name, b.Name)
+		case "PID":
+			c = cmp.Compare(a.PID, b.PID)
+		default:
+			av, bv := rowValue(a, sort.column), rowValue(b, sort.column)
+			if (av < 0) != (bv < 0) {
+				return cmp.Compare(bv, av)
+			}
+			c = cmp.Compare(bv, av)
+		}
+		if c != 0 {
+			if sort.reverse {
+				return -c
+			}
+			return c
+		}
+		if c = strings.Compare(a.Name, b.Name); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.PID, b.PID)
+	})
+	return rows
+}
+
+func rowValue(p processRow, by string) float64 {
+	switch by {
+	case "CPU":
+		if p.CPUPercent != nil {
+			return *p.CPUPercent
+		}
+	case "内存":
+		if p.Memory != nil {
+			return float64(*p.Memory)
+		}
+	case "读取":
+		if p.Disk != nil {
+			return p.Disk.ReadPerSec
+		}
+	case "写入":
+		if p.Disk != nil {
+			return p.Disk.WritePerSec
+		}
+	case "能耗":
+		if p.Watts != nil {
+			return *p.Watts
+		}
+	}
+	return -1
+}
+
+func ioText(v float64) string {
+	if v < 0 {
+		return "—"
+	}
+	return FormatRate(v)
+}
+
+func line(nodes ...core.Node) core.View {
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, MinWidth: core.Pt(0)}, Children: nodes}
+}
+func flexible(n core.Node) core.View {
+	return core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, Children: []core.Node{n}}
+}
+func clipped(text string, color core.Color) core.Text {
+	return core.Text{Content: text, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: color, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}}
+}
+
+const pageSize = 12
+
+func pageBounds(count, requested int) (int, int) {
+	start := min(max(requested, 0), max(0, count-1)/pageSize) * pageSize
+	return start, min(count, start+pageSize)
+}
+
+func pager(pal kit.Palette, page *core.Signal[int], count func() int) core.Node {
+	bounds := func() (int, int) { return pageBounds(count(), page.Get()) }
+	return line(flexible(kit.TextFunc(func() string {
+		start, end := bounds()
+		if end == 0 {
+			return "没有匹配项"
+		}
+		return fmt.Sprintf("%d – %d  /  %d", start+1, end, count())
+	}, kit.FontSmall, kit.Medium, pal.TextSecondary)),
+		kit.Button{Text: "上一页", TestID: "previous", Disabled: func() bool { start, _ := bounds(); return start == 0 }, OnPress: func() { start, _ := bounds(); page.Set(start/pageSize - 1) }},
+		kit.Button{Text: "下一页", TestID: "next", Disabled: func() bool { _, end := bounds(); return end >= count() }, OnPress: func() { start, _ := bounds(); page.Set(start/pageSize + 1) }})
+}
+
+func processIcon(cx *core.Scope, p sysinfo.ProcessUsage, cache map[string]*core.Signal[string]) core.Node {
+	deps := DepsKey.Use(cx)
+	url := cache[p.Executable]
+	if url == nil {
+		url = core.NewSignal(cx, "")
+		cache[p.Executable] = url
+		if deps.Icon != nil && p.Executable != "" {
+			async.Do(cx, cx.Context(), func(ctx context.Context) (string, error) { return deps.Icon(ctx, p.Executable), nil }, func(s string, _ error) { url.Set(s) })
+		}
+	}
+	return core.Dynamic(func(*core.Scope) core.Node {
+		if u := url.Get(); u != "" {
+			return core.Image{Source: core.Src(u), ResizeMode: core.Contain, ElementsHidden: true, Style: core.Style{Width: core.Pt(22), Height: core.Pt(22)}}
+		}
+		glyph, tone := "app", kit.ToneSlate
+		switch strings.ToLower(strings.TrimSuffix(p.Command, ".exe")) {
+		case "node", "nodejs":
+			glyph, tone = "category/node", kit.ToneGreen
+		case "claude":
+			glyph, tone = "category/build", kit.ToneOrange
+		}
+		return kit.IconTile{Glyph: glyph, Tone: tone, Size: 22, GlyphSize: 14, Radius: 6}
+	})
+}
+
+func ProcessesPage(cx *core.Scope) core.Node {
+	deps := DepsKey.Use(cx)
+	s := NewState(cx, deps.Sysinfo)
+	pal := kit.PaletteOf(cx)
+	q := core.NewSignal(cx, "")
+	grouped := core.NewSignal(cx, false)
+	sorting := core.NewSignal(cx, order{column: "CPU"})
+	selected := core.NewSignal[*sysinfo.ProcessUsage](cx, nil)
+	page := core.NewSignal(cx, 0)
+	icons := map[string]*core.Signal[string]{}
+	rows := core.NewMemoFunc(cx, func() []processRow {
+		return processRows(allProcesses(s.Latest()), q.Get(), grouped.Get(), sorting.Get())
+	}, nil)
+	search := kit.Field{TestID: "process-search", Placeholder: "搜索进程、PID 或路径", Label: "搜索进程", Value: q.Get, OnChange: func(v string) { q.Set(v); page.Set(0) }}
+	toggle := kit.Button{TestID: "process-group", TextFunc: func() string {
+		if grouped.Get() {
+			return "分开显示"
+		}
+		return "按应用分组"
+	}, OnPress: func() { grouped.Set(!grouped.Get()); page.Set(0) }}
+	var headings []core.Node
+	for _, col := range []string{"名称", "PID", "CPU", "内存", "读取", "写入"} {
+		st := core.Style{Width: core.Pt(numWidth), AlignItems: core.AlignEnd}
+		if col == "名称" {
+			st = core.Style{FlexGrow: 1, MinWidth: core.Pt(0), FlexBasis: core.Pt(0), AlignItems: core.AlignStart}
+		}
+		headings = append(headings, core.View{Style: st, Children: []core.Node{kit.Button{TextFunc: func() string {
+			o := sorting.Get()
+			if col != o.column {
+				return col
+			}
+			if o.reverse != (col == "名称" || col == "PID") {
+				return col + " ↑"
+			}
+			return col + " ↓"
+		}, Variant: kit.ButtonLink, OnPress: func() { o := sorting.Get(); sorting.Set(order{col, col == o.column && !o.reverse}); page.Set(0) }}}})
+	}
+	table := core.Dynamic(func(*core.Scope) core.Node {
+		items := rows.Get()
+		start, end := pageBounds(len(items), page.Get())
+		var body []core.Node
+		for _, r := range items[start:end] {
+			p := r.ProcessUsage
+			name, pid := p.Name, strconv.Itoa(int(p.PID))
+			if !grouped.Get() && p.Command != "" {
+				name = p.Command
+			}
+			if r.Count > 1 {
+				pid = fmt.Sprintf("%d 项", r.Count)
+			}
+			cell := func(value string) core.Node { return numCell(pal, func() string { return value }) }
+			entry := line(flexible(line(processIcon(cx, p, icons), clipped(name, pal.Text))), cell(pid), cell(ProcessCPU(p)), cell(ProcessMemory(p)), cell(ioText(rowValue(r, "读取"))), cell(ioText(rowValue(r, "写入"))))
+			entry.Role, entry.Label = core.RoleButton, name+" "+pid
+			entry.TestID = "process-" + pid
+			if r.Count > 1 {
+				entry.TestID = "process-group-" + p.Name
+			}
+			entry.Tooltip = kit.TooltipOf(pal, cmp.Or(p.Executable, p.Name))
+			entry.Style.MinHeight = core.Pt(37)
+			entry.Style.Cursor = core.CursorPointer
+			entry.Style.Hover = &core.Style{Background: pal.SurfaceRowHover}
+			entry.Style.FocusVisible = kit.FocusRingOf(pal, 2, 2)
+			entry.Style.Borders, entry.Style.BorderColor = core.Edges{Top: 1}, pal.BorderSubtle
+			if sel := selected.Get(); sel != nil && sel.PID == p.PID && sel.Created == p.Created {
+				entry.Style.Background = pal.SurfaceNavActive
+			}
+			entry.OnPress = func(core.PressEvent) {
+				if r.Count > 1 {
+					grouped.Set(false)
+					q.Set(p.Name)
+					page.Set(0)
+					return
+				}
+				selected.Set(&p)
+			}
+			body = append(body, entry)
+		}
+		return core.View{Children: body}
+	})
+	return kit.Page{TestID: "processes-page", Header: kit.PageHeader{Route: nav.Processes}, Children: []core.Node{
+		watchErrorBanner(s), line(search, toggle), inspector(cx, s, selected, deps), kit.Card{Gap: 4, Padding: core.Symmetric(12, 18), Children: []core.Node{
+			line(headings...), table, pager(pal, page, func() int { return len(rows.Get()) }),
+		}}, foot(pal, func() string {
+			text := "CPU 按单个逻辑核心计算。部分系统进程的数据无法读取。"
+			if runtime.GOOS == "windows" {
+				text += "读写速率包含其他设备 I/O。"
+			}
+			return text
+		}),
+	}}
+}
+
+func matchProcess(v *sysinfo.Vitals, target sysinfo.ProcessUsage) *sysinfo.ProcessUsage {
+	for _, p := range allProcesses(v) {
+		if p.PID == target.PID && p.Created == target.Created && p.Executable == target.Executable {
+			return &p
+		}
+	}
+	return nil
+}
+
+func inspector(cx *core.Scope, s *State, selected *core.Signal[*sysinfo.ProcessUsage], deps Deps) core.Node {
+	pal := kit.PaletteOf(cx)
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		target := selected.Get()
+		if target == nil {
+			return core.Group{}
+		}
+		live := func() *sysinfo.ProcessUsage { return matchProcess(s.Latest(), *target) }
+		closeBtn := kit.Button{Variant: kit.ButtonLink, Text: "收起", TestID: "inspector-close", OnPress: func() { selected.Set(nil) }}
+		title := fmt.Sprintf("%s   ·   PID %d", cmp.Or(target.Command, target.Name), target.PID)
+		label := line(flexible(kit.Text(title, kit.FontCardTitle, kit.Semibold, pal.Text)), closeBtn)
+		graph := func(memory bool) core.Node {
+			color := pal.ChartCPU
+			if memory {
+				color = pal.ChartMemory
+			}
+			return flexible(core.View{Style: core.Style{Gap: 5}, Children: []core.Node{
+				kit.TextFunc(func() string {
+					p := live()
+					if p == nil {
+						return "—"
+					}
+					if memory {
+						return "内存   " + ProcessMemory(*p)
+					}
+					return "CPU   " + ProcessCPU(*p)
+				}, kit.FontBody, kit.Semibold, color),
+				Sparkline{Series: []chartSeries{{color, withAlpha(color, 0.14)}}, Chart: func() Chart {
+					return ChartData(s.Samples.Get(), func(v sysinfo.Vitals) (float64, bool) {
+						p := matchProcess(&v, *target)
+						if p == nil {
+							return 0, false
+						}
+						if memory && p.Memory != nil {
+							return float64(*p.Memory), true
+						}
+						if !memory && p.CPUPercent != nil {
+							return *p.CPUPercent, true
+						}
+						return 0, false
+					})
+				}},
+			}})
+		}
+		family := core.Dynamic(func(*core.Scope) core.Node {
+			p := live()
+			if p == nil {
+				return kit.Text("进程已退出或无法读取", kit.FontSmall, kit.Regular, pal.TextMuted)
+			}
+			var nodes []core.Node
+			for _, other := range allProcesses(s.Latest()) {
+				relation := ""
+				if other.PID == p.Parent && other.Created <= p.Created {
+					relation = "父进程"
+				}
+				if other.Parent == p.PID && other.Created >= p.Created {
+					relation = "子进程"
+				}
+				if relation != "" {
+					nodes = append(nodes, kit.Button{Variant: kit.ButtonLink, Text: fmt.Sprintf("%s · %s (%d)", relation, cmp.Or(other.Command, other.Name), other.PID), OnPress: func() { selected.Set(&other) }})
+				}
+			}
+			return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, ColumnGap: 14}, Children: nodes}
+		})
+		message := core.NewSignal(cx, "")
+		busy := core.NewSignal(cx, false)
+		quitButton := func(force bool) core.Node {
+			text := "退出进程"
+			id := "quit-process"
+			if force {
+				text = "强制退出"
+				id = "force-quit-process"
+			}
+			open := core.NewSignal(cx, false)
+			disabled := func() bool {
+				return busy.Get() || live() == nil || target.Created <= 0 || target.PID <= 1 || target.Executable == "" || int(target.PID) == os.Getpid() || deps.Quit == nil
+			}
+			return core.Group{
+				kit.Button{Text: text, TestID: id, Disabled: disabled, OnPress: func() {
+					if !disabled() {
+						open.Set(true)
+					}
+				}},
+				kit.ConfirmDialog{Open: open.Get, Title: text + "？", Lines: []string{title, "仅操作当前用户的此进程。未保存的工作可能会丢失。"}, ConfirmLabel: text, Danger: true, TestID: id + "-dialog", OnCancel: func() { open.Set(false) }, OnConfirm: func() {
+					if !open.Get() {
+						return
+					}
+					open.Set(false)
+					if disabled() {
+						message.Set("进程已变化，操作已取消")
+						return
+					}
+					busy.Set(true)
+					async.Do(cx, cx.Context(), func(ctx context.Context) (struct{}, error) { return struct{}{}, deps.Quit(ctx, *target, force) }, func(_ struct{}, err error) {
+						busy.Set(false)
+						if err != nil {
+							message.Set("操作失败，请检查进程归属、权限或窗口状态。")
+							return
+						}
+						message.Set("已发送" + text + "请求")
+					})
+				}},
+			}
+		}
+		started := ""
+		if target.Created > 0 {
+			started = "启动于 " + time.UnixMilli(target.Created).Local().Format("01-02 15:04:05") + "  ·  "
+		}
+		return kit.Card{TestID: "process-inspector", Gap: 8, Padding: core.Symmetric(14, 18), Children: []core.Node{
+			label, clipped(started+target.Executable, pal.TextMuted), line(graph(false), graph(true)), family,
+			line(flexible(kit.TextFunc(message.Get, kit.FontSmall, kit.Regular, pal.TextSecondary)), quitButton(false), quitButton(true)),
+		}}
+	})
+}

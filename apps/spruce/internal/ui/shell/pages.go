@@ -26,15 +26,14 @@ var pages = map[nav.Route]func(cx *core.Scope) core.Node{
 	nav.Uninstall:   uninstall.Page,
 	nav.Space:       space.Page,
 	nav.Maintenance: maintenance.Page,
-	nav.Health:      health.Page,
-	nav.CPU:         health.CPUPage,
-	nav.Memory:      health.MemoryPage,
-	nav.GPU:         health.GPUPage,
-	nav.Disk:        health.DiskPage,
-	nav.Network:     health.NetworkPage,
-	nav.Energy:      health.EnergyPage,
 	nav.History:     history.Page,
 	nav.Settings:    settings.Page,
+}
+
+func init() {
+	for r, page := range health.Pages {
+		pages[r] = page
+	}
 }
 
 // providePages gives each page its Deps and makes what it keeps beyond one showing (each package's Provide), in cx, the app's own scope.
