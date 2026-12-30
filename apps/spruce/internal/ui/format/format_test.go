@@ -42,7 +42,7 @@ func TestDuration(t *testing.T) {
 		7200 * time.Second: "2 小时",
 		-time.Second:       "不到 1 秒",
 	} {
-		if got := Duration(d); got != want {
+		if got := In("zh-Hans").Duration(d); got != want {
 			t.Errorf("Duration(%v) = %q, want %q", d, got, want)
 		}
 	}
@@ -67,14 +67,14 @@ func TestRelativeTime(t *testing.T) {
 		{time.Time{}, ""},
 		{time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC), ""},
 	} {
-		if got := RelativeTime(c.t, now); got != c.want {
+		if got := In("zh-Hans").Relative(c.t, now); got != c.want {
 			t.Errorf("RelativeTime(%v) = %q, want %q", c.t, got, c.want)
 		}
 	}
 }
 
 func TestClockAndThousands(t *testing.T) {
-	if got := Clock(time.Date(2026, 1, 2, 9, 5, 0, 0, time.UTC)); got != "09:05" {
+	if got := In("zh-Hans").Clock(time.Date(2026, 1, 2, 9, 5, 0, 0, time.UTC)); got != "09:05" {
 		t.Errorf("Clock = %q", got)
 	}
 	for n, want := range map[int64]string{0: "0", 999: "999", 1000: "1,000", 1234567: "1,234,567", -12345: "-12,345"} {

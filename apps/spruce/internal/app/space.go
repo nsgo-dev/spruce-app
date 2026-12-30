@@ -1,10 +1,8 @@
 package app
 
 import (
-	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -18,11 +16,13 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/space"
 	"spruce/apps/spruce/internal/engine/trash"
 	"spruce/apps/spruce/internal/engine/undo"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // SpaceKind is what a SpaceEntry stands for.
@@ -44,6 +44,8 @@ type SpaceVolume struct {
 	// Path is what Space.Scan takes to scan the whole disk.
 	Path string `json:"path"`
 	Name string `json:"name"`
+	// Label is the disk's name to show, in the language of the page; Name holds it in Simplified Chinese.
+	Label msg.Msg `json:"label,omitzero"`
 	// Total and Free are in bytes.
 	Total int64 `json:"total"`
 	Free  int64 `json:"free"`
@@ -56,7 +58,9 @@ type SpaceTarget struct {
 	// ID is "home", "downloads", "applications" or "programFiles".
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	Path string `json:"path"`
+	// Label is the folder's name to show, in the language of the page; Name holds it in Simplified Chinese.
+	Label msg.Msg `json:"label,omitzero"`
+	Path  string  `json:"path"`
 }
 
 // SpaceLocations is what the start screen offers.
@@ -81,7 +85,9 @@ type SpaceEntry struct {
 	Kind SpaceKind `json:"kind"`
 	// Name and Path are empty for the folded groups.
 	Name string `json:"name"`
-	Path string `json:"path"`
+	// Label, set on the scanned location alone, is SpaceSummary.Label.
+	Label msg.Msg `json:"label,omitzero"`
+	Path  string  `json:"path"`
 	// Size is the space it takes on disk, in bytes.
 	Size int64 `json:"size"`
 	// Files counts the files at or below it.
@@ -93,7 +99,7 @@ type SpaceEntry struct {
 	// Denied is set on a folder Spruce could not read.
 	Denied bool `json:"denied,omitempty"`
 	// Locked, when set, says why the entry cannot be moved to the Trash (a sentence to show); folded groups never can.
-	Locked string `json:"locked,omitempty"`
+	Locked msg.Msg `json:"locked,omitzero"`
 }
 
 // SpaceSummary is the last scan as a whole.
@@ -101,8 +107,10 @@ type SpaceSummary struct {
 	// ScanID names the scan; Space.Children, LargeFiles and Trash take it and refuse an older one.
 	ScanID string `json:"scanId"`
 	// Name is what the page calls the scanned location, e.g. "Macintosh HD" or "个人文件夹".
-	Name string     `json:"name"`
-	Root SpaceEntry `json:"root"`
+	Name string `json:"name"`
+	// Label is that name to show, in the language of the page; Name holds it in Simplified Chinese.
+	Label msg.Msg    `json:"label,omitzero"`
+	Root  SpaceEntry `json:"root"`
 	// Files and Dirs count what the scan read.
 	Files int64 `json:"files"`
 	Dirs  int64 `json:"dirs"`
@@ -126,8 +134,8 @@ type SpaceListing struct {
 
 // SpaceFailure is an entry Space.Trash left in place, with why (a sentence to show).
 type SpaceFailure struct {
-	Path   string `json:"path"`
-	Reason string `json:"reason"`
+	Path   string  `json:"path"`
+	Reason msg.Msg `json:"reason"`
 }
 
 // SpaceTrashResult is what Space.Trash did.
@@ -170,7 +178,7 @@ type Space struct {
 	mu       sync.Mutex
 	tree     *space.Tree
 	scanID   string
-	name     string
+	name     msg.Msg
 	largeMin int64
 }
 
@@ -197,10 +205,10 @@ func (s *Space) Locations(ctx context.Context) SpaceLocations {
 		s.log.Warn("list volumes", "err", err)
 	}
 	for _, v := range vols {
-		out.Volumes = append(out.Volumes, SpaceVolume{Path: v.Path, Name: v.Name, Total: v.Total, Free: v.Free, Startup: v.Startup})
+		out.Volumes = append(out.Volumes, SpaceVolume{Path: v.Path, Name: engmsg.Stored(v.Name), Label: v.Name, Total: v.Total, Free: v.Free, Startup: v.Startup})
 	}
 	for _, t := range s.targets(s.home) {
-		out.Targets = append(out.Targets, SpaceTarget{ID: t.ID, Name: t.Name, Path: t.Path})
+		out.Targets = append(out.Targets, SpaceTarget{ID: t.ID, Name: engmsg.Stored(t.Name), Label: t.Name, Path: t.Path})
 	}
 	return out
 }
@@ -211,7 +219,11 @@ func (s *Space) StartupDisk(context.Context) (DiskState, error) {
 	if err != nil {
 		return DiskState{}, err
 	}
-	return DiskState{Volume: cmp.Or(v.Name, v.Path), Free: v.Free, Total: v.Total}, nil
+	label := v.Name
+	if label.IsZero() {
+		label = msg.Raw(v.Path)
+	}
+	return DiskState{Volume: engmsg.Stored(label), VolumeLabel: label, Free: v.Free, Total: v.Total}, nil
 }
 
 // spaceVolumesTimeout bounds listing the disks.
@@ -238,13 +250,13 @@ func (s *Space) listVolumes(ctx context.Context) ([]space.Volume, error) {
 	}
 }
 
-// Scan walks the folder at path (a disk's path from Locations scans the whole disk), reports progress at most every 80 ms (nil reports nothing) and keeps the result for Children, LargeFiles and Trash, replacing the previous scan. Cancelling ctx cancels the scan; the previous result then stays. Errors are sentences in Simplified Chinese.
+// Scan walks the folder at path (a disk's path from Locations scans the whole disk), reports progress at most every 80 ms (nil reports nothing) and keeps the result for Children, LargeFiles and Trash, replacing the previous scan. Cancelling ctx cancels the scan; the previous result then stays. Errors are sentences to show (ErrorText).
 func (s *Space) Scan(ctx context.Context, path string, progress func(SpaceProgress)) (SpaceSummary, error) {
 	if !filepath.IsAbs(path) {
-		return SpaceSummary{}, errors.New("请选择一个文件夹")
+		return SpaceSummary{}, fail(msg.New("app.chooseFolder", nil))
 	}
 	if !s.scanning.CompareAndSwap(false, true) {
-		return SpaceSummary{}, errors.New("已有扫描正在进行，请等它结束后再试")
+		return SpaceSummary{}, fail(msg.New("app.scanBusy", nil))
 	}
 	defer s.scanning.Store(false)
 
@@ -270,18 +282,18 @@ func (s *Space) Scan(ctx context.Context, path string, progress func(SpaceProgre
 
 func (s *Space) scanError(ctx context.Context, path string, err error) error {
 	if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
-		return errors.New("已取消")
+		return fail(msg.New("app.canceled", nil))
 	}
 	s.log.Warn("space scan failed", "path", path, "err", err)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return errors.New("这个文件夹已经不存在了")
+		return fail(msg.New("app.folderGone", nil))
 	case errors.Is(err, fs.ErrPermission):
-		return errors.New("没有读取这个文件夹的权限")
+		return fail(msg.New("app.folderDenied", nil))
 	case errors.Is(err, space.ErrNotDir):
-		return errors.New("只能分析文件夹")
+		return fail(msg.New("app.notFolder", nil))
 	}
-	return errors.New("扫描没能完成，详情已记录到日志")
+	return fail(msg.New("app.scanFailed", nil))
 }
 
 // spaceMegabyte is the MB of settings.Cleanup.LargeFileMinMB in the units the page shows sizes in: 1000-based on macOS (Finder), 1024-based on Windows (Explorer).
@@ -293,7 +305,7 @@ func spaceMegabyte() int64 {
 }
 
 // nameFor is what the page calls a scanned folder: the name of the quick target or disk it is, else its last component.
-func (s *Space) nameFor(ctx context.Context, root string) string {
+func (s *Space) nameFor(ctx context.Context, root string) msg.Msg {
 	for _, t := range s.targets(s.home) {
 		if filepath.Clean(t.Path) == root {
 			return t.Name
@@ -307,9 +319,9 @@ func (s *Space) nameFor(ctx context.Context, root string) string {
 		}
 	}
 	if filepath.Dir(root) == root {
-		return root
+		return msg.Raw(root)
 	}
-	return filepath.Base(root)
+	return msg.Raw(filepath.Base(root))
 }
 
 // Current returns the last scan, or null before the first, so the page can show it again without scanning.
@@ -323,17 +335,23 @@ func (s *Space) Current() *SpaceSummary {
 	return &sum
 }
 
+// nameLocked calls the scanned location, root, what nameFor found instead of its folder's name. s.mu is held.
+func (s *Space) nameLocked(root *SpaceEntry) {
+	root.Name, root.Label = engmsg.Stored(s.name), s.name
+}
+
 func (s *Space) summaryLocked() SpaceSummary {
 	st := s.tree.Stats()
 	denied := st.DeniedPaths
 	if denied == nil {
 		denied = []string{}
 	}
-	root := spaceEntryView(s.tree.Root(), "")
-	root.Name = s.name
+	root := spaceEntryView(s.tree.Root(), msg.Msg{})
+	s.nameLocked(&root)
 	return SpaceSummary{
 		ScanID:       s.scanID,
-		Name:         s.name,
+		Name:         root.Name,
+		Label:        root.Label,
 		Root:         root,
 		Files:        st.Files,
 		Dirs:         st.Dirs,
@@ -347,7 +365,7 @@ func (s *Space) summaryLocked() SpaceSummary {
 }
 
 // errSpaceStaleScan is returned for a ScanID that is not the last scan's.
-var errSpaceStaleScan = errors.New("扫描结果已过期，请重新扫描")
+var errSpaceStaleScan = fail(msg.New("app.scanExpired", nil))
 
 func (s *Space) checkScanLocked(scanID string) error {
 	if s.tree == nil || scanID != s.scanID {
@@ -386,23 +404,23 @@ func (s *Space) Folder(scanID, path string) (SpaceListing, error) {
 func (s *Space) childrenLocked(id int) (SpaceListing, error) {
 	e, ok := s.tree.Entry(id)
 	if !ok {
-		return SpaceListing{}, errors.New("这个文件夹已经不在扫描结果里了")
+		return SpaceListing{}, fail(msg.New("app.folderNotInScan", nil))
 	}
 	children, ok := s.tree.Children(id)
 	if !ok {
-		return SpaceListing{}, errors.New("只能打开文件夹")
+		return SpaceListing{}, fail(msg.New("app.folderOnly", nil))
 	}
 	g := s.guardLocked()
 	out := SpaceListing{Entry: s.viewLocked(e, g), Ancestors: []SpaceEntry{}, Children: make([]SpaceEntry, 0, len(children))}
 	for _, a := range s.tree.Ancestors(id) {
-		v := spaceEntryView(a, "")
+		v := spaceEntryView(a, msg.Msg{})
 		if a.ID == 0 {
-			v.Name = s.name
+			s.nameLocked(&v)
 		}
 		out.Ancestors = append(out.Ancestors, v)
 	}
 	if e.ID == 0 {
-		out.Entry.Name = s.name
+		s.nameLocked(&out.Entry)
 	}
 	for _, c := range children {
 		out.Children = append(out.Children, s.viewLocked(c, g))
@@ -433,10 +451,10 @@ func (s *Space) LargeFiles(scanID string) ([]SpaceEntry, error) {
 // Trash moves the entries at paths of the scan scanID to the Trash (Recycle Bin), never deleting anything for good, corrects the sizes above them, records the move in the history and returns what it did. Only entries the scan found are moved, and only where space.Guard allows it (inside the home folder or the scanned folder, not a system location, not excluded in the settings); an entry that changed since the scan is left in place. With a ledger (macOS) each move is journaled as it happens and kept for 撤销 and 放回原处, with the entry's parent folder (the folder space.Guard judged it against) as the root it may come back into.
 func (s *Space) Trash(ctx context.Context, scanID string, paths []string) (SpaceTrashResult, error) {
 	if s.scanning.Load() {
-		return SpaceTrashResult{}, errors.New("正在扫描，请等扫描结束后再试")
+		return SpaceTrashResult{}, fail(msg.New("app.scanRunning", nil))
 	}
 	if len(paths) == 0 {
-		return SpaceTrashResult{}, errors.New("没有选择任何项目")
+		return SpaceTrashResult{}, fail(msg.New("app.nothingSelected", nil))
 	}
 	clean, end, err := s.activity.BeginClean(ctx)
 	if err != nil {
@@ -457,7 +475,7 @@ func (s *Space) Trash(ctx context.Context, scanID string, paths []string) (Space
 	res := SpaceTrashResult{Failed: []SpaceFailure{}}
 	var move []string
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(paths))) {
-		if reason := s.precheckLocked(g, p); reason != "" {
+		if reason := s.precheckLocked(g, p); !reason.IsZero() {
 			res.Failed = append(res.Failed, SpaceFailure{Path: p, Reason: reason})
 			continue
 		}
@@ -486,8 +504,8 @@ func (s *Space) Trash(ctx context.Context, scanID string, paths []string) (Space
 			onMoved(m)
 		}
 	}
-	root := spaceEntryView(s.tree.Root(), "")
-	root.Name = s.name
+	root := spaceEntryView(s.tree.Root(), msg.Msg{})
+	s.nameLocked(&root)
 	res.Root = root
 	info := u.finish(time.Now(), moves)
 	if info != nil {
@@ -506,46 +524,46 @@ func (s *Space) Trash(ctx context.Context, scanID string, paths []string) (Space
 	return res, nil
 }
 
-// precheckLocked returns why p must stay where it is, or "". A path that is gone is taken out of the tree too, so the page stops showing it.
-func (s *Space) precheckLocked(g space.Guard, p string) string {
+// precheckLocked returns why p must stay where it is, or the zero Msg. A path that is gone is taken out of the tree too, so the page stops showing it.
+func (s *Space) precheckLocked(g space.Guard, p string) msg.Msg {
 	e, ok := s.tree.Find(p)
 	if !ok {
-		return "不在这次扫描的结果里，请重新扫描"
+		return msg.New("app.notInScan", nil)
 	}
-	if reason := spaceLockedReason(g.Check(p)); reason != "" {
+	if reason := spaceLockedReason(g.Check(p)); !reason.IsZero() {
 		return reason
 	}
 	info, err := os.Lstat(p)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		s.tree.Remove(p)
-		return "已经不存在了"
+		return msg.New("app.noLongerExists", nil)
 	case err != nil:
 		s.log.Warn("stat before trash", "path", p, "err", err)
-		return "无法读取这个项目"
+		return msg.New("app.itemUnreadable", nil)
 	case e.Kind == space.KindDir && !info.IsDir(), e.Kind == space.KindFile && !info.Mode().IsRegular():
 		// The scan saw a folder or a file; anything else now (a symlink above all) was swapped in since.
-		return "扫描后被替换过，请重新扫描"
+		return msg.New("app.replacedSinceScan", nil)
 	}
-	return ""
+	return msg.Msg{}
 }
 
-func (s *Space) trashReason(err error) string {
+func (s *Space) trashReason(err error) msg.Msg {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return "已经不存在了"
+		return msg.New("app.noLongerExists", nil)
 	case errors.Is(err, trash.ErrDoesNotFit):
 		return cleanup.ReasonDoesNotFit
 	case errors.Is(err, trash.ErrDeleted):
 		s.log.Warn("the Recycle Bin did not keep an item", "err", err)
 		return cleanup.ReasonDeleted
 	case errors.Is(err, fs.ErrPermission):
-		return "没有权限移动这个项目"
+		return msg.New("app.moveDenied", nil)
 	case errors.Is(err, context.Canceled):
-		return "已取消"
+		return msg.New("app.canceled", nil)
 	}
 	s.log.Warn("move to trash failed", "err", err)
-	return "没能移到" + binName() + "，详情已记录到日志"
+	return msg.New("app.moveFailed", nil)
 }
 
 // record writes the move to the history as runID, with what the ledger kept (info): what went to the Trash and what stayed. It reports whether that worked.
@@ -553,17 +571,19 @@ func (s *Space) record(runID string, started time.Time, res SpaceTrashResult, mo
 	var lines []history.Line
 	for i, p := range moved {
 		if i == maxDetailFailures {
-			lines = append(lines, history.Line{Text: fmt.Sprintf("另有 %d 项已移到%s", len(moved)-maxDetailFailures, binName())})
+			lines = append(lines, lineOf(msg.New("app.moreMoved", msg.Args{"count": len(moved) - maxDetailFailures})))
 			break
 		}
-		lines = append(lines, history.Line{Text: "已移到" + binName() + "：" + spaceShortPath(s.home, p), Path: p, Moved: true})
+		l := pathLine(msg.New("app.movedItem", msg.Args{"path": spaceShortPath(s.home, p)}), p)
+		l.Moved = true
+		lines = append(lines, l)
 	}
 	for i, f := range res.Failed {
 		if i == maxDetailFailures {
-			lines = append(lines, history.Line{Text: fmt.Sprintf("另有 %d 项未能处理", len(res.Failed)-maxDetailFailures)})
+			lines = append(lines, lineOf(moreFailed(len(res.Failed)-maxDetailFailures)))
 			break
 		}
-		lines = append(lines, history.Line{Text: spaceShortPath(s.home, f.Path) + "：" + f.Reason, Path: f.Path})
+		lines = append(lines, pathLine(itemReason(spaceShortPath(s.home, f.Path), f.Reason), f.Path))
 	}
 	run := history.Run{
 		ID:        runID,
@@ -600,14 +620,14 @@ func (s *Space) guardLocked() space.Guard {
 
 // viewLocked is spaceEntryView with the reason the entry cannot go to the Trash.
 func (s *Space) viewLocked(e space.Entry, g space.Guard) SpaceEntry {
-	locked := ""
+	var locked msg.Msg
 	if e.Kind == space.KindDir || e.Kind == space.KindFile {
 		locked = spaceLockedReason(g.Check(e.Path))
 	}
 	return spaceEntryView(e, locked)
 }
 
-func spaceEntryView(e space.Entry, locked string) SpaceEntry {
+func spaceEntryView(e space.Entry, locked msg.Msg) SpaceEntry {
 	return SpaceEntry{
 		ID:      e.ID,
 		Kind:    spaceKindOf[e.Kind],
@@ -629,29 +649,21 @@ var spaceKindOf = map[space.Kind]SpaceKind{
 	space.KindFiles: SpaceFiles,
 }
 
-// spaceLockedReason turns a refusal of space.Guard into the sentence the page shows, or "" for none.
-func spaceLockedReason(err error) string {
+// spaceLockedReason turns a refusal of space.Guard into the sentence the page shows, zero for none.
+func spaceLockedReason(err error) msg.Msg {
 	switch {
 	case err == nil:
-		return ""
+		return msg.Msg{}
 	case errors.Is(err, space.ErrExcluded):
-		return "这个位置在「设置」的排除列表中"
+		return msg.New("app.lockedExcluded", nil)
 	case errors.Is(err, space.ErrOutside):
-		return "只能移走个人文件夹或这次扫描的文件夹里的项目"
+		return msg.New("app.lockedOutside", nil)
 	case errors.Is(err, space.ErrTopLevel):
-		return "个人文件夹和磁盘最上一层的项目请在" + spaceFileManager() + "中处理"
+		return msg.New("app.lockedTopLevel", nil)
 	case errors.Is(err, space.ErrSystem):
-		return "这是系统位置，Spruce 不会移动这里的项目"
+		return msg.New("app.lockedSystem", nil)
 	case errors.Is(err, space.ErrProtected):
-		return "这是系统或个人文件夹的固定位置，不能移走"
+		return msg.New("app.lockedProtected", nil)
 	}
-	return "无法确认这个项目可以移走"
-}
-
-// spaceFileManager is the system's file manager.
-func spaceFileManager() string {
-	if runtime.GOOS == "windows" {
-		return "资源管理器"
-	}
-	return "访达"
+	return msg.New("app.lockedUnknown", nil)
 }

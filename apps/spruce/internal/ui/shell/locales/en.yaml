@@ -1,0 +1,134 @@
+menuEdit:
+  message: "Edit"
+  description: "The title of the menu of the text editing items."
+menuActions:
+  message: "Actions"
+  description: "The title of the menu of commands on what is selected on the page."
+menuView:
+  message: "View"
+  description: "The title of the menu that checks the page again and searches it."
+menuGo:
+  message: "Go"
+  description: "The title of the menu that lists the pages."
+menuWindow:
+  message: "Window"
+  description: "The title of the menu of the window items."
+menuHelp:
+  message: "Help"
+  description: "The title of the menu of the help items."
+menuUpdates: "Check for updates…"
+menuSettings: "Settings…"
+menuQuit: "Quit Spruce"
+menuOpen: "Open"
+menuPreview:
+  message: "Quick Look"
+  description: "Shows a file in macOS's Quick Look."
+menuUp:
+  message: "Enclosing folder"
+  description: "Goes to the folder that holds the one shown, as Finder names it."
+menuTrash: "Move to Trash"
+menuCheckAgain: "Check again"
+menuFind: "Find"
+menuBack:
+  message: "Back"
+  description: "Goes back to the page this one was opened from."
+menuSpruceHelp: "Spruce help"
+menuReleaseNotes: "Release notes"
+menuReport: "Report a problem"
+checkNow:
+  message: "Check now"
+  description: "Starts a check that only reads."
+trayDisk:
+  message: "{free} available ({total} total)"
+  description: "free and total are sizes."
+trayDiskLow: "Low disk space: only {free} left"
+trayHeadline:
+  message: "{size} safe to free up…"
+  description: "Opens the Overview page, which shows what the space is."
+trayChecking: "Checking…"
+trayNothing: "Nothing to clean"
+trayResult:
+  message: "View check results…"
+  description: "Opens the Overview page."
+trayAutoOff:
+  message: "Automatic cleanup: off"
+  description: "Opens the settings of the automatic cleanup rules."
+trayAutoOn: "Automatic cleanup: {rules, plural, one {# rule on} other {# rules on}}"
+trayUpdate: "Update to {version}…"
+trayOpen: "Open Spruce"
+trayQuitCleaning:
+  message: "Quit Spruce (the cleanup in progress stops after the current item)"
+  description: "Quits Spruce while it cleans."
+trayTip: "Spruce · {free} available"
+trayTipChecking: "Spruce · Checking…"
+trayTipLow: "Spruce · Low disk space, only {free} left"
+trayTitle:
+  message: "{free} free"
+  description: "Text in the menu bar itself, so as short as can be; free is a size."
+trayTitleLow:
+  message: "{free} left"
+  description: "As trayTitle, when space is low."
+noticeLowTitle: "Disk space is running low"
+noticeLowFound:
+  message: "{volume} has only {free} left. Spruce found {size} that is safe to free up. Click to view."
+  description: "volume is a disk's name; free and size are sizes."
+noticeLow: "{volume} has only {free} left. Click to see what is taking up the space."
+noticeSummaryTitle:
+  message: "Automatic cleanup cleared {size} this week"
+  description: "The weekly summary of the automatic rules, which only move items to the Trash."
+noticeSummaryOne:
+  message: "Moved to the {trash}: {rule} ({size}). Click to view. You can put items back if you need them."
+  description: "rule is the name of an automatic rule, such as Old app caches."
+noticeSummaryTwo:
+  message: "Moved to the {trash}: {rule} ({size}), {rule2} ({size2}). Click to view. You can put items back if you need them."
+  description: "As noticeSummaryOne."
+noticeSummaryMore:
+  message: "Moved to the {trash}: {rule} ({size}), {rule2} ({size2}) and more. Click to view. You can put items back if you need them."
+  description: "As noticeSummaryTwo, when there are more kinds."
+noticeCheckDone: "Check finished"
+noticeCheckFailed: "The check didn't finish"
+noticeCheckFound: "{size} is safe to free up. Click to view."
+noticeCheckNothing: "There is nothing to clean."
+noticeCPUTitle:
+  message: "{name} is using a lot of CPU"
+  description: "name is a process."
+noticeCPU: "It has used {percent, number}% CPU for {minutes, plural, one {# minute} other {# minutes}}. Click to view."
+noticeUpdateTitle: "Spruce {version} is available"
+noticeUpdate: "Click to see what is new."
+failureTitle: "Spruce couldn't start"
+failureQuit: "Quit"
+failureData:
+  message: "The data folder can't be used: {folder}. Check the disk space and the folder's permissions."
+  description: "folder is a path."
+failureOther:
+  message: "Something went wrong at startup: {error}."
+  description: "error is the system's message."
+quitTitle: "Cleaning in progress"
+quitText: "If you quit now, cleaning stops once the current item is finished."
+quitStop: "Stop and quit"
+quitKeep: "Keep cleaning"
+quitStopping: "Stopping. Spruce quits once the current item is finished…"
+quitElsewhere:
+  message: "A cleanup started from the command line is still running. Spruce updates automatically once it finishes."
+  description: "Shown when an update waits for a cleanup of Spruce's command line tool."
+quitLater: "Later"
+toastUndo: "Undo"
+toastUndoing: "Putting items back…"
+toastView:
+  message: "View"
+  description: "Opens the run a message is about in the History page."
+noticeOK: "OK"
+corruptTitle: "Settings were reset to defaults"
+corruptText: "The settings file was damaged, and the original was saved separately. The list of excluded folders is now empty. Add the folders again before you clean."
+corruptExclusions: "View excluded folders"
+unreadableTitle: "Settings couldn't be read"
+unreadableText: "The default settings are in use for now, and your excluded folders aren't in effect. Check the permissions of the data folder."
+unreadableOpen: "Open data folder"
+crashedTitle: "Spruce quit unexpectedly last time"
+crashedText: "You can view the report or tell us what happened. Nothing is sent automatically."
+crashedIgnore: "Ignore"
+crashedView: "View report"
+crashedReport: "Report a problem"
+crashReportTitle: "Crash report"
+crashReportBack: "Back"
+crashReportUnreadable: "The report couldn't be read"

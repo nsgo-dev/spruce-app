@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -25,8 +26,8 @@ func launchServicesTask(candidates []string) TaskImpl {
 	return TaskImpl{
 		Task: Task{
 			ID:               "launchservices",
-			Title:            "修复「打开方式」",
-			Description:      "右键菜单里出现重复或失效的应用",
+			Title:            msg.New("maintenance.launchServicesTitle", nil),
+			Description:      msg.New("maintenance.launchServicesDescription", nil),
 			Icon:             IconOpenWith,
 			DefaultOn:        true,
 			NeedsAdmin:       false,
@@ -35,13 +36,13 @@ func launchServicesTask(candidates []string) TaskImpl {
 		Run: func(ctx context.Context, env Env) taskresult.Result {
 			exe, err := locateExecutable(candidates)
 			if err != nil {
-				return taskresult.Result{Outcome: taskresult.Unavailable, Message: "这台 Mac 上找不到 Launch Services 工具，无法执行", Detail: err.Error()}
+				return taskresult.Result{Outcome: taskresult.Unavailable, Msg: msg.New("maintenance.launchServicesMissing", nil), Detail: err.Error()}
 			}
 			cmd := execx.Command{Name: exe, Args: []string{"-gc"}, Timeout: launchServicesTimeout}
 			if _, err := env.Runner.Run(ctx, cmd); err != nil {
-				return commandFailure("清理「打开方式」记录失败", cmd, err)
+				return commandFailure(msg.New("maintenance.launchServicesFailed", nil), cmd, err)
 			}
-			return taskresult.Result{Outcome: taskresult.Applied, Message: "已清理已删除应用留下的「打开方式」记录"}
+			return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.launchServicesDone", nil)}
 		},
 	}
 }

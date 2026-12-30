@@ -15,6 +15,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/fsx"
 	"spruce/apps/spruce/internal/engine/settings"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // now is the clock of every test; files are dated relative to it.
@@ -197,7 +198,7 @@ func TestScanDarwin(t *testing.T) {
 	recent := category(t, res, catRecent)
 	notes := map[string]string{}
 	for _, it := range recent.Items {
-		notes[filepath.Base(it.Path)] = it.Note
+		notes[filepath.Base(it.Path)] = engmsg.Stored(it.Note)
 	}
 	if notes["mounted.dmg"] != "磁盘映像 · 已挂载" || notes["new.dmg"] != "磁盘映像" {
 		t.Errorf("notes %v", notes)
@@ -235,7 +236,7 @@ func TestScanWindows(t *testing.T) {
 	if len(got) != len(want) || !slices.Equal(got[catPackages], want[catPackages]) || !slices.Equal(got[catSystemImages], want[catSystemImages]) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	if desc := category(t, res, catPackages).Description; desc == "" || desc[0] != '.' {
+	if desc := engmsg.Stored(category(t, res, catPackages).Description); desc == "" || desc[0] != '.' {
 		t.Errorf("description %q", desc)
 	}
 }

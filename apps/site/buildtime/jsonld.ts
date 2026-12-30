@@ -1,6 +1,6 @@
 // The structured data of each page, as JSON-LD in a <script type="application/ld+json"> data block, which the browser never runs, so the Content Security Policy stays as strict as it is (buildtime/csp.ts leaves data blocks out of the hashes). Every page describes the app (SoftwareApplication), its publisher (Organization), the site in its language (WebSite) and its questions (FAQPage). Each graph is checked with the zod schemas below, so that a missing or misshapen field fails the build rather than reaching the search engines. The data is put into the prerendered HTML after the build (finishHTML), so that it adds nothing to the scripts the pages load.
 import { z } from "zod";
-import { appLang, faqPairs, languages, latestURL, licenseURL, pageURL, repoURL, siteURL, type LangCode } from "../src/lib/site";
+import { appLangs, faqPairs, languages, latestURL, licenseURL, pageURL, repoURL, siteURL, type LangCode } from "../src/lib/site";
 import { fill, type Strings } from "./content";
 import type { Shot } from "./schema";
 
@@ -45,7 +45,7 @@ export const softwareApplicationSchema = z.strictObject({
   license: z.literal(licenseURL),
   screenshot: imageObjectSchema,
   // inLanguage is the app's interface language, Simplified Chinese only, whatever the page's language.
-  inLanguage: z.array(z.literal(appLang)).length(1),
+  inLanguage: z.array(z.enum(appLangs)).length(appLangs.length),
   author: ref,
   publisher: ref,
 });
@@ -142,7 +142,7 @@ export function structuredData(p: PageInput): Graph {
       downloadUrl: latestURL,
       license: licenseURL,
       screenshot: { "@type": "ImageObject", url: siteURL + p.shot.src, width: p.shot.w, height: p.shot.h, caption: t("shotOverviewAlt") },
-      inLanguage: [appLang],
+      inLanguage: [...appLangs],
       author: { "@id": orgID },
       publisher: { "@id": orgID },
     },

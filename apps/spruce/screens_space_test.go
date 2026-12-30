@@ -12,6 +12,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/pages/space"
 	"spruce/apps/spruce/internal/ui/pages/space/spacefake"
@@ -124,7 +125,7 @@ func TestScreensSpace(t *testing.T) {
 	a.Press("id:tab-map")
 	a.WaitFor("id:treemap", wait)
 
-	a.Press(`id:space-list >> role:button "将 archive-004.zip 移到` + format.TrashName() + `"`)
+	a.Press(`id:space-list >> role:button "将 archive-004.zip 移到` + format.In("zh-Hans").Trash() + `"`)
 	a.WaitFor("id:trash-confirm", wait)
 	a.Screenshot("space-confirm")
 	a.Press("id:confirm-cancel")
@@ -157,7 +158,7 @@ func spaceGrowthFakes(t *testing.T, list []growth.Growth, err error) *storefake.
 	safari := spacefake.Home + "/Library/Caches/com.apple.Safari"
 	res := cleanup.ScanResult{Categories: []cleanup.Category{{ID: "system-junk:app-caches", Items: []cleanup.Item{{ID: "safari", Path: safari, Size: 7e9, Selected: true}}, Size: 7e9}}, Items: 1, Size: 7e9}
 	fakes.Overview = storefake.NewOverview(app.OverviewState{Phase: app.OverviewIdle, CanUndo: true, Result: &app.OverviewResult{Scan: res,
-		Recommendations: []advice.Recommendation{{ID: "app-caches", Title: "应用缓存", Items: []advice.ItemRef{{CategoryID: "system-junk:app-caches", ItemID: "safari"}}}}}})
+		Recommendations: []advice.Recommendation{{ID: "app-caches", Title: msg.Raw("应用缓存"), Items: []advice.ItemRef{{CategoryID: "system-junk:app-caches", ItemID: "safari"}}}}}})
 	fakes.Overview.GrowthList, fakes.Overview.GrowthErr = list, err
 	fakes.Overview.OnUndo = func(context.Context, string) (app.RestoreOutcome, error) {
 		return app.RestoreOutcome{RunID: "restore-1", Restored: 1, Bytes: 3e9}, nil
@@ -172,10 +173,10 @@ func TestScreensSpaceGrowth(t *testing.T) {
 	home := spacefake.Home
 	list := []growth.Growth{
 		{Path: home + "/Library/Caches/com.apple.Safari", Icon: "cache", Before: 1.2e9, After: 7.4e9, Since: now.Add(-5 * 24 * time.Hour)},
-		{Path: home + "/Library/Developer/Xcode/DerivedData", Label: "Xcode 编译缓存", Icon: "xcode", Before: 9.8e9, After: 14.1e9, Since: now.Add(-5 * 24 * time.Hour)},
-		{Path: home + "/Downloads", Label: "下载", Icon: "installer", Before: 6.3e9, After: 9.1e9, Since: now.Add(-5 * 24 * time.Hour)},
+		{Path: home + "/Library/Developer/Xcode/DerivedData", Label: msg.Raw("Xcode 编译缓存"), Icon: "xcode", Before: 9.8e9, After: 14.1e9, Since: now.Add(-5 * 24 * time.Hour)},
+		{Path: home + "/Downloads", Label: msg.Raw("下载"), Icon: "installer", Before: 6.3e9, After: 9.1e9, Since: now.Add(-5 * 24 * time.Hour)},
 		{Path: home + "/code/web-app", Icon: "build", Before: 20 << 20, After: 1.6e9, Since: now.Add(-5 * 24 * time.Hour), AtLeast: true},
-		{Path: home + "/Movies", Label: "影片", Icon: "video", Before: 8.2e9, After: 9.4e9, Since: now.Add(-5 * 24 * time.Hour)},
+		{Path: home + "/Movies", Label: msg.Raw("影片"), Icon: "video", Before: 8.2e9, After: 9.4e9, Since: now.Add(-5 * 24 * time.Hour)},
 	}
 	fakes := spaceGrowthFakes(t, list, nil)
 	svc := spacefake.New(now.Add(-time.Minute))
@@ -206,7 +207,7 @@ func TestScreensSpaceGrowth(t *testing.T) {
 	without.Children = slices.DeleteFunc(slices.Clone(listing.Children), func(e app.SpaceEntry) bool { return e.ID == spacefake.ISO.ID })
 	svc.SetListing(0, without)
 	svc.TrashResult = app.SpaceTrashResult{Trashed: 3e9, Items: 1, Failed: []app.SpaceFailure{}, Root: root, RunID: "run-1", Undoable: true}
-	a.Press(`id:space-list >> role:button "将 big.iso 移到` + format.TrashName() + `"`)
+	a.Press(`id:space-list >> role:button "将 big.iso 移到` + format.In("zh-Hans").Trash() + `"`)
 	a.WaitFor("id:toast-undo", wait)
 	a.WaitForGone(`id:space-list >> text:big.iso`, wait)
 	a.Screenshot("space-trash-toast")
@@ -226,4 +227,55 @@ func TestScreensSpaceGrowthEmpty(t *testing.T) {
 	a := screensApp(t, fakes, shell.Deps{Space: space.Deps{Space: &spacefake.Service{Listings: spacefake.Listings()}, Files: &spacefake.Files{}}}, "space")
 	a.WaitFor("id:growth-empty", 10*time.Second)
 	a.Screenshot("space-growth-empty")
+}
+
+// TestSpaceFitsLongerWords checks the 空间透视 page in English, and in words a third longer, in the smallest window.
+func TestSpaceFitsLongerWords(t *testing.T) {
+	const wait = 10 * time.Second
+	for _, lang := range []string{"en", "en-XA"} {
+		t.Run(lang, func(t *testing.T) {
+			now := time.Now()
+			fakes := spaceGrowthFakes(t, []growth.Growth{
+				{Path: spacefake.Home + "/Library/Caches/com.apple.Safari", Icon: "cache", Before: 1.2e9, After: 7.4e9, Since: now.Add(-5 * 24 * time.Hour)},
+				{Path: spacefake.Home + "/code/web-app", Icon: "build", Before: 20 << 20, After: 1.6e9, Since: now.Add(-5 * 24 * time.Hour), AtLeast: true},
+			}, nil)
+			fakes.Permission = maintenance.PermissionDenied
+			svc := spacefake.New(now)
+			result := *svc.Kept
+			result.Denied, result.DeniedPaths = 12, []string{spacefake.Home + "/Library/Mail"}
+			svc.Kept = nil
+			// A file that changed just now asks before it moves.
+			svc.Large[0].ModTime = now
+			release := make(chan struct{})
+			svc.OnScan = func(_ context.Context, _ string, progress func(app.SpaceProgress)) (app.SpaceSummary, error) {
+				progress(app.SpaceProgress{Files: 182_406, Dirs: 21_380, Bytes: 61.7e9, Path: spacefake.Home + "/Library/Developer/CoreSimulator/Devices"})
+				<-release
+				return result, nil
+			}
+			a := smallestApp(t, lang, fakes, shell.Deps{Space: space.Deps{Space: svc, Files: &spacefake.Files{}}}, "space")
+			a.WaitFor("id:growth-row-1", wait)
+			a.WaitFor("id:target-home", wait)
+			wantTextsInside(t, a, "the start")
+			a.Press("id:target-home")
+			a.WaitFor("id:space-stop", wait)
+			wantTextsInside(t, a, "the scan")
+			close(release)
+			a.WaitFor("id:grant-full-disk-access", wait)
+			a.WaitFor("id:treemap", wait)
+			wantTextsInside(t, a, "the results")
+			a.Type("id:space-list-search", "o")
+			a.WaitFor("id:space-list-shown", wait)
+			wantTextsInside(t, a, "a search")
+			a.Clear("id:space-list-search")
+			a.Press("id:tab-large")
+			a.WaitFor("role:checkbox /big.iso/", wait)
+			wantTextsInside(t, a, "the large files")
+			a.Press("role:checkbox /big.iso/")
+			a.WaitFor("id:trash-chosen", wait)
+			wantTextsInside(t, a, "a large file chosen")
+			a.Press("id:trash-chosen")
+			a.WaitFor("id:trash-confirm", wait)
+			wantTextsInside(t, a, "the confirmation")
+		})
+	}
 }

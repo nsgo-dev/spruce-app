@@ -2,7 +2,6 @@ package uninstall
 
 import (
 	"bytes"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,13 +9,17 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/nsgo-dev/nsgo/i18n"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/pages/uninstall/locales"
 	"spruce/apps/spruce/internal/ui/store"
+	applocales "spruce/apps/spruce/locales"
 )
 
 // AppDetails is what Measure has streamed for one app so far.
@@ -60,7 +63,7 @@ const (
 	SortUnused
 )
 
-// nameOrder orders names as Intl.Collator("zh-CN", {numeric: true, sensitivity: "base"}) does: pinyin for Chinese, digits by value, case and accents ignored, and Chinese before Latin. x/text's collation puts Latin first and cannot reorder scripts (collate.Reorder is not implemented), so where two names first differ in a Chinese and a non-Chinese letter the Chinese one goes first, as ICU's zh tailoring has it.
+// nameOrder orders names in Chinese as Intl.Collator("zh-CN", {numeric: true, sensitivity: "base"}) does: pinyin for Chinese, digits by value, case and accents ignored, and Chinese before Latin. x/text's collation puts Latin first and cannot reorder scripts (collate.Reorder is not implemented), so where two names first differ in a Chinese and a non-Chinese letter the Chinese one goes first, as ICU's zh tailoring has it.
 type nameOrder struct {
 	keys map[string][]byte
 }
@@ -99,6 +102,14 @@ func (o nameOrder) compare(a, b string) int {
 		break
 	}
 	return bytes.Compare(o.keys[a], o.keys[b])
+}
+
+// nameCompare returns how lang orders the names of apps, digits by value, case and accents ignored: Chinese by nameOrder, since NSGo's collator has no pinyin (it orders Chinese characters by code point) and puts Latin first, and any other language by NSGo's collator.
+func nameCompare(lang string, apps []app.UninstallApp) func(a, b string) int {
+	if strings.HasPrefix(lang, "zh") {
+		return newNameOrder(apps).compare
+	}
+	return i18n.NewCollator(lang, i18n.CollateOptions{Numeric: true, Sensitivity: i18n.SensitivityBase}).Compare
 }
 
 // known reports whether t is a real time (not the zero time or year 1).
@@ -150,8 +161,8 @@ func appAt(apps []app.UninstallApp, path string) int {
 	})
 }
 
-// VisibleApps filters the apps by the search text (name, bundle ID or publisher, ignoring case) and sorts them: by name, largest first, or the longest unused first; unknown sizes and times go last, ties by name. apps is left as it is.
-func VisibleApps(apps []app.UninstallApp, details map[string]AppDetails, query string, sort SortKey, windows bool) []app.UninstallApp {
+// VisibleApps filters the apps by the search text (name, bundle ID or publisher, ignoring case) and sorts them: by name, largest first, or the longest unused first; unknown sizes and times go last, ties by name as lang orders names. apps is left as it is.
+func VisibleApps(lang string, apps []app.UninstallApp, details map[string]AppDetails, query string, sort SortKey, windows bool) []app.UninstallApp {
 	q := strings.ToLower(strings.TrimSpace(query))
 	out := make([]app.UninstallApp, 0, len(apps))
 	for _, a := range apps {
@@ -159,8 +170,8 @@ func VisibleApps(apps []app.UninstallApp, details map[string]AppDetails, query s
 			out = append(out, a)
 		}
 	}
-	names := newNameOrder(out)
-	byName := func(a, b app.UninstallApp) int { return names.compare(a.Name, b.Name) }
+	names := nameCompare(lang, out)
+	byName := func(a, b app.UninstallApp) int { return names(a.Name, b.Name) }
 	switch sort {
 	case SortName:
 		slices.SortStableFunc(out, byName)
@@ -196,9 +207,9 @@ func VisibleApps(apps []app.UninstallApp, details map[string]AppDetails, query s
 	return out
 }
 
-// Order is the IDs of the apps in the order sort gives them now. The list keeps it while sizes and times stream in, so rows do not move under the pointer, and takes a new one when the list is read, the order is changed or the measure ends.
-func Order(apps []app.UninstallApp, details map[string]AppDetails, sort SortKey, windows bool) []string {
-	sorted := VisibleApps(apps, details, "", sort, windows)
+// Order is the IDs of the apps in the order sort gives them now in lang. The list keeps it while sizes and times stream in, so rows do not move under the pointer, and takes a new one when the list is read, the order or the language is changed or the measure ends.
+func Order(lang string, apps []app.UninstallApp, details map[string]AppDetails, sort SortKey, windows bool) []string {
+	sorted := VisibleApps(lang, apps, details, "", sort, windows)
 	ids := make([]string, len(sorted))
 	for i, a := range sorted {
 		ids[i] = a.ID
@@ -231,52 +242,87 @@ func Arrange(apps []app.UninstallApp, order []string, query string) []app.Uninst
 }
 
 // UsageText is the 最近使用 line of an app: the relative time, 从未使用, or "" when unknown. On Windows it is the install date.
-func UsageText(a app.UninstallApp, d AppDetails, windows bool, now time.Time) string {
+func UsageText(lang string, a app.UninstallApp, d AppDetails, windows bool, now time.Time) string {
+	t, f := locales.In(lang), format.In(lang)
 	if windows {
-		if when := format.RelativeTime(a.InstallDate, now); when != "" {
-			return "安装于 " + when
+		when := f.Relative(a.InstallDate, now)
+		switch {
+		case when == "":
+			return ""
+		case justNow(a.InstallDate, now):
+			return t.InstalledJustNow()
 		}
-		return ""
+		return t.InstalledAt(when)
 	}
 	switch d.Usage {
 	case app.UninstallUsed:
-		if when := format.RelativeTime(d.LastUsed, now); when != "" {
-			return when + "使用过"
+		when := f.Relative(d.LastUsed, now)
+		switch {
+		case when == "":
+			return ""
+		case justNow(d.LastUsed, now):
+			return t.UsedJustNow()
 		}
+		return t.UsedAt(when)
 	case app.UninstallNeverUsed:
-		return "从未使用"
+		return t.NeverUsed()
 	}
 	return ""
 }
 
+// justNow reports whether format.Relative writes at as "just now", which stands alone and has its own sentence here.
+func justNow(at, now time.Time) bool {
+	d := now.Sub(at)
+	return d >= 0 && d < time.Minute
+}
+
 // SizeText is the size of an app as the list shows it while sizes stream in.
-func SizeText(d AppDetails, measuring, windows bool) string {
+func SizeText(lang string, d AppDetails, measuring, windows bool) string {
 	switch {
 	case d.HasSize:
 		return format.BytesIn(d.Size, windows)
 	case measuring:
-		return "正在计算…"
+		return locales.In(lang).Calculating()
 	}
-	return "大小未知"
+	return locales.In(lang).SizeUnknown()
 }
 
-// KindLabels are what each kind of leftover is called.
-var KindLabels = map[app.UninstallLeftoverKind]string{
-	app.UninstallKindApp:             "应用本身",
-	app.UninstallKindSupport:         "应用支持文件",
-	app.UninstallKindCaches:          "缓存",
-	app.UninstallKindPreferences:     "偏好设置",
-	app.UninstallKindContainers:      "沙盒容器",
-	app.UninstallKindGroupContainers: "共享容器",
-	app.UninstallKindSavedState:      "窗口状态",
-	app.UninstallKindHTTPStorage:     "网络存储",
-	app.UninstallKindWebKit:          "网页数据",
-	app.UninstallKindLogs:            "日志",
-	app.UninstallKindCookies:         "Cookie",
-	app.UninstallKindLaunchAgents:    "登录启动项",
-	app.UninstallKindAppData:         "用户数据（Roaming）",
-	app.UninstallKindLocalAppData:    "本地数据（Local）",
-	app.UninstallKindPrograms:        "安装文件夹",
+// kindLabel is what a kind of leftover is called.
+func kindLabel(lang string, kind app.UninstallLeftoverKind) string {
+	t := locales.In(lang)
+	switch kind {
+	case app.UninstallKindApp:
+		return t.KindApp()
+	case app.UninstallKindSupport:
+		return t.KindSupport()
+	case app.UninstallKindCaches:
+		return t.KindCaches()
+	case app.UninstallKindPreferences:
+		return t.KindPreferences()
+	case app.UninstallKindContainers:
+		return t.KindContainers()
+	case app.UninstallKindGroupContainers:
+		return t.KindGroupContainers()
+	case app.UninstallKindSavedState:
+		return t.KindSavedState()
+	case app.UninstallKindHTTPStorage:
+		return t.KindHTTPStorage()
+	case app.UninstallKindWebKit:
+		return t.KindWebKit()
+	case app.UninstallKindLogs:
+		return t.KindLogs()
+	case app.UninstallKindCookies:
+		return t.KindCookies()
+	case app.UninstallKindLaunchAgents:
+		return t.KindLaunchAgents()
+	case app.UninstallKindAppData:
+		return t.KindAppData()
+	case app.UninstallKindLocalAppData:
+		return t.KindLocalAppData()
+	case app.UninstallKindPrograms:
+		return t.KindPrograms()
+	}
+	return ""
 }
 
 // DefaultChecked is the set of leftovers that start checked.
@@ -324,28 +370,28 @@ func CheckedIDs(leftovers []app.UninstallLeftover, checked map[string]bool) []st
 }
 
 // trashName is what the system calls its Trash.
-func trashName(windows bool) string {
+func trashName(lang string, windows bool) string {
 	if windows {
-		return "回收站"
+		return applocales.In(lang).TrashWindows()
 	}
-	return "废纸篓"
+	return applocales.In(lang).TrashMac()
 }
 
 // fileManagerName is the system's file manager.
-func fileManagerName(windows bool) string {
+func fileManagerName(lang string, windows bool) string {
 	if windows {
-		return "资源管理器"
+		return applocales.In(lang).FileManagerWindows()
 	}
-	return "访达"
+	return applocales.In(lang).FileManagerMac()
 }
 
 // ConfirmMessage is the question asked before an app goes to the Trash (macOS).
-func ConfirmMessage(name string, leftovers int, size int64, windows bool) string {
-	what := "「" + name + "」"
+func ConfirmMessage(lang, name string, leftovers int, size int64, windows bool) string {
+	t, total, trash := locales.In(lang), format.BytesIn(size, windows), trashName(lang, windows)
 	if leftovers > 0 {
-		what = fmt.Sprintf("「%s」和勾选的 %d 个相关文件", name, leftovers)
+		return t.ConfirmAppAndFiles(name, leftovers, total, trash)
 	}
-	return fmt.Sprintf("%s（共 %s）会移到%s，可以随时放回。", what, format.BytesIn(size, windows), trashName(windows))
+	return t.ConfirmApp(name, total, trash)
 }
 
 // DoneSummary is what a done card shows.
@@ -358,7 +404,8 @@ type DoneSummary struct {
 // maxFailureLines bounds the failed items a done card names.
 const maxFailureLines = 8
 
-func leftoverLines(r cleanup.CleanResult, bin, skipCategory string) []string {
+func leftoverLines(lang string, r cleanup.CleanResult, bin, skipCategory string) []string {
+	t := locales.In(lang)
 	var lines []string
 	moved, failed := 0, 0
 	for _, c := range r.Categories {
@@ -369,45 +416,45 @@ func leftoverLines(r cleanup.CleanResult, bin, skipCategory string) []string {
 		failed += c.Failed
 	}
 	if moved > 0 {
-		lines = append(lines, fmt.Sprintf("相关文件：%d 项已移到%s", moved, bin))
+		lines = append(lines, t.FilesMoved(moved, bin))
 	}
 	if failed > 0 {
-		lines = append(lines, fmt.Sprintf("相关文件：%d 项未能处理", failed))
+		lines = append(lines, t.FilesFailed(failed))
 	}
 	for _, f := range r.Failed[:min(len(r.Failed), maxFailureLines)] {
-		lines = append(lines, format.BaseName(f.Path)+"："+f.Reason)
+		lines = append(lines, t.Failure(format.BaseName(f.Path), engmsg.Render(lang, f.Reason)))
 	}
 	if len(r.Failed) > maxFailureLines {
-		lines = append(lines, fmt.Sprintf("另有 %d 项未能处理", len(r.Failed)-maxFailureLines))
+		lines = append(lines, t.MoreFailed(len(r.Failed)-maxFailureLines))
 	}
 	if r.Skipped > 0 {
-		lines = append(lines, fmt.Sprintf("%d 项在查找后已不存在，已跳过", r.Skipped))
+		lines = append(lines, t.Skipped(r.Skipped))
 	}
 	if r.Interrupted {
-		lines = append(lines, "卸载在中途停止，其余项目没有改动")
+		lines = append(lines, t.Stopped())
 	}
 	if r.Trashed > 0 {
-		lines = append(lines, fmt.Sprintf("移到%s的项目在清空%s后才会释放空间", bin, bin))
+		lines = append(lines, t.FreedWhenEmptied(bin))
 	}
 	return lines
 }
 
 // RemoveSummary is the done card after the app (macOS) or its leftovers (Windows) went to the Trash.
-func RemoveSummary(o app.UninstallOutcome, windows bool) DoneSummary {
-	bin := trashName(windows)
+func RemoveSummary(lang string, o app.UninstallOutcome, windows bool) DoneSummary {
+	t, bin := locales.In(lang), trashName(lang, windows)
 	r := o.Result
-	if o.BundleFailure != "" {
-		return DoneSummary{Title: "没能卸载「" + o.App + "」", Big: "未卸载", Lines: []string{o.BundleFailure, "它的相关文件也没有改动。"}}
+	if !o.BundleFailure.IsZero() {
+		return DoneSummary{Title: t.FailedTitle(o.App), Big: t.NotUninstalled(), Lines: []string{engmsg.Render(lang, o.BundleFailure), t.FilesUntouched()}}
 	}
-	head, skip, ok := "「"+o.App+"」已移到"+bin, string(app.UninstallKindApp), o.BundleRemoved
+	head, skip, ok := t.AppMoved(o.App, bin), string(app.UninstallKindApp), o.BundleRemoved
 	if windows {
-		head, skip, ok = "卸载程序已移除「"+o.App+"」", "", r.Removed > 0 || len(r.Failed) == 0
+		head, skip, ok = t.UninstallerRemoved(o.App), "", r.Removed > 0 || len(r.Failed) == 0
 	}
-	title := "已卸载「" + o.App + "」"
+	title := t.DoneTitle(o.App)
 	if r.Interrupted {
-		title = "卸载已中断"
+		title = t.InterruptedTitle()
 	}
-	return DoneSummary{Title: title, Big: format.BytesIn(r.Trashed, windows), Lines: append([]string{head}, leftoverLines(r, bin, skip)...), Succeeded: ok}
+	return DoneSummary{Title: title, Big: format.BytesIn(r.Trashed, windows), Lines: append([]string{head}, leftoverLines(lang, r, bin, skip)...), Succeeded: ok}
 }
 
 // Toasts last 6 s, or 10 s with 撤销 or 查看, as the other pages' do.
@@ -417,12 +464,16 @@ const (
 )
 
 // RemoveToast is the toast that ends a removal that did all it was asked, with 撤销 when the run can be put back; false when anything stayed, was stopped or failed, which the done card explains instead.
-func RemoveToast(o app.UninstallOutcome, windows bool) (store.Toast, bool) {
+func RemoveToast(lang string, o app.UninstallOutcome, windows bool) (store.Toast, bool) {
 	r := o.Result
-	if o.BundleFailure != "" || !windows && !o.BundleRemoved || r.Interrupted || len(r.Failed) > 0 {
+	if !o.BundleFailure.IsZero() || !windows && !o.BundleRemoved || r.Interrupted || len(r.Failed) > 0 {
 		return store.Toast{}, false
 	}
-	t := store.Toast{Text: store.ToastText("已卸载「"+o.App+"」，"+format.BytesIn(r.Trashed, windows)+" 已移到"+trashName(windows), o.NotRecorded), Duration: toastShort}
+	msgs := locales.In(lang)
+	t := store.Toast{Text: msgs.ToastDone(o.App, format.BytesIn(r.Trashed, windows), trashName(lang, windows)), Duration: toastShort}
+	if o.NotRecorded {
+		t.Text = msgs.ToastNotRecorded(t.Text)
+	}
 	if o.Undoable && o.RunID != "" {
 		t.UndoRun, t.Duration = o.RunID, toastLong
 	}
@@ -430,23 +481,26 @@ func RemoveToast(o app.UninstallOutcome, windows bool) (store.Toast, bool) {
 }
 
 // UninstalledSummary is the done card of a Windows program its uninstaller removed and that left nothing behind (or whose leftovers the user kept).
-func UninstalledSummary(name string, leftoversFound int) DoneSummary {
-	second := "没有找到它留下的文件"
+func UninstalledSummary(lang, name string, leftoversFound int) DoneSummary {
+	t := locales.In(lang)
+	second := t.NoFilesFound()
 	if leftoversFound > 0 {
-		second = fmt.Sprintf("留下的 %d 个相关文件没有改动", leftoversFound)
+		second = t.FilesKept(leftoversFound)
 	}
-	return DoneSummary{Title: "已卸载「" + name + "」", Big: "1 个程序", Lines: []string{"卸载程序已移除「" + name + "」", second}, Succeeded: true}
+	return DoneSummary{Title: t.DoneTitle(name), Big: t.OneProgram(), Lines: []string{t.UninstallerRemoved(name), second}, Succeeded: true}
 }
 
 // FailedSummary is the done card of an uninstall that could not run, with why.
-func FailedSummary(reason string) DoneSummary {
-	return DoneSummary{Title: "卸载没有进行", Big: "未卸载", Lines: []string{reason}}
+func FailedSummary(lang, reason string) DoneSummary {
+	t := locales.In(lang)
+	return DoneSummary{Title: t.NotRunTitle(), Big: t.NotUninstalled(), Lines: []string{reason}}
 }
 
 // ProgressLine is the removal overlay's progress line.
-func ProgressLine(p cleanup.Progress, windows bool) string {
+func ProgressLine(lang string, p cleanup.Progress, windows bool) string {
+	t := locales.In(lang)
 	if p.Total > 0 {
-		return fmt.Sprintf("已处理 %d/%d · 已释放 %s", p.Done, p.Total, format.BytesIn(p.Bytes, windows))
+		return t.Progress(p.Done, p.Total, format.BytesIn(p.Bytes, windows))
 	}
-	return "正在准备…"
+	return t.Preparing()
 }

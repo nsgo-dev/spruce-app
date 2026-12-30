@@ -30,12 +30,12 @@
   <img src="docs/assets/overview-ready.png" alt="Spruce overview showing reclaimable space and recommendation cards">
 </p>
 
-The app interface is in Simplified Chinese; labels quoted below reflect the UI with their English meaning.
+The app and its command line are in English and Simplified Chinese. They follow the system language unless you choose one in Settings → General.
 
 ## Features
 
 - **Overview and recommendations.** Checks system junk, developer files and installers automatically on launch and in the background, presenting actionable cards with reasons and consequences instead of raw checkboxes.
-- **Undo and history (macOS).** Trash moves can be undone immediately from the toast or put back from 操作历史 (Operation history) within 30 days without overwriting existing files.
+- **Undo and history (macOS).** Trash moves can be undone immediately from the toast or put back from History within 30 days without overwriting existing files.
 - **Space Lens and growth tracking.** Visualizes any folder as a treemap with a largest-files list, and records daily size snapshots for 90 days to show 24-hour, 7-day and 30-day growth.
 - **Developer cleanup.** Detects idle project build outputs (Node, Rust, Maven, Gradle, Python, .NET, SwiftPM, Flutter and more) with Git state checks, and runs native cleanup commands for tool caches such as Xcode, Homebrew, npm and Cargo.
 - **System junk and uninstall.** Cleans app/browser caches, logs and crash reports without touching cookies or logins. Uninstalls apps with selectable leftovers (Trash on macOS; native uninstaller plus Recycle Bin leftovers on Windows).
@@ -81,7 +81,7 @@ On Windows (PowerShell):
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-Each release includes `checksums.txt`. Check for updates in 设置 → 关于 (Settings → About), re-run the installer or download the new release. Automatic checks are off by default; a check asks GitHub for the latest release and sends nothing about your disk. Full Disk Access on macOS is optional and only needed for Safari/Mail/Messages database optimization, reading the Trash, some app leftovers and container size snapshots.
+Each release includes `checksums.txt`. Check for updates in Settings → About, re-run the installer or download the new release. Automatic checks are off by default; a check asks GitHub for the latest release and sends nothing about your disk. Full Disk Access on macOS is optional and only needed for Safari/Mail/Messages database optimization, reading the Trash, some app leftovers and container size snapshots.
 
 ## Command line
 
@@ -118,4 +118,4 @@ On Windows without `make`, run `go tool nsgo build -target windows_x64 apps/spru
 
 ## License
 
-[MIT](LICENSE). Bundled Inter fonts are licensed under the SIL Open Font License 1.1 ([Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)). Third-party library licenses and notices are listed in-app under 设置 → 关于 → 开源许可 and ship in `THIRD_PARTY_NOTICES.txt` inside each package.
+[MIT](LICENSE). Bundled Inter fonts are licensed under the SIL Open Font License 1.1 ([Inter-LICENSE.txt](apps/spruce/resources/fonts/Inter-LICENSE.txt)). Third-party library licenses and notices are listed in-app under Settings → About → Open source licenses and ship in `THIRD_PARTY_NOTICES.txt` inside each package.

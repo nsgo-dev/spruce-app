@@ -30,12 +30,12 @@
   <img src="../../docs/assets/overview-ready.png" alt="Spruce の概要画面：解放可能な容量と推奨カード">
 </p>
 
-アプリの UI は簡体字中国語のみです。以下の引用ラベルは UI 原文に対応しています。
+アプリとコマンドラインは英語と簡体字中国語に対応しています。Settings → General で言語を選ばない限り、システムの言語に従います。以下の引用ラベルは英語の UI に対応しています。
 
 ## 機能
 
 - **概要と推奨カード。** 起動時とバックグラウンドでシステム不要ファイル、開発者ファイル、インストーラーを自動チェックし、理由と結果を明示したカードで提案します。
-- **取り消しと操作履歴（macOS）。** ゴミ箱移動はトーストから即座に取り消せるほか、「操作历史」から 30 日以内の項目を既存ファイルを上書きせず元に戻せます。
+- **取り消しと操作履歴（macOS）。** ゴミ箱移動はトーストから即座に取り消せるほか、「History」から 30 日以内の項目を既存ファイルを上書きせず元に戻せます。
 - **スペース解析と増加推移。** 任意のフォルダーをツリーマップと大容量ファイル一覧で可視化し、90 日間の日次スナップショットで 24 時間・7 日・30 日の増加を表示します。
 - **開発者向けクリーンアップ。** 休止プロジェクトのビルド出力（Node、Rust、Maven、Gradle、Python、.NET、SwiftPM、Flutter など）を Git 状態付きで検出し、Xcode や Homebrew などのツールキャッシュは専用コマンドで削除します。
 - **システム不要ファイルとアンインストール。** Cookie やログイン情報に触れずキャッシュやログを削除。アプリ本体と関連ファイルもまとめて削除できます（macOS はゴミ箱、Windows は標準アンインストーラー後にごみ箱）。
@@ -81,7 +81,7 @@ Windows（PowerShell）：
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-各リリースに `checksums.txt` が含まれます。「设置 → 关于」（設定 → 情報）でアップデートを確認するか、インストーラーを再実行するか、新版をダウンロードしてください。自動確認は既定でオフです。確認時は GitHub に最新版を問い合わせるだけで、ディスクの情報は送信しません。macOS のフルディスクアクセスは任意で、Safari/メール/メッセージ DB 最適化、ゴミ箱読み取り、一部残存ファイル検出にのみ必要です。
+各リリースに `checksums.txt` が含まれます。「Settings → About」（設定 → 情報）でアップデートを確認するか、インストーラーを再実行するか、新版をダウンロードしてください。自動確認は既定でオフです。確認時は GitHub に最新版を問い合わせるだけで、ディスクの情報は送信しません。macOS のフルディスクアクセスは任意で、Safari/メール/メッセージ DB 最適化、ゴミ箱読み取り、一部残存ファイル検出にのみ必要です。
 
 ## コマンドライン
 
@@ -118,4 +118,4 @@ make check  # CI の全検証スイートを実行（apps/spruce/scripts/check.s
 
 ## ライセンス
 
-[MIT](../../LICENSE)。同梱の Inter フォントは SIL Open Font License 1.1（[Inter-LICENSE.txt](../../apps/spruce/resources/fonts/Inter-LICENSE.txt)）です。サードパーティのライセンスと通知はアプリ内「设置 → 关于 → 开源许可」および各パッケージ同梱の `THIRD_PARTY_NOTICES.txt` に記載されています。
+[MIT](../../LICENSE)。同梱の Inter フォントは SIL Open Font License 1.1（[Inter-LICENSE.txt](../../apps/spruce/resources/fonts/Inter-LICENSE.txt)）です。サードパーティのライセンスと通知はアプリ内「Settings → About → Open source licenses」および各パッケージ同梱の `THIRD_PARTY_NOTICES.txt` に記載されています。

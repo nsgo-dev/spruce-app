@@ -2,13 +2,13 @@
 package uninstall
 
 import (
-	"fmt"
-
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/uninstall/locales"
 )
 
 // bodyMode is what the page's body shows.
@@ -21,13 +21,22 @@ const (
 	bodyApps
 )
 
-// Page is the 应用卸载 page, over the State Provide made: it reads the apps on its first showing and shows them as they were on the next ones.
+// Page is the 应用卸载 page, over the State Provide made: it reads the apps on its first showing and shows them as they were on the next ones. A change of the app's language builds it again in that language; what it shows is the State's, which stays.
 func Page(cx *core.Scope) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		lang := i18n.Language(cx)
+		return core.Func(func(cx *core.Scope) core.Node { return pageIn(cx, lang) })
+	})
+}
+
+// pageIn is Page in lang.
+func pageIn(cx *core.Scope, lang string) core.Node {
+	t := locales.In(lang)
 	s := stateKey.Use(cx)
 	s.Visit()
 	actionRef, searchRef := new(core.Ref), new(core.Ref)
 	windows := s.Windows()
-	bin := trashName(windows)
+	bin := trashName(lang, windows)
 	// ⌘R reads the list again, ⌘F goes to the search field; the others are about the picked app, 移到废纸篓 asking first as 卸载 does.
 	trash := func() {
 		if core.Untracked(cx, func() bool { return s.Can(nav.CommandTrash) }) {
@@ -55,9 +64,9 @@ func Page(cx *core.Scope) core.Node {
 	refresh := kit.Button{Variant: kit.ButtonGhost, TestID: "refresh", Disabled: s.Fetching.Get, OnPress: s.Refresh,
 		TextFunc: func() string {
 			if s.Fetching.Get() && s.Apps.Get() != nil {
-				return "正在刷新…"
+				return t.Refreshing()
 			}
-			return "刷新"
+			return t.Refresh()
 		}}
 
 	type bodyKey struct {
@@ -68,8 +77,8 @@ func Page(cx *core.Scope) core.Node {
 		switch {
 		case !s.Loaded.Get():
 			return bodyKey{mode: bodyLoading}
-		case s.AppsErr.Get() != "":
-			return bodyKey{mode: bodyFailed, err: s.AppsErr.Get()}
+		case s.AppsErr.Get() != nil:
+			return bodyKey{mode: bodyFailed, err: s.AppsErr.Get().in(lang)}
 		case len(s.Apps.Get()) == 0:
 			return bodyKey{mode: bodyEmpty}
 		}
@@ -80,30 +89,30 @@ func Page(cx *core.Scope) core.Node {
 		return core.Func(func(cx *core.Scope) core.Node {
 			switch k.mode {
 			case bodyLoading:
-				return core.View{Role: core.RoleGroup, Label: "已安装的应用", Busy: func() bool { return true }, TestID: "apps-loading",
+				return core.View{Role: core.RoleGroup, Label: t.InstalledApps(), Busy: func() bool { return true }, TestID: "apps-loading",
 					Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12, Padding: core.Symmetric(24, 0)},
 					Children: []core.Node{
-						kit.ProgressRing{Size: 64, Label: "正在读取已安装的应用"},
-						core.Text{Content: "正在读取已安装的应用…", Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSubheading, LineHeightMultiple: 1.5,
+						kit.ProgressRing{Size: 64, Label: t.LoadingLabel()},
+						core.Text{Content: t.Loading(), Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSubheading, LineHeightMultiple: 1.5,
 							Color: kit.PaletteOf(cx).TextOverlaySub}},
 					}}
 			case bodyFailed:
-				return kit.EmptyState{Title: "无法读取已安装的应用", Description: k.err, Tone: kit.ToneRed, Glyph: "error", TestID: "apps-error",
-					Action: kit.Button{Text: "重试", Variant: kit.ButtonGhost, OnPress: s.LoadApps, TestID: "retry"}}
+				return kit.EmptyState{Title: t.LoadFailed(), Description: k.err, Tone: kit.ToneRed, Glyph: "error", TestID: "apps-error",
+					Action: kit.Button{Text: t.Retry(), Variant: kit.ButtonGhost, OnPress: s.LoadApps, TestID: "retry"}}
 			case bodyEmpty:
-				desc := "应用程序文件夹里没有系统自带应用以外的应用。"
+				desc := t.EmptyMac()
 				if windows {
-					desc = "已安装的程序列表里没有可以卸载的桌面程序。"
+					desc = t.EmptyWindows()
 				}
-				return kit.EmptyState{Title: "没有找到可以卸载的应用", Description: desc, Tone: kit.ToneBlue, Glyph: nav.Uninstall.Meta().Glyph, TestID: "apps-empty"}
+				return kit.EmptyState{Title: t.EmptyTitle(), Description: desc, Tone: kit.ToneBlue, Glyph: nav.Uninstall.Meta().Glyph, TestID: "apps-empty"}
 			}
-			return columns(cx, s, searchRef)
+			return columns(cx, lang, s, searchRef)
 		})
 	})
 
-	footnote := "系统自带的应用不会列出。"
+	footnote := t.FootnoteMac()
 	if windows {
-		footnote = "这里列出通过安装程序安装的桌面程序；Microsoft Store 应用请在 Windows「设置 → 应用」中卸载。卸载时会运行程序自带的卸载程序，Spruce 只把它留下的文件移到回收站。"
+		footnote = t.FootnoteWindows(bin)
 	}
 
 	bar := kit.ActionBar{
@@ -111,18 +120,18 @@ func Page(cx *core.Scope) core.Node {
 			_, ok := s.App()
 			switch {
 			case !ok:
-				return kit.Stat{Label: "已选择", Value: "0 项"}
+				return kit.Stat{Label: t.Selected(), Value: t.SelectedItems(0)}
 			case windows:
-				return kit.Stat{Label: "已选择", Value: "1 个程序"}
+				return kit.Stat{Label: t.Selected(), Value: t.OneProgram()}
 			}
 			n, _ := s.Totals()
-			return kit.Stat{Label: "已选择", Value: fmt.Sprintf("%d 项", 1+n)}
+			return kit.Stat{Label: t.Selected(), Value: t.SelectedItems(1 + n)}
 		},
 		End: func() kit.Stat {
 			if windows {
-				return kit.Stat{Label: "卸载方式", Value: "自带卸载程序"}
+				return kit.Stat{Label: t.Method(), Value: t.OwnUninstaller()}
 			}
-			label := "将移到" + bin
+			label := t.ToTrash(bin)
 			a, ok := s.App()
 			if !ok {
 				return kit.Stat{Label: label, Value: format.BytesIn(0, windows)}
@@ -132,7 +141,7 @@ func Page(cx *core.Scope) core.Node {
 				if d := s.DetailsOf(a.ID); d.HasSize {
 					return kit.Stat{Label: label, Value: format.BytesIn(d.Size, windows)}
 				}
-				if s.PlanErr.Get() != "" {
+				if s.PlanErr.Get() != nil {
 					return kit.Stat{Label: label, Value: "—"}
 				}
 				return kit.Stat{Label: label, Value: "…"}
@@ -140,27 +149,27 @@ func Page(cx *core.Scope) core.Node {
 			_, size := s.Totals()
 			return kit.Stat{Label: label, Value: format.BytesIn(s.BundleSize()+size, windows)}
 		},
-		Button: kit.ActionButton{Label: "卸载", Ref: actionRef, TestID: "uninstall", OnPress: s.Start, Disabled: func() bool { return !s.CanUninstall() },
-			Tooltip: blockedTip(cx, s)},
+		Button: kit.ActionButton{Label: t.Uninstall(), Ref: actionRef, TestID: "uninstall", OnPress: s.Start, Disabled: func() bool { return !s.CanUninstall() },
+			Tooltip: blockedTip(cx, lang, s)},
 	}
 
 	return core.Group{
 		column{Children: []core.Node{
 			kit.PageHeader{Route: nav.Uninstall, Actions: []core.Node{refresh}},
 			body,
-			core.Text{Content: footnote, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
+			core.Text{Content: footnote, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
 			bar,
 		}},
-		kit.LiveStatus{Text: s.LiveText},
-		flow(cx, s, actionRef),
+		kit.LiveStatus{Text: func() string { return s.LiveText(lang) }},
+		flow(cx, lang, s, actionRef),
 	}
 }
 
 // blockedTip is the tooltip of 卸载 while the picked app runs, which says why it is off; it shows nothing otherwise.
-func blockedTip(cx *core.Scope, s *State) core.Node {
+func blockedTip(cx *core.Scope, lang string, s *State) core.Node {
 	reason := core.NewMemo(cx, func() string {
 		if a, ok := s.App(); ok && !s.windows && s.Running() {
-			return "先退出「" + a.Name + "」"
+			return locales.In(lang).QuitFirst(a.Name)
 		}
 		return ""
 	})
@@ -188,7 +197,7 @@ func (c column) Render(*core.Scope) core.Node {
 const narrowBelow = 1080 - kit.SidebarWidth - 64
 
 // columns is the page's body once the apps are listed: the app list and the picked app side by side, filling the height between the header and the action bar. On macOS an app dragged in from the Finder is picked in the list.
-func columns(cx *core.Scope, s *State, searchRef *core.Ref) core.Node {
+func columns(cx *core.Scope, lang string, s *State, searchRef *core.Ref) core.Node {
 	narrow := core.NewSignal(cx, false)
 	share := func(grow float32, minWide, minNarrow core.Points) func() core.Style {
 		return func() core.Style {
@@ -202,8 +211,8 @@ func columns(cx *core.Scope, s *State, searchRef *core.Ref) core.Node {
 		OnLayout: func(b core.Bounds) { narrow.Set(b.Size.Width <= narrowBelow) },
 		Style:    core.Style{Direction: core.Row, Gap: 16, FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(300)},
 		Children: []core.Node{
-			core.View{StyleFunc: share(1, 280, 260), Children: []core.Node{appList(cx, s, searchRef, narrow.Get)}},
-			core.View{StyleFunc: share(1.15, 300, 280), Children: []core.Node{detail(cx, s)}},
+			core.View{StyleFunc: share(1, 280, 260), Children: []core.Node{appList(cx, lang, s, searchRef, narrow.Get)}},
+			core.View{StyleFunc: share(1.15, 300, 280), Children: []core.Node{detail(cx, lang, s)}},
 		},
 	}
 	if s.Windows() {

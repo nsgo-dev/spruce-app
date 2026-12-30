@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Project is one project of the 项目 view: its build output, how long it has been idle and what git says about it.
@@ -18,9 +19,9 @@ type Project struct {
 	Label      string           `json:"label"`
 	LastActive time.Time        `json:"lastActive"`
 	Git        cleanup.GitState `json:"git"`
-	// Hold is why the project's build output must not be cleaned, "" when it may.
-	Hold string `json:"hold,omitempty"`
-	Size int64  `json:"size"`
+	// Hold is why the project's build output must not be cleaned, no text when it may.
+	Hold msg.Msg `json:"hold,omitzero"`
+	Size int64   `json:"size"`
 	// Kinds are the kinds of build output it has: 「node_modules」「.next」…
 	Kinds []string      `json:"kinds"`
 	Items []ProjectItem `json:"items"`
@@ -55,7 +56,7 @@ func GroupProjects(res cleanup.ScanResult) []Project {
 			if it.ModTime.After(g.LastActive) {
 				g.LastActive = it.ModTime
 			}
-			if g.Hold == "" {
+			if g.Hold.IsZero() {
 				g.Hold = it.Hold
 			}
 			g.Size += it.Size

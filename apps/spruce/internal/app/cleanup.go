@@ -17,6 +17,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/undo"
 )
@@ -53,10 +54,10 @@ var cleanerKinds = map[CleanerID]history.Kind{
 }
 
 // cleanerTitles are the page names the history uses for the cleaners a combined clean (智能扫描) reports by source.
-var cleanerTitles = map[CleanerID]string{
-	CleanerSystemJunk: "系统垃圾",
-	CleanerDevJunk:    "开发者垃圾",
-	CleanerInstallers: "安装包",
+var cleanerTitles = map[CleanerID]msg.Msg{
+	CleanerSystemJunk: msg.New("app.sourceSystemJunk", nil),
+	CleanerDevJunk:    msg.New("app.sourceDevJunk", nil),
+	CleanerInstallers: msg.New("app.sourceInstallers", nil),
 }
 
 // progressEvery bounds how often scan and clean progress reaches the page.
@@ -92,9 +93,9 @@ type CleanOptions struct {
 	// Rule is the automatic rule of a KindAuto clean.
 	Rule string
 	// Detail is a first Details line, e.g. 「命令行」.
-	Detail string
+	Detail msg.Msg
 	// DetailOf, when set, makes the first Details line from what the clean did instead of Detail, e.g. a card's 「Xcode 编译缓存：已清理 1 项，释放 17.2 GB」.
-	DetailOf func(cleanup.CleanResult) string
+	DetailOf func(cleanup.CleanResult) msg.Msg
 }
 
 // CleanRun is a clean and the history run that records it ("" when nothing was recorded).
@@ -108,7 +109,7 @@ type CleanRun struct {
 }
 
 // NotRecordedText tells the user that what was just done is missing from 操作历史 (the NotRecorded of an outcome); the log has the cause.
-const NotRecordedText = "这次操作没有写入历史"
+var NotRecordedText = msg.New("app.notRecorded", nil)
 
 // RegisterCleaner makes s the cleaner for id. It is a function rather than a method so the page cannot call it. It panics on an unknown or repeated id, so a wiring mistake shows at startup.
 func RegisterCleaner(c *Cleanup, id CleanerID, s cleanup.Scanner) {
@@ -143,7 +144,7 @@ func (c *Cleanup) scanner(id CleanerID) (cleanup.Scanner, error) {
 	defer c.mu.RUnlock()
 	s, ok := c.cleaners[id]
 	if !ok {
-		return nil, errors.New("这项清理功能还没有接入")
+		return nil, fail(msg.New("app.cleanerMissing", nil))
 	}
 	return s, nil
 }
@@ -156,7 +157,7 @@ func throttled(fn func(cleanup.Progress)) func(cleanup.Progress) {
 	return cleanup.Throttle(fn, progressEvery)
 }
 
-// Scan runs the scan of cleaner, reports its progress (throttled; nil reports nothing) and returns what it found; the cleaner remembers the result for Clean. Cancelling ctx cancels the scan. Errors are sentences in Simplified Chinese.
+// Scan runs the scan of cleaner, reports its progress (throttled; nil reports nothing) and returns what it found; the cleaner remembers the result for Clean. Cancelling ctx cancels the scan. Errors are sentences to show (ErrorText).
 func (c *Cleanup) Scan(ctx context.Context, cleaner CleanerID, progress func(cleanup.Progress)) (cleanup.ScanResult, error) {
 	s, err := c.scanner(cleaner)
 	if err != nil {
@@ -183,7 +184,7 @@ func (c *Cleanup) CleanWith(ctx context.Context, cleaner CleanerID, req cleanup.
 	if auto || schedule.IsAuto(ctx) {
 		if why := c.autoRefusal(ctx, cleaner, req, opts); why != "" {
 			c.log.Error("automatic clean refused", "cleaner", cleaner, "rule", opts.Rule, "why", why)
-			return CleanRun{}, &appError{msg: "自动清理没能开始，详情已记录到日志", err: fmt.Errorf("%w: %s", schedule.ErrNotAuto, why)}
+			return CleanRun{}, &Error{Msg: msg.New("app.autoCleanFailed", nil), Err: fmt.Errorf("%w: %s", schedule.ErrNotAuto, why)}
 		}
 		req.Mode = cleanup.ModeTrashOnly
 	}
@@ -216,11 +217,11 @@ func (c *Cleanup) CleanWith(ctx context.Context, cleaner CleanerID, req cleanup.
 		if opts.DetailOf != nil {
 			first = opts.DetailOf(res)
 		}
-		if first != "" {
-			details = append([]history.Line{{Text: first}}, details...)
+		if !first.IsZero() {
+			details = append([]history.Line{lineOf(first)}, details...)
 		}
-		if line := undoLine(out.Undo, res.Removed, len(res.Moved)); line != "" {
-			details = append(details, history.Line{Text: line})
+		if line := undoLine(out.Undo, res.Removed, len(res.Moved)); !line.IsZero() {
+			details = append(details, lineOf(line))
 		}
 		run := history.Run{
 			ID:        runID,
@@ -264,16 +265,6 @@ func (c *Cleanup) autoRefusal(ctx context.Context, cleaner CleanerID, req cleanu
 	return ""
 }
 
-// appError is an error whose text is a sentence for the page that keeps the error it stands for, so the command line can tell a busy refusal apart with errors.Is.
-type appError struct {
-	msg string
-	err error
-}
-
-func (e *appError) Error() string { return e.msg }
-
-func (e *appError) Unwrap() error { return e.err }
-
 // activityError turns a refusal of the activity gate into the sentence the page shows.
 func (c *Cleanup) activityError(ctx context.Context, err error) error {
 	return gateError(ctx, c.log, err)
@@ -283,18 +274,18 @@ func (c *Cleanup) activityError(ctx context.Context, err error) error {
 func gateError(ctx context.Context, log *slog.Logger, err error) error {
 	switch {
 	case ctx.Err() != nil && errors.Is(err, ctx.Err()):
-		return errors.New("已取消")
+		return fail(msg.New("app.canceled", nil))
 	case errors.Is(err, schedule.ErrBusyElsewhere):
-		return &appError{msg: "另一个 Spruce 正在清理，请稍后再试", err: err}
+		return &Error{Msg: msg.New("app.cleaningElsewhere", nil), Err: err}
 	case errors.Is(err, schedule.ErrLock):
 		log.Error("clean lock unusable", "err", err)
 		if unwritable(err) {
-			return &appError{msg: "无法写入 Spruce 的数据文件夹，没有开始清理。请检查磁盘空间和文件夹权限。", err: err}
+			return &Error{Msg: msg.New("app.dataUnwritable", nil), Err: err}
 		}
-		return &appError{msg: "无法确认是否有另一个 Spruce 正在清理，请稍后再试", err: err}
+		return &Error{Msg: msg.New("app.lockUnknown", nil), Err: err}
 	}
 	log.Warn("clean refused", "err", err)
-	return &appError{msg: "Spruce 正在退出，没有开始清理", err: err}
+	return &Error{Msg: msg.New("app.quitting", nil), Err: err}
 }
 
 // unwritable reports whether err is the system refusing to write a file, for want of permission or space or because the disk is read-only: the user can mend that, and trying again later does not help.
@@ -306,30 +297,30 @@ func unwritable(err error) bool {
 func (c *Cleanup) details(res cleanup.CleanResult) []history.Line {
 	var lines []history.Line
 	for _, g := range groupOutcomes(res.Categories) {
-		if line := outcomeLine(g); line != "" {
-			lines = append(lines, history.Line{Text: line})
+		if line := outcomeLine(g); !line.IsZero() {
+			lines = append(lines, lineOf(line))
 		}
 	}
 	for i, f := range res.Failed {
 		if i == maxDetailFailures {
-			lines = append(lines, history.Line{Text: fmt.Sprintf("另有 %d 项未能处理", len(res.Failed)-maxDetailFailures)})
+			lines = append(lines, lineOf(moreFailed(len(res.Failed)-maxDetailFailures)))
 			break
 		}
 		if f.Path == "" {
-			lines = append(lines, history.Line{Text: f.Reason})
+			lines = append(lines, lineOf(f.Reason))
 			continue
 		}
-		lines = append(lines, history.Line{Text: c.short(f.Path) + "：" + f.Reason, Path: f.Path})
+		lines = append(lines, pathLine(itemReason(c.short(f.Path), f.Reason), f.Path))
 	}
 	if res.Interrupted {
-		lines = append(lines, history.Line{Text: "清理在中途停止，其余项目没有改动"})
+		lines = append(lines, lineOf(msg.New("app.cleanStopped", nil)))
 	}
 	return lines
 }
 
 // outcomeGroup is what one history line sums up: a category, or every category of one source.
 type outcomeGroup struct {
-	title                    string
+	title                    msg.Msg
 	removed, trashed, failed int
 }
 
@@ -349,7 +340,10 @@ func groupOutcomes(outs []cleanup.CategoryOutcome) []outcomeGroup {
 		if i == len(groups) {
 			title := o.Title
 			if o.Source != "" {
-				title = cmp.Or(cleanerTitles[CleanerID(o.Source)], o.Source)
+				var ok bool
+				if title, ok = cleanerTitles[CleanerID(o.Source)]; !ok {
+					title = msg.Raw(o.Source)
+				}
 			}
 			groups = append(groups, outcomeGroup{title: title})
 		}
@@ -365,23 +359,28 @@ func groupOutcomes(outs []cleanup.CategoryOutcome) []outcomeGroup {
 	return groups
 }
 
-// outcomeLine words a group, e.g. "系统缓存：已清理 34 项，1 项未能处理"; "" when nothing happened to it.
-func outcomeLine(g outcomeGroup) string {
-	var parts []string
-	if g.removed > 0 {
-		parts = append(parts, fmt.Sprintf("已清理 %d 项", g.removed))
+// outcomeLine words a group, e.g. "系统缓存：已清理 34 项，1 项未能处理"; the zero Msg when nothing happened to it.
+func outcomeLine(g outcomeGroup) msg.Msg {
+	switch {
+	case g.removed > 0 && g.trashed > 0:
+		return msg.New("app.outcomeCleanedTrashed", msg.Args{"title": g.title, "cleaned": g.removed, "trashed": g.trashed, "failed": g.failed})
+	case g.removed > 0:
+		return msg.New("app.outcomeCleaned", msg.Args{"title": g.title, "cleaned": g.removed, "failed": g.failed})
+	case g.trashed > 0:
+		return msg.New("app.outcomeTrashed", msg.Args{"title": g.title, "trashed": g.trashed, "failed": g.failed})
+	case g.failed > 0:
+		return msg.New("app.outcomeFailed", msg.Args{"title": g.title, "failed": g.failed})
 	}
-	if g.trashed > 0 {
-		parts = append(parts, fmt.Sprintf("已移到%s %d 项", binName(), g.trashed))
-	}
-	if g.failed > 0 {
-		parts = append(parts, fmt.Sprintf("%d 项未能处理", g.failed))
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	return g.title + "：" + strings.Join(parts, "，")
+	return msg.Msg{}
 }
+
+// itemReason is the line of an item left in place, by its shortened path.
+func itemReason(path string, reason msg.Msg) msg.Msg {
+	return msg.New("app.itemReason", msg.Args{"path": path, "reason": reason})
+}
+
+// moreFailed is the line that stands for the n failed items beyond maxDetailFailures.
+func moreFailed(n int) msg.Msg { return msg.New("app.moreFailed", msg.Args{"count": n}) }
 
 // short replaces the home folder at the start of p with "~".
 func (c *Cleanup) short(p string) string {
@@ -397,21 +396,21 @@ func (c *Cleanup) short(p string) string {
 // userError turns an error of a cleaner into the sentence the page shows; the cleaner's own error goes to the log.
 func (c *Cleanup) userError(ctx context.Context, cleaner CleanerID, op string, err error) error {
 	if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
-		return errors.New("已取消")
+		return fail(msg.New("app.canceled", nil))
 	}
 	c.log.Warn("cleaner failed", "cleaner", cleaner, "op", op, "err", err)
 	var ue *cleanup.UserError
 	switch {
 	case errors.As(err, &ue):
-		return errors.New(ue.Message)
+		return fail(ue.Message)
 	case errors.Is(err, cleanup.ErrBusy):
-		return &appError{msg: "已有清理正在进行，请等它结束后再试", err: cleanup.ErrBusy}
+		return &Error{Msg: msg.New("app.cleanBusy", nil), Err: cleanup.ErrBusy}
 	case errors.Is(err, cleanup.ErrNoScan), errors.Is(err, cleanup.ErrStale):
-		return errors.New("检查结果可能已经变化，请重新检查后再清理")
+		return fail(msg.New("app.resultsChanged", nil))
 	case errors.Is(err, cleanup.ErrNothingSelected):
-		return errors.New("没有选择任何项目")
+		return fail(msg.New("app.nothingSelected", nil))
 	case op == "scan":
-		return errors.New("扫描没能完成，详情已记录到日志")
+		return fail(msg.New("app.scanFailed", nil))
 	}
-	return errors.New("清理没能开始，详情已记录到日志")
+	return fail(msg.New("app.cleanFailed", nil))
 }

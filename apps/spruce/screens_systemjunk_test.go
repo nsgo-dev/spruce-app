@@ -6,12 +6,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/systemjunk"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // drillState is 概览's controller with an actionable check over cats, all of source, a few minutes old, on macOS.
@@ -38,7 +43,7 @@ func junkCategories() []cleanup.Category {
 		return out
 	}
 	cat := func(id, title, desc, icon string, d cleanup.DeletionMode, selected bool, its []cleanup.Item) cleanup.Category {
-		c := cleanup.Category{ID: id, Title: title, Description: desc, Icon: icon, Kind: cleanup.KindCache, Deletion: d, Selected: selected, Items: its}
+		c := cleanup.Category{ID: id, Title: msg.Raw(title), Description: msg.Raw(desc), Icon: icon, Kind: cleanup.KindCache, Deletion: d, Selected: selected, Items: its}
 		for i := range c.Items {
 			c.Items[i].Selected = selected
 			c.Size += c.Items[i].Size
@@ -47,12 +52,12 @@ func junkCategories() []cleanup.Category {
 	}
 	caches := cat("app-caches", "应用缓存", "应用临时保存的数据，删除后会自动重建", "cache", cleanup.DeletePermanent, true, items("/Users/me/Library/Caches", 12, 180_000_000))
 	running := cat("app-caches-running", "正在运行的应用的缓存", "", "cache", cleanup.DeletePermanent, false, items("/Users/me/Library/Caches/Running", 3, 40_000_000))
-	running.Warning = "这些应用正在运行，建议先退出再清理"
+	running.Warning = msg.Raw("这些应用正在运行，建议先退出再清理")
 	logs := cat("logs", "日志", "应用和系统的运行记录", "log", cleanup.DeletePermanent, true, items("/Users/me/Library/Logs", 6, 24_000_000))
 	browser := cat("browser-caches", "浏览器缓存", "网页的临时文件，下次访问会重新下载", "browser", cleanup.DeletePermanent, true, items("/Users/me/Library/Caches/Browser", 4, 90_000_000))
 	downloads := cat("incomplete-downloads", "未完成的下载", "中断后留下的半截文件", "temp", cleanup.DeleteTrash, true, items("/Users/me/Downloads", 2, 12_000_000))
 	trash := cat("trash", "废纸篓", "已删除但还没清空的文件", "trash", cleanup.DeletePermanent, false, items("/Users/me/.Trash", 1, 900_000_000))
-	trash.Kind, trash.Warning = cleanup.KindTrash, "清空后无法恢复，默认不选"
+	trash.Kind, trash.Warning = cleanup.KindTrash, msg.Raw("清空后无法恢复，默认不选")
 	return []cleanup.Category{caches, running, logs, browser, downloads, trash}
 }
 
@@ -108,7 +113,7 @@ func TestScreensSystemJunk(t *testing.T) {
 
 	// A source that failed and found nothing is not called clean.
 	failed := drillState("system-junk")
-	failed.Result.Scan.Sources[0] = cleanup.SourceState{ID: "system-junk", Status: cleanup.SourceFailed, Error: "读取超时"}
+	failed.Result.Scan.Sources[0] = cleanup.SourceState{ID: "system-junk", Status: cleanup.SourceFailed, Error: msg.Raw("读取超时")}
 	fb := storefake.New(t.TempDir())
 	fb.Overview = storefake.NewOverview(failed)
 	b := screensApp(t, fb, shell.Deps{SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}}}, "system-junk")
@@ -122,7 +127,7 @@ func TestScreensSystemJunkToastAtTheEnd(t *testing.T) {
 	cats := make([]cleanup.Category, 14)
 	for i := range cats {
 		p := fmt.Sprintf("/Users/me/Downloads/part-%02d.crdownload", i)
-		cats[i] = cleanup.Category{ID: fmt.Sprintf("downloads-%02d", i), Title: fmt.Sprintf("未完成的下载 %d", i+1), Description: "中断后留下的半截文件", Icon: "temp",
+		cats[i] = cleanup.Category{ID: fmt.Sprintf("downloads-%02d", i), Title: msg.Raw(fmt.Sprintf("未完成的下载 %d", i+1)), Description: msg.Raw("中断后留下的半截文件"), Icon: "temp",
 			Kind: cleanup.KindCache, Deletion: cleanup.DeleteTrash, Selected: true, Size: 12_000_000,
 			Items: []cleanup.Item{{ID: cleanup.ItemID(p), Path: p, Size: 12_000_000, Selected: true, ModTime: time.Now().Add(-50 * time.Hour)}}}
 	}
@@ -167,7 +172,7 @@ func TestScreensSystemJunkLongList(t *testing.T) {
 		items[i] = cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: int64(3000-i) * 41_000, ModTime: mod, Selected: true}
 		size += items[i].Size
 	}
-	big := cleanup.Category{ID: "big", Title: "应用缓存", Description: "应用临时保存的数据，删除后会自动重建", Icon: "cache", Kind: cleanup.KindCache,
+	big := cleanup.Category{ID: "big", Title: msg.Raw("应用缓存"), Description: msg.Raw("应用临时保存的数据，删除后会自动重建"), Icon: "cache", Kind: cleanup.KindCache,
 		Deletion: cleanup.DeletePermanent, Selected: true, Items: items, Size: size}
 	fakes := storefake.New(t.TempDir())
 	fakes.Overview = storefake.NewOverview(drillState("system-junk", big))
@@ -181,4 +186,50 @@ func TestScreensSystemJunkLongList(t *testing.T) {
 	}
 	a.Mark("scrolled")
 	a.Screenshot("system-junk-long-list")
+}
+
+// smallest is a drill-down view in the smallest window the app allows, in lang.
+func smallest(t *testing.T, fakes *storefake.Services, d shell.Deps, page nav.Route, lang string) *nsgotest.App {
+	t.Helper()
+	d.Stores, d.Start = fakes.Deps(), page
+	return testlang.StartApp(t, shell.App(d), nsgotest.Size(960, 680), wallNow, nsgotest.Locale(lang))
+}
+
+// inside reports each text under selector that is wider than the view selector names or reaches out of it to a side.
+func inside(t *testing.T, a *nsgotest.App, selector string) {
+	t.Helper()
+	root := a.Find(selector)
+	var walk func(v *nsgotest.View, x float32)
+	walk = func(v *nsgotest.View, x float32) {
+		x += float32(v.Frame.Origin.X)
+		if end := x + float32(v.Frame.Size.Width); v.Text != "" && (x < 0 || end > float32(root.Frame.Size.Width)+0.5 || v.Frame.Size.Width < 8) {
+			t.Errorf("%q takes %v to %v of %s, %v wide", v.Text, x, end, selector, root.Frame.Size.Width)
+		}
+		for _, c := range v.Children {
+			walk(c, x)
+		}
+	}
+	for _, c := range root.Children {
+		walk(c, 0)
+	}
+}
+
+// TestSystemJunkFitsLongText shows 系统垃圾 and its question in English and in a language a third longer, in the smallest window: no text leaves the page or the dialog.
+func TestSystemJunkFitsLongText(t *testing.T) {
+	const wait = 10 * time.Second
+	for _, lang := range []string{"en", "en-XA"} {
+		fakes := storefake.New(t.TempDir())
+		ov := storefake.NewOverview(drillState("system-junk", junkCategories()...))
+		ov.TrashInfoValue = app.TrashInfo{Items: 214, Bytes: 1_240_000_000, Restorable: 24}
+		fakes.Overview = ov
+		a := smallest(t, fakes, shell.Deps{SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}}}, nav.SystemJunk, lang)
+		a.WaitFor("id:category-list", wait)
+		a.Press("id:expand-system-junk:incomplete-downloads")
+		a.Press("id:check-system-junk:trash")
+		inside(t, a, "id:drill-system-junk")
+		inside(t, a, "id:drill-action-bar")
+		a.Press("id:clean")
+		a.WaitFor("id:confirm", wait)
+		inside(t, a, "id:confirm")
+	}
 }

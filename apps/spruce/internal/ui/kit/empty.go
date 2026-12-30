@@ -24,15 +24,17 @@ func (e EmptyState) Render(cx *core.Scope) core.Node {
 			Children: []core.Node{IconTile{Tone: e.Tone, Size: 56, GlyphSize: 26, Glyph: e.Glyph, Radius: 16}}})
 	}
 	var text []core.Node
-	text = append(text, Text(e.Title, FontTitle, Bold, p.Text))
+	title := Text(e.Title, FontTitle, Bold, p.Text)
+	title.Style.TextAlign = core.TextAlignCenter
+	text = append(text, title)
 	if e.Description != "" {
 		text = append(text, core.Text{Content: e.Description, Style: core.Style{MaxWidth: core.Pt(440), TextAlign: core.TextAlignCenter,
-			LineHeightMultiple: 1.5, FontFamily: FontSans, FontSize: FontSubheading, Color: p.TextOverlaySub}})
+			LineHeightMultiple: 1.5, FontFamily: FontSans(), FontSize: FontSubheading, Color: p.TextOverlaySub}})
 	}
 	if e.Action != nil {
 		text = append(text, e.Action)
 	}
-	children = append(children, core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 12, Animated: Enter(cx, EnterRise, 80*time.Millisecond)},
+	children = append(children, core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 12, MaxWidth: core.Pct(100), Animated: Enter(cx, EnterRise, 80*time.Millisecond)},
 		Children: text})
 	return core.View{TestID: e.TestID, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
 		Gap: 12, Padding: core.Symmetric(24, 0)}, Children: children}
@@ -50,7 +52,7 @@ func (e ErrorLine) Render(cx *core.Scope) core.Node {
 	return core.Show{When: func() bool { return e.Text != nil && e.Text() != "" }, Then: func(*core.Scope) core.Node {
 		return Appear{Entrance: EnterFade, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 			core.Text{ContentFunc: e.Text, LiveRegion: core.LiveRegionPolite, TestID: e.TestID, Role: core.RoleAlert,
-				Style: core.Style{FontFamily: FontSans, FontSize: FontBody, LineHeightMultiple: 1.5, Color: p.Warning}}}}
+				Style: core.Style{FontFamily: FontSans(), FontSize: FontBody, LineHeightMultiple: 1.5, Color: p.Warning}}}}
 	}}
 }
 
@@ -69,6 +71,6 @@ func (n Notice) Render(cx *core.Scope) core.Node {
 		c = p.Warning
 	}
 	return core.Show{When: func() bool { return n.Text != nil && n.Text() != "" }, Then: func(*core.Scope) core.Node {
-		return core.Text{ContentFunc: n.Text, TestID: n.TestID, Style: core.Style{FontFamily: FontSans, FontSize: FontBody, LineHeightMultiple: 1.5, Color: c}}
+		return core.Text{ContentFunc: n.Text, TestID: n.TestID, Style: core.Style{FontFamily: FontSans(), FontSize: FontBody, LineHeightMultiple: 1.5, Color: c}}
 	}}
 }

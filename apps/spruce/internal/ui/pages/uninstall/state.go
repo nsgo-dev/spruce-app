@@ -7,12 +7,15 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/uninstall/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -45,6 +48,27 @@ type place struct {
 	index int
 }
 
+// sentence is a text of the page as data: it is written in the language it is shown in, not in the one it was made in. nil is no text.
+type sentence func(lang string) string
+
+// in is the text in lang, "" for none.
+func (s sentence) in(lang string) string {
+	if s == nil {
+		return ""
+	}
+	return s(lang)
+}
+
+// errorSentence is the sentence of an error of the service.
+func errorSentence(err error) sentence {
+	return func(lang string) string { return app.ErrorText(lang, err) }
+}
+
+// say is the sentence of a message of the page without arguments.
+func say(message func(locales.Messages) string) sentence {
+	return func(lang string) string { return message(locales.In(lang)) }
+}
+
 // State is the 应用卸载 page's controller: the installed apps and their streamed details, the search, the order and the picked app, its leftovers (macOS) and the uninstall. Provide makes it once in the app's scope, so the list, the search, the order, the picked app and its checked leftovers stay from one visit of the page to the next, and a measure goes on while the page is away; its methods run on the engine goroutine.
 type State struct {
 	cx      *core.Scope
@@ -59,7 +83,7 @@ type State struct {
 	Apps     *core.Signal[[]app.UninstallApp]
 	Loaded   *core.Signal[bool]
 	Fetching *core.Signal[bool]
-	AppsErr  *core.Signal[string]
+	AppsErr  *core.Signal[sentence]
 	// Details is what Measure streamed by app ID; Measuring is set until the measure of the last list ends.
 	Details   *core.Signal[map[string]AppDetails]
 	Measuring *core.Signal[bool]
@@ -77,12 +101,12 @@ type State struct {
 	// Plan is the picked app's leftovers (macOS), nil until found; PlanLoading while a lookup goes on, PlanErr when it failed. Checked are the leftovers to take along: an answer sets their defaults, or once the user changed them for this app, keeps what is still there (KeptChecked).
 	Plan        *core.Signal[*app.UninstallPlan]
 	PlanLoading *core.Signal[bool]
-	PlanErr     *core.Signal[string]
+	PlanErr     *core.Signal[sentence]
 	Checked     *core.Signal[map[string]bool]
 	// RevealErr is why the last 在访达中显示 failed.
-	RevealErr *core.Signal[string]
+	RevealErr *core.Signal[sentence]
 	// DropErr is why the last app dragged onto the page was not picked.
-	DropErr *core.Signal[string]
+	DropErr *core.Signal[sentence]
 
 	Step *core.Signal[Step]
 	// Target is the app being uninstalled.
@@ -93,11 +117,12 @@ type State struct {
 	// Waited, Checking and RecheckErr are the still-installed card's: whether the uninstaller exited, whether 再次检查 goes on, and what it found.
 	Waited     *core.Signal[bool]
 	Checking   *core.Signal[bool]
-	RecheckErr *core.Signal[string]
+	RecheckErr *core.Signal[sentence]
 	// Found and FoundChecked are what a Windows program left and the files to move to the Trash.
 	Found        *core.Signal[app.UninstallPlan]
 	FoundChecked *core.Signal[map[string]bool]
-	Summary      *core.Signal[DoneSummary]
+	// Summary writes the done card in a language.
+	Summary *core.Signal[func(lang string) DoneSummary]
 
 	// visible is the apps the list shows.
 	visible *core.Memo[[]app.UninstallApp]
@@ -130,7 +155,7 @@ func NewState(cx *core.Scope, d Deps, stores *store.Stores) *State {
 		Apps:         core.NewSignalFunc[[]app.UninstallApp](cx, nil, nil),
 		Loaded:       core.NewSignal(cx, false),
 		Fetching:     core.NewSignal(cx, false),
-		AppsErr:      core.NewSignal(cx, ""),
+		AppsErr:      core.NewSignalFunc[sentence](cx, nil, nil),
 		Details:      core.NewSignalFunc(cx, map[string]AppDetails{}, nil),
 		Measuring:    core.NewSignal(cx, false),
 		Query:        core.NewSignal(cx, ""),
@@ -142,22 +167,27 @@ func NewState(cx *core.Scope, d Deps, stores *store.Stores) *State {
 		landing:      core.NewSignalFunc[*place](cx, nil, nil),
 		Plan:         core.NewSignalFunc[*app.UninstallPlan](cx, nil, nil),
 		PlanLoading:  core.NewSignal(cx, false),
-		PlanErr:      core.NewSignal(cx, ""),
+		PlanErr:      core.NewSignalFunc[sentence](cx, nil, nil),
 		Checked:      core.NewSignalFunc(cx, map[string]bool{}, nil),
-		RevealErr:    core.NewSignal(cx, ""),
-		DropErr:      core.NewSignal(cx, ""),
+		RevealErr:    core.NewSignalFunc[sentence](cx, nil, nil),
+		DropErr:      core.NewSignalFunc[sentence](cx, nil, nil),
 		Step:         core.NewSignal(cx, StepIdle),
 		Target:       core.NewSignalFunc(cx, app.UninstallApp{}, nil),
 		Progress:     core.NewSignalFunc(cx, cleanup.Progress{}, nil),
 		Launched:     core.NewSignal(cx, false),
 		Waited:       core.NewSignal(cx, false),
 		Checking:     core.NewSignal(cx, false),
-		RecheckErr:   core.NewSignal(cx, ""),
+		RecheckErr:   core.NewSignalFunc[sentence](cx, nil, nil),
 		Found:        core.NewSignalFunc(cx, app.UninstallPlan{}, nil),
 		FoundChecked: core.NewSignalFunc(cx, map[string]bool{}, nil),
-		Summary:      core.NewSignalFunc(cx, DoneSummary{}, nil),
+		Summary:      core.NewSignalFunc(cx, func(string) DoneSummary { return DoneSummary{} }, nil),
 	}
 	s.visible = core.NewMemoFunc(cx, func() []app.UninstallApp { return Arrange(s.Apps.Get(), s.order.Get(), s.Query.Get()) }, nil)
+	// Names sort by the language, so a change of it orders the list again.
+	cx.Effect(func() {
+		i18n.Language(cx)
+		cx.Untrack(s.reorder)
+	})
 	// A press or a key in the list picks the app.
 	cx.Effect(func() {
 		keys := s.Picked.Keys()
@@ -181,9 +211,14 @@ func NewState(cx *core.Scope, d Deps, stores *store.Stores) *State {
 	return s
 }
 
+// lang is the language the app shows now, for what the State itself writes (the order of the names, a toast); it does not subscribe.
+func (s *State) lang() string {
+	return core.Untracked(s.cx, func() string { return i18n.Language(s.cx) })
+}
+
 // Visit is called as the page shows: it reads the apps the first time, and again in the background when the list is older than staleAfter; otherwise the page shows the list it had, as it was. A picked app that ran may have been quit meanwhile, so it is looked up again (Active).
 func (s *State) Visit() {
-	s.DropErr.Set("")
+	s.DropErr.Set(nil)
 	s.Active()
 	if s.Fetching.GetUntracked() {
 		return
@@ -254,7 +289,7 @@ func (s *State) SetSort(key SortKey) {
 
 // reorder puts the list in the order the sort gives now, the rows sliding there, and keeps the picked row in view.
 func (s *State) reorder() {
-	next := Order(s.Apps.GetUntracked(), s.Details.GetUntracked(), s.Sort.GetUntracked(), s.windows)
+	next := Order(s.lang(), s.Apps.GetUntracked(), s.Details.GetUntracked(), s.Sort.GetUntracked(), s.windows)
 	if slices.Equal(next, s.order.GetUntracked()) {
 		return
 	}
@@ -336,7 +371,7 @@ func (s *State) LoadApps() {
 		s.Fetching.Set(false)
 		s.Loaded.Set(true)
 		if err != nil {
-			s.AppsErr.Set(err.Error())
+			s.AppsErr.Set(errorSentence(err))
 			if s.landing.GetUntracked() != nil {
 				// The target stays picked: its leftovers, dropped as the uninstall ended, are looked up again.
 				s.landing.Set(nil)
@@ -348,8 +383,8 @@ func (s *State) LoadApps() {
 			apps = []app.UninstallApp{}
 		}
 		s.listedAt = s.cx.Now()
-		s.AppsErr.Set("")
-		order := Order(apps, s.Details.GetUntracked(), s.Sort.GetUntracked(), s.windows)
+		s.AppsErr.Set(nil)
+		order := Order(s.lang(), apps, s.Details.GetUntracked(), s.Sort.GetUntracked(), s.windows)
 		s.cx.Batch(func() {
 			if s.Apps.GetUntracked() != nil {
 				// A list read again (after an uninstall, 刷新) closes over the apps that went.
@@ -415,10 +450,10 @@ func (s *State) Select(id string) {
 		return
 	}
 	s.Selected.Set(id)
-	s.DropErr.Set("")
+	s.DropErr.Set(nil)
 	s.touched, s.startOnPlan = "", ""
 	s.Plan.Set(nil)
-	s.PlanErr.Set("")
+	s.PlanErr.Set(nil)
 	s.Checked.Set(map[string]bool{})
 	if id == "" || s.windows {
 		s.stopPlan()
@@ -447,7 +482,7 @@ func (s *State) LoadPlan() {
 	s.cancelPlan = cancel
 	seq := s.planSeq
 	s.PlanLoading.Set(true)
-	s.PlanErr.Set("")
+	s.PlanErr.Set(nil)
 	async.Do(s.cx, ctx, func(ctx context.Context) (app.UninstallPlan, error) { return s.svc.Leftovers(ctx, id) },
 		func(p app.UninstallPlan, err error) {
 			if seq != s.planSeq {
@@ -457,7 +492,7 @@ func (s *State) LoadPlan() {
 			s.PlanLoading.Set(false)
 			if err != nil {
 				s.startOnPlan = ""
-				s.PlanErr.Set(err.Error())
+				s.PlanErr.Set(errorSentence(err))
 				return
 			}
 			checked := DefaultChecked(p.Leftovers)
@@ -561,11 +596,11 @@ func (s *State) CanUninstall() bool {
 
 // Reveal shows path in Finder or Explorer; a failure shows under the app's facts.
 func (s *State) Reveal(path string) {
-	s.RevealErr.Set("")
+	s.RevealErr.Set(nil)
 	async.Do(s.cx, s.ctx, func(ctx context.Context) (struct{}, error) { return struct{}{}, s.files.Reveal(ctx, path) },
 		func(_ struct{}, err error) {
 			if err != nil {
-				s.RevealErr.Set(err.Error())
+				s.RevealErr.Set(errorSentence(err))
 			}
 		})
 }
@@ -598,10 +633,10 @@ func (s *State) CopyPicked(cx *core.Scope) {
 	if !ok || !core.Untracked(s.cx, func() bool { return s.Can(nav.CommandCopy) }) {
 		return
 	}
-	s.RevealErr.Set("")
+	s.RevealErr.Set(nil)
 	cx.WriteClipboardFiles([]string{a.Path}, func(err error) {
 		if err != nil {
-			s.RevealErr.Set("无法拷贝「" + a.Name + "」")
+			s.RevealErr.Set(func(lang string) string { return locales.In(lang).CopyFailed(a.Name) })
 		}
 	})
 }
@@ -613,9 +648,9 @@ func (s *State) CanDrop() bool {
 
 // Drop picks the app dragged onto the page, uris being what was dropped. It only picks it: uninstalling still takes 卸载 and its confirmation. A search that hides the app is cleared.
 func (s *State) Drop(uris []string) {
-	s.DropErr.Set("")
+	s.DropErr.Set(nil)
 	if len(uris) != 1 {
-		s.DropErr.Set("一次只能拖入一个应用")
+		s.DropErr.Set(say(locales.Messages.DropOne))
 		return
 	}
 	i := -1
@@ -624,7 +659,7 @@ func (s *State) Drop(uris []string) {
 		i = appAt(apps, dir.Path)
 	}
 	if i < 0 {
-		s.DropErr.Set("没有在应用列表里找到它")
+		s.DropErr.Set(say(locales.Messages.DropUnknown))
 		return
 	}
 	id := apps[i].ID
@@ -637,7 +672,7 @@ func (s *State) Drop(uris []string) {
 
 // Refresh reads the apps again and, on macOS, the picked app's leftovers.
 func (s *State) Refresh() {
-	s.DropErr.Set("")
+	s.DropErr.Set(nil)
 	s.LoadApps()
 	if _, ok := s.picked(); ok {
 		s.LoadPlan()
@@ -718,12 +753,16 @@ func (s *State) Stop() {
 	}
 }
 
-// finish shows the done card with sum, which says too when the uninstall is missing from 操作历史.
-func (s *State) finish(sum DoneSummary) {
-	if s.notRecorded {
-		sum.Lines = append(sum.Lines, app.NotRecordedText)
-	}
-	s.Summary.Set(sum)
+// finish shows the done card summary writes, which says too when the uninstall is missing from 操作历史.
+func (s *State) finish(summary func(lang string) DoneSummary) {
+	notRecorded := s.notRecorded
+	s.Summary.Set(func(lang string) DoneSummary {
+		sum := summary(lang)
+		if notRecorded {
+			sum.Lines = append(sum.Lines, engmsg.Render(lang, app.NotRecordedText))
+		}
+		return sum
+	})
 	s.Step.Set(StepDone)
 }
 
@@ -742,7 +781,7 @@ func (s *State) remove(target app.UninstallApp, req app.UninstallRequest) {
 		cancel()
 		s.changed()
 		if err != nil {
-			s.finish(FailedSummary(err.Error()))
+			s.finish(func(lang string) DoneSummary { return FailedSummary(lang, app.ErrorText(lang, err)) })
 			return
 		}
 		s.notRecorded = s.notRecorded || out.NotRecorded
@@ -751,7 +790,7 @@ func (s *State) remove(target app.UninstallApp, req app.UninstallRequest) {
 			s.undoable[out.RunID] = true
 		}
 		// A removal that did all it was asked ends in the toast, with 撤销; the done card explains the rest.
-		if t, ok := RemoveToast(out, s.windows); ok {
+		if t, ok := RemoveToast(s.lang(), out, s.windows); ok {
 			s.Close()
 			s.stores.Toasts.Show(t)
 			return
@@ -759,7 +798,7 @@ func (s *State) remove(target app.UninstallApp, req app.UninstallRequest) {
 		if out.Undoable {
 			s.undoRun = out.RunID
 		}
-		s.finish(RemoveSummary(out, s.windows))
+		s.finish(func(lang string) DoneSummary { return RemoveSummary(lang, out, s.windows) })
 	})
 }
 
@@ -774,7 +813,7 @@ func (s *State) Undo() {
 	}
 	s.Close()
 	stores := s.stores
-	stores.Toasts.Show(store.Toast{Text: "正在放回…"})
+	stores.Toasts.Show(store.Toast{Text: locales.In(s.lang()).PuttingBack()})
 	stores.Overview.Undo(s.cx, run, nil, func(out app.RestoreOutcome, err error) {
 		stores.Trash.Bump()
 		stores.Locations.Bump()
@@ -802,13 +841,13 @@ func (s *State) runUninstaller(target app.UninstallApp) {
 			s.notRecorded = out.NotRecorded
 			switch {
 			case err != nil:
-				s.finish(FailedSummary(err.Error()))
+				s.finish(func(lang string) DoneSummary { return FailedSummary(lang, app.ErrorText(lang, err)) })
 			case out.Removed:
 				s.offerLeftovers(target)
 			default:
 				s.Waited.Set(out.Waited)
 				s.Checking.Set(false)
-				s.RecheckErr.Set("")
+				s.RecheckErr.Set(nil)
 				s.Step.Set(StepNotRemoved)
 			}
 		})
@@ -820,11 +859,13 @@ func (s *State) offerLeftovers(target app.UninstallApp) {
 		func(p app.UninstallPlan, err error) {
 			switch {
 			case err != nil:
-				sum := UninstalledSummary(target.Name, 0)
-				sum.Lines = []string{sum.Lines[0], "没能查找它留下的文件：" + err.Error()}
-				s.finish(sum)
+				s.finish(func(lang string) DoneSummary {
+					sum := UninstalledSummary(lang, target.Name, 0)
+					sum.Lines = []string{sum.Lines[0], locales.In(lang).FindFailed(app.ErrorText(lang, err))}
+					return sum
+				})
 			case len(p.Leftovers) == 0:
-				s.finish(UninstalledSummary(target.Name, 0))
+				s.finish(func(lang string) DoneSummary { return UninstalledSummary(lang, target.Name, 0) })
 			default:
 				s.Found.Set(p)
 				s.FoundChecked.Set(DefaultChecked(p.Leftovers))
@@ -840,18 +881,18 @@ func (s *State) Recheck() {
 	}
 	target := s.Target.GetUntracked()
 	s.Checking.Set(true)
-	s.RecheckErr.Set("")
+	s.RecheckErr.Set(nil)
 	async.Do(s.cx, s.ctx, func(ctx context.Context) (app.UninstallerOutcome, error) { return s.svc.CheckRemoved(ctx, target.ID) },
 		func(out app.UninstallerOutcome, err error) {
 			switch {
 			case err != nil:
 				s.Checking.Set(false)
-				s.RecheckErr.Set(err.Error())
+				s.RecheckErr.Set(errorSentence(err))
 			case out.Removed:
 				s.offerLeftovers(target)
 			default:
 				s.Checking.Set(false)
-				s.RecheckErr.Set("「" + target.Name + "」仍在已安装的程序中")
+				s.RecheckErr.Set(func(lang string) string { return locales.In(lang).StillInstalled(target.Name) })
 			}
 		})
 }
@@ -864,7 +905,8 @@ func (s *State) ToggleFound(id string, on bool) {
 // Keep ends a Windows uninstall leaving what the program left.
 func (s *State) Keep() {
 	if s.Step.GetUntracked() == StepLeftovers {
-		s.finish(UninstalledSummary(s.Target.GetUntracked().Name, len(s.Found.GetUntracked().Leftovers)))
+		name, left := s.Target.GetUntracked().Name, len(s.Found.GetUntracked().Leftovers)
+		s.finish(func(lang string) DoneSummary { return UninstalledSummary(lang, name, left) })
 	}
 }
 
@@ -892,13 +934,13 @@ func (s *State) Close() {
 	s.LoadApps()
 }
 
-// LiveText is what screen readers hear while an uninstall goes on.
-func (s *State) LiveText() string {
+// LiveText is what screen readers hear in lang while an uninstall goes on.
+func (s *State) LiveText(lang string) string {
 	switch s.Step.Get() {
 	case StepRemoving:
-		return "正在卸载「" + s.Target.Get().Name + "」…"
+		return locales.In(lang).Uninstalling(s.Target.Get().Name)
 	case StepWaiting:
-		return "正在等待「" + s.Target.Get().Name + "」的卸载程序…"
+		return locales.In(lang).WaitingFor(s.Target.Get().Name)
 	}
 	return ""
 }

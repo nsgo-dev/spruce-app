@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/elevate"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -76,7 +77,7 @@ func validateCatalog(tasks []TaskImpl) error {
 			return fmt.Errorf("maintenance: task %d has invalid ID %q", i, t.ID)
 		case seen[t.ID]:
 			return fmt.Errorf("maintenance: task ID %q is declared twice", t.ID)
-		case t.Title == "":
+		case t.Title.IsZero():
 			return fmt.Errorf("maintenance: task %q has no title", t.ID)
 		case t.Icon == "":
 			return fmt.Errorf("maintenance: task %q has no icon", t.ID)
@@ -242,18 +243,18 @@ func (r *run) runElevated(tasks []TaskImpl) {
 	switch {
 	case err != nil && r.ctx.Err() != nil:
 		for _, t := range tasks {
-			r.finished(t, taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonUncertain, Message: StoppedUncertain, Detail: err.Error()}, 0)
+			r.finished(t, taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonUncertain, Msg: StoppedUncertain, Detail: err.Error()}, 0)
 		}
 		return
 	case errors.Is(err, elevate.ErrCancelled):
 		for _, t := range tasks {
-			r.finished(t, taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "已取消管理员授权，未执行", Detail: err.Error()}, 0)
+			r.finished(t, taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.adminDeclined", nil), Detail: err.Error()}, 0)
 		}
 		return
 	case err != nil:
 		r.s.env.Log.Error("elevated batch failed", "tasks", ids, "err", err)
 		for _, t := range tasks {
-			r.finished(t, taskresult.Result{Outcome: taskresult.Failed, Message: "无法以管理员身份运行", Detail: err.Error()}, 0)
+			r.finished(t, taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.adminFailed", nil), Detail: err.Error()}, 0)
 		}
 		return
 	}
@@ -264,7 +265,7 @@ func (r *run) runElevated(tasks []TaskImpl) {
 }
 
 // StoppedUncertain is the message of an admin task whose batch was stopped once the system prompt may have been answered: its root child may have run it, or may still be running it.
-const StoppedUncertain = "已停止，无法确认是否执行"
+var StoppedUncertain = msg.New("maintenance.stoppedUncertain", nil)
 
 // MayStillRun reports whether r is an admin task stopped while its batch may still be running as root, so running it again at once could run it twice side by side.
 func MayStillRun(r taskresult.Result) bool {
@@ -272,7 +273,7 @@ func MayStillRun(r taskresult.Result) bool {
 }
 
 func interrupted() taskresult.Result {
-	return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断，未执行", Detail: context.Canceled.Error()}
+	return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.stoppedNotRun", nil), Detail: context.Canceled.Error()}
 }
 
 // ElevatedHandler returns the elevate.Handler that the elevated child runs: it executes the requested NeedsAdmin tasks of tasks with env (whose Elevated is forced true and HomeDir and Permissions cleared). An ID that is unknown or names a task without NeedsAdmin yields a Failed result instead of running anything.
@@ -288,7 +289,7 @@ func ElevatedHandler(tasks []TaskImpl, env Env) elevate.Handler {
 		for _, id := range ids {
 			i := slices.IndexFunc(tasks, func(t TaskImpl) bool { return t.ID == id })
 			if i < 0 || !tasks[i].NeedsAdmin || tasks[i].Run == nil {
-				out = append(out, taskresult.Result{TaskID: id, Outcome: taskresult.Failed, Message: "无法执行该任务", Detail: "not an administrator task of this build"})
+				out = append(out, taskresult.Result{TaskID: id, Outcome: taskresult.Failed, Msg: msg.New("maintenance.taskRefused", nil), Detail: "not an administrator task of this build"})
 				continue
 			}
 			if ctx.Err() != nil {

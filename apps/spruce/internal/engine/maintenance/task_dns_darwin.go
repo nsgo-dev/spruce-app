@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -35,8 +36,8 @@ func dnsTask() TaskImpl {
 	return TaskImpl{
 		Task: Task{
 			ID:               "dns",
-			Title:            "刷新 DNS 缓存",
-			Description:      "网页打不开、域名解析异常时有用",
+			Title:            msg.New("maintenance.dnsTitle", nil),
+			Description:      msg.New("maintenance.dnsDescription", nil),
 			Icon:             IconNetwork,
 			DefaultOn:        true,
 			NeedsAdmin:       true,
@@ -60,9 +61,9 @@ func precheckDNS(ctx context.Context, env Env) *taskresult.Result {
 	state, detail := detectVPN(ctx, env.Runner)
 	switch state {
 	case vpnActive:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "VPN 已连接，为避免断线已跳过；断开 VPN 后再运行一次", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.dnsVPN", nil), Detail: detail}
 	case vpnUnknown:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "无法确认 VPN 是否已连接，为避免断线已跳过", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.dnsVPNUnknown", nil), Detail: detail}
 	}
 	return nil
 }
@@ -127,25 +128,25 @@ func runDNS(ctx context.Context, env Env) taskresult.Result {
 	labelCmd := execx.Command{Name: pathPlutil, Args: []string{"-extract", "Label", "raw", "-o", "-", mDNSResponderPlist}, Timeout: dnsCommandTimeout}
 	out, err := env.Runner.Run(ctx, labelCmd)
 	if err != nil {
-		return commandFailure("无法确认系统的 DNS 服务，未做改动", labelCmd, err)
+		return commandFailure(msg.New("maintenance.dnsServiceUnknown", nil), labelCmd, err)
 	}
 	label := strings.TrimSpace(string(out.Stdout))
 	if !slices.Contains(mDNSResponderLabels, label) {
-		return taskresult.Result{Outcome: taskresult.Failed, Message: "无法确认系统的 DNS 服务，未做改动", Detail: "unexpected mDNSResponder label " + strconv.Quote(label)}
+		return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.dnsServiceUnknown", nil), Detail: "unexpected mDNSResponder label " + strconv.Quote(label)}
 	}
 
 	flush := execx.Command{Name: pathDscacheutil, Args: []string{"-flushcache"}, Timeout: dnsCommandTimeout}
 	if _, err := env.Runner.Run(ctx, flush); err != nil {
-		return commandFailure("刷新 DNS 缓存失败", flush, err)
+		return commandFailure(msg.New("maintenance.dnsFailed", nil), flush, err)
 	}
 
 	signal := execx.Command{Name: pathLaunchctl, Args: []string{"kill", "SIGHUP", "system/" + label}, Env: cLocale, Timeout: dnsCommandTimeout}
 	out, err = env.Runner.Run(ctx, signal)
 	if err == nil {
-		return taskresult.Result{Outcome: taskresult.Applied, Message: "已刷新 DNS 缓存"}
+		return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.dnsDone", nil)}
 	}
 	if !strings.Contains(combinedOutput(out), notPrivilegedToSignal) {
-		return commandFailure("刷新 DNS 缓存失败", signal, err)
+		return commandFailure(msg.New("maintenance.dnsFailed", nil), signal, err)
 	}
 
 	retry := execx.Command{Name: pathSudo, Args: []string{"-n", "-u", "_mdnsresponder", pathKillall, "-u", "_mdnsresponder", "-HUP", "mDNSResponder"}, Timeout: dnsCommandTimeout}
@@ -153,9 +154,9 @@ func runDNS(ctx context.Context, env Env) taskresult.Result {
 		return taskresult.Result{
 			Outcome: taskresult.Skipped,
 			Reason:  taskresult.ReasonSkipped,
-			Message: "已清空目录服务缓存，但 macOS 不允许重置 DNS 解析服务；重启电脑后完全生效",
+			Msg:     msg.New("maintenance.dnsPartly", nil),
 			Detail:  joinDetail(err.Error(), retryErr.Error()),
 		}
 	}
-	return taskresult.Result{Outcome: taskresult.Applied, Message: "已刷新 DNS 缓存", Detail: "launchctl refused (" + notPrivilegedToSignal + "); signalled as _mdnsresponder"}
+	return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.dnsDone", nil), Detail: "launchctl refused (" + notPrivilegedToSignal + "); signalled as _mdnsresponder"}
 }

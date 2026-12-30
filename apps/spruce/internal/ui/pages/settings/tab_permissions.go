@@ -6,6 +6,7 @@ import (
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/settings/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -20,9 +21,9 @@ func permissionsGroup(perm *store.Permission, windows bool) core.Node {
 			granted := func() bool { return perm.FullDiskAccess() == maintenance.PermissionGranted }
 			state := core.Text{ContentFunc: func() string {
 				if !perm.Checked() {
-					return "正在检查…"
+					return locales.Checking(cx)
 				}
-				return PermissionText(perm.FullDiskAccess())
+				return PermissionText(locales.For(cx), perm.FullDiskAccess())
 			}, TestID: "permission-state",
 				StyleFunc: func() core.Style {
 					p := kit.PaletteOf(cx)
@@ -30,27 +31,27 @@ func permissionsGroup(perm *store.Permission, windows bool) core.Node {
 					if granted() {
 						c = p.TextSecondary
 					}
-					return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: c}
+					return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: c}
 				}}
 			guide := core.Show{When: func() bool { return perm.Checked() && !granted() }, Then: func(*core.Scope) core.Node {
 				return kit.Button{Variant: kit.ButtonGhost, TestID: "grant-full-disk-access", Disabled: perm.Guiding,
 					TextFunc: func() string {
 						if perm.Guiding() {
-							return "等待授权…"
+							return locales.GrantWaiting(cx)
 						}
-						return "去授权"
+						return locales.GrantAccess(cx)
 					},
 					OnPress: func() {
 						failed.Set(false)
 						perm.Guide(func(_ maintenance.PermissionState, err error) { failed.Set(err != nil) })
 					}}
 			}}
-			return group("权限", "section-permissions",
-				row{Label: "完全磁盘访问权限", TestID: "full-disk-access",
-					Description: "优化 Safari 和邮件的数据库、读取" + format.TrashName() + "和查找部分应用的残留文件时需要这项权限。",
+			return group(locales.PermissionsSection, "section-permissions",
+				row{Label: locales.FullDiskAccess, TestID: "full-disk-access",
+					Description: func(cx *core.Scope) string { return locales.FullDiskAccessDescription(cx, format.For(cx).Trash()) },
 					Error: func() string {
 						if failed.Get() {
-							return "无法打开系统设置"
+							return locales.SystemSettingsNotOpened(cx)
 						}
 						return ""
 					},

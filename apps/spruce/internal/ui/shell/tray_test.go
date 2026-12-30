@@ -11,11 +11,13 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/rules"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const (
@@ -66,7 +68,7 @@ func TestTrayMenu(t *testing.T) {
 			append([]string{"可用 " + free + "（共 " + total + "） (off)", "可以放心释放 " + headline + "…"},
 				tail("立即检查 (off)", "自动清理：已开启 4 条", "退出 Spruce（正在进行的清理会在当前项目完成后停止）")...)},
 	} {
-		if got := shown(TrayMenu(c.s)); !slices.Equal(got, c.want) {
+		if got := shown(TrayMenu("zh-Hans", c.s)); !slices.Equal(got, c.want) {
 			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
 		}
 	}
@@ -77,7 +79,7 @@ func TestTrayMenuActions(t *testing.T) {
 	s := TrayState{HasResult: true, Headline: gb, RulesOn: len(rules.Catalog()),
 		Open: func() { did = append(did, "open") }, Overview: func() { did = append(did, "overview") }, Check: func() { did = append(did, "check") },
 		Auto: func() { did = append(did, "auto") }, Quit: func() { did = append(did, "quit") }}
-	for _, it := range TrayMenu(s) {
+	for _, it := range TrayMenu("zh-Hans", s) {
 		if !it.Separator && !it.Disabled {
 			it.OnSelect()
 		}
@@ -99,7 +101,7 @@ func TestTrayTooltip(t *testing.T) {
 		{&app.DiskState{Free: 8 * gb, Low: true}, true, "Spruce · 正在检查…"},
 		{nil, true, "Spruce · 正在检查…"},
 	} {
-		if got := trayTooltip(c.d, c.checking); got != c.want {
+		if got := trayTooltip("zh-Hans", c.d, c.checking); got != c.want {
 			t.Errorf("trayTooltip(%+v, %v) = %q, want %q", c.d, c.checking, got, c.want)
 		}
 	}
@@ -111,28 +113,28 @@ func TestTrayAppPresentation(t *testing.T) {
 	disk := &app.DiskState{Free: 120 * gb}
 	low := &app.DiskState{Free: 8 * gb, Low: true}
 
-	if k, img, title := trayAppPresentation(enginesettings.TrayAppIcon, disk, normalIcon, alertIcon); k != "normal" || string(img) != "normal" || title != "" {
+	if k, img, title := trayAppPresentation("zh-Hans", enginesettings.TrayAppIcon, disk, normalIcon, alertIcon); k != "normal" || string(img) != "normal" || title != "" {
 		t.Errorf("icon normal = (%q, %q, %q)", k, img, title)
 	}
-	if k, img, title := trayAppPresentation(enginesettings.TrayAppIcon, low, normalIcon, alertIcon); k != "alert" || string(img) != "alert" || title != "" {
+	if k, img, title := trayAppPresentation("zh-Hans", enginesettings.TrayAppIcon, low, normalIcon, alertIcon); k != "alert" || string(img) != "alert" || title != "" {
 		t.Errorf("icon low = (%q, %q, %q)", k, img, title)
 	}
-	if k, img, title := trayAppPresentation(enginesettings.TrayAppIconSpace, disk, normalIcon, alertIcon); k != "normal" || string(img) != "normal" || title != " "+format.Bytes(120*gb) {
+	if k, img, title := trayAppPresentation("zh-Hans", enginesettings.TrayAppIconSpace, disk, normalIcon, alertIcon); k != "normal" || string(img) != "normal" || title != " "+format.Bytes(120*gb) {
 		t.Errorf("icon-space = (%q, %q, %q)", k, img, title)
 	}
-	if k, img, title := trayAppPresentation(enginesettings.TrayAppSpace, nil, normalIcon, alertIcon); k != "none" || img != nil || title != "Spruce" {
+	if k, img, title := trayAppPresentation("zh-Hans", enginesettings.TrayAppSpace, nil, normalIcon, alertIcon); k != "none" || img != nil || title != "Spruce" {
 		t.Errorf("space nil = (%q, %v, %q)", k, img, title)
 	}
-	if k, img, title := trayAppPresentation(enginesettings.TrayAppSpace, disk, normalIcon, alertIcon); k != "none" || img != nil || title != "可用 "+format.Bytes(120*gb) {
+	if k, img, title := trayAppPresentation("zh-Hans", enginesettings.TrayAppSpace, disk, normalIcon, alertIcon); k != "none" || img != nil || title != "可用 "+format.Bytes(120*gb) {
 		t.Errorf("space disk = (%q, %v, %q)", k, img, title)
 	}
-	if k, img, title := trayAppPresentation(enginesettings.TrayAppSpace, low, normalIcon, alertIcon); k != "none" || img != nil || title != "空间 "+format.Bytes(8*gb) {
+	if k, img, title := trayAppPresentation("zh-Hans", enginesettings.TrayAppSpace, low, normalIcon, alertIcon); k != "none" || img != nil || title != "空间 "+format.Bytes(8*gb) {
 		t.Errorf("space low = (%q, %v, %q)", k, img, title)
 	}
 }
 
 func TestNoticeText(t *testing.T) {
-	trash := format.TrashName()
+	trash := format.In("zh-Hans").Trash()
 	for _, c := range []struct {
 		name        string
 		n           app.Notice
@@ -154,7 +156,7 @@ func TestNoticeText(t *testing.T) {
 			"本周自动清理了 " + format.Bytes(6*gb),
 			"闲置项目的构建产物 " + format.Bytes(4*gb) + "、旧的应用缓存 " + format.Bytes(gb) + " 等已移到" + trash + "。点按查看，需要时可以放回原处。"},
 	} {
-		title, body := NoticeText(c.n)
+		title, body := NoticeText("zh-Hans", c.n)
 		if title != c.title || body != c.body {
 			t.Errorf("%s:\n got %q / %q\nwant %q / %q", c.name, title, body, c.title, c.body)
 		}
@@ -171,7 +173,7 @@ func TestCheckNoticeText(t *testing.T) {
 		{"", 0, "检查完成", "没有需要清理的内容。"},
 		{"正在清理，完成后再检查", 0, "检查没有完成", "正在清理，完成后再检查"},
 	} {
-		if title, body := CheckNoticeText(c.failed, c.headline); title != c.title || body != c.body {
+		if title, body := CheckNoticeText("zh-Hans", c.failed, c.headline); title != c.title || body != c.body {
 			t.Errorf("CheckNoticeText(%q, %d) = %q / %q, want %q / %q", c.failed, c.headline, title, body, c.title, c.body)
 		}
 	}
@@ -185,7 +187,7 @@ func startTrayCheck(t *testing.T, st app.OverviewState, away *bool) (a *nsgotest
 	ov = storefake.NewOverview(st)
 	fakes.Overview = ov
 	var stores *store.Stores
-	a = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a = testlang.Start(t, func(cx *core.Scope) core.Node {
 		stores = storefake.Provide(cx, fakes.Deps())
 		check = trayCheck(cx, stores.Overview, func() bool { return *away })
 		return core.Text{Content: "Spruce"}
@@ -243,7 +245,7 @@ func TestTrayCheckSaysWhyItDidNotFinish(t *testing.T) {
 	a.Post(check)
 	a.WaitUntil(5*time.Second, func() bool { checks, _, _, _, _ := ov.Calls(); return checks == 1 })
 	checking()
-	ov.Set(app.OverviewState{Phase: app.OverviewIdle, Error: "无法读取磁盘"})
+	ov.Set(app.OverviewState{Phase: app.OverviewIdle, Error: msg.Raw("无法读取磁盘")})
 	a.WaitUntil(5*time.Second, func() bool { return len(a.Notifications) == 1 })
 	if n := a.Notifications[0]; n.Title != "检查没有完成" || n.Body != "无法读取磁盘" {
 		t.Errorf("notification %+v", n)
@@ -275,7 +277,7 @@ func TestTrayCheckWithTheWindowInSightSaysNothing(t *testing.T) {
 func TestTrayMenuOffersANewVersion(t *testing.T) {
 	updated := false
 	label := func(s TrayState) (found *desktop.MenuItem) {
-		for _, it := range TrayMenu(s) {
+		for _, it := range TrayMenu("zh-Hans", s) {
 			if it.Label == "更新到 0.5.0…" {
 				found = &it
 			}

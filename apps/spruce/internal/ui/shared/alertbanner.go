@@ -1,15 +1,16 @@
 package shared
 
 import (
-	"fmt"
 	"math"
 	"runtime"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/engine/health"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/shared/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -20,29 +21,29 @@ type SystemMonitor struct {
 	Unit string
 }
 
-// Monitor names the process monitor of this platform. The alert's CPU percent is the share of one logical CPU, as Activity Monitor shows it; Task Manager shows the share of the whole machine, so on Windows the banner says which unit it uses.
-func Monitor() SystemMonitor { return monitorFor(runtime.GOOS) }
+// Monitor names the process monitor of this platform in lang, a BCP 47 tag. The alert's CPU percent is the share of one logical CPU, as Activity Monitor shows it; Task Manager shows the share of the whole machine, so on Windows the banner says which unit it uses.
+func Monitor(lang string) SystemMonitor { return monitorFor(lang, runtime.GOOS) }
 
-func monitorFor(goos string) SystemMonitor {
+func monitorFor(lang, goos string) SystemMonitor {
+	msgs := locales.In(lang)
 	if goos == "windows" {
-		return SystemMonitor{Name: "任务管理器", Unit: "占用按单个处理器核心计算，任务管理器按全部核心显示，数值会更低。"}
+		return SystemMonitor{Name: msgs.MonitorWindows(), Unit: msgs.MonitorUnitWindows()}
 	}
-	return SystemMonitor{Name: "活动监视器"}
+	return SystemMonitor{Name: msgs.MonitorMac()}
 }
 
-// AlertTitle is the banner's title, e.g. "Xcode 已经持续占用 48% CPU 有 12 分钟": the monitor alerts only after its sustain period, so at least 1 minute shows.
-func AlertTitle(a health.Alert) string {
-	minutes := max(1, int64(a.Duration/time.Minute))
-	return fmt.Sprintf("%s 已经持续占用 %d%% CPU 有 %d 分钟", a.Name, int(math.Round(a.CPUPercent)), minutes)
+// AlertTitle is the banner's title in lang, a BCP 47 tag, e.g. "Xcode has used 48% CPU for 12 minutes": the monitor alerts only after its sustain period, so at least 1 minute shows.
+func AlertTitle(lang string, a health.Alert) string {
+	return locales.In(lang).AlertTitle(a.Name, int(math.Round(a.CPUPercent)), max(1, int(a.Duration/time.Minute)))
 }
 
-// AlertSub is the banner's second line for an alert with others more alerts beside it.
-func AlertSub(others int, m SystemMonitor) string {
-	s := ""
-	if others > 0 {
-		s = fmt.Sprintf("另有 %d 个进程也在高占用。", others)
+// AlertSub is the banner's second line for an alert with others more alerts beside it, in lang, a BCP 47 tag, as m is.
+func AlertSub(lang string, others int, m SystemMonitor) string {
+	msgs, others := locales.In(lang), max(others, 0)
+	if m.Unit != "" {
+		return msgs.AlertSubUnit(others, m.Unit, m.Name)
 	}
-	return s + m.Unit + "如果不是你正在用它，可以在" + m.Name + "里看看。高占用提醒不会自动结束进程。"
+	return msgs.AlertSub(others, m.Name)
 }
 
 // AlertBanner warns about a process that has kept the CPU busy for a long time. Its close button hides that process until the app quits (Alerts.Ignore), so the next alert shows, or none. It is absent while there is no alert; screen readers hear it appear.
@@ -52,7 +53,8 @@ type AlertBanner struct{}
 func (AlertBanner) Render(cx *core.Scope) core.Node {
 	alerts := store.Use(cx).Alerts
 	failed := core.NewSignal(cx, false)
-	m := Monitor()
+	lang := func() string { return i18n.Language(cx) }
+	msgs := func() locales.Messages { return locales.For(cx) }
 	return core.Show{When: func() bool { return len(alerts.List()) > 0 }, Then: func(cx *core.Scope) core.Node {
 		p := kit.PaletteOf(cx)
 		// The texts update once more as the last alert goes, before the Show takes the banner away (https://github.com/nsgo-dev/nsgo/issues/400: a Show's branch reruns its text functions after When turned false).
@@ -62,7 +64,7 @@ func (AlertBanner) Render(cx *core.Scope) core.Node {
 			}
 			return health.Alert{}
 		}
-		return core.View{Role: core.RoleRegion, Label: "CPU 占用提醒", LiveRegion: core.LiveRegionPolite, TestID: "alert-banner",
+		return core.View{Role: core.RoleRegion, LabelFunc: func() string { return msgs().AlertRegion() }, LiveRegion: core.LiveRegionPolite, TestID: "alert-banner",
 			Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 16, Padding: core.Symmetric(16, 20),
 				CornerRadius: kit.RadiusCard, Background: p.SurfaceBanner, BorderWidth: 1, BorderColor: p.BorderBanner},
 			Children: []core.Node{
@@ -70,20 +72,20 @@ func (AlertBanner) Render(cx *core.Scope) core.Node {
 					JustifyContent: core.JustifyCenter, Background: p.SurfaceBannerIcon},
 					Children: []core.Node{kit.Glyph{Name: "alert", Size: 22, Color: p.Warning}}},
 				core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(280), Gap: 2}, Children: []core.Node{
-					kit.TextFunc(func() string { return AlertTitle(top()) }, kit.FontCardTitle, kit.Semibold, p.Text),
-					kit.TextFunc(func() string { return AlertSub(len(alerts.List())-1, m) }, kit.FontBody, kit.Regular, p.TextSecondary),
+					kit.TextFunc(func() string { return AlertTitle(lang(), top()) }, kit.FontCardTitle, kit.Semibold, p.Text),
+					kit.TextFunc(func() string { return AlertSub(lang(), len(alerts.List())-1, Monitor(lang())) }, kit.FontBody, kit.Regular, p.TextSecondary),
 					kit.ErrorLine{Text: func() string {
 						if failed.Get() {
-							return "无法打开" + m.Name
+							return msgs().MonitorFailed(Monitor(lang()).Name)
 						}
 						return ""
 					}},
 				}},
-				kit.Button{Text: "查看详情", Variant: kit.ButtonGhost, TestID: "alert-open-monitor", OnPress: func() {
+				kit.Button{TextFunc: func() string { return msgs().AlertDetails() }, Variant: kit.ButtonGhost, TestID: "alert-open-monitor", OnPress: func() {
 					failed.Set(false)
 					alerts.OpenSystemMonitor(func(err error) { failed.Set(err != nil) })
 				}},
-				kit.IconButton{Glyph: "close", Label: "忽略此进程", TestID: "alert-ignore", OnPress: func() {
+				kit.IconButton{Glyph: "close", Label: msgs().AlertIgnore(), TestID: "alert-ignore", OnPress: func() {
 					failed.Set(false)
 					alerts.Ignore(top().Name)
 				}},

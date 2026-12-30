@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { appVersion } from "../buildtime/app";
 import { inlineScripts, scriptHash } from "../buildtime/csp";
 import { appID, graphSchema, orgID, schemaContext, type Graph } from "../buildtime/jsonld";
-import { appLang, language, latestURL, licenseURL, pageURL, repoURL, siteURL, sourceLang } from "../src/lib/site";
+import { appLangs, language, latestURL, licenseURL, pageURL, repoURL, siteURL, sourceLang } from "../src/lib/site";
 import { attr, builtLangs, content, dist, pageFile, readOut, repoRoot, section, tags, text } from "./helpers";
 
 const ldRe = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g;
@@ -37,7 +37,7 @@ describe("structured data", () => {
       expect(app.license).toBe(licenseURL);
       expect(app.description).toBe(strings["metaDescription"]);
       expect(app.url).toBe(pageURL(l.code));
-      expect(app.inLanguage).toEqual([appLang]);
+      expect(app.inLanguage).toEqual([...appLangs]);
       expect(app.screenshot.caption).toBe(strings["shotOverviewAlt"]);
       for (const ref of [app.image, app.screenshot.url]) {
         expect(ref.startsWith(siteURL + "/"), ref).toBe(true);

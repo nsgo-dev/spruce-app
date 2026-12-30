@@ -6,10 +6,12 @@ import (
 	"context"
 	"log/slog"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	spruceapp "spruce/apps/spruce/internal/app"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
@@ -17,6 +19,7 @@ import (
 	"spruce/apps/spruce/internal/ui/menubar"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/store"
+	"spruce/apps/spruce/locales"
 )
 
 // App returns the app function: it runs once, in the app's own scope, which lives until the app quits. Besides the stores and the background work it keeps the navigator, the icon in the menu bar or the notification area, the notifications and the main window, which it opens at once unless the system started Spruce at login and it goes on running without one (AppSettings.KeepsRunning).
@@ -70,15 +73,22 @@ func App(d Deps) func(app *core.Scope) {
 		mountMenu(app, stores, w)
 		mountDockMenu(app, stores, w, goos == "windows")
 
-		// Follow the appearance preference (system, light or dark), applying the stored value immediately to avoid a flash at launch.
+		// Follow the appearance (system, light or dark) and the language the user chose, applying the stored ones immediately to avoid a flash at launch.
 		if d.Stores.Settings != nil {
-			app.SetAppearance(toAppearance(d.Stores.Settings.Get().General.Appearance))
+			general := d.Stores.Settings.Get().General
+			app.SetAppearance(toAppearance(general.Appearance))
+			app.SetLocale(toLocale(general.Language))
 		}
 		app.Effect(func() {
 			if stores.Settings.Loaded() {
 				app.SetAppearance(toAppearance(stores.Settings.Value().General.Appearance))
+				app.SetLocale(toLocale(stores.Settings.Value().General.Language))
 			}
 		})
+
+		if d.ShowsLanguage != nil {
+			app.Effect(func() { d.ShowsLanguage(i18n.Language(app)) })
+		}
 
 		// Closing the window ends the app unless it goes on running.
 		app.Effect(func() {
@@ -144,6 +154,14 @@ func App(d Deps) func(app *core.Scope) {
 			return d.Stores.Settings.Get().KeepsRunning(goos)
 		}, w)
 	}
+}
+
+// toLocale is the locale to run in for a stored language: the system's for one this build does not ship.
+func toLocale(lang string) string {
+	if slices.Contains(locales.Catalog.Languages(), lang) {
+		return lang
+	}
+	return ""
 }
 
 // toAppearance maps a stored appearance setting to NSGo's Appearance.

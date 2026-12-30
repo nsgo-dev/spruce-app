@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -16,10 +17,12 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/pages/uninstall"
 	"spruce/apps/spruce/internal/ui/pages/uninstall/uninstallfake"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // screenIcon is a 128-pixel app icon: a rounded square of c with a white disc, as a data: URL, so the screenshots show how sharp a measured icon draws.
@@ -104,7 +107,7 @@ func TestScreensUninstall(t *testing.T) {
 			// The first try leaves a file another app holds, the second takes the rest.
 			if removals++; removals == 1 {
 				return app.UninstallOutcome{App: "Blender", BundleRemoved: true, RunID: "screens-run-1", Undoable: true, Result: uninstallfake.Result(cleanup.CleanResult{Trashed: 1_306_804_000, Removed: 4,
-					Failed: []cleanup.Failure{{Path: "/Users/me/Library/Saved Application State/org.blenderfoundation.blender.savedState", Reason: "文件正在使用，已跳过"}},
+					Failed: []cleanup.Failure{{Path: "/Users/me/Library/Saved Application State/org.blenderfoundation.blender.savedState", Reason: msg.Raw("文件正在使用，已跳过")}},
 					Categories: []cleanup.CategoryOutcome{
 						{CategoryID: "app", Removed: 1, Trashed: 1_210_000_000},
 						{CategoryID: "support", Removed: 3, Trashed: 96_804_000},
@@ -181,4 +184,112 @@ func rowsTop(a *nsgotest.App) core.Points {
 		top = min(top, v.Parent.Frame.Origin.Y)
 	}
 	return top
+}
+
+// smallestApp opens page in the smallest window the app allows, 960 by 680, in lang: en-XA is English with accents and a third longer.
+func smallestApp(t *testing.T, lang string, fakes *storefake.Services, d shell.Deps, page string) *nsgotest.App {
+	t.Helper()
+	d.Stores = fakes.Deps()
+	a := testlang.StartApp(t, shell.App(d), nsgotest.Size(960, 680), wallNow, nsgotest.Locale(lang))
+	a.WaitFor("id:sidebar", 10*time.Second)
+	a.Press("id:nav-" + page)
+	return a
+}
+
+// wantTextsInside checks that no text sticks out of the views around it, up to the scroll view it scrolls in. It leaves out the round button of the action bar, whose size is kit.ActionButton's.
+func wantTextsInside(t *testing.T, a *nsgotest.App, when string) {
+	t.Helper()
+	a.Advance(time.Second)
+	a.Settle()
+	var walk func(n *nsgotest.LayoutNode, around []*nsgotest.LayoutNode)
+	walk = func(n *nsgotest.LayoutNode, around []*nsgotest.LayoutNode) {
+		if n.Hidden || n.View.Props.TestID == "uninstall" {
+			return
+		}
+		if n.View.Kind == nsgotest.KindText && n.View.Text != "" {
+			left, top := n.Frame.Origin.X, n.Frame.Origin.Y
+			right, bottom := left+n.Frame.Size.Width, top+n.Frame.Size.Height
+			for _, v := range around {
+				o, size := v.Frame.Origin, v.Frame.Size
+				if left < o.X-1 || top < o.Y-1 || right > o.X+size.Width+1 || bottom > o.Y+size.Height+1 {
+					t.Errorf("%s: %q at %v sticks out of %s %q at %v", when, n.View.Text, n.Frame, v.View.Kind, v.View.Props.TestID, v.Frame)
+					break
+				}
+			}
+		}
+		if n.View.Kind == nsgotest.KindScroll {
+			for _, c := range n.Children {
+				walk(c, nil)
+			}
+			return
+		}
+		for _, c := range n.Children {
+			walk(c, append(around[:len(around):len(around)], n))
+		}
+	}
+	walk(a.LayoutTree(), nil)
+}
+
+// TestUninstallFitsLongerWords checks the 应用卸载 page and its dialogs in English, and in words a third longer, in the smallest window.
+func TestUninstallFitsLongerWords(t *testing.T) {
+	const wait = 10 * time.Second
+	const name = "Visual Studio Code"
+	apps := []app.UninstallApp{
+		{ID: "code", Name: name, Version: "1.95.3", Path: "/Applications/Visual Studio Code.app", AppStore: true, InstallDate: time.Now().AddDate(-1, -1, 0)},
+		{ID: "arc", Name: "Arc", Version: "1.68.0", Path: "/Applications/Arc.app", Running: true},
+	}
+	leftovers := []app.UninstallLeftover{
+		uninstallfake.Leftover("com.microsoft.VSCode", app.UninstallKindSupport, 84_200_000, true),
+		uninstallfake.Leftover("com.microsoft.VSCode.shared", app.UninstallKindGroupContainers, 12_600_000, true),
+	}
+	for _, lang := range []string{"en", "en-XA"} {
+		for _, platform := range []uninstall.Platform{uninstall.PlatformMac, uninstall.PlatformWindows} {
+			for _, removed := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s platform %d removed %v", lang, platform, removed), func(t *testing.T) {
+					release := make(chan struct{})
+					svc := &uninstallfake.Service{List: apps,
+						Details: []app.UninstallAppDetails{{ID: "code", Size: uninstallfake.Size(612_400_000), Usage: app.UninstallUsed, LastUsed: time.Now().AddDate(-1, 0, 0)}},
+						OnLeftovers: func(_ context.Context, id string) (app.UninstallPlan, error) {
+							return app.UninstallPlan{AppID: id, Running: id == "arc", Denied: 2, SharedWith: "/Users/me/Applications/Visual Studio Code.app",
+								Bundle: &app.UninstallLeftover{ID: id, Kind: app.UninstallKindApp, Size: 612_400_000, Selected: true}, Leftovers: leftovers}, nil
+						},
+						OnRunUninstaller: func(context.Context, string, func(app.UninstallerStatus)) (app.UninstallerOutcome, error) {
+							<-release
+							return app.UninstallerOutcome{Removed: removed, Waited: true}, nil
+						},
+						OnRemove: func(context.Context, app.UninstallRequest, func(cleanup.Progress)) (app.UninstallOutcome, error) {
+							<-release
+							out := app.UninstallOutcome{App: name, BundleRemoved: removed, Result: uninstallfake.Result(cleanup.CleanResult{Trashed: 5_000_000, Removed: 1, Skipped: 2,
+								Failed: []cleanup.Failure{{Path: "/Users/me/Library/Caches/com.microsoft.VSCode", Reason: msg.Raw("in use")}}})}
+							if !removed {
+								out.BundleFailure = msg.Raw("Needs an administrator.")
+							}
+							return out, nil
+						}}
+					a := smallestApp(t, lang, storefake.New(t.TempDir()), shell.Deps{Uninstall: uninstall.Deps{Uninstall: svc, Files: &uninstallfake.Files{}, Platform: platform}}, "uninstall")
+					a.WaitFor("id:app-list", wait)
+					going, end := "id:removing", "id:done"
+					if platform == uninstall.PlatformMac {
+						a.Press("id:app-list >> role:option Arc")
+						a.WaitFor("id:running", wait)
+						wantTextsInside(t, a, "a running app")
+					} else if going, end = "id:waiting", "id:not-removed"; removed {
+						end = "id:leftovers-dialog"
+					}
+					a.Press("id:app-list >> role:option " + name)
+					a.WaitUntil(wait, func() bool { return a.Enabled("id:uninstall") })
+					wantTextsInside(t, a, "an app picked")
+					a.Press("id:uninstall")
+					a.WaitFor("id:confirm", wait)
+					wantTextsInside(t, a, "the confirmation")
+					a.Press("id:confirm-ok")
+					a.WaitFor(going, wait)
+					wantTextsInside(t, a, "the uninstall")
+					close(release)
+					a.WaitFor(end, wait)
+					wantTextsInside(t, a, "the end")
+				})
+			}
+		}
+	}
 }

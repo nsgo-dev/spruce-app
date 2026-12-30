@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // lit reports whether the bar's band of light shows.
@@ -18,7 +19,7 @@ func lit(a *nsgotest.App, bar string) bool {
 // A working bar sweeps a band of light across it while Active says so, also while its fraction stands still, and says it is busy.
 func TestMeterSweepsWhileActive(t *testing.T) {
 	var active *core.Signal[bool]
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		active = core.NewSignal(cx, true)
 		return core.View{Style: core.Style{Width: core.Pt(300), Padding: core.All(20)}, Children: []core.Node{
 			kit.Meter{Value: func() float64 { return 0 }, Active: active.Get, Height: 4, Label: "清理进度", TestID: "bar"},
@@ -40,7 +41,7 @@ func TestMeterSweepsWhileActive(t *testing.T) {
 
 // While the user asks for reduced motion the band stays hidden.
 func TestMeterKeepsStillUnderReducedMotion(t *testing.T) {
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		return core.View{Style: core.Style{Width: core.Pt(300), Padding: core.All(20)}, Children: []core.Node{
 			kit.Meter{Value: func() float64 { return 0.3 }, Active: func() bool { return true }, Height: 4, TestID: "bar"},
 		}}
@@ -56,7 +57,7 @@ func TestMeterKeepsStillUnderReducedMotion(t *testing.T) {
 func TestToastLeavesWithItsExit(t *testing.T) {
 	var leaving *core.Signal[bool]
 	gone, presses := 0, 0
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		leaving = core.NewSignal(cx, false)
 		return core.View{Style: core.Style{Width: core.Pt(800), Height: core.Pt(400)}, Children: []core.Node{
 			kit.Toast{Text: func() string { return "已移到废纸篓 3.1 GB" }, Duration: 6 * time.Second, Leaving: leaving.Get,

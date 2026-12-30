@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -15,6 +14,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/undo"
 	"spruce/apps/spruce/internal/engine/uninstall"
@@ -105,8 +105,8 @@ type UninstallLeftover struct {
 	Dir  bool                  `json:"dir"`
 	// Selected is whether it starts checked.
 	Selected bool `json:"selected"`
-	// Note is an optional short line in Simplified Chinese.
-	Note string `json:"note,omitempty"`
+	// Note is an optional short line.
+	Note msg.Msg `json:"note,omitzero"`
 }
 
 // UninstallPlan is what uninstalling an app would move to the Trash.
@@ -134,7 +134,7 @@ type UninstallOutcome struct {
 	// BundleRemoved is set when the app is in the Trash (macOS).
 	BundleRemoved bool `json:"bundleRemoved"`
 	// BundleFailure explains why the app stayed; its leftovers are then left alone too.
-	BundleFailure string              `json:"bundleFailure,omitempty"`
+	BundleFailure msg.Msg             `json:"bundleFailure,omitzero"`
 	Result        cleanup.CleanResult `json:"result"`
 	// RunID is the run of the removal, which the history and the undo ledger know it by; "" when it did nothing.
 	RunID string `json:"runId,omitempty"`
@@ -179,7 +179,7 @@ func NewUninstall(eng UninstallEngine, store history.Store, home string, log *sl
 func (u *Uninstall) Apps(ctx context.Context) ([]UninstallApp, error) {
 	apps, err := u.eng.Apps(ctx)
 	if err != nil {
-		return nil, u.userError(ctx, "list apps", err, "无法读取已安装的应用，详情已记录到日志")
+		return nil, u.userError(ctx, "list apps", err, msg.New("app.appsFailed", nil))
 	}
 	out := make([]UninstallApp, len(apps))
 	for i, a := range apps {
@@ -199,7 +199,7 @@ func (u *Uninstall) Measure(ctx context.Context, details func(UninstallAppDetail
 		}
 	})
 	if err != nil {
-		return u.userError(ctx, "measure apps", err, "无法读取应用的大小，详情已记录到日志")
+		return u.userError(ctx, "measure apps", err, msg.New("app.appSizesFailed", nil))
 	}
 	return nil
 }
@@ -208,7 +208,7 @@ func (u *Uninstall) Measure(ctx context.Context, details func(UninstallAppDetail
 func (u *Uninstall) Leftovers(ctx context.Context, appID string) (UninstallPlan, error) {
 	p, err := u.eng.Plan(ctx, appID)
 	if err != nil {
-		return UninstallPlan{}, u.userError(ctx, "plan", err, "没能查找相关文件，详情已记录到日志")
+		return UninstallPlan{}, u.userError(ctx, "plan", err, msg.New("app.appFilesFailed", nil))
 	}
 	out := UninstallPlan{AppID: p.AppID, Leftovers: make([]UninstallLeftover, len(p.Leftovers)), Denied: p.Denied, Running: p.Running, SharedWith: p.SharedWith}
 	if p.Bundle != nil {
@@ -258,7 +258,7 @@ func (u *Uninstall) Remove(ctx context.Context, req UninstallRequest, progress f
 	info := undoRun.finish(time.Now(), moves)
 	mu.Unlock()
 	if err != nil {
-		return UninstallOutcome{}, u.userError(ctx, "remove", err, "卸载没能开始，详情已记录到日志")
+		return UninstallOutcome{}, u.userError(ctx, "remove", err, msg.New("app.uninstallFailed", nil))
 	}
 	out := UninstallOutcome{App: res.App, BundleRemoved: res.BundleRemoved, BundleFailure: res.BundleFailure, Result: res.Clean}
 	if out.Result.Failed == nil {
@@ -267,13 +267,13 @@ func (u *Uninstall) Remove(ctx context.Context, req UninstallRequest, progress f
 	if out.Result.Categories == nil {
 		out.Result.Categories = []cleanup.CategoryOutcome{}
 	}
-	if res.BundleFailure != "" {
+	if !res.BundleFailure.IsZero() {
 		u.log.Info("app left in place", "app", res.App, "reason", res.BundleFailure)
 	}
 	for _, f := range res.Clean.Failed {
 		u.log.Info("uninstall left an item", "path", f.Path, "reason", f.Reason, "detail", f.Detail)
 	}
-	if res.Clean.Removed+len(res.Clean.Failed) > 0 || res.BundleFailure != "" {
+	if res.Clean.Removed+len(res.Clean.Failed) > 0 || !res.BundleFailure.IsZero() {
 		lines := u.removeDetails(res)
 		out.NotRecorded = !u.record(history.Run{
 			ID:        runID,
@@ -299,15 +299,15 @@ func (u *Uninstall) RunUninstaller(ctx context.Context, appID string, status fun
 		}
 	})
 	if err != nil {
-		return UninstallerOutcome{}, u.userError(ctx, "run uninstaller", err, "没能运行卸载程序，详情已记录到日志")
+		return UninstallerOutcome{}, u.userError(ctx, "run uninstaller", err, msg.New("app.uninstallerFailed", nil))
 	}
-	name := res.App
-	line := fmt.Sprintf("已运行「%s」的卸载程序，它已从已安装的程序中移除", name)
+	app := msg.Args{"app": res.App}
+	line := lineOf(msg.New("app.uninstallerRemoved", app))
 	switch {
 	case !res.Waited && !res.Removed:
-		line = fmt.Sprintf("已打开「%s」的卸载程序，没有等它结束", name)
+		line = lineOf(msg.New("app.uninstallerOpened", app))
 	case !res.Removed:
-		line = fmt.Sprintf("已运行「%s」的卸载程序，但它仍在已安装的程序中", name)
+		line = lineOf(msg.New("app.uninstallerStill", app))
 	}
 	items := 0
 	if res.Removed {
@@ -315,7 +315,7 @@ func (u *Uninstall) RunUninstaller(ctx context.Context, appID string, status fun
 	}
 	recorded := u.record(history.Run{
 		ID: newRunID(started), Kind: history.KindUninstall, StartedAt: started, EndedAt: time.Now(),
-		Summary: &history.Totals{Items: items}, Details: []string{line}, Lines: []history.Line{{Text: line}},
+		Summary: &history.Totals{Items: items}, Details: []string{line.Text}, Lines: []history.Line{line},
 	})
 	return UninstallerOutcome{Removed: res.Removed, Waited: res.Waited, NotRecorded: !recorded}, nil
 }
@@ -324,7 +324,7 @@ func (u *Uninstall) RunUninstaller(ctx context.Context, appID string, status fun
 func (u *Uninstall) CheckRemoved(ctx context.Context, appID string) (UninstallerOutcome, error) {
 	res, err := u.eng.CheckRemoved(appID)
 	if err != nil {
-		return UninstallerOutcome{}, u.userError(ctx, "check removed", err, "没能读取已安装的程序，详情已记录到日志")
+		return UninstallerOutcome{}, u.userError(ctx, "check removed", err, msg.New("app.programsFailed", nil))
 	}
 	return UninstallerOutcome{Removed: res.Removed, Waited: res.Waited}, nil
 }
@@ -341,13 +341,12 @@ func (u *Uninstall) record(run history.Run) bool {
 
 // removeDetails are the history lines of a removal: the app, the leftovers, then the items left in place.
 func (u *Uninstall) removeDetails(res uninstall.Result) []history.Line {
-	bin := binName()
 	var lines []history.Line
 	switch {
 	case res.BundleRemoved:
-		lines = append(lines, history.Line{Text: fmt.Sprintf("已将「%s」移到%s", res.App, bin)})
-	case res.BundleFailure != "":
-		lines = append(lines, history.Line{Text: res.BundleFailure})
+		lines = append(lines, lineOf(msg.New("app.appMoved", msg.Args{"app": res.App})))
+	case !res.BundleFailure.IsZero():
+		lines = append(lines, lineOf(res.BundleFailure))
 	}
 	moved, failed := 0, 0
 	for _, c := range res.Clean.Categories {
@@ -358,52 +357,52 @@ func (u *Uninstall) removeDetails(res uninstall.Result) []history.Line {
 		failed += c.Failed
 	}
 	if moved > 0 {
-		lines = append(lines, history.Line{Text: fmt.Sprintf("「%s」的相关文件：已移到%s %d 项", res.App, bin, moved)})
+		lines = append(lines, lineOf(msg.New("app.appFilesMoved", msg.Args{"app": res.App, "count": moved})))
 	}
 	if failed > 0 {
-		lines = append(lines, history.Line{Text: fmt.Sprintf("「%s」的相关文件：%d 项未能处理", res.App, failed)})
+		lines = append(lines, lineOf(msg.New("app.appFilesNotMoved", msg.Args{"app": res.App, "count": failed})))
 	}
 	for i, f := range res.Clean.Failed {
 		if i == maxDetailFailures {
-			lines = append(lines, history.Line{Text: fmt.Sprintf("另有 %d 项未能处理", len(res.Clean.Failed)-maxDetailFailures)})
+			lines = append(lines, lineOf(moreFailed(len(res.Clean.Failed)-maxDetailFailures)))
 			break
 		}
-		lines = append(lines, history.Line{Text: shortPath(u.home, f.Path) + "：" + f.Reason, Path: f.Path})
+		lines = append(lines, pathLine(itemReason(shortPath(u.home, f.Path), f.Reason), f.Path))
 	}
 	if res.Clean.Interrupted {
-		lines = append(lines, history.Line{Text: "卸载在中途停止，其余项目没有改动"})
+		lines = append(lines, lineOf(msg.New("app.uninstallStopped", nil)))
 	}
 	return lines
 }
 
 // userError turns an engine error into the sentence the page shows; the cause goes to the log.
-func (u *Uninstall) userError(ctx context.Context, op string, err error, fallback string) error {
+func (u *Uninstall) userError(ctx context.Context, op string, err error, fallback msg.Msg) error {
 	if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
-		return errors.New("已取消")
+		return fail(msg.New("app.canceled", nil))
 	}
 	u.log.Warn("uninstall failed", "op", op, "err", err)
 	var ue *cleanup.UserError
 	switch {
 	case errors.As(err, &ue):
-		return errors.New(ue.Message)
+		return fail(ue.Message)
 	case errors.Is(err, uninstall.ErrBusy):
-		return errors.New("已有卸载正在进行，请等它结束后再试")
+		return fail(msg.New("app.uninstallBusy", nil))
 	case errors.Is(err, uninstall.ErrUnknownApp):
-		return errors.New("应用列表已更新，请刷新后重新选择")
+		return fail(msg.New("app.appsChanged", nil))
 	case errors.Is(err, uninstall.ErrStalePlan), errors.Is(err, cleanup.ErrStale), errors.Is(err, cleanup.ErrNoScan):
-		return errors.New("相关文件已过期，请重新选择应用")
+		return fail(msg.New("app.appFilesOutdated", nil))
 	case errors.Is(err, uninstall.ErrNothingSelected), errors.Is(err, cleanup.ErrNothingSelected):
-		return errors.New("没有选择任何项目")
+		return fail(msg.New("app.nothingSelected", nil))
 	case errors.Is(err, uninstall.ErrNotUninstalled):
-		return errors.New("请先运行它的卸载程序，卸载完成后再清理相关文件")
+		return fail(msg.New("app.uninstallerFirst", nil))
 	case errors.Is(err, errors.ErrUnsupported):
 		if runtime.GOOS == "darwin" {
-			return errors.New("macOS 上的应用直接移到废纸篓即可，不需要卸载程序")
+			return fail(msg.New("app.noUninstallerOnMac", nil))
 		}
 	case errors.Is(err, fs.ErrNotExist):
-		return errors.New("这个应用已经不存在了，请刷新列表")
+		return fail(msg.New("app.appGone", nil))
 	}
-	return errors.New(fallback)
+	return fail(fallback)
 }
 
 // shortPath replaces home at the start of p with "~".

@@ -3,6 +3,8 @@ package growth
 
 import (
 	"time"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 const (
@@ -18,8 +20,8 @@ const (
 type Watch struct {
 	// ID is stable across snapshots: "library-caches", "downloads", "dev-root:0" …
 	ID string
-	// Label is the location's friendly name, 「下载」「Xcode 编译缓存」…, "" for none.
-	Label string
+	// Label is the location's friendly name, 「下载」「Xcode 编译缓存」…, no text for none.
+	Label msg.Msg
 	// Icon is a category tile key.
 	Icon string
 	Path string
@@ -83,8 +85,11 @@ type Retention struct {
 
 // Growth is one location or child that grew between two snapshots.
 type Growth struct {
-	Path, Label, Icon string
-	Before, After     int64
+	Path string
+	// Label is the location's friendly name, no text for none (Watch.Label).
+	Label         msg.Msg
+	Icon          string
+	Before, After int64
 	// Since is when the older snapshot was taken.
 	Since time.Time
 	// AtLeast is set when the child was below ChildMin in the older snapshot, so it grew by at least the difference shown.

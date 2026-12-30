@@ -13,12 +13,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/shirou/gopsutil/v4/process"
 	"golang.org/x/sys/unix"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -47,8 +47,8 @@ const (
 type appDatabases struct {
 	// process is the executable name the kernel reports for the running app (p_comm), e.g. "Safari".
 	process string
-	// label is the app's name in the user's language, for messages.
-	label string
+	// label is the app's name, for messages.
+	label msg.Msg
 	// files returns the absolute paths of the app's database files under home. Missing files are not an error; they are skipped later.
 	files func(home string) ([]string, error)
 }
@@ -66,9 +66,9 @@ type databaseConfig struct {
 func defaultDatabaseConfig() databaseConfig {
 	return databaseConfig{
 		apps: []appDatabases{
-			{process: "Safari", label: "Safari", files: fixedFiles("Library/Safari/History.db")},
-			{process: "Mail", label: "邮件", files: mailEnvelopeIndex},
-			{process: "Messages", label: "信息", files: fixedFiles("Library/Messages/chat.db")},
+			{process: "Safari", label: msg.Raw("Safari"), files: fixedFiles("Library/Safari/History.db")},
+			{process: "Mail", label: msg.New("maintenance.appMail", nil), files: mailEnvelopeIndex},
+			{process: "Messages", label: msg.New("maintenance.appMessages", nil), files: fixedFiles("Library/Messages/chat.db")},
 		},
 		running:   runningProcessNames,
 		freeBytes: volumeFreeBytes,
@@ -139,9 +139,9 @@ func databasesTask(cfg databaseConfig) TaskImpl {
 	return TaskImpl{
 		Task: Task{
 			ID:               "databases",
-			Title:            "优化应用数据库",
-			Description:      "整理 Safari、邮件和信息的数据库，让它们更快",
-			Hint:             "需要先退出 Safari 和邮件",
+			Title:            msg.New("maintenance.databasesTitle", nil),
+			Description:      msg.New("maintenance.databasesDescription", nil),
+			Hint:             msg.New("maintenance.databasesHint", nil),
 			Icon:             IconDatabase,
 			DefaultOn:        false,
 			NeedsAdmin:       false,
@@ -154,7 +154,7 @@ func databasesTask(cfg databaseConfig) TaskImpl {
 	}
 }
 
-const fullDiskAccessMessage = "需要为 Spruce 开启「完全磁盘访问权限」，开启后再运行一次"
+var fullDiskAccessMessage = msg.New("maintenance.fullDiskAccess", nil)
 
 // precheckDatabases stops the task when Full Disk Access is known to be missing. An unknown state lets it run: reading the files then tells, and a permission error ends the same way.
 func precheckDatabases(_ context.Context, env Env) *taskresult.Result {
@@ -163,7 +163,7 @@ func precheckDatabases(_ context.Context, env Env) *taskresult.Result {
 	}
 	state, err := env.Permissions.FullDiskAccess()
 	if err == nil && state == PermissionDenied {
-		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonFullDiskAccess, Message: fullDiskAccessMessage, Detail: "full disk access: denied"}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonFullDiskAccess, Msg: fullDiskAccessMessage, Detail: "full disk access: denied"}
 	}
 	if err != nil {
 		env.Log.Warn("full disk access check failed", "err", err)
@@ -189,14 +189,14 @@ const (
 // dbTally collects per-file statuses and the apps they belong to.
 type dbTally struct {
 	counts  map[dbStatus]int
-	apps    map[dbStatus][]string
-	running []string
+	apps    map[dbStatus][]msg.Msg
+	running []msg.Msg
 	details []string
 }
 
-func (t *dbTally) add(st dbStatus, app, detail string) {
+func (t *dbTally) add(st dbStatus, app msg.Msg, detail string) {
 	t.counts[st]++
-	if !slices.Contains(t.apps[st], app) {
+	if !slices.ContainsFunc(t.apps[st], app.Equal) {
 		t.apps[st] = append(t.apps[st], app)
 	}
 	if detail != "" {
@@ -207,9 +207,9 @@ func (t *dbTally) add(st dbStatus, app, detail string) {
 func runDatabases(ctx context.Context, env Env, cfg databaseConfig) taskresult.Result {
 	running, err := cfg.running(ctx)
 	if err != nil {
-		return taskresult.Result{Outcome: taskresult.Failed, Message: "无法确认 Safari、邮件和信息是否在运行，未做改动", Detail: err.Error()}
+		return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.databasesAppsUnknown", nil), Detail: err.Error()}
 	}
-	t := &dbTally{counts: map[dbStatus]int{}, apps: map[dbStatus][]string{}}
+	t := &dbTally{counts: map[dbStatus]int{}, apps: map[dbStatus][]msg.Msg{}}
 	for _, app := range cfg.apps {
 		if running[app.process] {
 			t.running = append(t.running, app.label)
@@ -331,8 +331,8 @@ func sqliteQuery(ctx context.Context, runner execx.Runner, path, sql string, tim
 	if err == nil {
 		return string(out.Stdout), dbMissing, ""
 	}
-	msg := strings.ToLower(combinedOutput(out) + err.Error())
-	if strings.Contains(msg, "database is locked") || strings.Contains(msg, "database is busy") {
+	printed := strings.ToLower(combinedOutput(out) + err.Error())
+	if strings.Contains(printed, "database is locked") || strings.Contains(printed, "database is busy") {
 		return "", dbBusy, err.Error()
 	}
 	return "", dbFailed, err.Error()
@@ -366,7 +366,7 @@ func (t *dbTally) interruptedResult() taskresult.Result {
 	return taskresult.Result{
 		Outcome: taskresult.Applied,
 		Partial: true,
-		Message: fmt.Sprintf("已优化 %d 个数据库，维护已中断，其余未执行", done),
+		Msg:     msg.New("maintenance.databasesInterrupted", msg.Args{"n": done}),
 		Detail:  joinDetail(strings.Join(t.details, "; "), context.Canceled.Error()),
 	}
 }
@@ -375,40 +375,42 @@ func (t *dbTally) interruptedResult() taskresult.Result {
 func (t *dbTally) result() taskresult.Result {
 	detail := strings.Join(t.details, "; ")
 	done := t.counts[dbVacuumed]
-	prefix := ""
-	if done > 0 {
-		prefix = fmt.Sprintf("已优化 %d 个数据库；", done)
+	// after is rest behind the databases already optimized, if any.
+	after := func(rest msg.Msg) msg.Msg {
+		if done == 0 {
+			return rest
+		}
+		return msg.New("maintenance.databasesDoneRest", msg.Args{"n": done, "rest": rest})
 	}
 	switch {
 	case t.counts[dbNoAccess] > 0:
-		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonFullDiskAccess, Message: prefix + fullDiskAccessMessage, Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonFullDiskAccess, Msg: after(fullDiskAccessMessage), Detail: detail}
 	case t.counts[dbCorrupt] > 0:
-		return taskresult.Result{Outcome: taskresult.Failed, Message: prefix + joinApps(t.apps[dbCorrupt]) + "的数据库校验未通过，未做改动", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Failed, Msg: after(aboutApps(t.apps[dbCorrupt], "maintenance.appsCorrupt", "maintenance.safariCorrupt")), Detail: detail}
 	case t.counts[dbFailed] > 0:
-		return taskresult.Result{Outcome: taskresult.Failed, Message: prefix + "优化 " + joinApps(t.apps[dbFailed]) + "的数据库失败", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Failed, Msg: after(aboutApps(t.apps[dbFailed], "maintenance.appsFailed", "maintenance.safariFailed")), Detail: detail}
 	case len(t.running) > 0:
-		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: prefix + joinApps(t.running) + "仍在运行，已跳过；退出后再运行一次", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: after(aboutApps(t.running, "maintenance.appsRunning", "maintenance.safariRunning")), Detail: detail}
 	case t.counts[dbBusy] > 0:
-		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: prefix + joinApps(t.apps[dbBusy]) + "的数据库正被占用，已跳过；稍后再运行一次", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: after(aboutApps(t.apps[dbBusy], "maintenance.appsBusy", "maintenance.safariBusy")), Detail: detail}
 	case t.counts[dbLowSpace] > 0:
-		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: prefix + "磁盘空间不足，未优化 " + joinApps(t.apps[dbLowSpace]) + "的数据库", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: after(aboutApps(t.apps[dbLowSpace], "maintenance.appsLowSpace", "maintenance.safariLowSpace")), Detail: detail}
 	case done > 0 && t.counts[dbTooLarge] > 0:
-		return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Message: prefix + joinApps(t.apps[dbTooLarge]) + "的数据库较大，为安全起见未压缩", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Msg: after(aboutApps(t.apps[dbTooLarge], "maintenance.appsTooLarge", "maintenance.safariTooLarge")), Detail: detail}
 	case done > 0:
-		return taskresult.Result{Outcome: taskresult.Applied, Message: fmt.Sprintf("已优化 %d 个应用数据库", done), Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.databasesDone", msg.Args{"n": done}), Detail: detail}
 	case t.counts[dbTooLarge] > 0:
-		return taskresult.Result{Outcome: taskresult.Unchanged, Message: joinApps(t.apps[dbTooLarge]) + "的数据库较大，为安全起见未压缩", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Unchanged, Msg: aboutApps(t.apps[dbTooLarge], "maintenance.appsTooLarge", "maintenance.safariTooLarge"), Detail: detail}
 	case t.counts[dbCompact] > 0:
-		return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "应用数据库已经很紧凑，无需优化", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Msg: msg.New("maintenance.databasesCompact", nil), Detail: detail}
 	}
-	return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "没有找到需要优化的应用数据库", Detail: detail}
+	return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Msg: msg.New("maintenance.databasesNone", nil), Detail: detail}
 }
 
-// joinApps lists app names for a message, e.g. "Safari、邮件", followed by a space when the list ends in a Latin name so that the Chinese text after it is spaced as in the design copy ("Safari 仍在运行", "邮件仍在运行").
-func joinApps(apps []string) string {
-	s := strings.Join(apps, "、")
-	if s != "" && s[len(s)-1] < utf8.RuneSelf {
-		s += " "
+// aboutApps is the message key about apps, or safari when Safari is the only one: it comes first in the catalog of apps, so only then does a list end in a Latin name, which Chinese sets apart from the text after it by a space (「Safari 仍在运行」,「邮件仍在运行」).
+func aboutApps(apps []msg.Msg, key, safari string) msg.Msg {
+	if len(apps) == 1 && apps[0].Equal(msg.Raw("Safari")) {
+		return msg.New(safari, nil)
 	}
-	return s
+	return msg.New(key, msg.Args{"n": len(apps), "apps": apps})
 }

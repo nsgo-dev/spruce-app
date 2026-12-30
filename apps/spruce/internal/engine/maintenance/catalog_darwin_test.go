@@ -8,6 +8,7 @@ import (
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // macEnv is the app-process Env used by the macOS task tests.
@@ -26,22 +27,23 @@ func (p macPermissions) FullDiskAccess() (PermissionState, error) { return p.sta
 // assertOutcome fails t unless res has the outcome and its message contains every fragment.
 func assertOutcome(t *testing.T, res taskresult.Result, want taskresult.Outcome, fragments ...string) {
 	t.Helper()
+	message := engmsg.Stored(res.Msg)
 	if res.Outcome != want {
-		t.Fatalf("outcome = %q, want %q (message %q, detail %q)", res.Outcome, want, res.Message, res.Detail)
+		t.Fatalf("outcome = %q, want %q (message %q, detail %q)", res.Outcome, want, message, res.Detail)
 	}
-	if res.Message == "" {
+	if message == "" {
 		t.Errorf("result has no message")
 	}
 	if res.Outcome == taskresult.Skipped && res.Reason == "" {
-		t.Errorf("skipped without a reason: %q", res.Message)
+		t.Errorf("skipped without a reason: %q", message)
 	}
 	// The page shows the message of a result with a Reason whole, so it must not repeat its status.
-	if res.Reason != "" && (strings.HasSuffix(res.Message, "，已跳过") || strings.HasSuffix(res.Message, "，无需处理")) {
-		t.Errorf("message %q repeats its status", res.Message)
+	if res.Reason != "" && (strings.HasSuffix(message, "，已跳过") || strings.HasSuffix(message, "，无需处理")) {
+		t.Errorf("message %q repeats its status", message)
 	}
 	for _, f := range fragments {
-		if !strings.Contains(res.Message, f) {
-			t.Errorf("message %q does not contain %q", res.Message, f)
+		if !strings.Contains(message, f) {
+			t.Errorf("message %q does not contain %q", message, f)
 		}
 	}
 }
@@ -67,10 +69,10 @@ func TestPlatformTasksMatchTheDesign(t *testing.T) {
 	total := 0
 	for i, w := range want {
 		got := tasks[i]
-		if got.ID != w.id || got.Title != w.title || got.DefaultOn != w.defaultOn || got.NeedsAdmin != w.needsAdmin {
-			t.Errorf("task %d = {%q %q on=%v admin=%v}, want {%q %q on=%v admin=%v}", i, got.ID, got.Title, got.DefaultOn, got.NeedsAdmin, w.id, w.title, w.defaultOn, w.needsAdmin)
+		if got.ID != w.id || engmsg.Stored(got.Title) != w.title || got.DefaultOn != w.defaultOn || got.NeedsAdmin != w.needsAdmin {
+			t.Errorf("task %d = {%q %q on=%v admin=%v}, want {%q %q on=%v admin=%v}", i, got.ID, engmsg.Stored(got.Title), got.DefaultOn, got.NeedsAdmin, w.id, w.title, w.defaultOn, w.needsAdmin)
 		}
-		if got.Description == "" {
+		if got.Description.IsZero() {
 			t.Errorf("task %q has no description", got.ID)
 		}
 		if got.EstimatedSeconds <= 0 {
@@ -78,7 +80,7 @@ func TestPlatformTasksMatchTheDesign(t *testing.T) {
 		}
 		total += got.EstimatedSeconds
 	}
-	if hint := tasks[5].Hint; hint != "需要先退出 Safari 和邮件" {
+	if hint := tasks[5].Hint; engmsg.Stored(hint) != "需要先退出 Safari 和邮件" {
 		t.Errorf("databases hint = %q", hint)
 	}
 	// The design promises "约 1 分钟" for the whole catalog.

@@ -11,6 +11,7 @@ import (
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/settings/locales"
 )
 
 // Diagnostics makes the diagnostics export: *app.Diagnostics.
@@ -18,19 +19,17 @@ type Diagnostics interface {
 	Bundle(ctx context.Context, crashes []app.DiagnosticsCrash, notifications string) ([]byte, error)
 }
 
-// diagnosticsText says what the export holds before it is made.
-const diagnosticsText = "会保存 Spruce 的版本、系统信息、设置、最近的日志和崩溃报告。其中可能包含文件路径和应用名称。文件只保存到你选择的位置，不会上传。"
-
-// diagnosticsRow is the row 诊断信息: 导出… asks first, saves the export where the user chooses and then offers to show it.
+// diagnosticsRow is the row 诊断信息: 导出… asks first, saying what the export holds, saves the export where the user chooses and then offers to show it.
 func diagnosticsRow(cx *core.Scope, ctx context.Context, deps Deps, notify *notifyPermission) core.Node {
 	asking, busy := core.NewSignal(cx, false), core.NewSignal(cx, false)
-	failed, saved := core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	// notSaved is why the export was not saved, notShown why the saved one was not shown.
+	notSaved, notShown, saved := core.NewSignal[error](cx, nil), core.NewSignal[error](cx, nil), core.NewSignal(cx, "")
 	button := new(core.Ref)
-	fail := func(err error) { failed.Set("没能保存诊断信息：" + err.Error()) }
 	export := func() {
 		asking.Set(false)
 		busy.Set(true)
-		failed.Set("")
+		notSaved.Set(nil)
+		notShown.Set(nil)
 		saved.Set("")
 		// A list that cannot be read leaves the reports out; the rest is still worth having.
 		pending, _ := cx.CrashReports()
@@ -43,14 +42,14 @@ func diagnosticsRow(cx *core.Scope, ctx context.Context, deps Deps, notify *noti
 			func(b []byte, err error) {
 				if err != nil {
 					busy.Set(false)
-					fail(err)
+					notSaved.Set(err)
 					return
 				}
 				name := "Spruce-diagnostics-" + cx.WallTime().Format("2006-01-02") + ".zip"
 				cx.SaveFile(core.SaveOptions{Name: name, MIME: "application/zip", Data: b}, func(ok bool, path string, err error) {
 					busy.Set(false)
 					if err != nil {
-						fail(err)
+						notSaved.Set(err)
 					} else if ok {
 						saved.Set(path)
 						// The user has them now, so the next start does not bring them up again.
@@ -68,27 +67,40 @@ func diagnosticsRow(cx *core.Scope, ctx context.Context, deps Deps, notify *noti
 		async.Do(cx, ctx, func(ctx context.Context) (struct{}, error) { return struct{}{}, deps.Files.Reveal(ctx, path) },
 			func(_ struct{}, err error) {
 				if err != nil {
-					failed.Set(err.Error())
+					notShown.Set(err)
 				}
 			})
 	}
 	return core.Group{
-		row{Label: "诊断信息", TestID: "diagnostics", Error: failed.Get,
-			DescriptionFunc: func() string {
-				if p := saved.Get(); p != "" {
-					return "已保存到 " + p
+		row{Label: locales.DiagnosticsLabel, TestID: "diagnostics",
+			Error: func() string {
+				if err := notSaved.Get(); err != nil {
+					return locales.DiagnosticsFailed(cx, errorText(cx, err))
 				}
-				return "报告问题时可以附上。"
+				return errorText(cx, notShown.Get())
+			},
+			Description: func(cx *core.Scope) string {
+				if p := saved.Get(); p != "" {
+					return locales.DiagnosticsSaved(cx, p)
+				}
+				return locales.DiagnosticsDescription(cx)
 			},
 			Control: []core.Node{
-				core.Show{When: func() bool { return saved.Get() != "" }, Then: func(*core.Scope) core.Node {
-					return kit.Button{Text: "在" + format.FileManagerName() + "中显示", Variant: kit.ButtonGhost, TestID: "reveal-diagnostics", OnPress: reveal}
+				core.Show{When: func() bool { return saved.Get() != "" }, Then: func(cx *core.Scope) core.Node {
+					return kit.Button{TextFunc: text(showInFileManager).in(cx), Variant: kit.ButtonGhost, TestID: "reveal-diagnostics", OnPress: reveal}
 				}},
-				kit.Button{Text: "导出…", Variant: kit.ButtonGhost, Ref: button, Busy: busy.Get, TestID: "export-diagnostics", OnPress: func() { asking.Set(true) }},
+				kit.Button{TextFunc: text(locales.DiagnosticsExport).in(cx), Variant: kit.ButtonGhost, Ref: button, Busy: busy.Get, TestID: "export-diagnostics", OnPress: func() { asking.Set(true) }},
 			}},
-		kit.ConfirmDialog{Open: asking.Get, Title: "导出诊断信息？", Lines: []string{diagnosticsText}, ConfirmLabel: "导出…", ReturnFocus: button, TestID: "diagnostics-dialog",
-			OnConfirm: export, OnCancel: func() { asking.Set(false) }},
+		inLanguage(func(cx *core.Scope) core.Node {
+			return kit.ConfirmDialog{Open: asking.Get, Title: locales.DiagnosticsTitle(cx), Lines: []string{locales.DiagnosticsMessage(cx)}, ConfirmLabel: locales.DiagnosticsExport(cx), ReturnFocus: button, TestID: "diagnostics-dialog",
+				OnConfirm: export, OnCancel: func() { asking.Set(false) }}
+		}),
 	}
+}
+
+// showInFileManager is what the buttons say that show a file or a folder in Finder or File Explorer.
+func showInFileManager(cx *core.Scope) string {
+	return locales.ShowInFileManager(cx, format.For(cx).FileManager())
 }
 
 func permissionName(p core.NotificationPermission) string {

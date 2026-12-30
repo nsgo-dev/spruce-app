@@ -7,6 +7,7 @@ import (
 
 	"howett.net/plist"
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // ioregGPU lists IOAccelerator services and their PerformanceStatistics as a plist array.
@@ -47,11 +48,11 @@ func parseIOAccelerator(out []byte) (*GPUStats, error) {
 		}
 		if v, ok := plistFloat(stats["Renderer Utilization %"]); ok {
 			g.RendererPercent = clampPercent(v)
-			g.Engines = append(g.Engines, EngineUsage{"渲染器", g.RendererPercent})
+			g.Engines = append(g.Engines, EngineUsage{msg.New("maintenance.gpuRenderer", nil), g.RendererPercent})
 		}
 		if v, ok := plistFloat(stats["Tiler Utilization %"]); ok {
 			g.TilerPercent = clampPercent(v)
-			g.Engines = append(g.Engines, EngineUsage{"分块器", g.TilerPercent})
+			g.Engines = append(g.Engines, EngineUsage{msg.New("maintenance.gpuTiler", nil), g.TilerPercent})
 		}
 		if v, ok := plistUint64(stats["In use system memory"]); ok {
 			g.MemoryInUse = v

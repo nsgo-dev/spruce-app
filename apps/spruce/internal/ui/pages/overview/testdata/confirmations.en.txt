@@ -1,0 +1,194 @@
+# cards, macOS
+app-caches | delete | Deletes the items immediately. Apps create them again the next time they open, which may be a little slower the first time.
+    Delete “App caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Apps create them again the next time they open, which may be a little slower the first time. | Delete
+browser-caches | delete | Deletes the items immediately. Cookies, history, and sign-ins aren't touched. Pages open a little slower the first time.
+    Delete “Browser caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Cookies, history, and sign-ins aren't touched. Pages open a little slower the first time. | Delete
+incomplete-downloads | trash | Moves these downloads, which can no longer be resumed, to the Trash.
+    Move “Unfinished downloads” to the Recycle Bin? | 1 GB (1 item) will be moved to the Recycle Bin. You can restore it from the Recycle Bin if needed. | Move to Recycle Bin
+installers | trash | Moves the items to the Trash. You can put them back if you need them.
+    Move “Old installers” to the Recycle Bin? | 1 GB (1 item) will be moved to the Recycle Bin. You can restore it from the Recycle Bin if needed. | Move to Recycle Bin
+logs | delete | Deletes the items immediately. They are only useful for troubleshooting.
+    Delete “Logs and crash reports”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. They are only useful for troubleshooting. | Delete
+projects-idle | delete | Deletes folders such as node_modules and target immediately. They are created again the next time you install dependencies or build.
+    Delete “Build output of idle projects”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Deletes folders such as node_modules and target immediately. They are created again the next time you install dependencies or build. | Delete
+# cards, Windows
+incomplete-downloads | trash | Moves these downloads, which can no longer be resumed, to the Recycle Bin.
+    Move “Unfinished downloads” to the Recycle Bin? | 1 GB (1 item) will be moved to the Recycle Bin. You can restore it from the Recycle Bin if needed. | Move to Recycle Bin
+installers | trash | Moves the items to the Recycle Bin. You can restore them there if you need them.
+    Move “Old installers” to the Recycle Bin? | 1 GB (1 item) will be moved to the Recycle Bin. You can restore it from the Recycle Bin if needed. | Move to Recycle Bin
+logs | delete | Deletes the items immediately. They are only useful for troubleshooting.
+    Delete “Logs and error reports”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. They are only useful for troubleshooting. | Delete
+temp-files | delete | Deletes the items immediately. Files in use are skipped automatically.
+    Delete “Temporary files”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Files in use are skipped automatically. | Delete
+# projects partly in protected folders, macOS
+projects-idle | mixed | Deletes folders such as node_modules and target immediately. They are created again the next time you install dependencies or build. 1 of them, in Documents or Desktop, moves to the Trash instead.
+    Delete “Build output of idle projects”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Deletes folders such as node_modules and target immediately. They are created again the next time you install dependencies or build. 1 of them, in Documents or Desktop, moves to the Trash instead. | Delete
+# small caches, macOS
+small | delete | Deletes the items immediately. Everything is created again when needed.
+    Delete “Other small items”? | 1 MB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Everything is created again when needed. | Delete
+# small logs, macOS
+small | delete | Deletes the items immediately. They are only useful for troubleshooting.
+    Delete “Other small items”? | 1 MB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. They are only useful for troubleshooting. | Delete
+# small caches and logs, macOS
+small | delete | Deletes the items immediately. Caches are created again when needed, but logs aren't.
+    Delete “Other small items”? | 2 MB (2 items) will be deleted immediately, without going to the Trash. This can't be undone. Caches are created again when needed, but logs aren't. | Delete
+# small downloads, macOS
+small | trash | Moves the items to the Trash. You can put them back if you need them.
+    Move “Other small items” to the Recycle Bin? | 1 MB (1 item) will be moved to the Recycle Bin. You can restore it from the Recycle Bin if needed. | Move to Recycle Bin
+# small caches and downloads, macOS
+small | mixed | Deletes caches immediately; they are created again when needed. Moves the rest to the Trash.
+    Delete “Other small items”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Deletes caches immediately; they are created again when needed. Moves the rest to the Trash. | Delete
+# small of every kind, macOS
+small | mixed | Deletes caches and logs immediately; caches are created again when needed. Moves the rest to the Trash.
+    Delete “Other small items”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Deletes caches and logs immediately; caches are created again when needed. Moves the rest to the Trash. | Delete
+# tools with their commands, macOS
+tool-bazel | delete | Deletes the items immediately. Bazel's download and build caches.
+    Delete “Bazel cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Bazel's download and build caches. | Delete
+tool-bun | delete | Deletes the items immediately. Downloaded again when you install dependencies.
+    Delete “Bun cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install dependencies. | Delete
+tool-cargo | delete | Deletes the items immediately. Downloaded again when you build. Checkouts of Git dependencies aren't selected by default.
+    Delete “Cargo cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you build. Checkouts of Git dependencies aren't selected by default. | Delete
+tool-cocoapods | delete | Deletes the items immediately. Downloaded again on pod install.
+    Delete “CocoaPods cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again on pod install. | Delete
+tool-cypress | delete | Deletes the items immediately. The test program Cypress downloaded.
+    Delete “Cypress cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. The test program Cypress downloaded. | Delete
+tool-deno | delete | Deletes the items immediately. Rebuilt when you run it.
+    Delete “Deno cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt when you run it. | Delete
+tool-electron | delete | Deletes the items immediately. Downloaded again when you package an app.
+    Delete “Electron cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you package an app. | Delete
+tool-electron-builder | delete | Deletes the items immediately. Downloaded again when you package an app.
+    Delete “electron-builder cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you package an app. | Delete
+tool-go-build | command | Runs go clean -cache. Clears Go's build cache. The next build is slower.
+    Run go clean? | This will run go clean -cache. Clears Go's build cache (about 1 GB). This can't be undone. If you stop it, the command that is running finishes first. | Run
+tool-go-mod | command | Runs go clean -modcache. Deletes all downloaded Go modules.
+    Run go clean? | This will run go clean -modcache. Deletes all downloaded Go modules (about 1 GB). This can't be undone. If you stop it, the command that is running finishes first. | Run
+tool-go-tools | delete | Deletes the items immediately. Rebuilt when used.
+    Delete “Go tool caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt when used. | Delete
+tool-gradle-caches | delete | Deletes the items immediately. Downloaded again when you build.
+    Delete “Gradle caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you build. | Delete
+tool-gradle-wrapper | delete | Deletes the items immediately. The newest version isn't in the list.
+    Delete “Old Gradle Wrapper versions”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. The newest version isn't in the list. | Delete
+tool-homebrew | command | Runs brew cleanup -s --prune=all. Deletes the download cache and the old versions of upgraded software.
+    Run brew cleanup? | This will run brew cleanup -s --prune=all. Deletes the download cache and the old versions of upgraded software (about 1 GB). This can't be undone. If you stop it, the command that is running finishes first. | Run
+tool-jetbrains | delete | Deletes the items immediately. The indexes and caches of each IDE's newest version are kept by default.
+    Delete “JetBrains IDE caches”? | 2 GB (2 items) will be deleted immediately, without going to the Trash. This can't be undone. The indexes and caches of each IDE's newest version are kept by default. | Delete
+tool-maven | delete | Deletes the items immediately. All dependencies Maven downloaded.
+    Delete “Maven local repository”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. All dependencies Maven downloaded. | Delete
+tool-mise | delete | Deletes the items immediately. Downloaded again when needed.
+    Delete “mise cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when needed. | Delete
+tool-node-gyp | delete | Deletes the items immediately. Downloaded again when needed.
+    Delete “node-gyp cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when needed. | Delete
+tool-npm | command | Runs npm cache clean --force. Clears the packages npm downloaded.
+    Run npm cache? | This will run npm cache clean --force. Clears the packages npm downloaded (about 1 GB). This can't be undone. If you stop it, the command that is running finishes first. | Run
+tool-pip | command | Runs pip3 cache purge. Clears pip's download cache.
+    Run pip3 cache? | This will run pip3 cache purge. Clears pip's download cache (about 1 GB). This can't be undone. If you stop it, the command that is running finishes first. | Run
+tool-playwright | delete | Deletes the items immediately. Browsers for testing that Playwright and playwright-go downloaded.
+    Delete “Playwright browsers”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Browsers for testing that Playwright and playwright-go downloaded. | Delete
+tool-pnpm | command | Runs pnpm store prune. Deletes only packages no project refers to anymore. The space actually freed may be less than the size shown.
+    Run pnpm store? | This will run pnpm store prune. Deletes only packages no project refers to anymore. The space actually freed may be less than the size shown (about 1 GB). This can't be undone. If you stop it, the command that is running finishes first. | Run
+tool-pnpm-cache | delete | Deletes the items immediately. Fetched again when you install dependencies.
+    Delete “pnpm metadata cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Fetched again when you install dependencies. | Delete
+tool-poetry | delete | Deletes the items immediately. Downloaded again when you install. Projects' virtual environments aren't selected by default.
+    Delete “Poetry cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install. Projects' virtual environments aren't selected by default. | Delete
+tool-rust-tools | delete | Deletes the items immediately. Rebuilt when used.
+    Delete “Rust tool caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt when used. | Delete
+tool-simulator-caches | delete | Deletes the items immediately. Rebuilt when a simulator starts.
+    Delete “Simulator caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt when a simulator starts. | Delete
+tool-swiftpm | delete | Deletes the items immediately. Downloaded again when dependencies are resolved.
+    Delete “Swift Package Manager cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when dependencies are resolved. | Delete
+tool-typescript | delete | Deletes the items immediately. Downloaded again when needed.
+    Delete “TypeScript cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when needed. | Delete
+tool-uv | delete | Deletes the items immediately. Downloaded again when you install.
+    Delete “uv cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install. | Delete
+tool-vscode | delete | Deletes the items immediately. Rebuilt automatically.
+    Delete “VS Code cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt automatically. | Delete
+tool-xcode-archives | trash | Moves the items to the Trash. You can put them back if you need them.
+    Move “Xcode archives” to the Recycle Bin? | 1 GB (1 item) will be moved to the Recycle Bin. You can restore it from the Recycle Bin if needed. | Move to Recycle Bin
+tool-xcode-cache | delete | Deletes the items immediately. Rebuilt automatically.
+    Delete “Xcode cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt automatically. | Delete
+tool-xcode-derived-data | delete | Deletes the items immediately. The next build is slower, and Xcode indexes the project again.
+    Delete “Xcode build cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. The next build is slower, and Xcode indexes the project again. | Delete
+tool-xcode-device-support | delete | Deletes the items immediately. They are copied again when you connect a device that runs one of these versions.
+    Delete “Device support files”? | 2 GB (2 items) will be deleted immediately, without going to the Trash. This can't be undone. They are copied again when you connect a device that runs one of these versions. | Delete
+tool-xcode-simulators | command | Runs xcrun simctl delete unavailable. What it deletes can't be recovered.
+    Run xcrun simctl? | This will run xcrun simctl delete unavailable. Deletes simulators whose system runtime no longer exists and that can no longer start (about 1 GB). This can't be undone. If you stop it, the command that is running finishes first. | Run
+tool-xcodes | delete | Deletes the items immediately. Rebuilt automatically.
+    Delete “Xcodes cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt automatically. | Delete
+tool-yarn | delete | Deletes the items immediately. Downloaded again when you install dependencies.
+    Delete “Yarn cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install dependencies. | Delete
+# tools without commands, macOS
+tool-bazel | delete | Deletes the items immediately. Bazel's download and build caches.
+    Delete “Bazel cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Bazel's download and build caches. | Delete
+tool-bun | delete | Deletes the items immediately. Downloaded again when you install dependencies.
+    Delete “Bun cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install dependencies. | Delete
+tool-cargo | delete | Deletes the items immediately. Downloaded again when you build. Checkouts of Git dependencies aren't selected by default.
+    Delete “Cargo cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you build. Checkouts of Git dependencies aren't selected by default. | Delete
+tool-cocoapods | delete | Deletes the items immediately. Downloaded again on pod install.
+    Delete “CocoaPods cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again on pod install. | Delete
+tool-cypress | delete | Deletes the items immediately. The test program Cypress downloaded.
+    Delete “Cypress cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. The test program Cypress downloaded. | Delete
+tool-deno | delete | Deletes the items immediately. Rebuilt when you run it.
+    Delete “Deno cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt when you run it. | Delete
+tool-electron | delete | Deletes the items immediately. Downloaded again when you package an app.
+    Delete “Electron cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you package an app. | Delete
+tool-electron-builder | delete | Deletes the items immediately. Downloaded again when you package an app.
+    Delete “electron-builder cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you package an app. | Delete
+tool-go-build | delete | Deletes the items immediately. Rebuilt on the next build.
+    Delete “Go build cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt on the next build. | Delete
+tool-go-tools | delete | Deletes the items immediately. Rebuilt when used.
+    Delete “Go tool caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt when used. | Delete
+tool-gradle-caches | delete | Deletes the items immediately. Downloaded again when you build.
+    Delete “Gradle caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you build. | Delete
+tool-gradle-wrapper | delete | Deletes the items immediately. The newest version isn't in the list.
+    Delete “Old Gradle Wrapper versions”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. The newest version isn't in the list. | Delete
+tool-homebrew | delete | Deletes the items immediately. Downloaded again when you reinstall.
+    Delete “Homebrew cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you reinstall. | Delete
+tool-jetbrains | delete | Deletes the items immediately. The indexes and caches of each IDE's newest version are kept by default.
+    Delete “JetBrains IDE caches”? | 2 GB (2 items) will be deleted immediately, without going to the Trash. This can't be undone. The indexes and caches of each IDE's newest version are kept by default. | Delete
+tool-maven | delete | Deletes the items immediately. All dependencies Maven downloaded.
+    Delete “Maven local repository”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. All dependencies Maven downloaded. | Delete
+tool-mise | delete | Deletes the items immediately. Downloaded again when needed.
+    Delete “mise cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when needed. | Delete
+tool-node-gyp | delete | Deletes the items immediately. Downloaded again when needed.
+    Delete “node-gyp cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when needed. | Delete
+tool-npm | delete | Deletes the items immediately. Downloaded again when you install dependencies.
+    Delete “npm cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install dependencies. | Delete
+tool-pip | delete | Deletes the items immediately. Downloaded again when you install.
+    Delete “pip cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install. | Delete
+tool-playwright | delete | Deletes the items immediately. Browsers for testing that Playwright and playwright-go downloaded.
+    Delete “Playwright browsers”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Browsers for testing that Playwright and playwright-go downloaded. | Delete
+tool-pnpm-cache | delete | Deletes the items immediately. Fetched again when you install dependencies.
+    Delete “pnpm metadata cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Fetched again when you install dependencies. | Delete
+tool-poetry | delete | Deletes the items immediately. Downloaded again when you install. Projects' virtual environments aren't selected by default.
+    Delete “Poetry cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install. Projects' virtual environments aren't selected by default. | Delete
+tool-rust-tools | delete | Deletes the items immediately. Rebuilt when used.
+    Delete “Rust tool caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt when used. | Delete
+tool-simulator-caches | delete | Deletes the items immediately. Rebuilt when a simulator starts.
+    Delete “Simulator caches”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt when a simulator starts. | Delete
+tool-swiftpm | delete | Deletes the items immediately. Downloaded again when dependencies are resolved.
+    Delete “Swift Package Manager cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when dependencies are resolved. | Delete
+tool-typescript | delete | Deletes the items immediately. Downloaded again when needed.
+    Delete “TypeScript cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when needed. | Delete
+tool-uv | delete | Deletes the items immediately. Downloaded again when you install.
+    Delete “uv cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install. | Delete
+tool-vscode | delete | Deletes the items immediately. Rebuilt automatically.
+    Delete “VS Code cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt automatically. | Delete
+tool-xcode-archives | trash | Moves the items to the Trash. You can put them back if you need them.
+    Move “Xcode archives” to the Recycle Bin? | 1 GB (1 item) will be moved to the Recycle Bin. You can restore it from the Recycle Bin if needed. | Move to Recycle Bin
+tool-xcode-cache | delete | Deletes the items immediately. Rebuilt automatically.
+    Delete “Xcode cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt automatically. | Delete
+tool-xcode-derived-data | delete | Deletes the items immediately. The next build is slower, and Xcode indexes the project again.
+    Delete “Xcode build cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. The next build is slower, and Xcode indexes the project again. | Delete
+tool-xcode-device-support | delete | Deletes the items immediately. They are copied again when you connect a device that runs one of these versions.
+    Delete “Device support files”? | 2 GB (2 items) will be deleted immediately, without going to the Trash. This can't be undone. They are copied again when you connect a device that runs one of these versions. | Delete
+tool-xcode-simulators | command | Runs xcrun simctl delete unavailable. What it deletes can't be recovered.
+    Run xcrun simctl? | This will run xcrun simctl delete unavailable. Deletes simulators whose system runtime no longer exists and that can no longer start (about 1 GB). This can't be undone. If you stop it, the command that is running finishes first. | Run
+tool-xcodes | delete | Deletes the items immediately. Rebuilt automatically.
+    Delete “Xcodes cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Rebuilt automatically. | Delete
+tool-yarn | delete | Deletes the items immediately. Downloaded again when you install dependencies.
+    Delete “Yarn cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when you install dependencies. | Delete
+# tools, Windows
+tool-nuget-cache | delete | Deletes the items immediately. Downloaded again when packages are restored.
+    Delete “NuGet cache”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. Downloaded again when packages are restored. | Delete
+tool-nuget-packages | delete | Deletes the items immediately. All packages NuGet restored on this computer.
+    Delete “NuGet global packages”? | 1 GB (1 item) will be deleted immediately, without going to the Trash. This can't be undone. All packages NuGet restored on this computer. | Delete

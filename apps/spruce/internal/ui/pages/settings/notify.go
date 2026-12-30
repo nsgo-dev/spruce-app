@@ -3,11 +3,9 @@ package settings
 import (
 	"github.com/nsgo-dev/nsgo/core"
 
+	"spruce/apps/spruce/internal/ui/pages/settings/locales"
 	"spruce/apps/spruce/internal/ui/shared"
 )
-
-// notifyDeniedText is the text under a setting that sends notifications while the system does not let Spruce send them.
-const notifyDeniedText = "通知没有开启，可以在系统设置里允许 Spruce 发送通知"
 
 // notifyPermission is whether Spruce may send notifications, as the page last heard: read without asking as the page opens, and asked for only as the user turns on something that notifies.
 type notifyPermission struct {
@@ -16,9 +14,11 @@ type notifyPermission struct {
 	state  *core.Signal[core.NotificationPermission]
 }
 
-// line is notifyDeniedText with 打开通知设置 under a setting that sends notifications, while on reports it on and the system lets none through.
+// line says under a setting that sends notifications that the system lets none through, with the way to its settings, while on reports the setting on.
 func (n *notifyPermission) line(on func() bool) core.Node {
-	return shared.NotifyBlocked{Text: notifyDeniedText, When: func() bool { return on() && n.denied() }, TestID: "notify-denied"}
+	return inLanguage(func(cx *core.Scope) core.Node {
+		return shared.NotifyBlocked{Text: locales.NotifyDenied(cx), When: func() bool { return on() && n.denied() }, TestID: "notify-denied"}
+	})
 }
 
 // newNotifyPermission reads the permission through answer (the scope's own when nil) without asking.

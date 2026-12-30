@@ -2,12 +2,13 @@ package maintenance
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
+	"spruce/apps/spruce/internal/ui/pages/maintenance/locales"
 )
 
 // fullDiskAccessTasks are the tasks that read other apps' data under ~/Library and so need Full Disk Access on macOS. The Windows catalog has none of these IDs.
@@ -17,14 +18,15 @@ var fullDiskAccessTasks = map[string]bool{"databases": true}
 func NeedsFullDiskAccess(id string) bool { return fullDiskAccessTasks[id] }
 
 // FormatEstimate turns the summed EstimatedSeconds of the selected tasks into the footer's 预计用时.
-func FormatEstimate(seconds int) string {
+func FormatEstimate(lang string, seconds int) string {
+	m := locales.In(lang)
 	switch {
 	case seconds <= 0:
-		return "0 分钟"
+		return m.EstimateNone()
 	case seconds < 60:
-		return "不到 1 分钟"
+		return m.EstimateUnder()
 	}
-	return "约 " + strconv.Itoa(int(float64(seconds)/60+0.5)) + " 分钟"
+	return m.EstimateAbout(int(float64(seconds)/60 + 0.5))
 }
 
 // OKCount is the done card's big number: the tasks that applied a change or found nothing to change.
@@ -56,7 +58,7 @@ func Unfinished(results []taskresult.Result) []string {
 type TaskLine struct {
 	TaskID string
 	Title  string
-	// Status is 已完成, 部分完成, 无需处理, 已跳过, 不可用 or 失败.
+	// Status is how the task ended (StatusLabel): 已完成, 部分完成, 无需处理, 已跳过, 不可用 or 失败.
 	Status string
 	// Message is the task's own sentence, without a closing 「，{Status}」 that repeats the status (taskMessage).
 	Message string
@@ -65,31 +67,32 @@ type TaskLine struct {
 }
 
 // StatusLabel names how a maintenance task ended.
-func StatusLabel(r taskresult.Result) string {
+func StatusLabel(lang string, r taskresult.Result) string {
+	m := locales.In(lang)
 	switch r.Outcome {
 	case taskresult.Applied:
 		if r.Partial {
-			return "部分完成"
+			return m.StatusPartial()
 		}
-		return "已完成"
+		return m.StatusDone()
 	case taskresult.Unchanged:
-		return "无需处理"
+		return m.StatusUnchanged()
 	case taskresult.Skipped:
-		return "已跳过"
+		return m.StatusSkipped()
 	case taskresult.Unavailable:
-		return "不可用"
+		return m.StatusUnavailable()
 	case taskresult.Failed:
-		return "失败"
+		return m.StatusFailed()
 	}
 	return string(r.Outcome)
 }
 
-// TaskLines lists a run's tasks with those needing attention first, each part in catalog order. A task that is not in this build's catalog shows its ID.
-func TaskLines(results []taskresult.Result, catalog []app.TaskView) []TaskLine {
+// TaskLines lists a run's tasks in lang with those needing attention first, each part in catalog order. A task that is not in this build's catalog shows its ID.
+func TaskLines(lang string, results []taskresult.Result, catalog []app.TaskView) []TaskLine {
 	titles := make(map[string]string, len(catalog))
 	order := make(map[string]int, len(catalog))
 	for i, t := range catalog {
-		titles[t.ID] = t.Title
+		titles[t.ID] = engmsg.Render(lang, t.Title)
 		order[t.ID] = i
 	}
 	rank := func(r taskresult.Result) int {
@@ -110,32 +113,30 @@ func TaskLines(results []taskresult.Result, catalog []app.TaskView) []TaskLine {
 		if !ok {
 			title = r.TaskID
 		}
-		status := StatusLabel(r)
-		lines[i] = TaskLine{TaskID: r.TaskID, Title: title, Status: status, Message: taskMessage(r, status), Attention: IsIssue(r)}
+		lines[i] = TaskLine{TaskID: r.TaskID, Title: title, Status: StatusLabel(lang, r), Message: taskMessage(lang, r), Attention: IsIssue(r)}
 	}
 	return lines
 }
 
-// taskMessage is the sentence shown beside status. A result with a Reason never repeats its status, so it is shown as it is; only one without, as records of older builds are, loses an ending that is the status itself: 「Safari 仍在运行，已跳过」 under 已跳过 says it twice.
-func taskMessage(r taskresult.Result, status string) string {
+// taskMessage is the sentence shown beside the status. A result with a Reason never repeats its status, so it is shown as it is; only one without, as records of older builds are, loses an ending that is the status itself: 「Safari 仍在运行，已跳过」 under 已跳过 says it twice. Those records are in Simplified Chinese whatever the language shown.
+func taskMessage(lang string, r taskresult.Result) string {
+	text := engmsg.Result(lang, r)
 	if r.Reason != "" {
-		return r.Message
+		return text
 	}
-	return strings.TrimSuffix(r.Message, "，"+status)
+	return strings.TrimSuffix(text, "，"+StatusLabel("zh-Hans", r))
 }
 
-// InterruptedText is the done card's line for a run that was stopped.
-const InterruptedText = "维护在中途停止，没有运行的任务不会改动系统"
-
 // DoneTitle is the done card's heading.
-func DoneTitle(s app.RunSummary) string {
+func DoneTitle(lang string, s app.RunSummary) string {
+	m := locales.In(lang)
 	switch {
 	case s.Interrupted:
-		return "维护已中断"
+		return m.DoneInterrupted()
 	case OKCount(s) == 0:
-		return "维护未完成"
+		return m.DoneNothing()
 	}
-	return "维护完成"
+	return m.DoneTitle()
 }
 
 // FullDiskAccessBlocked reports whether a run left a task undone because Full Disk Access was missing, so the done card offers 去授权. A skip for another reason, such as Safari still running, does not count.
@@ -176,26 +177,26 @@ func total(tasks []app.TaskView, p RunProgress) int {
 }
 
 // RunStatusText is the progress line of a run, e.g. "刷新 DNS 缓存 · 已完成 1/5", or "正在准备…" before the first task starts.
-func RunStatusText(tasks []app.TaskView, p RunProgress) string {
+func RunStatusText(lang string, tasks []app.TaskView, p RunProgress) string {
 	for _, t := range tasks {
 		if t.ID == p.Current {
-			return t.Title + " · 已完成 " + strconv.Itoa(p.Done) + "/" + strconv.Itoa(total(tasks, p))
+			return locales.In(lang).RunningTask(engmsg.Render(lang, t.Title), p.Done, total(tasks, p))
 		}
 	}
-	return "正在准备…"
+	return locales.In(lang).Preparing()
 }
 
 // LiveText is what the page's status line announces while a run goes on.
-func LiveText(tasks []app.TaskView, p RunProgress) string {
+func LiveText(lang string, tasks []app.TaskView, p RunProgress) string {
 	if p.Current == "" {
-		return "正在维护系统…，共 " + strconv.Itoa(total(tasks, p)) + " 项任务"
+		return locales.In(lang).RunningLive(total(tasks, p))
 	}
-	return RunStatusText(tasks, p)
+	return RunStatusText(lang, tasks, p)
 }
 
 // RunSub is the run overlay's second line.
-func RunSub(tasks []app.TaskView, p RunProgress) string {
-	return "共 " + strconv.Itoa(total(tasks, p)) + " 项任务，不会动你的文档和照片"
+func RunSub(lang string, tasks []app.TaskView, p RunProgress) string {
+	return locales.In(lang).RunningSub(total(tasks, p))
 }
 
 // AwaitingAdmin reports whether an admin task has yet to finish: admin tasks run first, together behind one system prompt, so until they finish the user may have a prompt to answer.

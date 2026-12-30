@@ -24,9 +24,11 @@ import (
 	"spruce/apps/spruce/internal/ui/links"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/settings"
+	"spruce/apps/spruce/internal/ui/pages/settings/locales"
 	"spruce/apps/spruce/internal/ui/pages/settings/settingsfake"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 	"spruce/apps/spruce/internal/ui/updates"
 )
 
@@ -93,7 +95,7 @@ func start(t *testing.T, o options) *page {
 		opts = append(opts, nsgotest.Environment(env))
 	}
 	opts = append(opts, nsgotest.UpdaterState(state))
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, o.svc.Use(o.fakes.Deps()))
 		updates.Provide(cx)
 		settings.DepsKey.Provide(cx, settings.Deps{Files: o.files, GOOS: cmp.Or(o.goos, "darwin"), LogsDir: o.logs, Diagnostics: o.diagnostics})
@@ -257,9 +259,9 @@ func TestLaunchAtLoginAllowedInSystemSettings(t *testing.T) {
 	p.Press("role:switch 登录时启动 Spruce")
 	p.WaitFor("id:open-login-items", wait)
 	p.Press("id:open-login-items")
-	p.SetEnvironment(core.Environment{Lifecycle: core.LifecycleInactive})
+	p.SetEnvironment(core.Environment{Locale: "zh-Hans", Lifecycle: core.LifecycleInactive})
 	svc.SetSystem(func(v *enginesettings.AppSettings) { v.General.LaunchAtLogin = true })
-	p.SetEnvironment(core.Environment{Lifecycle: core.LifecycleActive})
+	p.SetEnvironment(core.Environment{Locale: "zh-Hans", Lifecycle: core.LifecycleActive})
 	p.WaitUntil(wait, func() bool { return p.checked("登录时启动 Spruce") })
 	p.WaitForGone("id:launch-at-login-error", wait)
 	p.WaitForGone("id:open-login-items", wait)
@@ -581,7 +583,7 @@ func TestShorterRetentionAsksFirst(t *testing.T) {
 	p.Type("id:retention-days-field", "30")
 	p.Submit("id:retention-days-field")
 	p.WaitFor("id:retention-dialog", wait)
-	want := "只保留最近 30 天，更早的 2 条操作记录会立即删除，无法恢复。这些记录中移到" + format.TrashName() + "的项目也不能再在操作历史里放回原处。"
+	want := "只保留最近 30 天，更早的 2 条操作记录会立即删除，无法恢复。这些记录中移到" + format.In("zh-Hans").Trash() + "的项目也不能再在操作历史里放回原处。"
 	if got := p.text("retention-message"); got != want {
 		t.Errorf("message %q", got)
 	}
@@ -745,7 +747,7 @@ func TestFullDiskAccessGuide(t *testing.T) {
 	fakes.Permission = maintenance.PermissionDenied
 	p := start(t, options{fakes: fakes})
 	p.WaitFor("id:section-permissions >> text:未授权", wait)
-	p.Find("id:section-permissions >> text:/Safari 和邮件的数据库、读取" + format.TrashName() + "和查找部分应用的残留文件/")
+	p.Find("id:section-permissions >> text:/Safari 和邮件的数据库、读取" + format.In("zh-Hans").Trash() + "和查找部分应用的残留文件/")
 	p.Press("id:section-permissions >> id:grant-full-disk-access")
 	p.WaitFor("id:section-permissions >> text:已授权", wait)
 	p.WaitForGone("id:grant-full-disk-access", wait)
@@ -1009,7 +1011,7 @@ func TestUpdateStatusText(t *testing.T) {
 		{updater.State{Available: found, Phase: updater.PhaseInstalling, Loaded: 1000, Total: 1000}, false, "正在安装"},
 		{updater.State{Available: found, Phase: updater.PhaseReady}, false, "更新已就绪"},
 	} {
-		if got := settings.UpdateStatusText(c.st, c.checking, wallClock); got != c.want {
+		if got := settings.UpdateStatusText(locales.In("zh-Hans"), format.In("zh-Hans"), c.st, c.checking, wallClock); got != c.want {
 			t.Errorf("%+v, checking %v: %q, want %q", c.st, c.checking, got, c.want)
 		}
 	}
@@ -1218,7 +1220,7 @@ func equal(a, b enginesettings.AppSettings) bool {
 func TestOpensOnTheTabALinkAskedFor(t *testing.T) {
 	var n *nav.Navigator
 	p := &page{t: t, svc: settingsfake.New(dataDir), files: &settingsfake.Files{}, fakes: storefake.New(t.TempDir())}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, p.svc.Use(p.fakes.Deps()))
 		settings.DepsKey.Provide(cx, settings.Deps{Files: p.files})
 		n = nav.NewNavigator(cx, nav.Health)
@@ -1256,7 +1258,7 @@ func TestOpensOnTheTabALinkAskedFor(t *testing.T) {
 func TestComesBackOnTheTabItShowed(t *testing.T) {
 	var n *nav.Navigator
 	p := &page{t: t, svc: settingsfake.New(dataDir), files: &settingsfake.Files{}, fakes: storefake.New(t.TempDir())}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, p.svc.Use(p.fakes.Deps()))
 		settings.Provide(cx, settings.Deps{Files: p.files})
 		n = nav.NewNavigator(cx, nav.Settings)
@@ -1400,9 +1402,9 @@ func TestDeniedNotificationsLeadToTheSystemsSettings(t *testing.T) {
 		p.WaitFor("id:notify-denied", wait)
 		p.Find("id:notify-denied-settings")
 	}
-	p.SetEnvironment(core.Environment{Lifecycle: core.LifecycleInactive})
+	p.SetEnvironment(core.Environment{Locale: "zh-Hans", Lifecycle: core.LifecycleInactive})
 	p.NotificationPermission = core.NotificationsGranted
-	p.SetEnvironment(core.Environment{Lifecycle: core.LifecycleActive})
+	p.SetEnvironment(core.Environment{Locale: "zh-Hans", Lifecycle: core.LifecycleActive})
 	p.WaitForGone("id:notify-denied", wait)
 }
 
@@ -1427,7 +1429,7 @@ func TestAutoTabRulesAndTheirStatus(t *testing.T) {
 	p := start(t, options{fakes: fakes})
 	p.tab("auto")
 	// The rules move to the system's Trash, by the name the app gives it on the system the test runs on.
-	trash := format.TrashName()
+	trash := format.In("zh-Hans").Trash()
 	p.Find("id:settings-tab-auto >> text:自动清理只会把文件移到" + trash + "，不会运行命令，也不会直接删除。每次运行都会记在操作历史里，在清空" + trash + "之前可以放回原处。只在接通电源、电脑不忙时运行。你放回原处的项目不会再被自动清理。")
 	for _, r := range []struct{ id, title string }{
 		{"app-caches", "旧的应用缓存"}, {"installers", "旧安装包"}, {"build-output", "闲置项目的构建产物"}, {"incomplete-downloads", "未完成的下载"},
@@ -1464,7 +1466,7 @@ func TestAutoTabRulesAndTheirStatus(t *testing.T) {
 
 	p.Press("role:switch 旧安装包")
 	p.updates(2)
-	want := "上次运行：" + format.RelativeTime(wallClock.Add(-3*time.Hour), wallClock) + "，移到" + trash + " " + format.Bytes(1<<30)
+	want := "上次运行：" + format.In("zh-Hans").Relative(wallClock.Add(-3*time.Hour), wallClock) + "，移到" + trash + " " + format.Bytes(1<<30)
 	p.WaitUntil(wait, func() bool { return p.text("rule-installers-status") == want })
 
 	// Without a result (at startup, or with no readable cache) a rule that is on still shows its last run, and a rule that is off waits for a check.
@@ -1680,4 +1682,19 @@ func TestDroppedFoldersJoinTheirList(t *testing.T) {
 	if n := len(p.svc.Updates()); n != 2 {
 		t.Errorf("Update was called %d times once the list was full", n)
 	}
+}
+
+// The language applies as it is chosen, offers only what this build ships, each under its own name, and an unknown one follows the system.
+func TestLanguageIsStored(t *testing.T) {
+	p := start(t, options{})
+	for id, label := range map[string]string{"language-system": "跟随系统", "language-en": "English", "language-zh-Hans": "简体中文"} {
+		p.Find("id:" + id + " >> text:" + label)
+	}
+	if p.Exists("id:language-ja") {
+		t.Error("offers a language this build does not ship")
+	}
+	p.Press("id:language-en")
+	p.WaitUntil(wait, func() bool { return p.svc.Get().General.Language == "en" })
+	p.Press("id:language-system")
+	p.WaitUntil(wait, func() bool { return p.svc.Get().General.Language == "" })
 }

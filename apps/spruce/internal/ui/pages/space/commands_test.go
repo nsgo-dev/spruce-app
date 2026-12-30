@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/space"
 	"spruce/apps/spruce/internal/ui/pages/space/spacefake"
@@ -124,7 +125,7 @@ func TestCommandsFollowWhatIsChosen(t *testing.T) {
 func TestLargeFileCommands(t *testing.T) {
 	svc := spacefake.New(time.Now())
 	locked := spacefake.Entry(8, app.SpaceFile, "system.img", 5e9)
-	locked.Locked = "系统文件不能移走"
+	locked.Locked = msg.Raw("系统文件不能移走")
 	svc.Large = []app.SpaceEntry{locked, spacefake.ISO, spacefake.Data}
 	p := start(t, svc, newFakes(t), desktopOf(core.OSMacOS, true))
 	p.WaitFor(homeList, wait)
@@ -394,7 +395,7 @@ func TestMatching(t *testing.T) {
 		{filepath.Base(spacefake.Home), nil},
 		{spacefake.Data.Path, []app.SpaceEntry{spacefake.Data}},
 	} {
-		if got := space.Matching(entries, tc.query, spacefake.Home); !slices.Equal(got, tc.want) {
+		if got := space.Matching(entries, tc.query, spacefake.Home); !slices.EqualFunc(got, tc.want, func(a, b app.SpaceEntry) bool { return a.ID == b.ID }) {
 			t.Errorf("Matching(%q) = %v", tc.query, got)
 		}
 	}

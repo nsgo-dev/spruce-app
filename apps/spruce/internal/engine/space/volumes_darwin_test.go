@@ -4,9 +4,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/shirou/gopsutil/v4/disk"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 func TestPickVolumesShowsTheStartupDiskOnce(t *testing.T) {
@@ -43,15 +46,15 @@ func TestPickVolumesShowsTheStartupDiskOnce(t *testing.T) {
 	}
 	got := pickVolumes(parts, usage, "My Mac")
 	want := []Volume{
-		{Path: "/", Name: "My Mac", Total: 500e9, Free: 120e9, Startup: true},
-		{Path: "/Volumes/Archive", Name: "Archive", Total: 2e12, Free: 1e12},
-		{Path: "/Volumes/Photos", Name: "Photos", Total: 2e12, Free: 1e12},
+		{Path: "/", Name: msg.Raw("My Mac"), Total: 500e9, Free: 120e9, Startup: true},
+		{Path: "/Volumes/Archive", Name: msg.Raw("Archive"), Total: 2e12, Free: 1e12},
+		{Path: "/Volumes/Photos", Name: msg.Raw("Photos"), Total: 2e12, Free: 1e12},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("volumes %+v", got)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if !reflect.DeepEqual(got[i], want[i]) {
 			t.Errorf("volume %d = %+v, want %+v", i, got[i], want[i])
 		}
 	}
@@ -71,7 +74,7 @@ func TestStartupVolumeReadsOnlyTheStartupDisk(t *testing.T) {
 		}
 	}
 	v, err := startupVolume(usage(map[string]int64{"/System/Volumes/Data": 120e9, "/": 1}), "My Mac")
-	if want := (Volume{Path: "/", Name: "My Mac", Total: 500e9, Free: 120e9, Startup: true}); err != nil || v != want {
+	if want := (Volume{Path: "/", Name: msg.Raw("My Mac"), Total: 500e9, Free: 120e9, Startup: true}); err != nil || !reflect.DeepEqual(v, want) {
 		t.Errorf("startup volume %+v %v, want %+v", v, err, want)
 	}
 	if len(asked) != 1 {

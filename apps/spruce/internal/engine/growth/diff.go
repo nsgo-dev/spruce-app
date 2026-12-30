@@ -168,7 +168,7 @@ func locationRows(o, c Location, since time.Time) []Growth {
 
 // unnamed is 1 for a row without a label, else 0.
 func unnamed(g Growth) int {
-	if g.Label == "" {
+	if g.Label.IsZero() {
 		return 1
 	}
 	return 0

@@ -13,6 +13,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // fakeServices is a scripted winServiceManager for WSearch. After Start, Query walks through afterStart (the last entry repeats).
@@ -85,7 +86,7 @@ func TestSearchPrecheck(t *testing.T) {
 			case c.want != "" && res == nil:
 				t.Fatalf("precheck let the task run, want %q", c.want)
 			case c.want != "" && res.Outcome != c.want:
-				t.Fatalf("outcome %q (%s), want %q", res.Outcome, res.Message, c.want)
+				t.Fatalf("outcome %q (%s), want %q", res.Outcome, engmsg.Stored(res.Msg), c.want)
 			}
 			if c.services.starts != 0 {
 				t.Error("the precheck must never start the service")
@@ -119,7 +120,7 @@ func TestSearchDelayedStartWindow(t *testing.T) {
 				t.Fatalf("precheck result %+v, want elevation %v", res, c.elevate)
 			}
 			if res != nil && res.Outcome != taskresult.Unchanged {
-				t.Errorf("outcome %q (%s), want unchanged", res.Outcome, res.Message)
+				t.Errorf("outcome %q (%s), want unchanged", res.Outcome, engmsg.Stored(res.Msg))
 			}
 			if s.starts != 0 {
 				t.Error("the precheck must never start the service")
@@ -149,7 +150,7 @@ func TestSearchRun(t *testing.T) {
 			env.Elevated = true
 			res := searchTask(t, c.services).Run(context.Background(), env)
 			if res.Outcome != c.want {
-				t.Fatalf("outcome %q (%s; %s), want %q", res.Outcome, res.Message, res.Detail, c.want)
+				t.Fatalf("outcome %q (%s; %s), want %q", res.Outcome, engmsg.Stored(res.Msg), res.Detail, c.want)
 			}
 			if c.services.starts != c.wantStarts {
 				t.Errorf("Start called %d times, want %d", c.services.starts, c.wantStarts)
@@ -166,6 +167,6 @@ func TestSearchRunCancelledWhileWaiting(t *testing.T) {
 	cancel()
 	res := winSearchTask(sys).Run(ctx, testEnv(execxtest.New()))
 	if res.Outcome != taskresult.Skipped {
-		t.Fatalf("outcome %q (%s), want skipped", res.Outcome, res.Message)
+		t.Fatalf("outcome %q (%s), want skipped", res.Outcome, engmsg.Stored(res.Msg))
 	}
 }

@@ -11,9 +11,11 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/pages/uninstall"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const progressWait = 5 * time.Second
@@ -25,7 +27,7 @@ func startProgress(t *testing.T, opts ...nsgotest.Option) (*nsgotest.App, *store
 	fakes.Overview = ov
 	var stores *store.Stores
 	var scope *core.Scope
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		scope, stores = cx, storefake.Provide(cx, fakes.Deps())
 		uninstall.Provide(cx, uninstall.Deps{})
 		taskProgress(cx, stores.Overview)
@@ -52,7 +54,7 @@ func TestTaskProgressFollowsOnlyTheUsersCheck(t *testing.T) {
 	}
 	ov.Set(app.OverviewState{Phase: app.OverviewChecking, Foreground: true})
 	a.WaitUntil(progressWait, shows(a, indeterminate))
-	ov.Set(app.OverviewState{Phase: app.OverviewIdle, Error: "无法读取磁盘"})
+	ov.Set(app.OverviewState{Phase: app.OverviewIdle, Error: msg.Raw("无法读取磁盘")})
 	a.WaitUntil(progressWait, shows(a, noProgress))
 	// The automatic rules clean without the store.
 	ov.Set(app.OverviewState{Phase: app.OverviewCleaning})

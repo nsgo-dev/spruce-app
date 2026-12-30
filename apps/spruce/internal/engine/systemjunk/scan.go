@@ -13,6 +13,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/fsx"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // spec is one category of a platform's plan: the category as the page sees it (with its Roots), an optional sibling for items whose app is running, and how to find its candidates.
@@ -28,7 +29,7 @@ type candidate struct {
 	path string
 	// info is from os.Lstat.
 	info fs.FileInfo
-	note string
+	note msg.Msg
 	// label is the item's cleanup.Item.Label: the browser its cache belongs to.
 	label string
 	// busy marks an item whose app is running.
@@ -115,7 +116,7 @@ func newest(e entry) time.Time {
 }
 
 // children offers every entry of each of dirs that keep accepts (nil keeps all), with note.
-func children(dirs []string, note string, keep func(sc *scanCtx, e entry) bool) func(context.Context, *scanCtx) []candidate {
+func children(dirs []string, note msg.Msg, keep func(sc *scanCtx, e entry) bool) func(context.Context, *scanCtx) []candidate {
 	return func(ctx context.Context, sc *scanCtx) []candidate {
 		var out []candidate
 		for _, dir := range dirs {

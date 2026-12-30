@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Source is one cleaner whose scan 智能扫描 includes.
@@ -28,7 +29,7 @@ const idSep = ":"
 const permille = 1000
 
 // scanFailed is what the page is told about a source whose scan failed for a reason that is not a cleanup.UserError.
-const scanFailed = "这部分没能检查完成，详情已记录到日志"
+var scanFailed = msg.New("cleaners.scanFailed", nil)
 
 // source is a Source with its own scanner.
 type source struct {
@@ -63,7 +64,7 @@ type merged struct {
 type origin struct {
 	source int
 	id     string
-	title  string
+	title  msg.Msg
 	items  []string
 	// command is set for a category cleaned by its tool's command, which goes as a whole once the command ran.
 	command bool
@@ -248,9 +249,9 @@ func (s *Scanner) Pending() bool {
 }
 
 // sentence is what the page is told about a source's failed scan; the error itself goes to the log.
-func (s *Scanner) sentence(ctx context.Context, id string, err error) string {
+func (s *Scanner) sentence(ctx context.Context, id string, err error) msg.Msg {
 	if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
-		return "已取消"
+		return msg.New("cleaners.scanCancelled", nil)
 	}
 	s.log.Warn("smart scan source failed", "source", id, "err", err)
 	var ue *cleanup.UserError
@@ -258,7 +259,7 @@ func (s *Scanner) sentence(ctx context.Context, id string, err error) string {
 		return ue.Message
 	}
 	if errors.Is(err, cleanup.ErrBusy) {
-		return "这部分正在检查或清理，请稍后再试"
+		return msg.New("cleaners.scanBusy", nil)
 	}
 	return scanFailed
 }
@@ -269,7 +270,7 @@ type part struct {
 	req    cleanup.CleanRequest
 	// cats are the merged IDs of the categories in req, in the same order.
 	cats   []string
-	titles []string
+	titles []msg.Msg
 	// counts are how many items of each category req names.
 	counts []int
 	items  int
@@ -384,7 +385,7 @@ func (s *Scanner) Clean(ctx context.Context, req cleanup.CleanRequest, progress 
 			outs := untouched(src.id, p)
 			for i := range outs {
 				outs[i].Failed = p.counts[i]
-				res.Failed = append(res.Failed, cleanup.Failure{CategoryID: p.cats[i], Reason: fmt.Sprintf("「%s」没有清理：检查结果可能已经变化，请重新检查后再清理", p.titles[i]), Detail: err.Error()})
+				res.Failed = append(res.Failed, cleanup.Failure{CategoryID: p.cats[i], Reason: msg.New("cleaners.categoryStale", msg.Args{"category": p.titles[i]}), Detail: err.Error()})
 			}
 			res.Categories = append(res.Categories, outs...)
 			done += p.items

@@ -11,6 +11,7 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/engine/undo"
 )
@@ -20,13 +21,13 @@ var updateGolden = flag.Bool("update", false, "rewrite the golden files of the -
 // goldenScan is fixture with a browser's caches, a tool cache deleted for good and fixed scan times.
 func goldenScan() cleanup.ScanResult {
 	chrome, second := item("Library/Caches/Google/Chrome/Default/Cache", 700, 3, true), item("Library/Caches/Google/Chrome/Profile 1/Cache", 90, 3, true)
-	chrome.Note, second.Note = "Google Chrome · Default", "Google Chrome · Profile 1"
+	chrome.Note, second.Note = msg.Raw("Google Chrome · Default"), msg.Raw("Google Chrome · Profile 1")
 	chrome.Label, second.Label = "Google Chrome", "Google Chrome"
 	yarn := item("Library/Caches/Yarn/v6", 310, 4, true)
 	yarn.Newest = now.Add(-50 * time.Hour)
 	res := cleanup.NewResult(append(fixture().Categories,
-		cleanup.Category{ID: "system-junk:browser-caches", Title: "浏览器缓存", Description: "浏览器保存的网页、脚本和图形缓存，不包括 Cookie、历史记录和登录信息", Icon: "browser", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Source: "system-junk", Items: []cleanup.Item{chrome, second}},
-		cleanup.Category{ID: "dev-junk:tool-yarn", Title: "Yarn 缓存", Description: "Yarn 下载的包，安装依赖时会重新下载", Effect: "安装依赖时会重新下载", Icon: "node", Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Source: "dev-junk", Items: []cleanup.Item{yarn}},
+		cleanup.Category{ID: "system-junk:browser-caches", Title: msg.Raw("浏览器缓存"), Description: msg.Raw("浏览器保存的网页、脚本和图形缓存，不包括 Cookie、历史记录和登录信息"), Icon: "browser", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Source: "system-junk", Items: []cleanup.Item{chrome, second}},
+		cleanup.Category{ID: "dev-junk:tool-yarn", Title: msg.Raw("Yarn 缓存"), Description: msg.Raw("Yarn 下载的包，安装依赖时会重新下载"), Effect: msg.Raw("安装依赖时会重新下载"), Icon: "node", Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Source: "dev-junk", Items: []cleanup.Item{yarn}},
 	), now)
 	res.ScannedAt, res.Duration, res.Sources = now, 1500*time.Millisecond, fixture().Sources
 	return res
@@ -72,11 +73,15 @@ func TestJSONIsUnchanged(t *testing.T) {
 			h.eng.restorable = map[string]bool{run: true}
 			h.eng.entries = map[string]undo.Entry{run: entry()}
 			h.eng.cleanRun = app.CleanRun{RunID: run, Undo: &history.UndoInfo{Items: 1, Bytes: 150 * mb}, Result: cleanup.CleanResult{Freed: 500 * mb, Trashed: 150 * mb, Removed: 3, StartedAt: now, Duration: time.Second,
-				Failed:     []cleanup.Failure{{ItemID: "x", CategoryID: "system-junk:app-caches", Path: path("Library/Caches/com.new"), Reason: "文件正在使用，已跳过", InUse: true}},
-				Categories: []cleanup.CategoryOutcome{{CategoryID: "system-junk:app-caches", Title: "应用缓存", Source: "system-junk", Removed: 1, Freed: 300 * mb, Failed: 1}}}}
-			h.eng.restoreOut = app.RestoreOutcome{RunID: "20261115T100000Z-0009", Restored: 1, Failed: 1, Bytes: 200 * mb, Reasons: []string{tilde("Downloads/x.crdownload") + "：原位置已有同名项目"}}
+				Failed:     []cleanup.Failure{{ItemID: "x", CategoryID: "system-junk:app-caches", Path: path("Library/Caches/com.new"), Reason: msg.Raw("文件正在使用，已跳过"), InUse: true}},
+				Categories: []cleanup.CategoryOutcome{{CategoryID: "system-junk:app-caches", Title: msg.Raw("应用缓存"), Source: "system-junk", Removed: 1, Freed: 300 * mb, Failed: 1}}}}
+			h.eng.restoreOut = app.RestoreOutcome{RunID: "20261115T100000Z-0009", Restored: 1, Failed: 1, Bytes: 200 * mb, Reasons: []msg.Msg{msg.Raw(tilde("Downloads/x.crdownload") + "：原位置已有同名项目")}}
 			_, out, errOut := h.run(t, args...)
 			decode(t, out)
+			h.d.Language = "en"
+			if _, english, _ := h.run(t, args...); english != out {
+				t.Errorf("%q writes another output in English:\n%s", args, english)
+			}
 			file := filepath.Join("testdata", name+".json")
 			if *updateGolden {
 				if err := os.WriteFile(file, []byte(out), 0o644); err != nil {

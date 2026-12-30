@@ -7,8 +7,10 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/ui/cleanflow"
+	flow "spruce/apps/spruce/internal/ui/cleanflow/locales"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/installers/locales"
 	"spruce/apps/spruce/internal/ui/pages/overview"
 	"spruce/apps/spruce/internal/ui/store"
 )
@@ -16,24 +18,23 @@ import (
 // Page is the 安装包 view.
 func Page(cx *core.Scope) core.Node {
 	deps := DepsKey.Use(cx)
-	notice := Notice(runtime.GOOS == "windows")
 	set := store.Use(cx).Settings
 	meta := nav.Installers.Meta()
 	return cleanflow.DrillPage{
 		Route:            nav.Installers,
 		Toast:            overview.CleanToast,
-		Notice:           func() string { return notice },
-		ListLabel:        "找到的安装包",
-		SizeLabel:        "已选大小",
-		EmptyTitle:       "没有找到安装包",
-		EmptyDescription: "这些文件夹里没有旧的安装包或磁盘映像。",
+		Notice:           func() string { return Notice(locales.For(cx), runtime.GOOS == "windows") },
+		ListLabel:        locales.ListLabel,
+		SizeLabel:        flow.SelectedSize,
+		EmptyTitle:       locales.EmptyTitle,
+		EmptyDescription: locales.EmptyDescription,
 		// With no folder to search there is nothing to find until one is added in 设置.
 		Empty: func(cx *core.Scope) core.Node {
 			if !set.Loaded() || len(set.Value().Cleanup.InstallerRoots) > 0 {
 				return nil
 			}
-			return kit.EmptyState{Title: "没有找到安装包", Description: NoFolders, Tone: meta.Tone, Glyph: meta.Glyph, TestID: "drill-empty",
-				Action: kit.Link{Text: func() string { return "去设置" }, TestID: "drill-settings-link", OnPress: func() {
+			return kit.EmptyState{Title: locales.EmptyTitle(cx), Description: locales.NoFolders(cx), Tone: meta.Tone, Glyph: meta.Glyph, TestID: "drill-empty",
+				Action: kit.Link{Text: func() string { return locales.GoToSettings(cx) }, TestID: "drill-settings-link", OnPress: func() {
 					if n := nav.Use(cx); n != nil {
 						n.GoSettings(nav.SettingsCleanup)
 					}

@@ -15,6 +15,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/host/instance"
 )
@@ -79,15 +80,15 @@ func TestRegisterCleaner(t *testing.T) {
 func TestCleanRecordsHistory(t *testing.T) {
 	c, store, home := newTestCleanup(t)
 	started := time.Date(2026, 11, 14, 2, 0, 0, 0, time.UTC)
-	failures := []cleanup.Failure{{Path: filepath.Join(home, "Library", "Caches", "x"), Reason: "文件正在使用，已跳过"}}
+	failures := []cleanup.Failure{{Path: filepath.Join(home, "Library", "Caches", "x"), Reason: msg.Raw("文件正在使用，已跳过")}}
 	for i := range 25 {
-		failures = append(failures, cleanup.Failure{Path: "/elsewhere/" + string(rune('a'+i)), Reason: "删除失败"})
+		failures = append(failures, cleanup.Failure{Path: "/elsewhere/" + string(rune('a'+i)), Reason: msg.Raw("删除失败")})
 	}
 	s := &fakeScanner{clean: cleanup.CleanResult{
 		Freed: 1 << 30, Trashed: 4096, Removed: 35, Failed: failures, Partial: true, StartedAt: started, Duration: time.Minute,
 		Categories: []cleanup.CategoryOutcome{
-			{CategoryID: "caches", Title: "系统缓存", Removed: 34, Freed: 1 << 30, Failed: 1},
-			{CategoryID: "dmg", Title: "安装包", Removed: 1, Trashed: 4096, Failed: 25},
+			{CategoryID: "caches", Title: msg.Raw("系统缓存"), Removed: 34, Freed: 1 << 30, Failed: 1},
+			{CategoryID: "dmg", Title: msg.Raw("安装包"), Removed: 1, Trashed: 4096, Failed: 25},
 		},
 	}}
 	RegisterCleaner(c, CleanerSystemJunk, s)
@@ -134,13 +135,13 @@ func TestSmartCleanRecordsOneLinePerSource(t *testing.T) {
 	started := time.Date(2026, 11, 14, 3, 0, 0, 0, time.UTC)
 	RegisterCleaner(c, CleanerSmartScan, &fakeScanner{clean: cleanup.CleanResult{
 		Freed: 3000, Trashed: 500, Removed: 9, StartedAt: started, Duration: time.Second, Partial: true,
-		Failed: []cleanup.Failure{{CategoryID: "installers:dmg", Reason: "「磁盘映像」没有清理：检查结果可能已经变化，请重新检查后再清理"}},
+		Failed: []cleanup.Failure{{CategoryID: "installers:dmg", Reason: msg.Raw("「磁盘映像」没有清理：检查结果可能已经变化，请重新检查后再清理")}},
 		Categories: []cleanup.CategoryOutcome{
-			{CategoryID: "system-junk:app-caches", Title: "应用缓存", Source: "system-junk", Removed: 4, Freed: 2000},
-			{CategoryID: "system-junk:logs", Title: "日志", Source: "system-junk", Removed: 2, Freed: 500, Failed: 1},
-			{CategoryID: "dev-junk:tool-npm", Title: "npm 缓存", Source: "dev-junk", Removed: 1, Freed: 500},
-			{CategoryID: "dev-junk:tool-xcode-archives", Title: "Xcode 归档", Source: "dev-junk", Removed: 2, Trashed: 500},
-			{CategoryID: "installers:dmg", Title: "磁盘映像", Source: "installers", Failed: 3},
+			{CategoryID: "system-junk:app-caches", Title: msg.Raw("应用缓存"), Source: "system-junk", Removed: 4, Freed: 2000},
+			{CategoryID: "system-junk:logs", Title: msg.Raw("日志"), Source: "system-junk", Removed: 2, Freed: 500, Failed: 1},
+			{CategoryID: "dev-junk:tool-npm", Title: msg.Raw("npm 缓存"), Source: "dev-junk", Removed: 1, Freed: 500},
+			{CategoryID: "dev-junk:tool-xcode-archives", Title: msg.Raw("Xcode 归档"), Source: "dev-junk", Removed: 2, Trashed: 500},
+			{CategoryID: "installers:dmg", Title: msg.Raw("磁盘映像"), Source: "installers", Failed: 3},
 		},
 	}})
 	if _, err := c.Clean(t.Context(), CleanerSmartScan, cleanup.CleanRequest{CategoryIDs: []string{"system-junk:app-caches"}}, nil); err != nil {
@@ -172,7 +173,7 @@ func TestCleanupErrorsAreChinese(t *testing.T) {
 		want string
 	}{
 		{true, errors.New("walk: boom"), "扫描没能完成，详情已记录到日志"},
-		{true, cleanup.NewUserError("需要「完全磁盘访问权限」才能扫描", errors.New("EPERM")), "需要「完全磁盘访问权限」才能扫描"},
+		{true, cleanup.NewUserError(msg.Raw("需要「完全磁盘访问权限」才能扫描"), errors.New("EPERM")), "需要「完全磁盘访问权限」才能扫描"},
 		{false, cleanup.ErrBusy, "已有清理正在进行，请等它结束后再试"},
 		{false, cleanup.ErrStale, "检查结果可能已经变化，请重新检查后再清理"},
 		{false, cleanup.ErrNoScan, "检查结果可能已经变化，请重新检查后再清理"},

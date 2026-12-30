@@ -1,0 +1,191 @@
+# Errors and notes.
+errorLine: "spruce：{message}"
+usageHint: "运行 {command} 查看用法。"
+missingCommand: "缺少命令"
+unknownCommand: "未知的命令 {command}"
+noSuchCommand: "没有命令 {command}"
+extraArgument: "多余的参数 {argument}"
+unknownFlag: "未知的选项 {flag}"
+flagNeedsValue: "选项 {flag} 需要一个值"
+badFlagValue: "选项的值无效：{detail}"
+badAge: "无法识别的时长 {value}，写成 12h、30d 或 2w"
+ageTooLong: "时长 {value} 太长"
+unknownSource: "未知的来源 {source}，可以是 {sources}"
+idSeparator: "、"
+unknownCard: "未知的建议 {id}，运行 spruce recommendations 可以看到这次的建议"
+unknownCategory: "未知的类别 {id}，类别写成 来源:类别，运行 spruce scan 可以看到"
+categoryOutside: "类别 {id} 不在 --source 指定的来源里"
+yesAndDryRun: "--yes 和 --dry-run 不能同时使用"
+badLimit: "--limit 要在 1 到 {max, number, ::group-off} 之间"
+missingRecord: "缺少记录 ID，运行 spruce history 可以看到"
+noRecord: "没有找到记录 {id}"
+noRoot: "请不要用 sudo 运行 spruce：它只清理当前用户的文件"
+interrupted: "已中断"
+busy: "Spruce 正在清理，请稍后再试"
+noEngine: "命令行没有接入引擎"
+writeFailed: "无法写出结果：{error}"
+settingsCorrupt: "设置文件已损坏，已改用默认设置，排除的文件夹没有生效。原文件已另存为 {path}"
+settingsUnreadable: "无法读取设置文件，已改用默认设置，排除的文件夹没有生效。"
+sourceFailed: "{source}没能检查完成：{reason}"
+denied: "有 {count, number, ::group-off} 个位置没有读取权限，结果可能不完整"
+deniedTerminal: "有 {count, number, ::group-off} 个位置没有读取权限，结果可能不完整；在终端中运行时，读取权限属于终端程序，可以在「隐私与安全性 → 完全磁盘访问权限」中加入所用的终端"
+notFound: "这次检查没有找到：{ids}"
+notCleaned: "没有清理：加 --yes 才会执行"
+notRestored: "没有放回：加 --yes 才会执行"
+restoreUnavailable: "这台电脑上不能放回原处，可以在{trash}里手动还原"
+restoreExpired: "这条记录已经不能放回原处了"
+
+# Progress, on one line that is rewritten.
+checking: "正在检查…"
+checkingPercent: "正在检查… {percent, number}%"
+cleaning: "正在清理…"
+cleaningProgress: "正在清理… 已处理 {done, number, ::group-off}/{total, number, ::group-off}"
+
+# Table heads, a word or two each.
+columnCategory: "类别"
+columnName: "名称"
+columnSize: "大小"
+columnItems: "项数"
+columnRecommendation: "建议"
+columnTitle: "标题"
+columnAction: "动作"
+columnReason: "理由"
+columnProject: "项目"
+columnLastActive: "最后活动"
+columnBuildOutput: "构建产物"
+columnNote: "说明"
+columnRecord: "记录"
+columnTime: "时间"
+columnType: "类型"
+columnSummary: "摘要"
+columnRestore: "放回原处"
+canRestore: "可以"
+
+# What the commands say.
+sourceSystemJunk: "系统垃圾"
+sourceDevJunk: "开发者"
+sourceInstallers: "安装包"
+nothingFound: "没有找到可以清理的内容"
+nothingToClean: "没有需要清理的内容"
+scanTotal: "共 {size}，{count, number, ::group-off} 项"
+headline: "可以放心释放 {size}，{count, number, ::group-off} 条建议"
+twoReasons: "{first}；{second}"
+actionTrash: "移到{trash}"
+actionDelete: "直接删除"
+actionCommand: "运行 {command}"
+actionMixed: "部分无法撤销"
+deletionPermanent: "直接删除，无法撤销"
+deletionEmptyTrash: "清空{trash}，无法恢复"
+plan: "将清理 {count, number, ::group-off} 项，共 {size}"
+planTrash: "将清理 {count, number, ::group-off} 项，共 {size}，其中 {trashed} 移到{trash}"
+planCategory: "{title}（{id}）· {deletion} · {count, number, ::group-off} 项 · {size}"
+more: "另有 {count, number, ::group-off} 项"
+held: "{count, number, ::group-off} 项不会清理："
+itemReason: "{path}：{reason}"
+cleaned: "已清理 {count, number, ::group-off} 项{failed, plural, =0 {} other {，{failed, number, ::group-off} 项未能处理}}"
+cleanedFreed: "已清理 {count, number, ::group-off} 项，释放 {freed}{failed, plural, =0 {} other {，{failed, number, ::group-off} 项未能处理}}"
+cleanedTrashed: "已清理 {count, number, ::group-off} 项，移到{trash} {trashed}{failed, plural, =0 {} other {，{failed, number, ::group-off} 项未能处理}}"
+cleanedFreedTrashed: "已清理 {count, number, ::group-off} 项，释放 {freed}，移到{trash} {trashed}{failed, plural, =0 {} other {，{failed, number, ::group-off} 项未能处理}}"
+moreFailed: "另有 {count, number, ::group-off} 项未能处理"
+cleanStopped: "清理在中途停止，其余项目没有改动"
+recorded: "已记入操作历史：{id}"
+restoreHint: "需要时可以运行 spruce restore {id} 放回原处（{count, number, ::group-off} 项）"
+noProjectFolders: "还没有设置项目文件夹，可以在 Spruce 的「设置 → 清理」中添加"
+noBuildOutput: "项目文件夹里没有找到构建产物"
+gitClean: "干净"
+gitDirty: "有未提交的改动"
+gitNone: "不是 Git 仓库"
+gitUnknown: "无法确定"
+noRecords: "还没有操作记录"
+kindSmartScan: "清理建议"
+kindAuto: "自动清理"
+kindUninstall: "应用卸载"
+kindSpace: "空间透视"
+kindMaintenance: "维护"
+kindRestore: "放回原处"
+kindOther: "其他操作"
+maintenanceSummary: "{count, number, ::group-off} 项维护任务"
+restoreSummary: "放回 {count, number, ::group-off} 项（{size}）{failed, plural, =0 {} other {，{failed, number, ::group-off} 项没能放回}}"
+summary: "{count, number, ::group-off} 项{failed, plural, =0 {} other {，{failed, number, ::group-off} 项未能处理}}"
+summaryFreed: "释放 {freed}，{count, number, ::group-off} 项{failed, plural, =0 {} other {，{failed, number, ::group-off} 项未能处理}}"
+summaryTrashed: "移到{trash} {trashed}，{count, number, ::group-off} 项{failed, plural, =0 {} other {，{failed, number, ::group-off} 项未能处理}}"
+summaryFreedTrashed: "释放 {freed}，移到{trash} {trashed}，{count, number, ::group-off} 项{failed, plural, =0 {} other {，{failed, number, ::group-off} 项未能处理}}"
+restorePlan: "将放回原处 {count, number, ::group-off} 项，共 {size}"
+restored: "已放回原处 {count, number, ::group-off} 项（{size}）"
+restoredPartly: "已放回 {count, number, ::group-off} 项，{failed, number, ::group-off} 项没能放回"
+development: "Spruce 开发版本"
+
+# The help. Commands, flags and IDs stay as they are; the descriptions after them line up.
+help: |
+  用法：spruce <命令> [选项]
+
+  命令：
+    scan             检查可以清理的内容，列出类别、大小和项数
+    recommendations  检查后列出清理建议（也可以写 list）
+    clean            按建议或类别清理；只有加 --yes 才会删除
+    projects         列出项目的构建产物和 Git 状态
+    history          列出操作历史
+    restore          把一次清理移到{trash}的项目放回原处（macOS）
+    help             显示帮助，spruce help <命令> 显示该命令的用法
+    version          显示版本
+
+  除 clean --yes 与 restore --yes 外，所有命令都不会删除或改动你的文件；history 与 restore 会先补记 Spruce 中途退出的清理。
+  除 help 外，每个命令都可以加 --json，在标准输出写一个 JSON 对象。
+
+  退出码：0 成功（包括没有可做的和演练），1 失败，2 用法错误，3 部分完成，4 Spruce 正在清理，130 被中断。
+helpScan: |
+  用法：spruce scan [--source <来源>]... [--json]
+
+  检查系统垃圾、开发者垃圾和安装包里可以清理的内容，列出每个类别的大小和项数。只读取，不会删除任何东西。
+
+    --source <来源>  只检查这个来源：system-junk、dev-junk 或 installers，可以重复
+    --json           输出 JSON
+helpRecommendations: |
+  用法：spruce recommendations [--json]
+
+  检查后列出清理建议：建议 ID、标题、大小、动作和理由。建议 ID 可以交给 spruce clean。只读取，不会删除任何东西。
+
+    --json  输出 JSON
+helpClean: |
+  用法：spruce clean [<建议 ID>...] [--category <类别 ID>]... [--source <来源>]... [--older-than <时长>] [--yes | --dry-run] [--json]
+
+  检查，按下面的规则选择项目，列出清理计划。只有加 --yes 才会清理，否则只是演练。
+
+    <建议 ID>             清理这条建议的项目（spruce recommendations 可以看到），包括需要运行命令的建议
+    --category <类别 ID>  清理这个类别的全部项目（spruce scan 可以看到），可以重复
+    --source <来源>       只检查这个来源：system-junk、dev-junk 或 installers，可以重复
+    --older-than <时长>   只清理至少这么久没有改动的项目，例如 12h、30d、2w
+    --yes                 执行清理
+    --dry-run             只列出计划，不清理（不加 --yes 时也是这样）
+    --json                输出 JSON
+
+  不指定建议和类别时，选择全部不需要运行命令的建议。清理和应用里一样经过全部检查：排除的位置、删除前的再次确认、有未提交改动的项目，这些项目无论怎样指定都不会被清理。清理会记入操作历史。{restore, select, yes {移到{trash}的项目可以用 spruce restore 放回原处。} other {}}
+helpProjects: |
+  用法：spruce projects [--json]
+
+  检查项目文件夹，列出每个项目的构建产物、大小、最后活动和 Git 状态。只读取，不会删除任何东西。
+
+    --json  输出 JSON
+helpHistory: |
+  用法：spruce history [--limit <数量>] [--json]
+
+  列出最近的操作记录，以及哪些还能放回原处。会先补记 Spruce 中途退出的清理，不会改动你的文件。
+
+    --limit <数量>  最多列出多少条，默认 20，最多 500
+    --json          输出 JSON
+helpRestore: |
+  用法：spruce restore <记录 ID> [--yes] [--json]
+
+  列出一次清理移到{trash}、还能放回原处的项目；加 --yes 才会放回。列出前会先补记 Spruce 中途退出的清理。不会覆盖任何东西，原位置已有同名项目的不放回。只在 macOS 上可用。
+
+    <记录 ID>  spruce history 列出的记录
+    --yes      执行放回
+    --json     输出 JSON
+helpVersion: |
+  用法：spruce version [--json]
+
+  显示 Spruce 的版本。
+helpHelp: |
+  用法：spruce help [<命令>]
+
+  显示帮助。

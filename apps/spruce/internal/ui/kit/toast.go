@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+
+	"spruce/apps/spruce/internal/ui/shared/locales"
 )
 
 // ToastAction is one action of a Toast, drawn as a link button: 撤销, 查看.
@@ -94,23 +96,23 @@ func (t Toast) Render(cx *core.Scope) core.Node {
 
 	p := PaletteOf(cx)
 	children := []core.Node{core.Text{ContentFunc: t.Text, TestID: "toast-text", LiveRegion: core.LiveRegionPolite, Role: core.RoleText,
-		Style: core.Style{FlexShrink: core.Shrink(1), FontFamily: FontSans, FontSize: FontBody, Color: p.Text, LineHeightMultiple: 1.3}}}
+		Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontFamily: FontSans(), FontSize: FontBody, Color: p.Text, LineHeightMultiple: 1.3}}}
 	for _, a := range t.Actions {
 		children = append(children, Button{Variant: ButtonLink, Text: a.Text, TestID: a.TestID, OnPress: a.OnPress, Busy: a.Busy})
 	}
-	children = append(children, IconButton{Glyph: "close", Label: "关闭", TestID: "toast-close", OnPress: t.OnClose}, escape)
+	children = append(children, IconButton{Glyph: "close", Label: locales.For(cx).ToastClose(), TestID: "toast-close", OnPress: t.OnClose}, escape)
 	// A leaving toast takes no more presses.
 	children = append(children, core.Show{When: leaving, Then: func(*core.Scope) core.Node {
 		return core.View{OnPress: func(core.PressEvent) {}, NoFocus: true,
 			Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0)}}
 	}})
-	return core.View{Role: core.RoleGroup, Label: "提示", TestID: "toast",
+	return core.View{Role: core.RoleGroup, LabelFunc: func() string { return locales.For(cx).ToastLabel() }, TestID: "toast",
 		OnMouseEnter: func(core.MouseEvent) { hovered = true; sync() },
 		OnMouseLeave: func(core.MouseEvent) { hovered = false; sync() },
 		OnFocusIn:    func() { focused.Set(true); sync() },
 		OnFocusOut:   func() { focused.Set(false); sync() },
 		Style: core.Style{Position: core.Relative, Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, MinHeight: core.Pt(44), MaxWidth: core.Pt(520),
-			Padding: core.Edges{Left: 18, Right: 8}, CornerRadius: RadiusPill, Background: p.ToastBase, Gradients: []core.Gradient{toastSheen(p)},
+			Padding: core.Edges{Top: 6, Right: 8, Bottom: 6, Left: 18}, CornerRadius: RadiusPill, Background: p.ToastBase, Gradients: []core.Gradient{toastSheen(p)},
 			BorderWidth: 1, BorderColor: p.BorderDialog, Shadows: []core.BoxShadow{shadow(12, 32, p.ShadowDialog)}, Animated: motion.Style()},
 		Children: children}
 }

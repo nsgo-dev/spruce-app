@@ -4,13 +4,16 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // known is a watched location's friendly name and tile by Watch.ID; Diff names what grew from it, since snapshots keep only IDs and paths.
 type known struct {
-	label, icon string
+	label msg.Msg
+	icon  string
 	// children names some children of the location by folder name.
-	children map[string]string
+	children map[string]msg.Msg
 	// appData marks the folders of other apps' data, read only with Full Disk Access.
 	appData bool
 }
@@ -19,35 +22,35 @@ type known struct {
 var knownIDs = map[string]known{
 	"library-caches":              {icon: "cache"},
 	"library-application-support": {icon: "folder"},
-	"library-developer": {icon: "xcode", children: map[string]string{
-		"Xcode": "Xcode", "CoreSimulator": "模拟器",
+	"library-developer": {icon: "xcode", children: map[string]msg.Msg{
+		"Xcode": msg.Raw("Xcode"), "CoreSimulator": msg.New("cleaners.placeSimulators", nil),
 	}},
-	"xcode-derived-data":       {label: "Xcode 编译缓存", icon: "xcode"},
+	"xcode-derived-data":       {label: msg.New("cleaners.toolXcodeDerivedDataTitle", nil), icon: "xcode"},
 	"library-containers":       {icon: "folder", appData: true},
 	"library-group-containers": {icon: "folder", appData: true},
-	"downloads":                {label: "下载", icon: "installer"},
-	"desktop":                  {label: "桌面", icon: "folder"},
-	"documents":                {label: "文稿", icon: "folder"},
-	"movies":                   {label: "影片", icon: "video"},
-	"music":                    {label: "音乐", icon: "folder"},
-	"pictures":                 {label: "图片", icon: "folder"},
-	"trash":                    {label: "废纸篓", icon: "trash"},
-	"npm":                      {label: "npm 缓存", icon: "node"},
-	"cargo":                    {label: "Cargo", icon: "package"},
-	"go":                       {label: "Go", icon: "package"},
-	"gradle":                   {label: "Gradle", icon: "package"},
-	"maven":                    {label: "Maven", icon: "package"},
-	"nuget":                    {label: "NuGet", icon: "package"},
+	"downloads":                {label: msg.New("cleaners.placeDownloads", nil), icon: "installer"},
+	"desktop":                  {label: msg.New("cleaners.placeDesktop", nil), icon: "folder"},
+	"documents":                {label: msg.New("cleaners.placeDocuments", nil), icon: "folder"},
+	"movies":                   {label: msg.New("cleaners.placeMovies", nil), icon: "video"},
+	"music":                    {label: msg.New("cleaners.placeMusic", nil), icon: "folder"},
+	"pictures":                 {label: msg.New("cleaners.placePictures", nil), icon: "folder"},
+	"trash":                    {label: msg.New("cleaners.placeTrash", nil), icon: "trash"},
+	"npm":                      {label: msg.New("cleaners.toolNpmTitle", nil), icon: "node"},
+	"cargo":                    {label: msg.Raw("Cargo"), icon: "package"},
+	"go":                       {label: msg.Raw("Go"), icon: "package"},
+	"gradle":                   {label: msg.Raw("Gradle"), icon: "package"},
+	"maven":                    {label: msg.Raw("Maven"), icon: "package"},
+	"nuget":                    {label: msg.Raw("NuGet"), icon: "package"},
 	"local-appdata":            {icon: "folder"},
 	"roaming-appdata":          {icon: "folder"},
-	"temp":                     {label: "临时文件", icon: "temp"},
+	"temp":                     {label: msg.New("cleaners.tempFilesTitle", nil), icon: "temp"},
 }
 
 // devRootPrefix starts the ID of a project root's watch: "dev-root:0", "dev-root:1" …
 const devRootPrefix = "dev-root:"
 
 // describe returns the label and tile of the location id, or of its child named child ("" for the location itself). A child the table does not name has no label and the location's tile.
-func describe(id, child string) (label, icon string) {
+func describe(id, child string) (label msg.Msg, icon string) {
 	k, ok := knownIDs[id]
 	switch {
 	case ok:

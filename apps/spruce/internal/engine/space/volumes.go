@@ -3,6 +3,8 @@ package space
 import (
 	"os"
 	"path/filepath"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Volume is a disk the page offers to scan, with its capacity.
@@ -10,7 +12,7 @@ type Volume struct {
 	// Path is the folder a scan of the volume walks: "/" for the macOS startup disk, "C:\" for a Windows drive.
 	Path string
 	// Name is what Finder or Explorer calls it, e.g. "Macintosh HD" or "本地磁盘 (C:)".
-	Name string
+	Name msg.Msg
 	// Total and Free are in bytes; Free is what the current user can still write.
 	Total int64
 	Free  int64
@@ -22,7 +24,7 @@ type Volume struct {
 type Target struct {
 	// ID is stable: "home", "downloads", "applications" (macOS) or "programFiles" (Windows).
 	ID   string
-	Name string
+	Name msg.Msg
 	Path string
 }
 

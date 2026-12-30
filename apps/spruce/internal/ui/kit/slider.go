@@ -68,5 +68,5 @@ func (s Slider) Render(cx *core.Scope) core.Node {
 	}
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12},
 		Children: []core.Node{slider, Tabular(core.Text{ContentFunc: text, Style: core.Style{MinWidth: core.Pt(64), TextAlign: core.TextAlignEnd,
-			FontFamily: FontFace(Bold), FontSize: FontCardTitle, FontWeight: FaceWeight(Bold), Color: p.Text}})}}
+			FontFamily: FontSans(), FontSize: FontCardTitle, FontWeight: Bold, Color: p.Text}})}}
 }

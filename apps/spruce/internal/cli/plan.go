@@ -6,6 +6,8 @@ import (
 
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // Selection is what clean was asked to take from a check.
@@ -44,6 +46,8 @@ type PlanCategory struct {
 	Command  string               `json:"command,omitempty"`
 	Bytes    int64                `json:"bytes"`
 	Items    []PlanItem           `json:"items"`
+	// title is Title for the terminal, in the user's language.
+	title msg.Msg
 }
 
 // PlanItem is one item of a plan.
@@ -53,6 +57,8 @@ type PlanItem struct {
 	Path       string `json:"path"`
 	Size       int64  `json:"size"`
 	Hold       string `json:"hold,omitempty"`
+	// hold is Hold for the terminal, in the user's language.
+	hold msg.Msg
 }
 
 // Empty reports whether the plan cleans nothing.
@@ -102,7 +108,7 @@ func buildPlan(res cleanup.ScanResult, recs []advice.Recommendation, sel Selecti
 	plan := Plan{Request: cleanup.CleanRequest{CategoryIDs: []string{}}, Categories: []PlanCategory{}, Missing: missing}
 	cutoff := now.Add(-sel.OlderThan)
 	for _, c := range res.Categories {
-		pc := PlanCategory{ID: c.ID, Title: c.Title, Kind: c.Kind, Deletion: c.Deletion, Command: c.Command, Items: []PlanItem{}}
+		pc := PlanCategory{ID: c.ID, Title: engmsg.Stored(c.Title), Kind: c.Kind, Deletion: c.Deletion, Command: c.Command, Items: []PlanItem{}, title: c.Title}
 		for _, it := range c.Items {
 			if !picked[advice.ItemRef{CategoryID: c.ID, ItemID: it.ID}] {
 				continue
@@ -112,8 +118,8 @@ func buildPlan(res cleanup.ScanResult, recs []advice.Recommendation, sel Selecti
 					continue
 				}
 			}
-			pi := PlanItem{CategoryID: c.ID, ID: it.ID, Path: it.Path, Size: it.Size, Hold: it.Hold}
-			if it.Hold != "" {
+			pi := PlanItem{CategoryID: c.ID, ID: it.ID, Path: it.Path, Size: it.Size, Hold: engmsg.Stored(it.Hold), hold: it.Hold}
+			if !it.Hold.IsZero() {
 				plan.Held = append(plan.Held, pi)
 				continue
 			}

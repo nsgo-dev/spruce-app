@@ -15,9 +15,11 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/undo"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/format"
 )
 
@@ -111,18 +113,18 @@ func item(rel string, sizeMB int64, days int, selected bool) cleanup.Item {
 func fixture() cleanup.ScanResult {
 	cleanProject, dirtyProject := path("code/web"), path("code/api")
 	built := item("code/web/node_modules", 500, 120, true)
-	built.Project, built.Git, built.Note, built.Label = cleanProject, cleanup.GitClean, "web", "web"
+	built.Project, built.Git, built.Note, built.Label = cleanProject, cleanup.GitClean, msg.Raw("web"), "web"
 	dirty := item("code/api/node_modules", 600, 150, false)
-	dirty.Project, dirty.Git, dirty.Note, dirty.Label, dirty.Hold = dirtyProject, cleanup.GitDirty, "api · 有未提交的改动", "api", "项目有未提交的改动"
+	dirty.Project, dirty.Git, dirty.Note, dirty.Label, dirty.Hold = dirtyProject, cleanup.GitDirty, msg.Raw("api · 有未提交的改动"), "api", msg.Raw("项目有未提交的改动")
 	oldCache, newCache := item("Library/Caches/com.old", 300, 40, true), item("Library/Caches/com.new", 200, 2, true)
 	oldCache.Dir, newCache.Dir = true, true
 	cats := []cleanup.Category{
-		{ID: "system-junk:app-caches", Title: "应用缓存", Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Source: "system-junk", Items: []cleanup.Item{oldCache, newCache}},
-		{ID: "system-junk:incomplete-downloads", Title: "未完成的下载", Icon: "downloads", Kind: cleanup.KindCache, Deletion: cleanup.DeleteTrash, Source: "system-junk", Items: []cleanup.Item{item("Downloads/x.crdownload", 150, 9, true)}},
-		{ID: "system-junk:trash", Title: "废纸篓", Icon: "trash", Kind: cleanup.KindTrash, Deletion: cleanup.DeletePermanent, Source: "system-junk", Items: []cleanup.Item{}},
-		{ID: "dev-junk:tool-pnpm", Title: "pnpm 存储", Icon: "node", Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Command: "pnpm store prune", Description: "运行 pnpm store prune：删除没有项目引用的包", Effect: "删除没有项目引用的包", Source: "dev-junk", Items: []cleanup.Item{item("Library/pnpm/store", 400, 5, true)}},
-		{ID: "dev-junk:artifact-node_modules", Title: "node_modules", Icon: "node", Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Source: "dev-junk", Items: []cleanup.Item{built, dirty}},
-		{ID: "installers:disk-images", Title: "磁盘映像", Icon: "installer", Kind: cleanup.KindInstaller, Deletion: cleanup.DeleteTrash, Source: "installers", Items: []cleanup.Item{item("Downloads/Tool.dmg", 200, 30, true)}},
+		{ID: "system-junk:app-caches", Title: msg.Raw("应用缓存"), Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Source: "system-junk", Items: []cleanup.Item{oldCache, newCache}},
+		{ID: "system-junk:incomplete-downloads", Title: msg.Raw("未完成的下载"), Icon: "downloads", Kind: cleanup.KindCache, Deletion: cleanup.DeleteTrash, Source: "system-junk", Items: []cleanup.Item{item("Downloads/x.crdownload", 150, 9, true)}},
+		{ID: "system-junk:trash", Title: msg.Raw("废纸篓"), Icon: "trash", Kind: cleanup.KindTrash, Deletion: cleanup.DeletePermanent, Source: "system-junk", Items: []cleanup.Item{}},
+		{ID: "dev-junk:tool-pnpm", Title: msg.Raw("pnpm 存储"), Icon: "node", Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Command: "pnpm store prune", Description: msg.Raw("运行 pnpm store prune：删除没有项目引用的包"), Effect: msg.Raw("删除没有项目引用的包"), Source: "dev-junk", Items: []cleanup.Item{item("Library/pnpm/store", 400, 5, true)}},
+		{ID: "dev-junk:artifact-node_modules", Title: msg.Raw("node_modules"), Icon: "node", Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Source: "dev-junk", Items: []cleanup.Item{built, dirty}},
+		{ID: "installers:disk-images", Title: msg.Raw("磁盘映像"), Icon: "installer", Kind: cleanup.KindInstaller, Deletion: cleanup.DeleteTrash, Source: "installers", Items: []cleanup.Item{item("Downloads/Tool.dmg", 200, 30, true)}},
 	}
 	res := cleanup.NewResult(cats, now)
 	res.Sources = []cleanup.SourceState{{ID: "system-junk", Status: cleanup.SourceDone}, {ID: "dev-junk", Status: cleanup.SourceDone}, {ID: "installers", Status: cleanup.SourceDone}}
@@ -147,6 +149,7 @@ func newHarness() *harness {
 		},
 		Version:    "2.0.0",
 		Home:       home,
+		Language:   "zh-Hans",
 		GOOS:       "darwin",
 		CanRestore: true,
 		Now:        func() time.Time { return now },
@@ -226,12 +229,12 @@ func TestUnknownCommand(t *testing.T) {
 
 func TestRefuseRoot(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := RefuseRoot([]string{"clean", "--yes"}, &out, &errOut); code != ExitUsage || out.Len() != 0 || !strings.Contains(errOut.String(), "请不要用 sudo 运行 spruce") {
+	if code := RefuseRoot("zh-Hans", []string{"clean", "--yes"}, &out, &errOut); code != ExitUsage || out.Len() != 0 || !strings.Contains(errOut.String(), "请不要用 sudo 运行 spruce") {
 		t.Errorf("code %d, stdout %q, stderr %q", code, out.String(), errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
-	if code := RefuseRoot([]string{"history", "--json"}, &out, &errOut); code != ExitUsage || !strings.Contains(decode(t, out.String())["error"].(string), "sudo") {
+	if code := RefuseRoot("zh-Hans", []string{"history", "--json"}, &out, &errOut); code != ExitUsage || !strings.Contains(decode(t, out.String())["error"].(string), "sudo") {
 		t.Errorf("JSON: code %d, stdout %q", code, out.String())
 	}
 }
@@ -344,7 +347,7 @@ func TestScanJSON(t *testing.T) {
 func TestScanFailures(t *testing.T) {
 	t.Run("a source failed", func(t *testing.T) {
 		h := newHarness()
-		h.eng.scan.Sources[2] = cleanup.SourceState{ID: "installers", Status: cleanup.SourceFailed, Error: "无法读取下载文件夹"}
+		h.eng.scan.Sources[2] = cleanup.SourceState{ID: "installers", Status: cleanup.SourceFailed, Error: msg.Raw("无法读取下载文件夹")}
 		h.eng.scan.Denied = 2
 		code, _, errOut := h.run(t, "scan")
 		if code != ExitPartial {
@@ -395,7 +398,7 @@ func TestRecommendations(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("code %d", code)
 	}
-	for _, want := range []string{"可以放心释放", "条建议", "app-caches", "应用缓存", "直接删除", "projects-idle", "tool-pnpm", "运行 pnpm store prune", "installers", "移到" + format.TrashName(), "1 个有未提交改动的项目没有选入"} {
+	for _, want := range []string{"可以放心释放", "条建议", "app-caches", "应用缓存", "直接删除", "projects-idle", "tool-pnpm", "运行 pnpm store prune", "installers", "移到" + format.In("zh-Hans").Trash(), "1 个有未提交改动的项目没有选入"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, out)
 		}
@@ -446,7 +449,7 @@ func TestCleanWithoutYesIsADryRun(t *testing.T) {
 	if !strings.Contains(errOut, "没有清理：加 --yes 才会执行") {
 		t.Errorf("stderr %q", errOut)
 	}
-	for _, want := range []string{"将清理", "应用缓存（system-junk:app-caches）· 直接删除，无法撤销", tilde("Library/Caches/com.old"), "未完成的下载（system-junk:incomplete-downloads）· 移到" + format.TrashName(), tilde("code/web/node_modules")} {
+	for _, want := range []string{"将清理", "应用缓存（system-junk:app-caches）· 直接删除，无法撤销", tilde("Library/Caches/com.old"), "未完成的下载（system-junk:incomplete-downloads）· 移到" + format.In("zh-Hans").Trash(), tilde("code/web/node_modules")} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, out)
 		}
@@ -530,10 +533,10 @@ func TestCleanYes(t *testing.T) {
 	if req.Mode != cleanup.ModeDefault {
 		t.Fatalf("mode %q", req.Mode)
 	}
-	if opts := h.eng.opts[0]; opts.Detail != "命令行" || opts.Kind != "" || opts.Rule != "" {
+	if opts := h.eng.opts[0]; engmsg.Stored(opts.Detail) != "命令行" || opts.Kind != "" || opts.Rule != "" {
 		t.Fatalf("options %+v", opts)
 	}
-	for _, want := range []string{"已清理 5 项，释放 " + size(800*mb) + "，移到" + format.TrashName() + " " + size(350*mb), "已记入操作历史：20261115T100000Z-abcd", "spruce restore 20261115T100000Z-abcd"} {
+	for _, want := range []string{"已清理 5 项，释放 " + size(800*mb) + "，移到" + format.In("zh-Hans").Trash() + " " + size(350*mb), "已记入操作历史：20261115T100000Z-abcd", "spruce restore 20261115T100000Z-abcd"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, out)
 		}
@@ -543,7 +546,7 @@ func TestCleanYes(t *testing.T) {
 	}
 	// The plan, with how each category goes, is printed before the result.
 	planAt, doneAt := strings.Index(out, "将清理 5 项"), strings.Index(out, "已清理 5 项")
-	if planAt < 0 || doneAt < planAt || !strings.Contains(out, "移到"+format.TrashName()) || !strings.Contains(out, tilde("Downloads/Tool.dmg")) {
+	if planAt < 0 || doneAt < planAt || !strings.Contains(out, "移到"+format.In("zh-Hans").Trash()) || !strings.Contains(out, tilde("Downloads/Tool.dmg")) {
 		t.Errorf("stdout lacks the plan before the result:\n%s", out)
 	}
 }
@@ -585,7 +588,7 @@ func TestCleanNamed(t *testing.T) {
 	t.Run("only held items", func(t *testing.T) {
 		h := newHarness()
 		cat := &h.eng.scan.Categories[4]
-		cat.Items = slices.DeleteFunc(cat.Items, func(it cleanup.Item) bool { return it.Hold == "" })
+		cat.Items = slices.DeleteFunc(cat.Items, func(it cleanup.Item) bool { return it.Hold.IsZero() })
 		code, out, _ := h.run(t, "clean", "--category", "dev-junk:artifact-node_modules", "--yes")
 		if code != ExitPartial || len(h.eng.cleans) != 0 || !strings.Contains(out, "没有需要清理的内容") {
 			t.Fatalf("code %d, cleans %d, stdout:\n%s", code, len(h.eng.cleans), out)
@@ -604,7 +607,7 @@ func TestCleanNamed(t *testing.T) {
 			t.Fatalf("items %q", req.ItemIDs)
 		}
 	})
-	t.Run("a card this check did not find", func(t *testing.T) {
+	t.Run("a card this check didn't find", func(t *testing.T) {
 		h := newHarness()
 		code, out, errOut := h.run(t, "clean", "logs", "--yes")
 		if code != ExitOK || len(h.eng.cleans) != 0 {
@@ -619,7 +622,7 @@ func TestCleanNamed(t *testing.T) {
 func TestCleanOutcomes(t *testing.T) {
 	t.Run("failed items", func(t *testing.T) {
 		h := newHarness()
-		h.eng.cleanRun = app.CleanRun{Result: cleanup.CleanResult{Removed: 4, Failed: []cleanup.Failure{{Path: path("Library/Caches/com.new"), Reason: "文件正在使用，已跳过"}}, Partial: true}, RunID: "r2"}
+		h.eng.cleanRun = app.CleanRun{Result: cleanup.CleanResult{Removed: 4, Failed: []cleanup.Failure{{Path: path("Library/Caches/com.new"), Reason: msg.Raw("文件正在使用，已跳过")}}, Partial: true}, RunID: "r2"}
 		code, out, _ := h.run(t, "clean", "--yes")
 		if code != ExitPartial || !strings.Contains(out, "1 项未能处理") || !strings.Contains(out, tilde("Library/Caches/com.new")+"：文件正在使用，已跳过") {
 			t.Fatalf("code %d, stdout:\n%s", code, out)
@@ -757,7 +760,7 @@ func TestHistory(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("code %d", code)
 	}
-	for _, want := range []string{"放回原处", "20261115T090000Z-0001", "清理建议", "释放 " + size(800*mb) + "，移到" + format.TrashName() + " " + size(350*mb) + "，5 项", "可以", "旧的应用缓存", "1 项未能处理", "0 项维护任务", "放回 3 项（" + size(30*mb) + "）"} {
+	for _, want := range []string{"放回原处", "20261115T090000Z-0001", "清理建议", "释放 " + size(800*mb) + "，移到" + format.In("zh-Hans").Trash() + " " + size(350*mb) + "，5 项", "可以", "旧的应用缓存", "1 项未能处理", "0 项维护任务", "放回 3 项（" + size(30*mb) + "）"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, out)
 		}
@@ -880,7 +883,7 @@ func TestRestoreYes(t *testing.T) {
 		t.Fatalf("code %d, restores %q, stdout:\n%s", code, h.eng.restores, out)
 	}
 
-	h.eng.restoreOut = app.RestoreOutcome{RunID: "r10", Restored: 1, Failed: 1, Reasons: []string{"~/Downloads/x.crdownload：原位置已有同名项目"}}
+	h.eng.restoreOut = app.RestoreOutcome{RunID: "r10", Restored: 1, Failed: 1, Reasons: []msg.Msg{msg.Raw("~/Downloads/x.crdownload：原位置已有同名项目")}}
 	code, out, _ = h.run(t, "restore", "20261115T090000Z-0001", "--yes")
 	if code != ExitPartial || !strings.Contains(out, "已放回 1 项，1 项没能放回") || !strings.Contains(out, "原位置已有同名项目") {
 		t.Fatalf("code %d, stdout:\n%s", code, out)
@@ -968,7 +971,7 @@ func TestNotRecordedIsSaidOnStderr(t *testing.T) {
 				h.eng.cleanRun = app.CleanRun{Result: cleanup.CleanResult{Removed: 1, Freed: 500 * mb}, NotRecorded: lost}
 				h.eng.restoreOut = app.RestoreOutcome{Restored: 2, Bytes: 350 * mb, NotRecorded: lost}
 				code, out, errOut := h.run(t, args...)
-				if code != ExitOK || strings.Contains(errOut, app.NotRecordedText) != lost {
+				if code != ExitOK || strings.Contains(errOut, engmsg.Stored(app.NotRecordedText)) != lost {
 					t.Errorf("%q, not recorded %v: code %d, stderr %q", args, lost, code, errOut)
 				}
 				outputs[lost] = out

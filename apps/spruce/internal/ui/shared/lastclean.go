@@ -1,35 +1,39 @@
 package shared
 
 import (
-	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/shared/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
 // lastCleanLookback is how many recent runs are searched for a page's last clean.
 const lastCleanLookback = 100
 
-// LastCleanText describes a recorded clean in one line, e.g. "上次清理：3天前，释放 1.2 GB".
-func LastCleanText(run history.Run, now time.Time) string {
-	parts := []string{}
-	if s := run.Summary; s != nil {
-		if s.Freed > 0 {
-			parts = append(parts, "释放 "+format.Bytes(s.Freed))
-		}
-		if s.Trashed > 0 {
-			parts = append(parts, "移到"+format.TrashName()+" "+format.Bytes(s.Trashed))
-		}
-	}
-	when := format.RelativeTime(run.EndedAt, now)
+// LastCleanText describes a recorded clean in one line in lang, a BCP 47 tag, e.g. "Last cleanup: 3 days ago, 1.2 GB freed".
+func LastCleanText(lang string, run history.Run, now time.Time) string {
+	f, msgs := format.In(lang), locales.In(lang)
+	when := f.Relative(run.EndedAt, now)
 	if when == "" {
-		when = format.RelativeTime(run.StartedAt, now)
+		when = f.Relative(run.StartedAt, now)
 	}
-	return strings.Join(append([]string{"上次清理：" + when}, parts...), "，")
+	var freed, trashed int64
+	if s := run.Summary; s != nil {
+		freed, trashed = s.Freed, s.Trashed
+	}
+	switch {
+	case freed > 0 && trashed > 0:
+		return msgs.LastCleanBoth(when, format.Bytes(freed), format.Bytes(trashed), f.Trash())
+	case freed > 0:
+		return msgs.LastCleanFreed(when, format.Bytes(freed))
+	case trashed > 0:
+		return msgs.LastCleanTrashed(when, format.Bytes(trashed), f.Trash())
+	}
+	return msgs.LastClean(when)
 }
 
 // LastClean returns a function reporting the newest recorded run of kind among the recent history, nil when there is none, read again whenever the history changes. Call it in a page's component; the reads stop when the page goes.

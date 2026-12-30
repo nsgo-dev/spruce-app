@@ -5,13 +5,14 @@ import (
 
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/overview/locales"
 )
 
 // The parts below are used by this page only, so they stay here rather than in kit.
 
 // gradientFigure is the conclusion's figure: 56-point bold tabular digits filled with the accent gradient.
 func gradientFigure(pal kit.Palette, text func() string, testID string) core.Node {
-	st := core.Style{FontFamily: kit.FontFace(kit.Bold), FontSize: kit.FontHero, FontWeight: kit.FaceWeight(kit.Bold),
+	st := core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontHero, FontWeight: kit.Bold,
 		LetterSpacingEm: kit.LetterSpacingStat, FontVariant: core.FontTabularNums, Color: pal.HeroGradientTo, WhiteSpace: core.WhiteSpaceNoWrap}
 	top := st
 	top.Color = pal.HeroGradientFrom
@@ -27,8 +28,10 @@ func gradientFigure(pal kit.Palette, text func() string, testID string) core.Nod
 // to is a fixed link target.
 func to(r nav.Route) func() nav.Route { return func() nav.Route { return r } }
 
-// fixed is a text that does not change.
-func fixed(s string) func() string { return func() string { return s } }
+// text is the message say names, in the language the page shows.
+func (p *page) text(say func(locales.Messages) string) func() string {
+	return func() string { return say(p.msgs()) }
+}
 
 // cardStyle is the glass card of the browse and status cards (.smart-source-card, .smart-status-card).
 func cardStyle(pal kit.Palette) core.Style {
@@ -38,10 +41,12 @@ func cardStyle(pal kit.Palette) core.Style {
 
 // cardHead is a card's tile and title (.smart-source-head).
 func cardHead(pal kit.Palette, tone kit.Tone, glyph string, size, glyphSize core.Points, title string) core.Node {
+	text := kit.Text(title, kit.FontCardTitle, kit.Semibold, pal.Text)
+	text.Style.FlexShrink = core.Shrink(1)
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, Margin: core.Edges{Bottom: 4}},
 		Children: []core.Node{
 			kit.IconTile{Tone: tone, Size: size, GlyphSize: glyphSize, Glyph: glyph, Radius: kit.RadiusCardIcon},
-			kit.Text(title, kit.FontCardTitle, kit.Semibold, pal.Text),
+			text,
 		}}
 }
 
@@ -59,14 +64,14 @@ func mutedText(pal kit.Palette, text func() string, warning func() bool, testID 
 		if warning != nil && warning() {
 			c = pal.Warning
 		}
-		return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.45, Color: c}
+		return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.45, Color: c}
 	}}
 }
 
 // bodyText is a line of body text in color, wrapping.
 func bodyText(text func() string, color core.Color, testID string) core.Text {
 	return core.Text{ContentFunc: text, TestID: testID,
-		Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: color}}
+		Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: color}}
 }
 
 // row lays children out in a row that wraps, gap points apart.

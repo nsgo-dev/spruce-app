@@ -1,13 +1,12 @@
 package shell
 
 import (
-	"fmt"
-
 	"github.com/nsgo-dev/nsgo/desktop"
 
 	"spruce/apps/spruce/internal/app"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/shell/locales"
 )
 
 // TrayState is what the menu bar icon's menu shows and does, read as the user clicks the icon.
@@ -29,41 +28,42 @@ type TrayState struct {
 	Open, Overview, Check, Auto, Quit, Update func()
 }
 
-// TrayMenu is the menu bar icon's menu for s: the free space, the conclusion, 打开 Spruce and 立即检查, the automatic rules, and 退出 Spruce, which says what happens to a clean that runs. No item cleans anything: they open the window or start a read-only check.
-func TrayMenu(s TrayState) []desktop.MenuItem {
+// TrayMenu is the menu bar icon's menu for s in lang, a BCP 47 tag: the free space, the conclusion, 打开 Spruce and 立即检查, the automatic rules, and 退出 Spruce, which says what happens to a clean that runs. No item cleans anything: they open the window or start a read-only check.
+func TrayMenu(lang string, s TrayState) []desktop.MenuItem {
+	msgs := locales.In(lang)
 	sep := desktop.MenuItem{Separator: true}
 	var items []desktop.MenuItem
 	if d := s.Disk; d != nil {
-		label := fmt.Sprintf("可用 %s（共 %s）", format.Bytes(d.Free), format.Bytes(d.Total))
+		label := msgs.TrayDisk(format.Bytes(d.Free), format.Bytes(d.Total))
 		if d.Low {
-			label = "空间不足：只剩 " + format.Bytes(d.Free)
+			label = msgs.TrayDiskLow(format.Bytes(d.Free))
 		}
 		items = append(items, desktop.MenuItem{Label: label, Disabled: true})
 	}
 	switch {
 	case s.HasResult && s.Headline > 0:
-		items = append(items, desktop.MenuItem{Label: "可以放心释放 " + format.Bytes(s.Headline) + "…", OnSelect: s.Overview})
+		items = append(items, desktop.MenuItem{Label: msgs.TrayHeadline(format.Bytes(s.Headline)), OnSelect: s.Overview})
 	case s.Checking:
-		items = append(items, desktop.MenuItem{Label: "正在检查…", Disabled: true})
+		items = append(items, desktop.MenuItem{Label: msgs.TrayChecking(), Disabled: true})
 	case s.HasResult:
-		items = append(items, desktop.MenuItem{Label: "没有需要清理的内容", Disabled: true})
+		items = append(items, desktop.MenuItem{Label: msgs.TrayNothing(), Disabled: true})
 	default:
-		items = append(items, desktop.MenuItem{Label: "查看检查结果…", OnSelect: s.Overview})
+		items = append(items, desktop.MenuItem{Label: msgs.TrayResult(), OnSelect: s.Overview})
 	}
-	auto := "自动清理：未开启"
+	auto := msgs.TrayAutoOff()
 	if s.RulesOn > 0 {
-		auto = fmt.Sprintf("自动清理：已开启 %d 条", s.RulesOn)
+		auto = msgs.TrayAutoOn(s.RulesOn)
 	}
-	quit := "退出 Spruce"
+	quit := msgs.MenuQuit()
 	if s.Cleaning {
-		quit = "退出 Spruce（正在进行的清理会在当前项目完成后停止）"
+		quit = msgs.TrayQuitCleaning()
 	}
 	if s.NewVersion != "" {
-		items = append(items, desktop.MenuItem{Label: "更新到 " + s.NewVersion + "…", OnSelect: s.Update})
+		items = append(items, desktop.MenuItem{Label: msgs.TrayUpdate(s.NewVersion), OnSelect: s.Update})
 	}
 	return append(items, sep,
-		desktop.MenuItem{Label: "打开 Spruce", OnSelect: s.Open},
-		desktop.MenuItem{Label: "立即检查", Disabled: s.Checking || s.Cleaning, OnSelect: s.Check},
+		desktop.MenuItem{Label: msgs.TrayOpen(), OnSelect: s.Open},
+		desktop.MenuItem{Label: msgs.CheckNow(), Disabled: s.Checking || s.Cleaning, OnSelect: s.Check},
 		sep,
 		desktop.MenuItem{Label: auto, OnSelect: s.Auto},
 		sep,
@@ -71,21 +71,22 @@ func TrayMenu(s TrayState) []desktop.MenuItem {
 	)
 }
 
-// trayTooltip is what shows as the pointer rests on the icon: that a check runs (checking), else the free space, or that it is low.
-func trayTooltip(d *app.DiskState, checking bool) string {
+// trayTooltip is what shows, in lang, as the pointer rests on the icon: that a check runs (checking), else the free space, or that it is low.
+func trayTooltip(lang string, d *app.DiskState, checking bool) string {
+	msgs := locales.In(lang)
 	switch {
 	case checking:
-		return "Spruce · 正在检查…"
+		return msgs.TrayTipChecking()
 	case d == nil:
 		return "Spruce"
 	case d.Low:
-		return "Spruce · 空间不足，只剩 " + format.Bytes(d.Free)
+		return msgs.TrayTipLow(format.Bytes(d.Free))
 	}
-	return "Spruce · 可用 " + format.Bytes(d.Free)
+	return msgs.TrayTip(format.Bytes(d.Free))
 }
 
-// trayAppPresentation returns the icon key, icon bytes and status bar title for the Spruce menu bar icon according to style and disk state.
-func trayAppPresentation(style string, d *app.DiskState, icon, alertIcon []byte) (iconKey string, img []byte, title string) {
+// trayAppPresentation returns the icon key, icon bytes and status bar title for the Spruce menu bar icon according to style and disk state, the title in lang.
+func trayAppPresentation(lang, style string, d *app.DiskState, icon, alertIcon []byte) (iconKey string, img []byte, title string) {
 	pickIcon := func() (string, []byte) {
 		if d != nil && d.Low && len(alertIcon) > 0 {
 			return "alert", alertIcon
@@ -104,9 +105,9 @@ func trayAppPresentation(style string, d *app.DiskState, icon, alertIcon []byte)
 			return "none", nil, "Spruce"
 		}
 		if d.Low {
-			return "none", nil, "空间 " + format.Bytes(d.Free)
+			return "none", nil, locales.In(lang).TrayTitleLow(format.Bytes(d.Free))
 		}
-		return "none", nil, "可用 " + format.Bytes(d.Free)
+		return "none", nil, locales.In(lang).TrayTitle(format.Bytes(d.Free))
 	default:
 		k, b := pickIcon()
 		return k, b, ""

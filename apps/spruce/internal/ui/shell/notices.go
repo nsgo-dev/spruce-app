@@ -2,54 +2,62 @@ package shell
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/rules"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/shell/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
-// summaryRules is how many rules the weekly summary names before it ends with 等.
-const summaryRules = 2
-
-// NoticeText is the title and body of the system notification for n: low space, with what 概览 can free when it found something, or the weekly summary of the automatic rules.
-func NoticeText(n app.Notice) (title, body string) {
-	if n.Kind == app.NoticeAutoSummary {
-		names := make([]string, 0, summaryRules)
-		for i, r := range n.Rules {
-			if i == summaryRules {
-				break
-			}
-			names = append(names, ruleTitle(r.Rule)+" "+format.Bytes(r.Bytes))
-		}
-		moved := strings.Join(names, "、") + " "
-		if len(n.Rules) > summaryRules {
-			moved += "等"
-		}
-		return "本周自动清理了 " + format.Bytes(n.Trashed),
-			moved + "已移到" + format.TrashName() + "。点按查看，需要时可以放回原处。"
-	}
-	title = "磁盘空间不多了"
-	if n.Recommended > 0 {
-		return title, n.Volume + " 只剩 " + format.Bytes(n.Free) + "。Spruce 找到 " + format.Bytes(n.Recommended) + " 可以放心释放，点按查看。"
-	}
-	return title, n.Volume + " 只剩 " + format.Bytes(n.Free) + "，点按看看是什么占用了空间。"
+// language is the language the app shows now, for a text made at once, such as a notification.
+func language(cx *core.Scope) string {
+	return core.Untracked(cx, func() string { return i18n.Language(cx) })
 }
 
-// CheckNoticeText is the title and body of the notification at the end of a check the menu bar icon started while the window was out of sight: why it did not finish (failed, "" when it did), else what it found to free (headline), or that there is nothing to clean.
-func CheckNoticeText(failed string, headline int64) (title, body string) {
+// NoticeText is the title and body of the system notification for n in lang, a BCP 47 tag: low space, with what 概览 can free when it found something, or the weekly summary of the automatic rules, which names the first two.
+func NoticeText(lang string, n app.Notice) (title, body string) {
+	msgs := locales.In(lang)
+	if n.Kind == app.NoticeAutoSummary {
+		title, trash := msgs.NoticeSummaryTitle(format.Bytes(n.Trashed)), format.In(lang).Trash()
+		rule := func(i int) (name, size string) {
+			if i >= len(n.Rules) {
+				return "", ""
+			}
+			return ruleTitle(lang, n.Rules[i].Rule), format.Bytes(n.Rules[i].Bytes)
+		}
+		first, size := rule(0)
+		second, size2 := rule(1)
+		switch {
+		case len(n.Rules) > 2:
+			return title, msgs.NoticeSummaryMore(trash, first, size, second, size2)
+		case len(n.Rules) == 2:
+			return title, msgs.NoticeSummaryTwo(trash, first, size, second, size2)
+		}
+		return title, msgs.NoticeSummaryOne(trash, first, size)
+	}
+	if n.Recommended > 0 {
+		return msgs.NoticeLowTitle(), msgs.NoticeLowFound(engmsg.Named(lang, n.VolumeLabel, n.Volume), format.Bytes(n.Free), format.Bytes(n.Recommended))
+	}
+	return msgs.NoticeLowTitle(), msgs.NoticeLow(engmsg.Named(lang, n.VolumeLabel, n.Volume), format.Bytes(n.Free))
+}
+
+// CheckNoticeText is the title and body of the notification at the end of a check the menu bar icon started while the window was out of sight: why it did not finish (failed, "" when it did), else what it found to free (headline), or that there is nothing to clean. It is in lang, a BCP 47 tag, as failed is.
+func CheckNoticeText(lang, failed string, headline int64) (title, body string) {
+	msgs := locales.In(lang)
 	switch {
 	case failed != "":
-		return "检查没有完成", failed
+		return msgs.NoticeCheckFailed(), failed
 	case headline > 0:
-		return "检查完成", "可以放心释放 " + format.Bytes(headline) + "，点按查看。"
+		return msgs.NoticeCheckDone(), msgs.NoticeCheckFound(format.Bytes(headline))
 	}
-	return "检查完成", "没有需要清理的内容。"
+	return msgs.NoticeCheckDone(), msgs.NoticeCheckNothing()
 }
 
 // trayCheck returns what the menu bar icon's 立即检查 runs: a foreground check, which, started while the window is out of sight (away), ends with a notification (CheckNoticeText) unless the window came back meanwhile and shows how it went itself; a refused check says why at once. It asks for the permission as the user starts it, the moment the system's prompt makes sense; without it nothing shows.
@@ -58,7 +66,7 @@ func trayCheck(cx *core.Scope, o *store.Overview, away func() bool) func() {
 	var watching, seen bool
 	var checkedAt time.Time
 	notify := func(failed string, headline int64) {
-		title, body := CheckNoticeText(failed, headline)
+		title, body := CheckNoticeText(language(cx), failed, headline)
 		_ = cx.ShowNotification(core.Notification{ID: noticeCheck, Title: title, Body: body}, nil)
 	}
 	cx.Effect(func() {
@@ -79,7 +87,7 @@ func trayCheck(cx *core.Scope, o *store.Overview, away func() bool) func() {
 		}
 		cx.Untrack(func() {
 			if away() {
-				notify(st.Error, headline)
+				notify(engmsg.For(cx, st.Error), headline)
 			}
 		})
 	})
@@ -97,19 +105,17 @@ func trayCheck(cx *core.Scope, o *store.Overview, away func() bool) func() {
 			if err != nil && watching {
 				watching = false
 				if away() {
-					notify(err.Error(), 0)
+					notify(store.ErrorText(language(cx), err), 0)
 				}
 			}
 		})
 	}
 }
 
-// ruleTitle is the label of the automatic rule id, as 设置 → 自动清理 shows it.
-func ruleTitle(id rules.ID) string {
-	for _, s := range rules.Catalog() {
-		if s.ID == id {
-			return s.Title
-		}
+// ruleTitle is the label in lang of the automatic rule id, as 设置 → 自动清理 shows it.
+func ruleTitle(lang string, id rules.ID) string {
+	if s, ok := rules.Lookup(id); ok {
+		return engmsg.Render(lang, s.Title)
 	}
 	return string(id)
 }
@@ -122,9 +128,9 @@ func postNotices(cx *core.Scope, ctx context.Context, o *store.Overview) {
 		return
 	}
 	async.Subscribe(cx, ctx, ch, stop, func(n app.Notice) {
-		title, body := NoticeText(n)
 		cx.NotificationPermission(func(p core.NotificationPermission) {
 			if p == core.NotificationsGranted {
+				title, body := NoticeText(language(cx), n)
 				_ = cx.ShowNotification(core.Notification{ID: n.ID, Title: title, Body: body}, nil)
 			}
 		})

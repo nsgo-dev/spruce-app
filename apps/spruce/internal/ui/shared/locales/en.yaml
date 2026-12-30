@@ -1,0 +1,102 @@
+dialogConfirm:
+  message: "OK"
+  description: "The button that goes ahead in a question that names no other."
+dialogCancel:
+  message: "Cancel"
+  description: "The button that leaves everything as it is in a question that names no other."
+dialogDone:
+  message: "Done"
+  description: "The button that closes the card at the end of a run."
+overlayStop:
+  message: "Stop"
+  description: "The button that stops the work an overlay shows."
+overlaySidebarTip:
+  message: "Finish or stop the current operation to switch pages"
+  description: "What the sidebar says under the pointer while a run keeps it out of reach."
+revealIn:
+  message: "Show in {fileManager}"
+  description: "A menu item that shows a file in the system's file manager, Finder or File Explorer."
+copyPath: "Copy path"
+listShown:
+  message: "Showing {shown, number} of {total, plural, one {# item} other {# items}}"
+  description: "How many items of a list a search leaves."
+listNoMatches:
+  message: "No matching items"
+  description: "Shown in place of a list's rows when a search leaves none."
+toastLabel:
+  message: "Message"
+  description: "The name screen readers give the short message at the bottom of the window."
+toastClose: "Close"
+toastNotRecorded:
+  message: "{text}. This operation wasn't saved to History."
+  description: "A message about what a run did, when the run is missing from the History page; text is the message without its final period."
+undoneAll:
+  message: "Put back {restored, plural, one {# item} other {# items}}"
+  description: "Shown after an undo that returned every item from the Trash to its place."
+undoneSome:
+  message: "Put back {restored, plural, one {# item} other {# items}}, {failed, plural, one {# item} other {# items}} couldn't be put back"
+  description: "Shown after an undo that returned only some items from the Trash to their place."
+overviewMissing: "Overview isn't connected yet"
+browserFailed: "Couldn't open the browser"
+alertOK: "OK"
+settingsFailedMac:
+  message: "Couldn't open System Settings"
+  description: "Shown when macOS's System Settings did not open."
+settingsFailedWindows:
+  message: "Couldn't open Settings"
+  description: "Shown when the Windows Settings app did not open."
+notificationSettings: "Open notification settings"
+permissionGrant:
+  message: "Grant access"
+  description: "The button that opens System Settings at Full Disk Access."
+permissionWaiting:
+  message: "Waiting for access…"
+  description: "The same button while the user is in System Settings."
+monitorMac:
+  message: "Activity Monitor"
+  description: "The macOS process monitor, as the system names it."
+monitorWindows:
+  message: "Task Manager"
+  description: "The Windows process monitor, as the system names it."
+monitorUnitWindows:
+  message: "Usage is measured against a single processor core. Task Manager measures against all cores and shows lower figures."
+  description: "Whole sentences placed inside alertSubUnit."
+monitorFailed:
+  message: "Couldn't open {monitor}"
+  description: "monitor is Activity Monitor or Task Manager."
+alertTitle:
+  message: "{name} has used {percent, number}% CPU for {minutes, plural, one {# minute} other {# minutes}}"
+  description: "name is a process."
+alertSub:
+  message: "{others, plural, =0 {} one {# other process is using a lot of CPU as well. } other {# other processes are using a lot of CPU as well. }}If you aren't using it, take a look in {monitor}. High CPU alerts never end a process on their own."
+  description: "Under alertTitle; it is the process named there."
+alertSubUnit:
+  message: "{others, plural, =0 {} one {# other process is using a lot of CPU as well. } other {# other processes are using a lot of CPU as well. }}{unit} If you aren't using it, take a look in {monitor}. High CPU alerts never end a process on their own."
+  description: "As alertSub, with whole sentences, unit, about how the percentage is measured."
+alertRegion:
+  message: "CPU usage alert"
+  description: "The name screen readers give the banner about a busy process."
+alertDetails:
+  message: "View details"
+  description: "The button that opens Activity Monitor or Task Manager."
+alertIgnore:
+  message: "Ignore this process"
+  description: "The button that hides the alerts about a process until Spruce quits."
+clearHistoryTitle: "Clear history?"
+clearHistoryConfirm: "Clear"
+clearHistoryCount:
+  message: "This deletes {count, plural, one {# history record} other {all # history records}} and can't be undone. Only the records are deleted: cleanups and maintenance already done aren't undone or changed. Items moved to the {trash} earlier can no longer be put back from here, and the recorded space changes and the result of the last check are deleted as well."
+  description: "trash is the Trash or the Recycle Bin."
+clearHistoryAll:
+  message: "This deletes all history records and can't be undone. Only the records are deleted: cleanups and maintenance already done aren't undone or changed. Items moved to the {trash} earlier can no longer be put back from here, and the recorded space changes and the result of the last check are deleted as well."
+  description: "As clearHistoryCount, when the number is not known."
+lastClean:
+  message: "Last cleanup: {when}"
+  description: "when is a time such as 3 days ago or Nov 2."
+lastCleanFreed: "Last cleanup: {when}, {freed} freed"
+lastCleanTrashed:
+  message: "Last cleanup: {when}, {trashed} moved to the {trash}"
+  description: "trashed is a size and trash the Trash or the Recycle Bin."
+lastCleanBoth:
+  message: "Last cleanup: {when}, {freed} freed, {trashed} moved to the {trash}"
+  description: "freed and trashed are sizes and trash the Trash or the Recycle Bin."

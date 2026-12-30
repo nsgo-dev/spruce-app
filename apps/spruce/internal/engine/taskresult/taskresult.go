@@ -1,6 +1,10 @@
 package taskresult
 
-import "time"
+import (
+	"time"
+
+	"spruce/apps/spruce/internal/engine/msg"
+)
 
 // Outcome is how a maintenance task ended.
 type Outcome string
@@ -61,7 +65,9 @@ type Result struct {
 	TaskID string `json:"taskId"`
 	// Outcome is how the task ended.
 	Outcome Outcome `json:"outcome"`
-	// Message is a short user-facing sentence in Simplified Chinese, shown in the UI and in the history, e.g. "已刷新 DNS 缓存" or "Safari 仍在运行，已跳过；退出后再运行一次".
+	// Msg is a short sentence for the user, shown in the UI and in the history. Results recorded before Msg existed have only Message.
+	Msg msg.Msg `json:"msg,omitzero"`
+	// Message is Msg in Simplified Chinese, which the app fills in when it records the result, for older versions of Spruce and for scripts; e.g. "已刷新 DNS 缓存" or "Safari 仍在运行，已跳过；退出后再运行一次".
 	Message string `json:"message"`
 	// Partial marks an Applied result whose task left part of its work undone or needs a follow-up from the user (files held open, a registry value that could not be changed, a database too large to compact, an icon cache that takes effect only after logging out). Message explains what is left. It is never set on other outcomes.
 	Partial bool `json:"partial,omitempty"`

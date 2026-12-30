@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/shirou/gopsutil/v4/disk"
@@ -24,6 +25,7 @@ import (
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/installers"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/procaction"
 	"spruce/apps/spruce/internal/engine/scancache"
 	"spruce/apps/spruce/internal/engine/schedule"
@@ -34,6 +36,7 @@ import (
 	"spruce/apps/spruce/internal/engine/trash"
 	"spruce/apps/spruce/internal/engine/undo"
 	"spruce/apps/spruce/internal/engine/uninstall"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/host/folderaccess"
 	"spruce/apps/spruce/internal/host/fulldisk"
 	"spruce/apps/spruce/internal/host/instance"
@@ -185,11 +188,16 @@ func wireEngine(e env) (engine, error) {
 func wire(e env) (shell.Deps, error) {
 	permissions := app.Permissions{}
 	mEnv := maintenance.Env{Runner: e.runner, Permissions: permissions, HomeDir: e.home, Log: e.log}
-	svc, err := maintenance.NewService(e.tasks, mEnv, elevate.New(e.exe, elevate.NewLauncher(e.runner)))
+	eng, err := wireEngine(e)
 	if err != nil {
 		return shell.Deps{}, err
 	}
-	eng, err := wireEngine(e)
+	// shown is the language the window shows, for text made outside its scopes.
+	var shown atomic.Value
+	svc, err := maintenance.NewService(e.tasks, mEnv, elevate.New(e.exe, elevate.NewLauncher(e.runner, func() string {
+		lang, _ := shown.Load().(string)
+		return adminPrompt(lang)
+	})))
 	if err != nil {
 		return shell.Deps{}, err
 	}
@@ -269,6 +277,7 @@ func wire(e env) (shell.Deps, error) {
 	diagnostics := &app.Diagnostics{Version: version, Home: e.home, LogsDir: e.logsDir, Settings: settingsSvc.Get, System: vitalsSvc.Info, Log: e.log}
 
 	return shell.Deps{
+		ShowsLanguage: func(lang string) { shown.Store(lang) },
 		Stores: store.Deps{Settings: settingsSvc, SettingsFeed: settingsStore, History: historySvc, Alerts: healthSvc,
 			Permissions: permissions, Guide: store.GuideFullDiskAccess, Locations: spaceSvc, Overview: overview},
 		Overview:    uioverview.Deps{Files: files, Home: e.home},
@@ -300,6 +309,11 @@ func wire(e env) (shell.Deps, error) {
 
 		CleanElsewhere: cleanElsewhere(runtime.GOOS, activity),
 	}, nil
+}
+
+// adminPrompt is what macOS shows over the password field when Spruce asks for administrator rights, in language.
+func adminPrompt(language string) string {
+	return engmsg.Render(language, msg.New("maintenance.adminPrompt", nil))
 }
 
 // cleanElsewhere is the probe for a clean of the command line that installing an update would end: the setup on Windows closes every process of the install folder, while on macOS a process goes on without its bundle.

@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -91,7 +92,7 @@ func (s *winSystem) systemTool(name string) (string, error) {
 }
 
 // winToolFailure turns a failed tool run into a Result: Unavailable when the program is missing, Skipped when the run was cancelled, Failed otherwise. failed is the user-facing message for the Failed case.
-func winToolFailure(out execx.Output, err error, failed string) taskresult.Result {
+func winToolFailure(out execx.Output, err error, failed msg.Msg) taskresult.Result {
 	// err already names the command (execx wraps every error with it).
 	detail := err.Error()
 	// Console tools such as ipconfig print their errors on stdout, in the console code page; keep the tail as valid UTF-8 for the history.
@@ -100,9 +101,9 @@ func winToolFailure(out execx.Output, err error, failed string) taskresult.Resul
 	}
 	switch {
 	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
-		return taskresult.Result{Outcome: taskresult.Unavailable, Message: "此版本的 Windows 缺少所需的系统工具", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Unavailable, Msg: msg.New("maintenance.toolMissingWindows", nil), Detail: detail}
 	case errors.Is(err, context.Canceled):
-		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.stopped", nil), Detail: detail}
 	}
-	return taskresult.Result{Outcome: taskresult.Failed, Message: failed, Detail: detail}
+	return taskresult.Result{Outcome: taskresult.Failed, Msg: failed, Detail: detail}
 }

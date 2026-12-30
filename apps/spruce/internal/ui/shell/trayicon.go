@@ -3,6 +3,7 @@ package shell
 import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	spruceapp "spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/rules"
@@ -36,7 +37,7 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows
 		if st.Result != nil {
 			s.Headline = st.Result.Headline
 		}
-		return TrayMenu(s)
+		return TrayMenu(language(app), s)
 	}
 
 	var (
@@ -47,7 +48,7 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows
 	)
 	low := core.NewSignal(app, false)
 
-	sync := func(cfg enginesettings.TrayItemSettings, st spruceapp.OverviewState) {
+	sync := func(lang string, cfg enginesettings.TrayItemSettings, st spruceapp.OverviewState) {
 		if !cfg.Enabled {
 			if tray != nil {
 				tray.Remove()
@@ -56,7 +57,7 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows
 			}
 			return
 		}
-		wantTip := trayTooltip(st.Disk, st.Phase == spruceapp.OverviewChecking)
+		wantTip := trayTooltip(lang, st.Disk, st.Phase == spruceapp.OverviewChecking)
 		if windows {
 			low.Set(st.Disk != nil && st.Disk.Low)
 			switch {
@@ -69,7 +70,7 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows
 			tip = wantTip
 			return
 		}
-		wantIconKey, wantIcon, wantTitle := trayAppPresentation(cfg.Style, st.Disk, d.TrayIcon, d.TrayAlertIcon)
+		wantIconKey, wantIcon, wantTitle := trayAppPresentation(lang, cfg.Style, st.Disk, d.TrayIcon, d.TrayAlertIcon)
 		if tray == nil {
 			tray = desktop.NewTray(app, desktop.TrayOptions{
 				Icon:     wantIcon,
@@ -105,8 +106,8 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows
 			return
 		}
 		cfg := stores.Settings.Value().Tray.App
-		st := stores.Overview.State()
-		app.Untrack(func() { sync(cfg, st) })
+		st, lang := stores.Overview.State(), i18n.Language(app)
+		app.Untrack(func() { sync(lang, cfg, st) })
 	})
 
 	app.Cleanup(func() {

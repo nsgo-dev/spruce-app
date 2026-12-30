@@ -14,6 +14,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/scancache"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/settings"
@@ -226,13 +227,13 @@ func newOvFixture(t *testing.T, opt ovOptions) *ovFixture {
 	f.cleanups = NewCleanup(f.history, home, log, f.activity)
 	newCaches := func() *fakeSource {
 		return &fakeSource{exec: cleanup.NewExecutor(del), cats: []testCategory{{
-			cat:  cleanup.Category{ID: "app-caches", Title: "应用缓存", Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Selected: true},
+			cat:  cleanup.Category{ID: "app-caches", Title: msg.Raw("应用缓存"), Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Selected: true},
 			root: caches, names: []string{"com.example.cache"}, size: cacheSize,
 		}}}
 	}
 	newInstallers := func() *fakeSource {
 		return &fakeSource{exec: cleanup.NewExecutor(del), cats: []testCategory{{
-			cat:  cleanup.Category{ID: "disk-images", Title: "磁盘映像", Icon: "disk", Kind: cleanup.KindInstaller, Deletion: cleanup.DeleteTrash, Selected: true},
+			cat:  cleanup.Category{ID: "disk-images", Title: msg.Raw("磁盘映像"), Icon: "disk", Kind: cleanup.KindInstaller, Deletion: cleanup.DeleteTrash, Selected: true},
 			root: downloads, names: []string{"App.dmg"}, size: installerSize,
 		}}}
 	}
@@ -379,10 +380,10 @@ func TestOverviewChecksInTheBackgroundOnACPower(t *testing.T) {
 	if r == nil || r.Mode != CheckBackground || r.FromCache || r.Stale || !r.Actionable || r.SettingsKey != scancache.Key(f.settings.Get()) {
 		t.Fatalf("result %+v", r)
 	}
-	if r.Headline != cacheSize+installerSize || len(r.Recommendations) != 2 || st.Waiting != "" || st.Phase != OverviewIdle {
+	if r.Headline != cacheSize+installerSize || len(r.Recommendations) != 2 || !st.Waiting.IsZero() || st.Phase != OverviewIdle {
 		t.Errorf("headline %d cards %d waiting %q phase %q", r.Headline, len(r.Recommendations), st.Waiting, st.Phase)
 	}
-	if got := r.Recommendations[0].Reason; got == "" {
+	if got := r.Recommendations[0].Reason; got.IsZero() {
 		t.Error("a card without a reason")
 	}
 	// The result is cached for the next launch.
@@ -417,7 +418,7 @@ func TestOverviewWaitsOnBattery(t *testing.T) {
 	f.clock.Add(3 * time.Minute)
 	f.step()
 	st := o.State()
-	if f.bgCaches.count() != 0 || st.Waiting != schedule.ReasonBattery || st.Result != nil {
+	if f.bgCaches.count() != 0 || st.Waiting.Key != schedule.ReasonBattery.Key || st.Result != nil {
 		t.Fatalf("on battery: scans %d, waiting %q", f.bgCaches.count(), st.Waiting)
 	}
 	if want := f.clock.Now().Add(f.cfg.Policy.Retry); !st.Next.Equal(want) {
@@ -428,19 +429,19 @@ func TestOverviewWaitsOnBattery(t *testing.T) {
 	f.cond.set(schedule.Power{OnAC: true})
 	f.clock.Add(5 * time.Minute)
 	f.step()
-	if f.cond.asked() != asked || f.bgCaches.count() != 0 || o.State().Waiting != schedule.ReasonBattery {
+	if f.cond.asked() != asked || f.bgCaches.count() != 0 || o.State().Waiting.Key != schedule.ReasonBattery.Key {
 		t.Errorf("looked again before Retry: probes %d → %d", asked, f.cond.asked())
 	}
 	f.clock.Add(11 * time.Minute)
 	f.step()
-	if st := o.State(); f.bgCaches.count() != 1 || st.Waiting != "" || st.Result == nil || st.Result.Mode != CheckBackground {
+	if st := o.State(); f.bgCaches.count() != 1 || !st.Waiting.IsZero() || st.Result == nil || st.Result.Mode != CheckBackground {
 		t.Errorf("back on AC: scans %d, waiting %q", f.bgCaches.count(), st.Waiting)
 	}
 	// Low Power Mode holds it back too; a foreground check is not held back at all.
 	f.cond.set(schedule.Power{OnAC: true, Saver: true})
 	f.clock.Add(7 * time.Hour)
 	f.step()
-	if st := o.State(); f.bgCaches.count() != 1 || st.Waiting != schedule.ReasonSaver {
+	if st := o.State(); f.bgCaches.count() != 1 || st.Waiting.Key != schedule.ReasonSaver.Key {
 		t.Errorf("in Low Power Mode: scans %d, waiting %q", f.bgCaches.count(), st.Waiting)
 	}
 	if err := o.CheckNow(); err != nil {
@@ -460,7 +461,7 @@ func TestOverviewFailedCheckWaitsRetry(t *testing.T) {
 	o := f.start()
 	f.clock.Add(3 * time.Minute)
 	f.step()
-	if st := o.State(); st.Error == "" || st.Result != nil || f.bgCaches.count() != 1 {
+	if st := o.State(); st.Error.IsZero() || st.Result != nil || f.bgCaches.count() != 1 {
 		t.Fatalf("failed check: %+v", st)
 	}
 	f.clock.Add(5 * time.Minute)
@@ -554,7 +555,7 @@ func TestOverviewCheckNowAndCleanWhileAnotherCleanRuns(t *testing.T) {
 	// A scheduled check waits for it.
 	f.clock.Add(7 * time.Hour)
 	f.step()
-	if f.bgCaches.count() != 0 || o.State().Waiting != schedule.ReasonCleaning {
+	if f.bgCaches.count() != 0 || o.State().Waiting.Key != schedule.ReasonCleaning.Key {
 		t.Errorf("scheduled check during a clean: scans %d waiting %q", f.bgCaches.count(), o.State().Waiting)
 	}
 	end()
@@ -771,7 +772,7 @@ func TestOverviewStopCheck(t *testing.T) {
 	o.StopCheck()
 	<-stepped
 	st := o.State()
-	if st.Result != nil || st.Error != "" || st.Phase != OverviewIdle {
+	if st.Result != nil || !st.Error.IsZero() || st.Phase != OverviewIdle {
 		t.Errorf("stopped: %+v", st)
 	}
 	if f.fgCaches.count() != 1 {
@@ -962,7 +963,7 @@ func TestOverviewCleanFromADrillDownView(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.fgCaches.cats = append(f.fgCaches.cats, testCategory{
-		cat:  cleanup.Category{ID: "tool-cache", Title: "工具缓存", Icon: "cache", Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Command: "tool cache clean", Selected: true},
+		cat:  cleanup.Category{ID: "tool-cache", Title: msg.Raw("工具缓存"), Icon: "cache", Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Command: "tool cache clean", Selected: true},
 		root: caches, names: []string{"tool"}, size: 1 << 20,
 	})
 	o := f.start()
@@ -1049,8 +1050,8 @@ func TestCleanWithDetailOf(t *testing.T) {
 	s := newExecScanner(t)
 	RegisterCleaner(c, CleanerSmartScan, s)
 	// recordingDeleter frees one byte per item; DetailOf wins over Detail.
-	opts := CleanOptions{Detail: "unused", DetailOf: func(res cleanup.CleanResult) string {
-		return fmt.Sprintf("缓存：已清理 %d 项，释放 %d", res.Removed, res.Freed+res.Trashed)
+	opts := CleanOptions{Detail: msg.Raw("unused"), DetailOf: func(res cleanup.CleanResult) msg.Msg {
+		return msg.Raw(fmt.Sprintf("缓存：已清理 %d 项，释放 %d", res.Removed, res.Freed+res.Trashed))
 	}}
 	if _, err := c.CleanWith(t.Context(), CleanerSmartScan, cleanup.CleanRequest{CategoryIDs: []string{"caches"}}, opts, nil); err != nil {
 		t.Fatal(err)

@@ -45,7 +45,7 @@ func (b PageBackground) frame(p Palette, layers ...core.Node) core.Node {
 	content := core.View{Style: core.Style{Position: core.Relative, FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, MinWidth: core.Pt(0), MinHeight: core.Pt(0)}, Children: b.Children}
 	return core.View{
 		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, Background: p.BgDeep, Overflow: core.Hidden,
-			FontFamily: FontSans, Color: p.Text},
+			FontFamily: FontSans(), Color: p.Text},
 		Children: append(layers, content),
 	}
 }

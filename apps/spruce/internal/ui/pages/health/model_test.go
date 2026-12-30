@@ -7,7 +7,12 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
 )
+
+// zh are the messages the expectations here are written in.
+var zh = locales.In("zh-Hans")
 
 func at(s string) time.Time {
 	t, err := time.Parse(time.RFC3339, s)
@@ -60,9 +65,9 @@ func TestNumberFormatting(t *testing.T) {
 }
 
 func TestTimeFormatting(t *testing.T) {
-	check(t, "FormatMinutes(45)", FormatMinutes(45), "45 分钟")
-	check(t, "FormatMinutes(125)", FormatMinutes(125), "2 小时 5 分钟")
-	check(t, "FormatMinutes(180)", FormatMinutes(180), "3 小时")
+	check(t, "FormatMinutes(45)", FormatMinutes(zh, 45), "45 分钟")
+	check(t, "FormatMinutes(125)", FormatMinutes(zh, 125), "2 小时 5 分钟")
+	check(t, "FormatMinutes(180)", FormatMinutes(zh, 180), "3 小时")
 
 	for _, c := range []struct {
 		d    time.Duration
@@ -75,42 +80,42 @@ func TestTimeFormatting(t *testing.T) {
 		{(3*24+4)*time.Hour + 59*time.Minute, "3 天 4 小时"},
 		{2 * 24 * time.Hour, "2 天"},
 	} {
-		check(t, "FormatUptime("+c.d.String()+")", FormatUptime(c.d), c.want)
+		check(t, "FormatUptime("+c.d.String()+")", FormatUptime(zh, c.d), c.want)
 	}
 
-	check(t, "FormatBootTime(local)", FormatBootTime(time.Date(2026, 11, 11, 9, 5, 0, 0, time.Local)), "11月11日 09:05")
-	check(t, "FormatBootTime(zero)", FormatBootTime(time.Time{}), "")
-	check(t, "FormatBootTime(year 1)", FormatBootTime(at("0001-01-01T00:00:00Z")), "")
+	check(t, "FormatBootTime(local)", FormatBootTime(zh, format.In("zh-Hans"), time.Date(2026, 11, 11, 9, 5, 0, 0, time.Local)), "11月11日 09:05")
+	check(t, "FormatBootTime(zero)", FormatBootTime(zh, format.In("zh-Hans"), time.Time{}), "")
+	check(t, "FormatBootTime(year 1)", FormatBootTime(zh, format.In("zh-Hans"), at("0001-01-01T00:00:00Z")), "")
 }
 
 func TestBatteryAndMemoryWording(t *testing.T) {
-	check(t, "charging", BatteryStateText(sysinfo.BatteryCharging), "正在充电")
-	check(t, "discharging", BatteryStateText(sysinfo.BatteryDischarging), "正在使用电池")
-	check(t, "full", BatteryStateText(sysinfo.BatteryFull), "已充满")
-	check(t, "notCharging", BatteryStateText(sysinfo.BatteryNotCharging), "已接通电源，未在充电")
-	check(t, "unknown", BatteryStateText(sysinfo.BatteryUnknown), "")
+	check(t, "charging", BatteryStateText(zh, sysinfo.BatteryCharging), "正在充电")
+	check(t, "discharging", BatteryStateText(zh, sysinfo.BatteryDischarging), "正在使用电池")
+	check(t, "full", BatteryStateText(zh, sysinfo.BatteryFull), "已充满")
+	check(t, "notCharging", BatteryStateText(zh, sysinfo.BatteryNotCharging), "已接通电源，未在充电")
+	check(t, "unknown", BatteryStateText(zh, sysinfo.BatteryUnknown), "")
 
-	check(t, "discharging 185", BatteryTimeText(sysinfo.BatteryDischarging, ptr(185)), "剩余约 3 小时 5 分钟")
-	check(t, "charging 38", BatteryTimeText(sysinfo.BatteryCharging, ptr(38)), "充满还需 38 分钟")
-	check(t, "charging nil", BatteryTimeText(sysinfo.BatteryCharging, nil), "")
-	check(t, "full 30", BatteryTimeText(sysinfo.BatteryFull, ptr(30)), "")
+	check(t, "discharging 185", BatteryTimeText(zh, sysinfo.BatteryDischarging, ptr(185)), "剩余约 3 小时 5 分钟")
+	check(t, "charging 38", BatteryTimeText(zh, sysinfo.BatteryCharging, ptr(38)), "充满还需 38 分钟")
+	check(t, "charging nil", BatteryTimeText(zh, sysinfo.BatteryCharging, nil), "")
+	check(t, "full 30", BatteryTimeText(zh, sysinfo.BatteryFull, ptr(30)), "")
 
-	check(t, "caption", BatteryCaption(sysinfo.BatteryStats{State: sysinfo.BatteryCharging, MinutesRemaining: ptr(38)}), "正在充电 · 充满还需 38 分钟")
-	check(t, "caption full", BatteryCaption(sysinfo.BatteryStats{State: sysinfo.BatteryFull}), "已充满")
-	check(t, "caption unknown", BatteryCaption(sysinfo.BatteryStats{State: sysinfo.BatteryUnknown}), "")
+	check(t, "caption", BatteryCaption(zh, sysinfo.BatteryStats{State: sysinfo.BatteryCharging, MinutesRemaining: ptr(38)}), "正在充电 · 充满还需 38 分钟")
+	check(t, "caption full", BatteryCaption(zh, sysinfo.BatteryStats{State: sysinfo.BatteryFull}), "已充满")
+	check(t, "caption unknown", BatteryCaption(zh, sysinfo.BatteryStats{State: sysinfo.BatteryUnknown}), "")
 
-	check(t, "normal", PressureText(sysinfo.PressureNormal), "正常")
-	check(t, "warning", PressureText(sysinfo.PressureWarning), "偏高")
-	check(t, "critical", PressureText(sysinfo.PressureCritical), "紧张")
+	check(t, "normal", PressureText(zh, sysinfo.PressureNormal), "正常")
+	check(t, "warning", PressureText(zh, sysinfo.PressureWarning), "偏高")
+	check(t, "critical", PressureText(zh, sysinfo.PressureCritical), "紧张")
 }
 
 func TestSystemWording(t *testing.T) {
-	check(t, "cores P+E", CoresText(info(func(i *sysinfo.SystemInfo) {
+	check(t, "cores P+E", CoresText(zh, info(func(i *sysinfo.SystemInfo) {
 		i.PhysicalCores, i.LogicalCores, i.PerformanceCores, i.EfficiencyCores = 12, 12, 8, 4
 	})), "12 核（8 性能核 + 4 能效核）")
-	check(t, "cores threads", CoresText(info(func(i *sysinfo.SystemInfo) { i.PhysicalCores, i.LogicalCores = 8, 16 })), "8 核 16 线程")
-	check(t, "threads only", CoresText(info(func(i *sysinfo.SystemInfo) { i.PhysicalCores, i.LogicalCores = 0, 4 })), "4 线程")
-	check(t, "no cores", CoresText(info(func(i *sysinfo.SystemInfo) { i.PhysicalCores, i.LogicalCores = 0, 0 })), "")
+	check(t, "cores threads", CoresText(zh, info(func(i *sysinfo.SystemInfo) { i.PhysicalCores, i.LogicalCores = 8, 16 })), "8 核 16 线程")
+	check(t, "threads only", CoresText(zh, info(func(i *sysinfo.SystemInfo) { i.PhysicalCores, i.LogicalCores = 0, 4 })), "4 线程")
+	check(t, "no cores", CoresText(zh, info(func(i *sysinfo.SystemInfo) { i.PhysicalCores, i.LogicalCores = 0, 0 })), "")
 
 	check(t, "os", OSText(info(nil)), "macOS 26.1")
 	check(t, "windows", OSText(info(func(i *sysinfo.SystemInfo) { i.OSName, i.OSVersion, i.OSBuild = "Windows 11 Pro", "24H2", "26100.2314" })),
@@ -118,16 +123,16 @@ func TestSystemWording(t *testing.T) {
 	check(t, "no build", OSText(info(func(i *sysinfo.SystemInfo) { i.OSBuild = "" })), "macOS 26.1")
 	check(t, "nothing", OSText(info(func(i *sysinfo.SystemInfo) { i.OSName, i.OSVersion, i.OSBuild = "", "", "" })), "")
 
-	check(t, "foot", CPUFoot(info(nil)), "Apple M4 Max · 16 核")
-	check(t, "foot without model", CPUFoot(info(func(i *sysinfo.SystemInfo) { i.CPUModel = "" })), "16 核")
+	check(t, "foot", CPUFoot(zh, info(nil)), "Apple M4 Max · 16 核")
+	check(t, "foot without model", CPUFoot(zh, info(func(i *sysinfo.SystemInfo) { i.CPUModel = "" })), "16 核")
 }
 
 func TestUptimeText(t *testing.T) {
 	boot := info(func(i *sysinfo.SystemInfo) { i.BootTime = at("2026-11-11T09:00:00Z") })
 	latest := cpuAt("2026-11-14T09:00:00Z", 1)
-	check(t, "measured to the sample", UptimeText(boot, &latest), "3 天")
-	check(t, "no sample yet", UptimeText(boot, nil), "正在读取…")
-	check(t, "no boot time", UptimeText(info(nil), &latest), "无法读取")
+	check(t, "measured to the sample", UptimeText(zh, boot, &latest), "3 天")
+	check(t, "no sample yet", UptimeText(zh, boot, nil), "正在读取…")
+	check(t, "no boot time", UptimeText(zh, info(nil), &latest), "无法读取")
 }
 
 func TestLevelsAndPlatformWording(t *testing.T) {
@@ -140,12 +145,12 @@ func TestLevelsAndPlatformWording(t *testing.T) {
 		BatteryLevel(sysinfo.BatteryStats{State: sysinfo.BatteryCharging, Percent: 5}) != LevelNormal {
 		t.Error("the battery is critical only while it runs the machine at 10% or less")
 	}
-	check(t, "cores label", CoresLabel([]float64{10, 40, 5, 38.6}), "各核心占用：10%、40%、5%、39%")
-	check(t, "swap darwin", SwapLabel("darwin"), "交换内存")
-	check(t, "swap windows", SwapLabel("windows"), "页面文件")
-	check(t, "footnote darwin", ProcessFootnote("darwin"),
+	check(t, "cores label", CoresLabel(zh, []float64{10, 40, 5, 38.6}), "各核心占用：10%、40%、5%、39%")
+	check(t, "swap darwin", SwapLabel(zh, "darwin"), "交换内存")
+	check(t, "swap windows", SwapLabel(zh, "windows"), "页面文件")
+	check(t, "footnote darwin", ProcessFootnote(zh, "darwin"),
 		"CPU 按单个处理器核心计算，100% 即占满一个核心，与活动监视器一致。系统进程的部分数据可能无法读取。仅可在进程页确认后退出自己的进程。")
-	check(t, "footnote windows", ProcessFootnote("windows"),
+	check(t, "footnote windows", ProcessFootnote(zh, "windows"),
 		"CPU 按单个处理器核心计算，100% 即占满一个核心；任务管理器按全部核心显示，数值会更低。受保护的系统进程读不到 CPU 占用。仅可在进程页确认后退出自己的进程。")
 	check(t, "process cpu unknown", ProcessCPU(sysinfo.ProcessUsage{}), "—")
 	check(t, "process memory unknown", ProcessMemory(sysinfo.ProcessUsage{}), "—")
@@ -235,5 +240,72 @@ func TestAppendSampleKeepsTheNewestTwoMinutes(t *testing.T) {
 	}
 	if len(list) != HistoryLength || !list[0].At.Equal(start.Add(5*2*time.Second)) {
 		t.Errorf("kept %d from %v", len(list), list[0].At)
+	}
+}
+
+// The texts in English, with one and with several of what they count.
+func TestEnglishWording(t *testing.T) {
+	en, f := locales.In("en"), format.In("en")
+	for _, c := range []struct {
+		d    time.Duration
+		want string
+	}{
+		{30 * time.Second, "Less than 1 min"},
+		{12 * time.Minute, "12 min"},
+		{5*time.Hour + 3*time.Minute, "5 hr 3 min"},
+		{2 * time.Hour, "2 hr"},
+		{25 * time.Hour, "1 day 1 hr"},
+		{24 * time.Hour, "1 day"},
+		{(3*24+4)*time.Hour + 59*time.Minute, "3 days 4 hr"},
+		{2 * 24 * time.Hour, "2 days"},
+	} {
+		check(t, "FormatUptime("+c.d.String()+")", FormatUptime(en, c.d), c.want)
+	}
+	check(t, "boot time", FormatBootTime(en, f, time.Date(2025, 11, 11, 9, 5, 0, 0, time.Local)), "Nov 11, 9:05 AM")
+	check(t, "charging", BatteryCaption(en, sysinfo.BatteryStats{State: sysinfo.BatteryCharging, MinutesRemaining: ptr(38)}), "Charging · 38 min until full")
+	check(t, "discharging", BatteryTimeText(en, sysinfo.BatteryDischarging, ptr(185)), "About 3 hr 5 min left")
+	check(t, "one cycle", en.BatteryCyclesValue(1), "1 cycle")
+	check(t, "cycles", en.BatteryCyclesValue(213), "213 cycles")
+	cores := func(physical, logical, performance, efficiency int) string {
+		return CoresText(en, sysinfo.SystemInfo{PhysicalCores: physical, LogicalCores: logical, PerformanceCores: performance, EfficiencyCores: efficiency})
+	}
+	check(t, "one core", cores(1, 1, 0, 0), "1 core")
+	check(t, "cores P+E", cores(12, 12, 8, 4), "12 cores (8 performance + 4 efficiency)")
+	check(t, "cores P+E and threads", cores(14, 20, 6, 8), "14 cores (6 performance + 8 efficiency), 20 threads")
+	check(t, "cores threads", cores(8, 16, 0, 0), "8 cores, 16 threads")
+	check(t, "threads only", cores(0, 1, 0, 0), "1 thread")
+	check(t, "cores label", CoresLabel(en, []float64{10, 40}), "Use of each core: 10%, 40%")
+	check(t, "alert for one minute", en.AlertOn(40, 1), "High CPU alerts: when one process uses more than 40% CPU for 1 minute")
+	check(t, "alert", en.AlertOn(40, 10), "High CPU alerts: when one process uses more than 40% CPU for 10 minutes")
+	check(t, "one process", en.ProcessCount(1), "1 item")
+	check(t, "processes", en.ProcessCount(12), "12 items")
+	check(t, "footnote", ProcessFootnote(en, "darwin"), "CPU is measured against one processor core: 100% means one core is fully used, as in Activity Monitor. Some data of system processes may be unavailable. You can quit only your own processes, on the Processes page, after confirming.")
+}
+
+// Cores of both kinds with more threads than cores, which no other test covers, read as they did in Chinese.
+func TestCoresOfTwoKindsWithThreads(t *testing.T) {
+	check(t, "cores", CoresText(zh, sysinfo.SystemInfo{PhysicalCores: 14, LogicalCores: 20, PerformanceCores: 6, EfficiencyCores: 8}), "14 核（6 性能核 + 8 能效核） 20 线程")
+}
+
+// What quitting a process says before and after, word for word in both languages.
+func TestQuitWording(t *testing.T) {
+	en := locales.In("en")
+	for _, c := range []struct{ got, want string }{
+		{zh.QuitTitle(), "退出进程？"},
+		{zh.ForceQuitTitle(), "强制退出？"},
+		{zh.QuitMessage(), "仅操作当前用户的此进程。未保存的工作可能会丢失。"},
+		{quitChanged.text(zh), "进程已变化，操作已取消"},
+		{quitFailed.text(zh), "操作失败，请检查进程归属、权限或窗口状态。"},
+		{quitSent.text(zh), "已发送退出进程请求"},
+		{forceQuitSent.text(zh), "已发送强制退出请求"},
+		{en.QuitTitle(), "Quit process?"},
+		{en.ForceQuitTitle(), "Force quit?"},
+		{en.QuitMessage(), "This affects only this process of the current user. Unsaved work may be lost."},
+		{quitChanged.text(en), "The process has changed, so the action was canceled"},
+		{quitFailed.text(en), "The action failed. Check who owns the process, your permissions, or the state of its window."},
+		{quitSent.text(en), "Sent the request to quit the process"},
+		{forceQuitSent.text(en), "Sent the request to force quit"},
+	} {
+		check(t, "text", c.got, c.want)
 	}
 }

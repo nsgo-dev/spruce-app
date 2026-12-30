@@ -5,14 +5,14 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 func TestPaletteFollowsAppearance(t *testing.T) {
 	var scope *core.Scope
-	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	app := testlang.Start(t, func(cx *core.Scope) core.Node {
 		scope = cx
 		return core.Dynamic(func(cx *core.Scope) core.Node {
 			p := kit.PaletteOf(cx)
@@ -42,7 +42,7 @@ func TestPaletteFollowsContrast(t *testing.T) {
 		want           kit.Palette
 	}{{true, false, kit.DarkPalette}, {false, false, kit.LightPalette}, {true, true, kit.HighContrastDarkPalette}, {false, true, kit.HighContrastLightPalette}} {
 		var got kit.Palette
-		app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		app := testlang.Start(t, func(cx *core.Scope) core.Node {
 			return core.Dynamic(func(cx *core.Scope) core.Node { got = kit.PaletteOf(cx); return core.Group{} })
 		})
 		app.SetEnvironment(core.Environment{Dark: tt.dark, IncreaseContrast: tt.contrast})

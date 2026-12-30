@@ -10,6 +10,7 @@ import (
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/settings"
 )
 
@@ -27,22 +28,22 @@ const prefixMark = "*"
 // catalog is every rule, in the order the settings list them.
 var catalog = []Spec{
 	{
-		ID: AppCaches, Title: "旧的应用缓存",
+		ID: AppCaches, Title: msg.New("advice.ruleAppCachesTitle", nil),
 		Categories: []string{advice.SourceSystemJunk + ":app-caches"},
 		MinAge:     30 * day, Every: week,
 	},
 	{
-		ID: Installers, Title: "旧安装包",
+		ID: Installers, Title: msg.New("advice.installersTitle", nil),
 		Categories: []string{advice.SourceInstallers + ":disk-images", advice.SourceInstallers + ":installer-packages"},
 		MinAge:     7 * day, Every: day, InDownloads: true, NeedInstalled: true,
 	},
 	{
-		ID: BuildOutput, Title: "闲置项目的构建产物",
+		ID: BuildOutput, Title: msg.New("advice.projectsTitle", nil),
 		Categories: []string{advice.SourceDevJunk + ":artifact-" + prefixMark},
 		MinAge:     90 * day, Every: week, NeedGit: true,
 	},
 	{
-		ID: IncompleteDownloads, Title: "未完成的下载",
+		ID: IncompleteDownloads, Title: msg.New("advice.incompleteTitle", nil),
 		Categories: []string{advice.SourceSystemJunk + ":incomplete-downloads"},
 		MinAge:     7 * day, Every: day,
 	},
@@ -124,7 +125,7 @@ func Plan(res cleanup.ScanResult, due []Spec, in Inputs) []Planned {
 		}
 		var picks []pick
 		for ci, c := range res.Categories {
-			if !matches(spec, c.ID) || c.Command != "" || c.Kind == cleanup.KindTrash || c.Warning != "" {
+			if !matches(spec, c.ID) || c.Command != "" || c.Kind == cleanup.KindTrash || !c.Warning.IsZero() {
 				continue
 			}
 			for _, it := range c.Items {
@@ -175,7 +176,7 @@ func matches(spec Spec, id string) bool {
 
 // qualifies is Plan's test of one item of a matching category.
 func qualifies(spec Spec, it cleanup.Item, in Inputs) bool {
-	if !it.Selected || it.Hold != "" || it.ID == "" {
+	if !it.Selected || !it.Hold.IsZero() || it.ID == "" {
 		return false
 	}
 	if _, put := in.Restored[it.ID]; put {

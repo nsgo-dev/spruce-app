@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync"
@@ -78,7 +79,7 @@ func TestAppendAndListNewestFirst(t *testing.T) {
 	}
 	want := run(2)
 	got := runs[0]
-	if !got.StartedAt.Equal(want.StartedAt) || got.Kind != want.Kind || len(got.Results) != 2 || got.Results[0] != want.Results[0] || got.Results[1] != want.Results[1] {
+	if !got.StartedAt.Equal(want.StartedAt) || got.Kind != want.Kind || !reflect.DeepEqual(got.Results, want.Results) {
 		t.Errorf("round trip: got %+v, want %+v", got, want)
 	}
 	if runs, _ := s.List(2); ids(runs) != "run-0002,run-0001" {

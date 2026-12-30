@@ -1,0 +1,183 @@
+# The start screen.
+disks: "Disks"
+commonLocations: "Common locations"
+chooseFolder: "Choose another folder…"
+choosing: "Choosing…"
+pickerFailed: "Couldn't open the window for choosing a folder"
+dropOne: "Only one folder can be analyzed at a time"
+dropFolder: "Only folders can be analyzed"
+volumeUsage: "{free} free of {total}"
+volumeUsed: "{percent, number}% used"
+volumeLabel:
+  message: "{name}, {usage}, {used}"
+  description: "A disk's name for assistive technology: its name, volumeUsage and volumeUsed."
+
+# What grew lately.
+growthTitle:
+  message: "Recent changes"
+  description: "The heading over the locations that grew lately."
+growthRange:
+  message: "Time range"
+  description: "The name of the tabs growthDay, growthWeek and growthMonth for assistive technology."
+growthDay: "24 hours"
+growthWeek: "7 days"
+growthMonth: "30 days"
+growthNone:
+  message: "No location grew noticeably in the last {window}."
+  description: "{window} is growthDay, growthWeek or growthMonth."
+growthComing: "Spruce records the size of the main locations once a day and keeps the records for 90 days. In a day or two, the locations that are growing show here."
+growthFailed: "Couldn't read the records of space changes"
+growthNote: "Recorded once a day and kept for 90 days."
+growthHoursAgo:
+  message: "{hours, plural, one {# hour ago} other {# hours ago}}"
+  description: "When a location started to grow, in growthSince and growthSinceAtLeast."
+growthWeekday:
+  message: "{since, date, ::EEEE}"
+  description: "The day a location started to grow, within a week, in growthSince and growthSinceAtLeast."
+growthSince:
+  message: "Up {size} from {when}"
+  description: "How much a location grew. {when} is growthHoursAgo, growthWeekday or a date."
+growthSinceAtLeast: "Up at least {size} from {when}"
+cleanUp:
+  message: "Clean up"
+  description: "A link to the recommendation that covers a location that grew."
+scan:
+  message: "Scan"
+  description: "A link that scans a location that grew."
+
+# The scan.
+analyzing: "Analyzing “{name}”…"
+preparing: "Preparing…"
+scanned: "{files, plural, one {# file} other {# files}} scanned · {size}"
+stop: "Stop"
+
+# The page's own controls.
+changeLocation: "Change location"
+returnTo: "Back to “{name}”"
+viewAs:
+  message: "View"
+  description: "The name of the tabs tabMap and tabLarge for assistive technology."
+tabMap:
+  message: "Space map"
+  description: "The tab with the treemap of the open folder."
+tabLarge:
+  message: "Large files"
+  description: "The tab with the largest files of the scan, and the name of its list."
+location:
+  message: "Location"
+  description: "The name of the path to the open folder for assistive technology."
+selected: "Selected"
+selectedItems: "{count, plural, one {# item} other {# items}}"
+total:
+  message: "Total"
+  description: "The label of the size of the selected files."
+lastScan: "Last scan"
+rescan: "Scan again"
+rescanning: "Scanning again"
+
+# The open folder and its map.
+searchFolder: "Search this folder"
+searchLarge: "Search large files"
+searchShown: "Showing {shown, number} of {total, plural, one {# item} other {# items}}"
+contentsOf: "Contents of {name}"
+mapOf:
+  message: "Space map of {name}"
+  description: "The treemap's name for assistive technology."
+otherItems:
+  message: "{count, plural, one {# other item} other {# other items}}"
+  description: "The entry that stands for the smaller items of a folder."
+smallFiles:
+  message: "{count, plural, one {# small file} other {# small files}}"
+  description: "The entry that stands for the small files of a folder."
+fileCount: "{files, plural, one {# file} other {# files}}"
+noAccess: "No permission to read"
+clickToOpen:
+  message: "Click to open"
+  description: "The second line of a folder's tooltip in the map."
+openCell:
+  message: "Open {name}, {size}"
+  description: "A folder's name in the map for assistive technology."
+folderDeniedTitle: "No permission to read this folder"
+folderDenied: "Spruce doesn't have permission to read it, so its size isn't counted in the results"
+folderEmpty: "This folder is empty"
+
+# The large files.
+largeNote:
+  message: "Files of {size} or more in “{name}”, 200 at most. You can change the size in {settings}."
+  description: "{settings} is a link with the name of the Settings page."
+largeEmptyTitle: "No large files found"
+largeEmpty: "No file here is that large"
+openFolderInMap:
+  message: "Open {path} in the space map"
+  description: "The name of the link on a large file's folder for assistive technology."
+
+# What a row does.
+open: "Open"
+quickLook:
+  message: "Quick Look"
+  description: "The macOS preview, as the system names it."
+showIn:
+  message: "Show in {fileManager}"
+  description: "{fileManager} is Finder or File Explorer."
+showItemIn:
+  message: "Show {name} in {fileManager}"
+  description: "A button's name for assistive technology."
+moveToTrash:
+  message: "Move to {trash}"
+  description: "A button, a menu item, and the title of the confirmation. {trash} is Trash or Recycle Bin."
+moveItemToTrash:
+  message: "Move {name} to {trash}"
+  description: "A button's name for assistive technology."
+selectItem:
+  message: "Select {name}"
+  description: "A checkbox's name for assistive technology."
+
+# Asking before a move: confirmTwo or confirmThree of the sentences after them.
+confirmTwo:
+  message: "{move} {back}"
+  description: "Two sentences: {move} is confirmItem or confirmItems, {back} canUndo or canRestore."
+confirmThree:
+  message: "{move} {recent} {back}"
+  description: "As confirmTwo, with recentItem, recentItemNow or recentFiles between them."
+confirmItem: "“{name}” ({size}) will be moved to the {trash}."
+confirmItems: "{count, plural, one {# item} other {# items}} ({size}) will be moved to the {trash}."
+recentItem:
+  message: "It was still being changed {when} and may be in use."
+  description: "{when} is \"5 minutes ago\"."
+recentItemNow: "It was still being changed just now and may be in use."
+recentFiles: "{count, plural, one {# of the files was still being changed within the last hour and may be in use.} other {# of the files were still being changed within the last hour and may be in use.}}"
+canUndo: "You can undo the move afterwards."
+canRestore: "If you need to, you can put items back where they were from the {trash}."
+
+# What a move did.
+moved: "{size} moved to the {trash}"
+movedRestore: "{size} moved to the {trash}. If you need to, you can restore it from the {trash}"
+movedFailed: "{size} moved to the {trash}. {failed, plural, one {# item} other {# items}} couldn't be processed"
+movedNotUndoable: "{size} moved to the {trash}. The move of {count, plural, one {# item} other {# items}} can't be undone"
+toastNotRecorded:
+  message: "{text}. This action wasn't written to the history."
+  description: "{text} is moved, movedRestore, movedFailed or movedNotUndoable, which have no full stop."
+locked: "“{name}” can't be moved: {reason}"
+notMoved: "“{name}” wasn't moved: {reason}"
+noneMoved: "{count, plural, one {The # item wasn't moved} other {None of the # items was moved}}: {reason}"
+reasonUnknown:
+  message: "unknown reason"
+  description: "The reason in notMoved and noneMoved when there is none."
+
+# What didn't work.
+previewFailed: "Couldn't show “{name}” in Quick Look"
+copyFailed: "Couldn't copy the selected items"
+
+# The folders the scan could not read.
+deniedFolders: "{count, plural, one {# folder} other {# folders}} couldn't be read for lack of permission"
+deniedExample: "For example, {path}"
+deniedUncounted: "The sizes of these folders aren't counted in the results"
+deniedGrant:
+  message: "Turn on Full Disk Access and scan again to count these folders"
+  description: "Full Disk Access is the macOS permission, as System Settings names it."
+deniedGranted: "Full Disk Access is on. Scan again to count these folders"
+grant:
+  message: "Grant access"
+  description: "The button that guides to Full Disk Access in System Settings."
+granting: "Waiting for access…"
+settingsFailed: "Couldn't open System Settings"

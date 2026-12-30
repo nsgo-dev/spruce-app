@@ -10,9 +10,11 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/space/locales"
 )
 
 // Phase is what the page shows.
@@ -29,11 +31,34 @@ const (
 // ScanRequest is where a scan goes: its path, what the page calls it while it runs, and how many bytes it is expected to count (a disk's used space, the last scan's size of the same location), 0 when that is not known.
 type ScanRequest struct {
 	Path, Name string
-	Expected   int64
+	// Label is the name to show, in the language of the page (app.SpaceTarget.Label); a folder the user picked has none.
+	Label    msg.Msg
+	Expected int64
 }
 
 // progressEvery bounds how often the scan's progress reaches the page; only the latest counts matter (async.Feed).
 const progressEvery = 80 * time.Millisecond
+
+// sentence is a text of the page as data: it is written in the language it is shown in, not in the one it was made in. nil is no text.
+type sentence func(lang string) string
+
+// in is the text in lang, "" for none.
+func (s sentence) in(lang string) string {
+	if s == nil {
+		return ""
+	}
+	return s(lang)
+}
+
+// errorSentence is the sentence of an error of the service.
+func errorSentence(err error) sentence {
+	return func(lang string) string { return app.ErrorText(lang, err) }
+}
+
+// say is the sentence of a message of the page without arguments.
+func say(message func(locales.Messages) string) sentence {
+	return func(lang string) string { return message(locales.In(lang)) }
+}
 
 // State is the 空间透视 page's controller: the last scan, which the service keeps, a scan while it runs, and where its results were left. The shell makes one in the app's own scope (Provide), so a scan goes on while another page shows and coming back shows the page as it was; its methods run on the engine goroutine.
 type State struct {
@@ -52,7 +77,7 @@ type State struct {
 	// Progress is the running scan's last report, nil until the first.
 	Progress *core.Signal[*app.SpaceProgress]
 	// Err says why the last scan or the folder picker failed.
-	Err *core.Signal[string]
+	Err *core.Signal[sentence]
 	// Choosing is set while the system's folder picker is open.
 	Choosing *core.Signal[bool]
 	// results is the controller of the results showing, nil while none show, for the action bar pinned under them.
@@ -123,7 +148,7 @@ func NewState(cx *core.Scope, svc Service) *State {
 		Picking:  core.NewSignal(cx, false),
 		Scanning: core.NewSignal[*ScanRequest](cx, nil),
 		Progress: core.NewSignalFunc[*app.SpaceProgress](cx, nil, nil),
-		Err:      core.NewSignal(cx, ""),
+		Err:      core.NewSignalFunc[sentence](cx, nil, nil),
 		Choosing: core.NewSignal(cx, false),
 		results:  core.NewSignal[*Results](cx, nil),
 		undo:     undoWatchFor(svc),
@@ -207,7 +232,7 @@ func (s *State) start(req ScanRequest) {
 	s.seq++
 	seq := s.seq
 	s.stopped = false
-	s.Err.Set("")
+	s.Err.Set(nil)
 	// Scanning the location of the results again shows them, the start screen over them or not.
 	if cur := s.Current.GetUntracked(); cur != nil && samePath(req.Path, cur.Root.Path) {
 		s.Picking.Set(false)
@@ -246,7 +271,7 @@ func (s *State) start(req ScanRequest) {
 			// The scan read the disk after the undo it may have waited for.
 			s.undo.pending = false
 		} else if !s.stopped {
-			s.Err.Set(err.Error())
+			s.Err.Set(errorSentence(err))
 		}
 		s.Progress.Set(nil)
 		s.Scanning.Set(nil)
@@ -265,7 +290,7 @@ func (s *State) Stop() {
 // Rescan scans the last scan's location again, its results staying while it runs.
 func (s *State) Rescan() {
 	if sum := s.Current.GetUntracked(); sum != nil {
-		s.Scan(ScanRequest{Path: sum.Root.Path, Name: sum.Name, Expected: sum.Root.Size})
+		s.Scan(ScanRequest{Path: sum.Root.Path, Name: sum.Name, Label: sum.Label, Expected: sum.Root.Size})
 	}
 }
 
@@ -274,12 +299,12 @@ func (s *State) Choose(cx *core.Scope) {
 	if s.Choosing.GetUntracked() {
 		return
 	}
-	s.Err.Set("")
+	s.Err.Set(nil)
 	s.Choosing.Set(true)
 	cx.PickDirectories(core.PickDirectoriesOptions{}, func(dirs []core.Directory, err error) {
 		s.Choosing.Set(false)
 		if err != nil {
-			s.Err.Set("无法打开选择文件夹的窗口")
+			s.Err.Set(say(locales.Messages.PickerFailed))
 			return
 		}
 		if len(dirs) == 0 || dirs[0].Path == "" {
@@ -302,16 +327,16 @@ func (s *State) scanFolder(path string) {
 func (s *State) CanDrop() bool { return s.Scanning.Get() == nil && !s.Choosing.Get() }
 
 // Drop scans the folder dragged onto the page as Choose does the one picked, uris being what was dropped, or returns why anything but one folder is refused.
-func (s *State) Drop(uris []string) (refused string) {
+func (s *State) Drop(uris []string) (refused sentence) {
 	dirs, _ := kit.DroppedFolders(uris)
 	switch {
 	case len(uris) > 1:
-		return "一次只能分析一个文件夹"
+		return say(locales.Messages.DropOne)
 	case len(dirs) == 0:
-		return "只能分析文件夹"
+		return say(locales.Messages.DropFolder)
 	}
 	s.scanFolder(dirs[0])
-	return ""
+	return nil
 }
 
 // ChangeLocation shows the start screen over the results (更换位置).
@@ -319,7 +344,7 @@ func (s *State) ChangeLocation() { s.Picking.Set(true) }
 
 // Return goes back from the start screen to the last scan's results, scanning them again when an undo changed them meanwhile.
 func (s *State) Return() {
-	s.Err.Set("")
+	s.Err.Set(nil)
 	s.Picking.Set(false)
 	s.rescanIfUndone()
 }
@@ -334,7 +359,7 @@ func (s *State) ScanPath(path string) {
 		return
 	}
 	if cur := s.Current.GetUntracked(); cur != nil && samePath(path, cur.Root.Path) {
-		s.start(ScanRequest{Path: path, Name: cur.Name, Expected: cur.Root.Size})
+		s.start(ScanRequest{Path: path, Name: cur.Name, Label: cur.Label, Expected: cur.Root.Size})
 		return
 	}
 	s.start(ScanRequest{Path: path, Name: name})

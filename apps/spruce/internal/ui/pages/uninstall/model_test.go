@@ -8,6 +8,7 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 var now = time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
@@ -54,7 +55,7 @@ func TestVisibleAppsSorts(t *testing.T) {
 		// Windows orders by install date, oldest first.
 		{SortUnused, true, "b,c,d,a"},
 	} {
-		if got := ids(VisibleApps(apps, details, "", tc.sort, tc.windows)); got != tc.want {
+		if got := ids(VisibleApps("zh-Hans", apps, details, "", tc.sort, tc.windows)); got != tc.want {
 			t.Errorf("sort %d windows %v = %s, want %s", tc.sort, tc.windows, got, tc.want)
 		}
 	}
@@ -63,7 +64,7 @@ func TestVisibleAppsSorts(t *testing.T) {
 func TestVisibleAppsSearches(t *testing.T) {
 	apps, details := testApps(), testDetails()
 	for query, want := range map[string]string{" ZED ": "a", "thebrowser": "b", "tencent": "c", "nothing": ""} {
-		if got := ids(VisibleApps(apps, details, query, SortName, false)); got != want {
+		if got := ids(VisibleApps("zh-Hans", apps, details, query, SortName, false)); got != want {
 			t.Errorf("search %q = %s, want %s", query, got, want)
 		}
 	}
@@ -71,7 +72,7 @@ func TestVisibleAppsSearches(t *testing.T) {
 
 func TestVisibleAppsKeepsItsInput(t *testing.T) {
 	input := testApps()
-	VisibleApps(input, testDetails(), "", SortSize, false)
+	VisibleApps("zh-Hans", input, testDetails(), "", SortSize, false)
 	if ids(input) != ids(testApps()) {
 		t.Errorf("input reordered: %s", ids(input))
 	}
@@ -79,7 +80,7 @@ func TestVisibleAppsKeepsItsInput(t *testing.T) {
 
 func TestArrangeKeepsTheOrderItWasGiven(t *testing.T) {
 	apps, details := testApps(), testDetails()
-	order := Order(apps, details, SortSize, false)
+	order := Order("zh-Hans", apps, details, SortSize, false)
 	if got := strings.Join(order, ","); got != "b,d,a,c" {
 		t.Fatalf("order %s", got)
 	}
@@ -108,30 +109,30 @@ func TestKeptCheckedLeavesNewLeftoversUnchecked(t *testing.T) {
 
 func TestRemoveToastOnlyForAWholeUninstall(t *testing.T) {
 	whole := app.UninstallOutcome{App: "Foo", BundleRemoved: true, RunID: "run", Undoable: true, Result: result(cleanup.CleanResult{Trashed: 5_000_000, Removed: 2})}
-	toast, ok := RemoveToast(whole, false)
+	toast, ok := RemoveToast("zh-Hans", whole, false)
 	if !ok || toast.Text != "已卸载「Foo」，5 MB 已移到废纸篓" || toast.UndoRun != "run" || toast.Duration != 10*time.Second {
 		t.Errorf("toast %+v %v", toast, ok)
 	}
 	whole.Undoable = false
-	if toast, _ := RemoveToast(whole, false); toast.UndoRun != "" || toast.Duration != 6*time.Second {
+	if toast, _ := RemoveToast("zh-Hans", whole, false); toast.UndoRun != "" || toast.Duration != 6*time.Second {
 		t.Errorf("without undo %+v", toast)
 	}
 	unrecorded := whole
 	unrecorded.NotRecorded, unrecorded.Undoable = true, true
-	if toast, _ := RemoveToast(unrecorded, false); toast.Text != "已卸载「Foo」，5 MB 已移到废纸篓。这次操作没有写入历史。" || toast.UndoRun != "run" {
+	if toast, _ := RemoveToast("zh-Hans", unrecorded, false); toast.Text != "已卸载「Foo」，5 MB 已移到废纸篓。这次操作没有写入历史。" || toast.UndoRun != "run" {
 		t.Errorf("not recorded %+v", toast)
 	}
 	for name, out := range map[string]app.UninstallOutcome{
-		"stayed":      {App: "Foo", BundleFailure: "需要管理员权限。", Result: result(cleanup.CleanResult{})},
+		"stayed":      {App: "Foo", BundleFailure: msg.Raw("需要管理员权限。"), Result: result(cleanup.CleanResult{})},
 		"interrupted": {App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{Interrupted: true})},
-		"failed":      {App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{Failed: []cleanup.Failure{{Path: "/x", Reason: "被占用"}}})},
+		"failed":      {App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{Failed: []cleanup.Failure{{Path: "/x", Reason: msg.Raw("被占用")}}})},
 	} {
-		if _, ok := RemoveToast(out, false); ok {
+		if _, ok := RemoveToast("zh-Hans", out, false); ok {
 			t.Errorf("%s ends in a toast", name)
 		}
 	}
 	// On Windows the uninstaller removed the program; the move is of its leftovers.
-	if toast, ok := RemoveToast(app.UninstallOutcome{App: "Foo", Result: result(cleanup.CleanResult{Trashed: 3000, Removed: 1})}, true); !ok || toast.Text != "已卸载「Foo」，3 KB 已移到回收站" {
+	if toast, ok := RemoveToast("zh-Hans", app.UninstallOutcome{App: "Foo", Result: result(cleanup.CleanResult{Trashed: 3000, Removed: 1})}, true); !ok || toast.Text != "已卸载「Foo」，3 KB 已移到回收站" {
 		t.Errorf("windows %+v %v", toast, ok)
 	}
 }
@@ -142,7 +143,7 @@ func TestNameOrderFollowsTheChineseCollator(t *testing.T) {
 		apps = append(apps, app.UninstallApp{ID: n, Name: n})
 	}
 	want := "火山方舟,汽水音乐,水杉词典,指尖冒险,指尖冒险 TapTapGo,aDrive,AIME Settings,app9,app10,Foo 微,Foo A"
-	if got := ids(VisibleApps(apps, nil, "", SortName, false)); got != want {
+	if got := ids(VisibleApps("zh-Hans", apps, nil, "", SortName, false)); got != want {
 		t.Errorf("order %s", got)
 	}
 }
@@ -162,7 +163,7 @@ func TestMergeDetailsFieldByField(t *testing.T) {
 
 func TestUsageAndSizeText(t *testing.T) {
 	apps, details := testApps(), testDetails()
-	if got := UsageText(apps[0], details["a"], false, now); !strings.HasSuffix(got, "使用过") {
+	if got := UsageText("zh-Hans", apps[0], details["a"], false, now); !strings.HasSuffix(got, "使用过") {
 		t.Errorf("used %q", got)
 	}
 	for _, tc := range []struct {
@@ -176,11 +177,11 @@ func TestUsageAndSizeText(t *testing.T) {
 		{apps[3], AppDetails{}, false, ""},
 		{apps[0], AppDetails{}, true, ""},
 	} {
-		if got := UsageText(tc.app, tc.d, tc.windows, now); got != tc.want {
+		if got := UsageText("zh-Hans", tc.app, tc.d, tc.windows, now); got != tc.want {
 			t.Errorf("usage of %s = %q, want %q", tc.app.Name, got, tc.want)
 		}
 	}
-	if got := UsageText(apps[1], AppDetails{}, true, now); !strings.HasPrefix(got, "安装于 ") {
+	if got := UsageText("zh-Hans", apps[1], AppDetails{}, true, now); !strings.HasPrefix(got, "安装于 ") {
 		t.Errorf("installed %q", got)
 	}
 	for _, tc := range []struct {
@@ -192,7 +193,7 @@ func TestUsageAndSizeText(t *testing.T) {
 		{AppDetails{}, true, "正在计算…"},
 		{AppDetails{}, false, "大小未知"},
 	} {
-		if got := SizeText(tc.d, tc.measuring, false); got != tc.want {
+		if got := SizeText("zh-Hans", tc.d, tc.measuring, false); got != tc.want {
 			t.Errorf("size %q, want %q", got, tc.want)
 		}
 	}
@@ -211,10 +212,10 @@ func TestLeftovers(t *testing.T) {
 	if n, size := CheckedTotals(ls, checked); n != 2 || size != 4000 {
 		t.Errorf("totals %d %d", n, size)
 	}
-	if got := ConfirmMessage("Foo", 2, 1_500_000, false); got != "「Foo」和勾选的 2 个相关文件（共 1.5 MB）会移到废纸篓，可以随时放回。" {
+	if got := ConfirmMessage("zh-Hans", "Foo", 2, 1_500_000, false); got != "「Foo」和勾选的 2 个相关文件（共 1.5 MB）会移到废纸篓，可以随时放回。" {
 		t.Errorf("message %q", got)
 	}
-	if got := ConfirmMessage("Foo", 0, 1000, false); got != "「Foo」（共 1 KB）会移到废纸篓，可以随时放回。" {
+	if got := ConfirmMessage("zh-Hans", "Foo", 0, 1000, false); got != "「Foo」（共 1 KB）会移到废纸篓，可以随时放回。" {
 		t.Errorf("message %q", got)
 	}
 }
@@ -228,13 +229,13 @@ func result(r cleanup.CleanResult) cleanup.CleanResult {
 }
 
 func TestRemoveSummaryReportsTheAppAndItsLeftovers(t *testing.T) {
-	s := RemoveSummary(app.UninstallOutcome{App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{
+	s := RemoveSummary("zh-Hans", app.UninstallOutcome{App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{
 		Trashed: 5_000_000, Removed: 3,
 		Categories: []cleanup.CategoryOutcome{
-			{CategoryID: "app", Title: "app", Removed: 1, Trashed: 4_000_000},
-			{CategoryID: "caches", Title: "caches", Removed: 2, Trashed: 1_000_000, Failed: 1},
+			{CategoryID: "app", Title: msg.Raw("app"), Removed: 1, Trashed: 4_000_000},
+			{CategoryID: "caches", Title: msg.Raw("caches"), Removed: 2, Trashed: 1_000_000, Failed: 1},
 		},
-		Failed: []cleanup.Failure{{ItemID: "f", CategoryID: "caches", Path: "/x/Caches/com.foo", Reason: "没有权限删除"}},
+		Failed: []cleanup.Failure{{ItemID: "f", CategoryID: "caches", Path: "/x/Caches/com.foo", Reason: msg.Raw("没有权限删除")}},
 	})}, false)
 	if s.Title != "已卸载「Foo」" || s.Big != "5 MB" || !s.Succeeded {
 		t.Errorf("summary %+v", s)
@@ -246,7 +247,7 @@ func TestRemoveSummaryReportsTheAppAndItsLeftovers(t *testing.T) {
 }
 
 func TestRemoveSummaryExplainsAnAppThatStayed(t *testing.T) {
-	s := RemoveSummary(app.UninstallOutcome{App: "Foo", BundleFailure: "需要管理员权限。", Result: result(cleanup.CleanResult{})}, false)
+	s := RemoveSummary("zh-Hans", app.UninstallOutcome{App: "Foo", BundleFailure: msg.Raw("需要管理员权限。"), Result: result(cleanup.CleanResult{})}, false)
 	want := DoneSummary{Title: "没能卸载「Foo」", Big: "未卸载", Lines: []string{"需要管理员权限。", "它的相关文件也没有改动。"}}
 	if s.Title != want.Title || s.Big != want.Big || s.Succeeded || !slices.Equal(s.Lines, want.Lines) {
 		t.Errorf("summary %+v", s)
@@ -254,7 +255,7 @@ func TestRemoveSummaryExplainsAnAppThatStayed(t *testing.T) {
 }
 
 func TestRemoveSummarySaysWhenARemovalStopped(t *testing.T) {
-	s := RemoveSummary(app.UninstallOutcome{App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{Interrupted: true})}, false)
+	s := RemoveSummary("zh-Hans", app.UninstallOutcome{App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{Interrupted: true})}, false)
 	if s.Title != "卸载已中断" || !slices.Contains(s.Lines, "卸载在中途停止，其余项目没有改动") {
 		t.Errorf("summary %+v", s)
 	}
@@ -263,33 +264,33 @@ func TestRemoveSummarySaysWhenARemovalStopped(t *testing.T) {
 func TestRemoveSummaryLimitsTheFailures(t *testing.T) {
 	var failed []cleanup.Failure
 	for i := range 10 {
-		failed = append(failed, cleanup.Failure{Path: "/x/" + string(rune('a'+i)), Reason: "被占用"})
+		failed = append(failed, cleanup.Failure{Path: "/x/" + string(rune('a'+i)), Reason: msg.Raw("被占用")})
 	}
-	s := RemoveSummary(app.UninstallOutcome{App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{Failed: failed, Skipped: 2})}, false)
+	s := RemoveSummary("zh-Hans", app.UninstallOutcome{App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{Failed: failed, Skipped: 2})}, false)
 	if !slices.Contains(s.Lines, "另有 2 项未能处理") || !slices.Contains(s.Lines, "2 项在查找后已不存在，已跳过") || slices.Contains(s.Lines, "i：被占用") {
 		t.Errorf("lines %q", s.Lines)
 	}
 }
 
 func TestWindowsSummaries(t *testing.T) {
-	s := RemoveSummary(app.UninstallOutcome{App: "Foo", Result: result(cleanup.CleanResult{Trashed: 2000, Removed: 1,
-		Categories: []cleanup.CategoryOutcome{{CategoryID: "appData", Title: "appData", Removed: 1, Trashed: 2000}}})}, true)
+	s := RemoveSummary("zh-Hans", app.UninstallOutcome{App: "Foo", Result: result(cleanup.CleanResult{Trashed: 2000, Removed: 1,
+		Categories: []cleanup.CategoryOutcome{{CategoryID: "appData", Title: msg.Raw("appData"), Removed: 1, Trashed: 2000}}})}, true)
 	if len(s.Lines) < 2 || s.Lines[0] != "卸载程序已移除「Foo」" || s.Lines[1] != "相关文件：1 项已移到回收站" || !s.Succeeded {
 		t.Errorf("summary %+v", s)
 	}
-	if got := UninstalledSummary("Foo", 0).Lines; !slices.Equal(got, []string{"卸载程序已移除「Foo」", "没有找到它留下的文件"}) {
+	if got := UninstalledSummary("zh-Hans", "Foo", 0).Lines; !slices.Equal(got, []string{"卸载程序已移除「Foo」", "没有找到它留下的文件"}) {
 		t.Errorf("lines %q", got)
 	}
-	if got := UninstalledSummary("Foo", 3).Lines[1]; got != "留下的 3 个相关文件没有改动" {
+	if got := UninstalledSummary("zh-Hans", "Foo", 3).Lines[1]; got != "留下的 3 个相关文件没有改动" {
 		t.Errorf("line %q", got)
 	}
 }
 
 func TestProgressLine(t *testing.T) {
-	if got := ProgressLine(cleanup.Progress{Done: 1, Total: 2, Bytes: 100_000_000}, false); got != "已处理 1/2 · 已释放 100 MB" {
+	if got := ProgressLine("zh-Hans", cleanup.Progress{Done: 1, Total: 2, Bytes: 100_000_000}, false); got != "已处理 1/2 · 已释放 100 MB" {
 		t.Errorf("line %q", got)
 	}
-	if got := ProgressLine(cleanup.Progress{}, false); got != "正在准备…" {
+	if got := ProgressLine("zh-Hans", cleanup.Progress{}, false); got != "正在准备…" {
 		t.Errorf("line %q", got)
 	}
 }

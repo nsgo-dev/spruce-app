@@ -16,6 +16,8 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
 	"spruce/apps/spruce/internal/engine/gitstate"
+	"spruce/apps/spruce/internal/engine/msg"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // fakeGit answers for each project folder by its base name, records every question and can be changed between scan and clean.
@@ -138,7 +140,7 @@ func TestScanMarksGitStates(t *testing.T) {
 	}
 	for _, c := range cases {
 		it := itemOf(t, res, "artifact-node-modules", c.name)
-		if it.Git != c.git || it.Selected != c.selected || it.Hold != c.hold || it.Note != c.note || it.Project != filepath.Join(ws, c.name) {
+		if it.Git != c.git || it.Selected != c.selected || engmsg.Stored(it.Hold) != c.hold || engmsg.Stored(it.Note) != c.note || it.Project != filepath.Join(ws, c.name) {
 			t.Errorf("%s: git %q selected %v hold %q note %q project %q", c.name, it.Git, it.Selected, it.Hold, it.Note, it.Project)
 		}
 		if !it.Newest.IsZero() {
@@ -185,7 +187,7 @@ func TestCleanRechecksGit(t *testing.T) {
 	f.cfg.DevProjectRoots = []string{ws}
 	res := f.scan(t)
 	a, b, c := itemOf(t, res, "artifact-node-modules", "a"), itemOf(t, res, "artifact-node-modules", "b"), itemOf(t, res, "artifact-node-modules", "c")
-	if c.Selected || c.Hold != "" {
+	if c.Selected || !c.Hold.IsZero() {
 		t.Fatalf("unknown project %+v", c)
 	}
 	g.set("a", gitstate.Result{State: cleanup.GitDirty}, nil)
@@ -197,7 +199,7 @@ func TestCleanRechecksGit(t *testing.T) {
 	}
 	reasons := map[string]string{}
 	for _, fl := range out.Failed {
-		reasons[fl.ItemID] = fl.Reason
+		reasons[fl.ItemID] = engmsg.Stored(fl.Reason)
 	}
 	if reasons[a.ID] != "项目有未提交的改动，已跳过" || reasons[b.ID] != "构建产物文件夹里有纳入版本控制的文件，已跳过" || len(out.Failed) != 2 {
 		t.Errorf("failures %+v", out.Failed)
@@ -243,7 +245,7 @@ func TestCleanTrashOnlyNeedsConfirmedGit(t *testing.T) {
 		t.Errorf("trash-only deleted for good: %v", f.del.removed)
 	}
 	slow := itemOf(t, res, "artifact-node-modules", "slow")
-	if len(out.Failed) != 1 || out.Failed[0].ItemID != slow.ID || out.Failed[0].Reason != "无法确认 Git 状态，自动清理已跳过" {
+	if len(out.Failed) != 1 || out.Failed[0].ItemID != slow.ID || engmsg.Stored(out.Failed[0].Reason) != "无法确认 Git 状态，自动清理已跳过" {
 		t.Errorf("failures %+v", out.Failed)
 	}
 	for _, n := range []string{"clean", "plain", "two"} {
@@ -283,7 +285,7 @@ func TestHeldItemsAreRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Failed) != 1 || out.Failed[0].Reason != "项目有未提交的改动" || !exists(it.Path) {
+	if len(out.Failed) != 1 || engmsg.Stored(out.Failed[0].Reason) != "项目有未提交的改动" || !exists(it.Path) {
 		t.Errorf("clean of a held item: %+v", out)
 	}
 }
@@ -303,7 +305,7 @@ func TestScanAsksTheLocatedGit(t *testing.T) {
 	f.runner.On(gitBin, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false", "-C", project, "ls-files", "-z", "--", "node_modules").Return("", 0)
 	f.cfg.DevProjectRoots = []string{ws}
 	res := f.scan(t)
-	if it := itemOf(t, res, "artifact-node-modules", "web"); it.Git != cleanup.GitDirty || it.Hold == "" {
+	if it := itemOf(t, res, "artifact-node-modules", "web"); it.Git != cleanup.GitDirty || it.Hold.IsZero() {
 		t.Errorf("item %+v", it)
 	}
 	var ran bool
@@ -419,7 +421,7 @@ func TestGroupProjects(t *testing.T) {
 	root := t.TempDir()
 	at := func(rel string) string { return filepath.Join(root, filepath.FromSlash(rel)) }
 	item := func(project, path, label, note string, size int64, mod time.Time, git cleanup.GitState, hold string) cleanup.Item {
-		return cleanup.Item{ID: cleanup.ItemID(path), Path: path, Size: size, ModTime: mod, Note: note, Label: label, Project: project, Git: git, Hold: hold}
+		return cleanup.Item{ID: cleanup.ItemID(path), Path: path, Size: size, ModTime: mod, Note: msg.Raw(note), Label: label, Project: project, Git: git, Hold: msg.Raw(hold)}
 	}
 	res := cleanup.ScanResult{Categories: []cleanup.Category{
 		{ID: "dev-junk:tool-npm", Items: []cleanup.Item{{ID: "npm", Path: at("u/.npm"), Size: 1 << 30}}},
@@ -440,7 +442,7 @@ func TestGroupProjects(t *testing.T) {
 		t.Fatalf("projects %+v", got)
 	}
 	web, docs, api := got[0], got[1], got[2]
-	if web.Path != at("ws/web") || web.ID != cleanup.ItemID(at("ws/web")) || web.Label != "web" || web.Size != 1210 || web.Git != cleanup.GitClean || web.Hold != "" {
+	if web.Path != at("ws/web") || web.ID != cleanup.ItemID(at("ws/web")) || web.Label != "web" || web.Size != 1210 || web.Git != cleanup.GitClean || !web.Hold.IsZero() {
 		t.Errorf("web %+v", web)
 	}
 	if !slices.Equal(web.Kinds, []string{".next", "node_modules", ".angular/cache"}) {
@@ -456,7 +458,7 @@ func TestGroupProjects(t *testing.T) {
 	if docs.Path != at("docs/r") || api.Path != at("ws/apps/api") {
 		t.Errorf("order %s, %s", docs.Path, api.Path)
 	}
-	if docs.Label != "r" || docs.Git != cleanup.GitNone || api.Label != "apps/api" || api.Hold != "项目有未提交的改动" || api.Git != cleanup.GitDirty {
+	if docs.Label != "r" || docs.Git != cleanup.GitNone || api.Label != "apps/api" || engmsg.Stored(api.Hold) != "项目有未提交的改动" || api.Git != cleanup.GitDirty {
 		t.Errorf("projects %+v %+v", docs, api)
 	}
 	if len(GroupProjects(cleanup.ScanResult{})) != 0 {
@@ -498,7 +500,7 @@ func TestSymlinkedRootFindsTheRepository(t *testing.T) {
 	f.cfg.DevProjectRoots = []string{link}
 	res := f.scan(t)
 	it := itemOf(t, res, "artifact-node-modules", "app")
-	if it.Git != cleanup.GitDirty || it.Hold != "项目有未提交的改动" || it.Selected {
+	if it.Git != cleanup.GitDirty || engmsg.Stored(it.Hold) != "项目有未提交的改动" || it.Selected {
 		t.Errorf("project behind a symlinked root: git %q hold %q selected %v", it.Git, it.Hold, it.Selected)
 	}
 	if it.Project != filepath.Join(link, "app") {
@@ -548,7 +550,7 @@ func TestCleanRechecksAfterARescan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Failed) != 1 || out.Failed[0].Reason != "项目有未提交的改动，已跳过" || !exists(it.Path) {
+	if len(out.Failed) != 1 || engmsg.Stored(out.Failed[0].Reason) != "项目有未提交的改动，已跳过" || !exists(it.Path) {
 		t.Errorf("clean after a rescan: %+v, exists %v", out, exists(it.Path))
 	}
 }

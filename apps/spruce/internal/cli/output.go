@@ -17,7 +17,9 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/devjunk"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/format"
 )
 
@@ -83,25 +85,60 @@ func (r *run) writeJSON(o output) {
 	r.encode(contract(o))
 }
 
-// contract returns o without what Spruce adds to the scans and runs it saves for its own pages (Category.Effect, Item.Label, Run.Lines and the reasons other than a missing Full Disk Access), so the output of jsonVersion stays what scripts know. What o points to is not changed.
+// contract returns o without what Spruce adds to the scans and runs it saves for its own pages (Category.Effect, Item.Label, Run.Lines and the reasons other than a missing Full Disk Access) and with every text in Simplified Chinese whatever the app's language, so the output of jsonVersion stays what scripts know. What o points to is not changed.
 func contract(o output) output {
 	if o.Scan != nil {
 		scan := *o.Scan
 		scan.Categories = slices.Clone(scan.Categories)
 		for i := range scan.Categories {
 			c := &scan.Categories[i]
-			c.Effect, c.Items = "", slices.Clone(c.Items)
+			c.Title, c.Description, c.Warning, c.Effect = plain(c.Title), plain(c.Description), plain(c.Warning), msg.Msg{}
+			c.Items = slices.Clone(c.Items)
 			for j := range c.Items {
-				c.Items[j].Label = ""
+				it := &c.Items[j]
+				it.Label, it.Note, it.Hold = "", plain(it.Note), plain(it.Hold)
 			}
 		}
+		scan.Sources = slices.Clone(scan.Sources)
+		for i := range scan.Sources {
+			scan.Sources[i].Error = plain(scan.Sources[i].Error)
+		}
 		o.Scan = &scan
+	}
+	o.Projects = slices.Clone(o.Projects)
+	for i := range o.Projects {
+		o.Projects[i].Hold = plain(o.Projects[i].Hold)
+	}
+	o.Recommendations = slices.Clone(o.Recommendations)
+	for i := range o.Recommendations {
+		r := &o.Recommendations[i]
+		r.Title, r.Reason, r.Reason2, r.Consequence, r.Effect = plain(r.Title), plain(r.Reason), plain(r.Reason2), plain(r.Consequence), plain(r.Effect)
+	}
+	if o.Result != nil {
+		res := *o.Result
+		res.Failed, res.Categories = slices.Clone(res.Failed), slices.Clone(res.Categories)
+		for i := range res.Failed {
+			res.Failed[i].Reason = plain(res.Failed[i].Reason)
+		}
+		for i := range res.Categories {
+			res.Categories[i].Title = plain(res.Categories[i].Title)
+		}
+		o.Result = &res
+	}
+	if o.Restored != nil {
+		out := *o.Restored
+		out.Reasons = slices.Clone(out.Reasons)
+		for i := range out.Reasons {
+			out.Reasons[i] = plain(out.Reasons[i])
+		}
+		o.Restored = &out
 	}
 	o.Runs = slices.Clone(o.Runs)
 	for i := range o.Runs {
 		run := &o.Runs[i]
 		run.Lines, run.Results = nil, slices.Clone(run.Results)
 		for j := range run.Results {
+			run.Results[j].Msg = msg.Msg{}
 			if run.Results[j].Reason != taskresult.ReasonFullDiskAccess {
 				run.Results[j].Reason = ""
 			}
@@ -109,6 +146,9 @@ func contract(o output) output {
 	}
 	return o
 }
+
+// plain is m as --json writes it.
+func plain(m msg.Msg) msg.Msg { return msg.Raw(engmsg.Stored(m)) }
 
 // writeError writes {"version":1,"error":msg}.
 func (r *run) writeError(msg string) {
@@ -120,7 +160,7 @@ func (r *run) encode(o output) {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(o); err != nil {
-		fmt.Fprintf(r.stderr, "spruce：无法写出结果：%v\n", err)
+		r.note(r.say().ErrorLine(r.say().WriteFailed(err.Error())))
 	}
 }
 

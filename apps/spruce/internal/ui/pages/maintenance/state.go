@@ -40,7 +40,7 @@ type State struct {
 	RunTasks *core.Signal[[]app.TaskView]
 	// Summary is the run's summary once it ended, nil when it could not start (RunErr says why).
 	Summary *core.Signal[*app.RunSummary]
-	RunErr  *core.Signal[string]
+	RunErr  *core.Signal[error]
 	// Guided is set once the Full Disk Access guide granted the permission since the run started, so the done card may say that running again helps.
 	Guided *core.Signal[bool]
 	// Stopping is set once 停止 was pressed, until the run ends.
@@ -66,7 +66,7 @@ func NewState(cx *core.Scope, svc Service, onSettled func()) *State {
 		Progress:  core.NewSignalFunc(cx, RunProgress{}, nil),
 		RunTasks:  core.NewSignalFunc[[]app.TaskView](cx, nil, nil),
 		Summary:   core.NewSignalFunc[*app.RunSummary](cx, nil, nil),
-		RunErr:    core.NewSignal(cx, ""),
+		RunErr:    core.NewSignalFunc[error](cx, nil, nil),
 		Guided:    core.NewSignal(cx, false),
 		Stopping:  core.NewSignal(cx, false),
 	}
@@ -150,7 +150,7 @@ func (s *State) start(tasks []app.TaskView) {
 	// A grant made before this run is already in effect for it; only a grant made on the done card may say "run again".
 	s.Guided.Set(false)
 	s.Summary.Set(nil)
-	s.RunErr.Set("")
+	s.RunErr.Set(nil)
 	s.Progress.Set(RunProgress{Total: len(tasks)})
 	s.RunTasks.Set(tasks)
 	s.Phase.Set(PhaseRunning)
@@ -171,7 +171,7 @@ func (s *State) start(tasks []app.TaskView) {
 		s.cancel = nil
 		s.Stopping.Set(false)
 		if err != nil {
-			s.RunErr.Set(err.Error())
+			s.RunErr.Set(err)
 		} else {
 			s.Summary.Set(&sum)
 		}
@@ -197,6 +197,6 @@ func (s *State) Finish() {
 	s.Progress.Set(RunProgress{})
 	s.RunTasks.Set(nil)
 	s.Summary.Set(nil)
-	s.RunErr.Set("")
+	s.RunErr.Set(nil)
 	s.Guided.Set(false)
 }

@@ -11,6 +11,7 @@ import (
 
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
 )
 
 // Template icons are rendered at 2x Retina (36x36 px -> 18x18 pt, or 56x36 px -> 28x18 pt for mini charts) using black + alpha only.
@@ -29,10 +30,10 @@ type trayPresentation struct {
 	title   string
 }
 
-func renderTrayPresentation(kind Kind, style string, samples []sysinfo.Vitals) trayPresentation {
+func renderTrayPresentation(msgs locales.Messages, kind Kind, style string, samples []sysinfo.Vitals) trayPresentation {
 	switch style {
 	case enginesettings.TrayStyleText:
-		return trayPresentation{iconKey: "none", title: renderTextOnlyTitle(kind, samples)}
+		return trayPresentation{iconKey: "none", title: renderTextOnlyTitle(msgs, kind, samples)}
 	case enginesettings.TrayStyleLights:
 		bars := chartSeries(kind, samples)
 		var levels [5]int
@@ -53,7 +54,7 @@ func renderTrayPresentation(kind Kind, style string, samples []sysinfo.Vitals) t
 	return p
 }
 
-func renderTextOnlyTitle(kind Kind, samples []sysinfo.Vitals) string {
+func renderTextOnlyTitle(msgs locales.Messages, kind Kind, samples []sysinfo.Vitals) string {
 	var latest *sysinfo.Vitals
 	if len(samples) > 0 {
 		latest = &samples[len(samples)-1]
@@ -61,29 +62,32 @@ func renderTextOnlyTitle(kind Kind, samples []sysinfo.Vitals) string {
 	switch kind {
 	case KindCPU:
 		if latest != nil && latest.CPU != nil {
-			return fmt.Sprintf("CPU %.0f%%", math.Round(latest.CPU.Percent))
+			return msgs.TitleCPU(wholePercent(latest.CPU.Percent))
 		}
-		return "CPU —%"
+		return msgs.TitleCPU("—")
 	case KindMemory:
 		if latest != nil && latest.Memory != nil {
-			return fmt.Sprintf("内存 %.0f%%", math.Round(latest.Memory.Percent))
+			return msgs.TitleMemory(wholePercent(latest.Memory.Percent))
 		}
-		return "内存 —%"
+		return msgs.TitleMemory("—")
 	case KindNetwork:
 		if latest != nil && latest.Network != nil {
 			return strings.TrimSpace(networkTitle(latest.Network))
 		}
-		return "网络 —"
+		return msgs.TitleNetwork("—")
 	case KindTemperature:
-		return "温度 " + heatTitle(latest)
+		return msgs.TitleTemperature(heatTitle(latest))
 	case KindDisk:
 		if t := diskTitle(latest); t != " —" {
 			return strings.TrimSpace(t)
 		}
-		return "磁盘 —"
+		return msgs.TitleDisk("—")
 	}
 	return ""
 }
+
+// wholePercent is p without a fraction and without the sign.
+func wholePercent(p float64) string { return fmt.Sprintf("%.0f", math.Round(p)) }
 
 func renderIconAndTitle(kind Kind, samples []sysinfo.Vitals) trayPresentation {
 	var latest *sysinfo.Vitals

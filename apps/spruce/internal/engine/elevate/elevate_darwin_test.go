@@ -13,17 +13,20 @@ import (
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
+// authPrompt is the text the tests ask for administrator rights with.
+const authPrompt = "Spruce needs an administrator."
+
 // newTestLauncher returns a launcher whose running executable is self and has not been replaced since startup.
 func newTestLauncher(f *execxtest.Fake, self string) *osascriptLauncher {
 	img := selfImage{path: self, unchanged: func() error { return nil }}
-	return &osascriptLauncher{runner: f, self: func() (selfImage, error) { return img, nil }}
+	return &osascriptLauncher{prompt: func() string { return authPrompt }, runner: f, self: func() (selfImage, error) { return img, nil }}
 }
 
 var childArgs = []string{Flag, "--tasks", "dns,icons"}
 
 func TestLaunchRunsOsascriptWithArgv(t *testing.T) {
 	f := execxtest.New()
-	f.On(osascriptPath, osascriptArgs(testExe, childArgs)...).Return(`{"version":1,"results":[]}`+"\n\n", 0)
+	f.On(osascriptPath, osascriptArgs(authPrompt, testExe, childArgs)...).Return(`{"version":1,"results":[]}`+"\n\n", 0)
 	out, err := newTestLauncher(f, testExe).Launch(t.Context(), testExe, childArgs)
 	if err != nil {
 		t.Fatal(err)
@@ -57,8 +60,8 @@ func TestScriptIsConstantAndAdministrative(t *testing.T) {
 			t.Errorf("script lacks %q", want)
 		}
 	}
-	if strings.HasPrefix(authPrompt, "-") {
-		t.Error("the prompt would be parsed as an osascript option")
+	if args := osascriptArgs("--"+authPrompt, testExe, nil); args[2*len(elevateScript)] != authPrompt {
+		t.Errorf("the prompt would be parsed as an osascript option: %q", args)
 	}
 }
 
@@ -67,7 +70,7 @@ func TestHostileValuesStayArguments(t *testing.T) {
 	hostileExe := `/Users/a"b/x'$(id)` + "`id`" + `\" & (do shell script "id") & "/Evil.app/Contents/MacOS/Spruce`
 	hostileArgs := []string{Flag, "--tasks", `dns"; do shell script "id`, "it's $(id) ; id"}
 	f := execxtest.New()
-	f.On(osascriptPath, osascriptArgs(hostileExe, hostileArgs)...).Return("{}", 0)
+	f.On(osascriptPath, osascriptArgs(authPrompt, hostileExe, hostileArgs)...).Return("{}", 0)
 	if _, err := newTestLauncher(f, hostileExe).Launch(t.Context(), hostileExe, hostileArgs); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +104,7 @@ func TestQuotingRoundTripThroughRealOsascript(t *testing.T) {
 		"已完成 dns",
 		`C:\Temp\spruce-elevated-1`,
 	}
-	args := osascriptArgs("/usr/bin/printf", append([]string{"%s\n"}, hostile...))
+	args := osascriptArgs(authPrompt, "/usr/bin/printf", append([]string{"%s\n"}, hostile...))
 	const adminClause = " with prompt promptText with administrator privileges"
 	replaced := false
 	for i, a := range args {
@@ -130,7 +133,7 @@ func TestLaunchMapsUserCancel(t *testing.T) {
 		"execution error: 用户已取消。 (-128)\r\n",
 	} {
 		f := execxtest.New()
-		f.On(osascriptPath, osascriptArgs(testExe, childArgs)...).ReturnOutput(execx.Output{Stderr: []byte(stderr), ExitCode: 1})
+		f.On(osascriptPath, osascriptArgs(authPrompt, testExe, childArgs)...).ReturnOutput(execx.Output{Stderr: []byte(stderr), ExitCode: 1})
 		if _, err := newTestLauncher(f, testExe).Launch(t.Context(), testExe, childArgs); err != ErrCancelled {
 			t.Errorf("stderr %q: err = %v, want ErrCancelled", stderr, err)
 		}
@@ -145,14 +148,14 @@ func TestLaunchOtherFailuresAreNotCancel(t *testing.T) {
 		"execution error: (128)",
 	} {
 		f := execxtest.New()
-		f.On(osascriptPath, osascriptArgs(testExe, childArgs)...).ReturnOutput(execx.Output{Stderr: []byte(stderr), ExitCode: 1})
+		f.On(osascriptPath, osascriptArgs(authPrompt, testExe, childArgs)...).ReturnOutput(execx.Output{Stderr: []byte(stderr), ExitCode: 1})
 		_, err := newTestLauncher(f, testExe).Launch(t.Context(), testExe, childArgs)
 		if err == nil || errors.Is(err, ErrCancelled) {
 			t.Errorf("stderr %q: err = %v", stderr, err)
 		}
 	}
 	f := execxtest.New()
-	f.On(osascriptPath, osascriptArgs(testExe, childArgs)...).Fail(context.DeadlineExceeded)
+	f.On(osascriptPath, osascriptArgs(authPrompt, testExe, childArgs)...).Fail(context.DeadlineExceeded)
 	if _, err := newTestLauncher(f, testExe).Launch(t.Context(), testExe, childArgs); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("err = %v", err)
 	}
@@ -177,14 +180,14 @@ func TestLaunchRefusesForeignExecutables(t *testing.T) {
 		})
 	}
 	f := execxtest.New()
-	l := &osascriptLauncher{runner: f, self: func() (selfImage, error) { return selfImage{}, errors.New("no executable") }}
+	l := &osascriptLauncher{prompt: func() string { return authPrompt }, runner: f, self: func() (selfImage, error) { return selfImage{}, errors.New("no executable") }}
 	if _, err := l.Launch(t.Context(), testExe, childArgs); err == nil {
 		t.Fatal("Launch accepted without knowing the running executable")
 	}
 	f.AssertNotCalled(t, osascriptPath)
 
 	replaced := selfImage{path: testExe, unchanged: func() error { return errors.New("replaced") }}
-	l = &osascriptLauncher{runner: f, self: func() (selfImage, error) { return replaced, nil }}
+	l = &osascriptLauncher{prompt: func() string { return authPrompt }, runner: f, self: func() (selfImage, error) { return replaced, nil }}
 	if _, err := l.Launch(t.Context(), testExe, childArgs); err == nil {
 		t.Fatal("Launch accepted an executable replaced since startup")
 	}

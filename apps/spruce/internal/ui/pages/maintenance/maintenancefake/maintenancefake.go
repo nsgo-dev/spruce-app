@@ -8,18 +8,19 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
 // Task returns a catalog entry with a description derived from its title.
 func Task(id, title string, icon maintenance.Icon, defaultOn bool, needsAdmin bool, seconds int) app.TaskView {
-	return app.TaskView{ID: id, Title: title, Description: title + "的说明", Icon: icon, DefaultOn: defaultOn, NeedsAdmin: needsAdmin, EstimatedSeconds: seconds}
+	return app.TaskView{ID: id, Title: msg.Raw(title), Description: msg.Raw(title + "的说明"), Icon: icon, DefaultOn: defaultOn, NeedsAdmin: needsAdmin, EstimatedSeconds: seconds}
 }
 
 // MacCatalog is the design's six macOS cards.
 func MacCatalog() []app.TaskView {
 	db := Task("databases", "优化应用数据库", maintenance.IconDatabase, false, false, 45)
-	db.Hint = "需要先退出 Safari 和邮件"
+	db.Hint = msg.Raw("需要先退出 Safari 和邮件")
 	return []app.TaskView{
 		Task("dns", "刷新 DNS 缓存", maintenance.IconNetwork, true, true, 5),
 		Task("spotlight", "校验 Spotlight 索引", maintenance.IconSearch, false, true, 30),

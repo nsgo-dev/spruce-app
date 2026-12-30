@@ -7,12 +7,16 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/i18n"
 
+	"spruce/apps/spruce/internal/app"
 	enginehist "spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/history/locales"
 	"spruce/apps/spruce/internal/ui/pages/maintenance"
 	"spruce/apps/spruce/internal/ui/shared"
 	"spruce/apps/spruce/internal/ui/store"
@@ -20,29 +24,41 @@ import (
 
 // Page is the 操作历史 page.
 func Page(cx *core.Scope) core.Node {
-	deps := DepsKey.Use(cx)
-	stores := store.Use(cx)
-	s := NewState(cx, stores, deps.Catalog, nav.Use(cx))
+	s := NewState(cx, store.Use(cx), DepsKey.Use(cx).Catalog, nav.Use(cx))
 	clearing := core.NewSignal(cx, false)
+	// The page is made again when the language or the clock the app shows changes, so it may write its texts as it builds; what the user chose is kept outside it.
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		i18n.WithHourCycle(cx, i18n.Language(cx))
+		return core.Func(func(cx *core.Scope) core.Node { return page(cx, s, clearing) })
+	})
+}
+
+func page(cx *core.Scope, s *State, clearing *core.Signal[bool]) core.Node {
+	stores, m := s.stores, locales.For(cx)
 	clearRef, searchRef := new(core.Ref), new(core.Ref)
 	hasRuns := func() bool { return len(s.Runs.Get()) > 0 }
 	nav.UseCommands(cx, nav.Commands{Find: searchRef.Focus})
 
 	header := kit.PageHeader{Route: nav.History, Actions: []core.Node{core.Show{When: hasRuns, Then: func(*core.Scope) core.Node {
-		return kit.Button{Text: "清空历史", Variant: kit.ButtonGhost, Ref: clearRef, TestID: "clear-history", OnPress: func() { clearing.Set(true) }}
+		return kit.Button{Text: m.Clear(), Variant: kit.ButtonGhost, Ref: clearRef, TestID: "clear-history", OnPress: func() { clearing.Set(true) }}
 	}}}}
 
-	loadErr := core.Show{When: func() bool { return s.LoadErr.Get() != "" }, Then: func(cx *core.Scope) core.Node {
+	loadErr := core.Show{When: func() bool { return s.LoadErr.Get() != nil }, Then: func(cx *core.Scope) core.Node {
 		return core.View{TestID: "history-error", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 16}, Children: []core.Node{
-			core.Text{ContentFunc: s.LoadErr.Get, Role: core.RoleAlert, LiveRegion: core.LiveRegionPolite,
-				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: kit.PaletteOf(cx).Warning, FlexShrink: core.Shrink(1)}},
-			kit.Button{Text: "重试", Variant: kit.ButtonGhost, TestID: "history-retry", OnPress: s.Load},
+			core.Text{ContentFunc: func() string {
+				if err := s.LoadErr.Get(); err != nil {
+					return m.LoadError(app.ErrorText(i18n.Language(cx), err))
+				}
+				return ""
+			}, Role: core.RoleAlert, LiveRegion: core.LiveRegionPolite,
+				Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: kit.PaletteOf(cx).Warning, FlexShrink: core.Shrink(1)}},
+			kit.Button{Text: m.Retry(), Variant: kit.ButtonGhost, TestID: "history-retry", OnPress: s.Load},
 		}}
 	}}
 
 	meta := nav.History.Meta()
-	empty := core.Show{When: func() bool { return s.Loaded.Get() && s.LoadErr.Get() == "" && !hasRuns() }, Then: func(*core.Scope) core.Node {
-		return kit.EmptyState{Title: "还没有操作记录", Description: "运行维护或清理后，每一次的结果都会记在这里。", Tone: meta.Tone, Glyph: meta.Glyph,
+	empty := core.Show{When: func() bool { return s.Loaded.Get() && s.LoadErr.Get() == nil && !hasRuns() }, Then: func(*core.Scope) core.Node {
+		return kit.EmptyState{Title: m.EmptyTitle(), Description: m.EmptyDescription(), Tone: meta.Tone, Glyph: meta.Glyph,
 			TestID: "history-empty"}
 	}}
 
@@ -50,9 +66,9 @@ func Page(cx *core.Scope) core.Node {
 		p := kit.PaletteOf(cx)
 		return core.Group{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 18}, Children: []core.Node{
-				overview(p, s, stores.Settings),
+				overview(p, m, s, stores.Settings),
 				core.View{Style: core.Style{Direction: core.Row, FlexShrink: core.NoShrink, Width: core.Pt(240)}, Children: []core.Node{
-					kit.SearchField{Label: "搜索记录", TestID: "history-search", Value: s.Query.Get, OnChange: s.Query.Set, Ref: searchRef}}},
+					kit.SearchField{Label: m.Search(), TestID: "history-search", Value: s.Query.Get, OnChange: s.Query.Set, Ref: searchRef}}},
 			}},
 			filters(s),
 			core.Show{When: func() bool { return len(s.Shown()) == 0 }, Then: func(*core.Scope) core.Node { return kit.NoMatches{TestID: "history-no-matches"} }},
@@ -69,7 +85,7 @@ func Page(cx *core.Scope) core.Node {
 }
 
 // overview is the line above the list: the space the clean-ups freed (once there is one) and the count of records with the days the history keeps. While a search narrows the list both are about the runs it leaves, and the count says so.
-func overview(p kit.Palette, s *State, settings *store.Settings) core.Node {
+func overview(p kit.Palette, m locales.Messages, s *State, settings *store.Settings) core.Node {
 	counted := func() []enginehist.Run {
 		if s.Searching() {
 			return s.Shown()
@@ -78,18 +94,18 @@ func overview(p kit.Palette, s *State, settings *store.Settings) core.Node {
 	}
 	total := core.Show{When: func() bool { _, n := TotalFreed(counted()); return n > 0 }, Then: func(*core.Scope) core.Node {
 		return core.View{TestID: "history-total", Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, Gap: 4}, Children: []core.Node{
-			kit.Text("累计释放 ", kit.FontCardTitle, kit.Regular, p.TextSecondary),
+			kit.Text(m.TotalFreed(), kit.FontCardTitle, kit.Regular, p.TextSecondary),
 			kit.Tabular(core.Text{ContentFunc: func() string { b, _ := TotalFreed(counted()); return format.Bytes(b) },
-				Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontWeight: kit.FaceWeight(kit.Bold), FontSize: kit.FontStat,
+				Style: core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Bold, FontSize: kit.FontStat,
 					LetterSpacingEm: kit.LetterSpacingStat, Color: p.Text}}),
 		}}
 	}}
 	count := kit.TextFunc(func() string {
 		if s.Searching() {
-			return kit.ShownText(len(s.Shown()), len(s.Runs.Get()))
+			return m.CountShown(len(s.Shown()), len(s.Runs.Get()))
 		}
 		v := settings.Value()
-		return CountText(len(s.Runs.Get()), v.History.RetentionDays, settings.Loaded())
+		return CountText(m, len(s.Runs.Get()), v.History.RetentionDays, settings.Loaded())
 	}, kit.FontBody, kit.Regular, p.TextMuted)
 	count.TestID = "history-count"
 	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignBaseline, RowGap: 6, ColumnGap: 18, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
@@ -98,16 +114,17 @@ func overview(p kit.Palette, s *State, settings *store.Settings) core.Node {
 
 // filters is the row of filter chips, there while the runs hold more than one kind: 全部, then each kind in the sidebar's order.
 func filters(s *State) core.Node {
-	return core.Dynamic(func(*core.Scope) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		m, lang := locales.For(cx), i18n.Language(cx)
 		kinds := s.Kinds()
 		if len(kinds) < 2 {
 			return core.Group{}
 		}
-		options := []kit.Option[enginehist.Kind]{{Value: "", Label: "全部", TestID: "chip-all"}}
+		options := []kit.Option[enginehist.Kind]{{Value: "", Label: m.FilterAll(), TestID: "chip-all"}}
 		for _, k := range kinds {
-			options = append(options, kit.Option[enginehist.Kind]{Value: k, Label: KindMeta(k).Title, TestID: "chip-" + string(k)})
+			options = append(options, kit.Option[enginehist.Kind]{Value: k, Label: KindTitle(m, lang, k), TestID: "chip-" + string(k)})
 		}
-		return kit.Chips[enginehist.Kind]{Options: options, Value: s.Active, OnChange: s.Filter.Set, Label: "按类型筛选"}
+		return kit.Chips[enginehist.Kind]{Options: options, Value: s.Active, OnChange: s.Filter.Set, Label: m.FilterLabel()}
 	})
 }
 
@@ -120,8 +137,8 @@ func daySection(p kit.Palette, s *State, g func() DayGroup) core.Node {
 		})
 	return core.View{Role: core.RoleRegion, LabelFunc: func() string { return g().Label }, TestID: "day-" + day.Key, Style: core.Style{Gap: 8},
 		Children: []core.Node{
-			core.Text{ContentFunc: func() string { return g().Label }, Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold),
-				FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontSection, LetterSpacingEm: kit.LetterSpacingSection, Color: p.TextSection}},
+			core.Text{ContentFunc: func() string { return g().Label }, Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontSans(),
+				FontWeight: kit.Semibold, FontSize: kit.FontSection, LetterSpacingEm: kit.LetterSpacingSection, Color: p.TextSection}},
 			kit.Card{Clip: true, Children: []core.Node{rows}},
 		}}
 }
@@ -144,13 +161,13 @@ func rowTitle(p kit.Palette, s string) core.Text {
 const enterRows = 12
 
 func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core.Node {
-	p := kit.PaletteOf(cx)
+	p, m, f := kit.PaletteOf(cx), locales.For(cx), format.For(cx)
 	open := func() bool { return s.IsOpen(run.ID) }
 	meta := KindMeta(run.Kind)
-	title := RunTitle(run)
-	summary := RunSummary(run)
+	title := RunTitle(m, i18n.Language(cx), run)
+	summary := RunSummary(m, f, run)
 	reduce := cx.Env().ReduceMotion
-	head := core.View{Role: core.RoleButton, Label: title + "，" + summary + "，" + Clock(run.StartedAt, false), TestID: "run-" + run.ID + "-head",
+	head := core.View{Role: core.RoleButton, Label: m.RunLabel(title, summary, Clock(f, run.StartedAt)), TestID: "run-" + run.ID + "-head",
 		Expanded: open,
 		OnPress:  func(core.PressEvent) { s.SetOpen(run.ID, !s.open.GetUntracked()[run.ID]) },
 		// A run 放回原处 can put back offers it on a right click as well, while nothing is being cleaned or put back.
@@ -158,7 +175,7 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 			if !core.Untracked(cx, func() bool { return s.CanRestore(run.ID) && s.Restoring.Get() == "" && !s.stores.Overview.Busy() }) {
 				return nil
 			}
-			return []desktop.MenuItem{{Label: "放回原处", OnSelect: func() { s.Restore(run.ID) }}}
+			return []desktop.MenuItem{{Label: m.Restore(), OnSelect: func() { s.Restore(run.ID) }}}
 		}),
 		Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Cursor: core.CursorPointer,
 			Hover:        &core.Style{Background: p.SurfaceRowHover},
@@ -166,18 +183,18 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 	inert := func(st core.Style, children ...core.Node) core.Node {
 		return core.View{PointerEvents: core.PointerEventsNone, Style: st, Children: children}
 	}
-	restoredNote := func() string { return RestoredNote(run, s.Runs.Get()) }
+	restoredNote := func() string { return RestoredNote(m, run, s.Runs.Get()) }
 	note := core.Show{When: func() bool { return restoredNote() != "" }, Then: func(*core.Scope) core.Node {
 		return core.Text{ContentFunc: restoredNote, TestID: "run-" + run.ID + "-restored", MaxLines: 1,
-			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: summaryLineHeight, Color: p.TextMuted, FlexShrink: core.NoShrink}}
+			Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: summaryLineHeight, Color: p.TextMuted, FlexShrink: core.NoShrink}}
 	}}
 	restore := core.Show{When: func() bool { return s.CanRestore(run.ID) }, Then: func(*core.Scope) core.Node {
 		return kit.Button{Variant: kit.ButtonGhost, TestID: "run-" + run.ID + "-restore",
 			TextFunc: func() string {
 				if s.Restoring.Get() == run.ID {
-					return "正在放回…"
+					return m.Restoring()
 				}
-				return "放回原处"
+				return m.Restore()
 			},
 			Busy:     func() bool { return s.Restoring.Get() == run.ID },
 			Disabled: func() bool { return s.Restoring.Get() != "" || s.stores.Overview.Busy() },
@@ -190,13 +207,14 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 			inert(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2},
 				rowTitle(p, title),
 				core.View{Style: core.Style{Direction: core.Row, MinWidth: core.Pt(0)}, Children: []core.Node{
-					core.Text{Content: summary, MaxLines: 1, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody,
+					// A summary too long for the line takes another: its end says what was not done.
+					core.Text{Content: summary, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody,
 						LineHeightMultiple: summaryLineHeight, Color: p.TextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
 					note,
 				}},
 			),
 			restore,
-			inert(core.Style{FlexShrink: core.NoShrink}, kit.Tabular(kit.Text(Clock(run.StartedAt, false), kit.FontBody, kit.Regular, p.TextSecondary))),
+			inert(core.Style{FlexShrink: core.NoShrink}, kit.Tabular(kit.Text(Clock(f, run.StartedAt), kit.FontBody, kit.Regular, p.TextSecondary))),
 			core.View{PointerEvents: core.PointerEventsNone, StyleFunc: func() core.Style {
 				st := core.Style{FlexShrink: core.NoShrink, Color: p.TextMuted}
 				if !reduce() {
@@ -226,13 +244,13 @@ func runRow(cx *core.Scope, s *State, run enginehist.Run, index func() int) core
 
 // runDetails is what a run's row shows when open: a maintenance run's tasks with how each ended, another run's detail lines, and the run's start, end and duration, all selectable to copy. A line that names a path offers 在访达中显示 and 拷贝路径 on a right click.
 func runDetails(cx *core.Scope, s *State, run enginehist.Run) core.Node {
-	p := kit.PaletteOf(cx)
+	p, m, lang := kit.PaletteOf(cx), locales.For(cx), i18n.Language(cx)
 	list := core.Style{Gap: 8, Padding: core.Edges{Top: 8}}
 	var body core.Node = core.Group{}
 	if run.Kind == enginehist.KindMaintenance {
 		// The grid is made again when the catalog (the titles) arrives.
 		body = core.Dynamic(func(*core.Scope) core.Node {
-			return maintenance.TaskGrid(maintenance.TaskLines(run.Results, s.Catalog.Get()), core.Style{Padding: core.Edges{Top: 8}}, "run-tasks")
+			return maintenance.TaskGrid(maintenance.TaskLines(lang, run.Results, s.Catalog.Get()), core.Style{Padding: core.Edges{Top: 8}}, "run-tasks")
 		})
 	} else if deps := DepsKey.Use(cx); len(run.Lines)+len(run.Details) > 0 {
 		recorded := RunLines(run, deps.Home)
@@ -242,7 +260,7 @@ func runDetails(cx *core.Scope, s *State, run enginehist.Run) core.Node {
 		}
 		body = core.View{Style: list, TestID: "run-lines", Children: lines}
 	}
-	times := kit.Tabular(kit.Text("开始 "+Clock(run.StartedAt, true)+" · 结束 "+Clock(run.EndedAt, true)+" · 用时 "+RunDuration(run),
+	times := kit.Tabular(kit.Text(RunTimes(m, format.For(cx), run),
 		kit.FontSmall, kit.Regular, p.TextMuted))
 	times.Style.Margin = core.Edges{Top: 10}
 	times.TestID = "run-times"
@@ -252,7 +270,7 @@ func runDetails(cx *core.Scope, s *State, run enginehist.Run) core.Node {
 
 // detailLine is one line of the details of the run with ID id. One that names a path reveals it or copies it from its right-click menu; a reveal that fails says so in the toast. A path something was moved from is not revealed while the run can put it back, since the item is then in the Trash.
 func detailLine(cx *core.Scope, p kit.Palette, s *State, deps Deps, id string, line enginehist.Line, testID string) core.Node {
-	text := core.Text{Content: line.Text, TestID: testID, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5,
+	text := core.Text{Content: engmsg.Line(i18n.Language(cx), line), TestID: testID, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5,
 		Color: p.TextSecondary}}
 	path, moved := line.Path, line.Moved
 	if path == "" {
@@ -263,7 +281,7 @@ func detailLine(cx *core.Scope, p kit.Palette, s *State, deps Deps, id string, l
 		async.Do(cx, cx.Context(), func(ctx context.Context) (struct{}, error) { return struct{}{}, deps.Files.Reveal(ctx, path) },
 			func(_ struct{}, err error) {
 				if err != nil {
-					toasts.Show(store.Toast{Text: err.Error(), Duration: toastShort})
+					toasts.Show(store.Toast{Text: app.ErrorText(i18n.Language(cx), err), Duration: toastShort})
 				}
 			})
 	}
@@ -271,6 +289,6 @@ func detailLine(cx *core.Scope, p kit.Palette, s *State, deps Deps, id string, l
 		if moved && core.Untracked(cx, func() bool { return s.CanRestore(id) }) {
 			return []desktop.MenuItem{kit.CopyPathItem(cx, path)}
 		}
-		return []desktop.MenuItem{kit.RevealItem(format.FileManagerName(), reveal), kit.CopyPathItem(cx, path)}
+		return []desktop.MenuItem{kit.RevealItem(cx, format.For(cx).FileManager(), reveal), kit.CopyPathItem(cx, path)}
 	}), Children: []core.Node{text}}
 }

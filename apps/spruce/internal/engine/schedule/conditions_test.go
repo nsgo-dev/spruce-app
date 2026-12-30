@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // fakeConditions answers from fields; it never reads the machine.
@@ -53,19 +55,19 @@ func TestCheck(t *testing.T) {
 	}{
 		"idle on AC":        {c: &fakeConditions{power: ac, cpu: 12}, want: schedule.Verdict{OK: true}, cpuRead: true},
 		"at the CPU limit":  {c: &fakeConditions{power: ac, cpu: 40}, want: schedule.Verdict{OK: true}, cpuRead: true},
-		"busy":              {c: &fakeConditions{power: ac, cpu: 40.5}, want: schedule.Verdict{Reason: "电脑正忙，稍后再检查"}, cpuRead: true},
-		"load unreadable":   {c: &fakeConditions{power: ac, cpuErr: errors.New("no times")}, want: schedule.Verdict{Reason: "电脑正忙，稍后再检查"}, cpuRead: true},
-		"cleaning":          {cleaning: true, c: &fakeConditions{power: ac}, want: schedule.Verdict{Reason: "正在清理，完成后再检查"}},
-		"battery":           {c: &fakeConditions{power: schedule.Power{}}, want: schedule.Verdict{Reason: "正在使用电池，接通电源后再检查"}},
-		"low power mode":    {c: &fakeConditions{power: schedule.Power{OnAC: true, Saver: true}}, want: schedule.Verdict{Reason: "低电量模式已开启，稍后再检查"}},
+		"busy":              {c: &fakeConditions{power: ac, cpu: 40.5}, want: schedule.Verdict{Reason: msg.Raw("电脑正忙，稍后再检查")}, cpuRead: true},
+		"load unreadable":   {c: &fakeConditions{power: ac, cpuErr: errors.New("no times")}, want: schedule.Verdict{Reason: msg.Raw("电脑正忙，稍后再检查")}, cpuRead: true},
+		"cleaning":          {cleaning: true, c: &fakeConditions{power: ac}, want: schedule.Verdict{Reason: msg.Raw("正在清理，完成后再检查")}},
+		"battery":           {c: &fakeConditions{power: schedule.Power{}}, want: schedule.Verdict{Reason: msg.Raw("正在使用电池，接通电源后再检查")}},
+		"low power mode":    {c: &fakeConditions{power: schedule.Power{OnAC: true, Saver: true}}, want: schedule.Verdict{Reason: msg.Raw("低电量模式已开启，稍后再检查")}},
 		"fair is fine":      {c: &fakeConditions{power: schedule.Power{OnAC: true, Thermal: 1}}, want: schedule.Verdict{OK: true}, cpuRead: true},
-		"serious is hot":    {c: &fakeConditions{power: schedule.Power{OnAC: true, Thermal: 2}}, want: schedule.Verdict{Reason: "电脑有点热，稍后再检查"}},
-		"power unreadable":  {c: &fakeConditions{powerErr: errors.New("ioreg")}, want: schedule.Verdict{Reason: "无法确认电源状态，稍后再检查"}},
-		"battery and saver": {c: &fakeConditions{power: schedule.Power{Saver: true}}, want: schedule.Verdict{Reason: "正在使用电池，接通电源后再检查"}},
+		"serious is hot":    {c: &fakeConditions{power: schedule.Power{OnAC: true, Thermal: 2}}, want: schedule.Verdict{Reason: msg.Raw("电脑有点热，稍后再检查")}},
+		"power unreadable":  {c: &fakeConditions{powerErr: errors.New("ioreg")}, want: schedule.Verdict{Reason: msg.Raw("无法确认电源状态，稍后再检查")}},
+		"battery and saver": {c: &fakeConditions{power: schedule.Power{Saver: true}}, want: schedule.Verdict{Reason: msg.Raw("正在使用电池，接通电源后再检查")}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := schedule.DefaultPolicy()
-			if got := schedule.Check(t.Context(), p, tc.c, tc.cleaning); got != tc.want {
+			if got := schedule.Check(t.Context(), p, tc.c, tc.cleaning); !same(got, tc.want) {
 				t.Errorf("verdict %+v, want %+v", got, tc.want)
 			}
 			if read := tc.c.cpuCalls > 0; read != tc.cpuRead {
@@ -78,15 +80,20 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+// same reports whether got says what want does in Simplified Chinese.
+func same(got, want schedule.Verdict) bool {
+	return got.OK == want.OK && engmsg.Stored(got.Reason) == engmsg.Stored(want.Reason)
+}
+
 func TestBusyVerdict(t *testing.T) {
 	for err, want := range map[error]schedule.Verdict{
 		nil:                       {OK: true},
-		schedule.ErrBusy:          {Reason: "正在清理，完成后再检查"},
-		schedule.ErrBusyElsewhere: {Reason: "正在清理，完成后再检查"},
-		fmt.Errorf("%w: %w", schedule.ErrLock, errors.New("EACCES")): {Reason: "无法确认是否有另一个 Spruce 正在清理，稍后再检查"},
-		errors.New("other"): {Reason: "电脑正忙，稍后再检查"},
+		schedule.ErrBusy:          {Reason: msg.Raw("正在清理，完成后再检查")},
+		schedule.ErrBusyElsewhere: {Reason: msg.Raw("正在清理，完成后再检查")},
+		fmt.Errorf("%w: %w", schedule.ErrLock, errors.New("EACCES")): {Reason: msg.Raw("无法确认是否有另一个 Spruce 正在清理，稍后再检查")},
+		errors.New("other"): {Reason: msg.Raw("电脑正忙，稍后再检查")},
 	} {
-		if got := schedule.BusyVerdict(err); got != want {
+		if got := schedule.BusyVerdict(err); !same(got, want) {
 			t.Errorf("%v: %+v, want %+v", err, got, want)
 		}
 	}
@@ -110,7 +117,7 @@ func TestWatchPowerStopsWhenPowerGoes(t *testing.T) {
 	c.set(schedule.Power{OnAC: true, Saver: true}, nil)
 	select {
 	case v := <-stopped:
-		if v.Reason != "低电量模式已开启，稍后再检查" {
+		if engmsg.Stored(v.Reason) != "低电量模式已开启，稍后再检查" {
 			t.Errorf("verdict %+v", v)
 		}
 	case <-time.After(5 * time.Second):

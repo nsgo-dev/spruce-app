@@ -11,13 +11,14 @@ import (
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // sidebarApp shows the sidebar beside an overlay or a dialog, as overlay says, that open opens.
 func sidebarApp(t *testing.T, overlay bool) (*nsgotest.App, *core.Signal[bool]) {
 	t.Helper()
 	var open *core.Signal[bool]
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		st := storefake.Provide(cx, storefake.New(t.TempDir()).Deps())
 		open = core.NewSignal(cx, false)
 		var layer core.Node = kit.ConfirmDialog{Open: open.Get, Title: "确认清理", OnConfirm: func() {}, OnCancel: func() {}}

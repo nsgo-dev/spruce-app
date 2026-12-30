@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // DRM fdinfo can expose the same client via several descriptors. Key by
@@ -65,9 +67,9 @@ func intelGPU(before, now drmCounters, seconds float64) *GPUStats {
 	g := &GPUStats{Model: "Intel · DRM"}
 	for engine, n := range totals {
 		pct := clampPercent(n)
-		g.Engines = append(g.Engines, EngineUsage{engine, pct})
+		g.Engines = append(g.Engines, EngineUsage{msg.Raw(engine), pct})
 		g.UtilizationPercent = max(g.UtilizationPercent, pct)
 	}
-	slices.SortFunc(g.Engines, func(a, b EngineUsage) int { return cmp.Compare(a.Name, b.Name) })
+	slices.SortFunc(g.Engines, func(a, b EngineUsage) int { return cmp.Compare(a.Name.Text, b.Name.Text) })
 	return g
 }

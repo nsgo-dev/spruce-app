@@ -8,6 +8,8 @@ import (
 
 	"github.com/shirou/gopsutil/v4/disk"
 	"golang.org/x/sys/windows"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Volumes returns the fixed drives with a drive letter, the system drive first.
@@ -37,11 +39,12 @@ func startupVolume(usage usageFunc, label func(string) string, root string) (Vol
 }
 
 // driveName is what Explorer calls the drive at root with label: "本地磁盘 (C:)" without a label.
-func driveName(label, root string) string {
+func driveName(label, root string) msg.Msg {
+	drive := strings.ToUpper(root[:2])
 	if label == "" {
-		label = "本地磁盘"
+		return msg.New("cleaners.localDisk", msg.Args{"drive": drive})
 	}
-	return label + " (" + strings.ToUpper(root[:2]) + ")"
+	return msg.Raw(label + " (" + drive + ")")
 }
 
 func volumeUsage(root string) (int64, int64, error) {
@@ -110,8 +113,8 @@ func Targets(home string) []Target {
 		programFiles = `C:\Program Files`
 	}
 	return existingDirs([]Target{
-		{ID: "home", Name: "个人文件夹", Path: home},
-		{ID: "downloads", Name: "下载", Path: downloads},
-		{ID: "programFiles", Name: "Program Files", Path: programFiles},
+		{ID: "home", Name: msg.New("cleaners.placeHome", nil), Path: home},
+		{ID: "downloads", Name: msg.New("cleaners.placeDownloads", nil), Path: downloads},
+		{ID: "programFiles", Name: msg.Raw("Program Files"), Path: programFiles},
 	})
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 var macDesktop = nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop})
@@ -16,7 +17,7 @@ var macDesktop = nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: 
 // dialogApp shows the dialog dialog makes, its open state in a signal, in a macOS window, and waits for the selector wait.
 func dialogApp(t *testing.T, wait string, dialog func(open *core.Signal[bool]) core.Node) *nsgotest.App {
 	t.Helper()
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		open := core.NewSignal(cx, true)
 		return core.View{Style: core.Style{Width: core.Pt(900), Height: core.Pt(600)}, Children: []core.Node{dialog(open)}}
 	}, nsgotest.Size(900, 600), macDesktop)
@@ -146,7 +147,7 @@ func TestReturnSkipsADisabledInitialAction(t *testing.T) {
 
 // A dialog opened while a search field has the keyboard takes it from the field: on macOS Ref.Focus cannot focus the dialog's buttons, so the field would keep the keyboard and with it Return and Escape, and typing would change the page under the dialog. A press does not take the keyboard from a field, so the uninstall flow (type in the search, press an app, press 卸载) opens its dialog so; the dialog here focuses none of its actions, as macOS has every dialog.
 func TestOpeningADialogTakesTheKeyboardFromThePage(t *testing.T) {
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		open := core.NewSignal(cx, false)
 		query := core.NewSignal(cx, "")
 		return core.View{Style: core.Style{Width: core.Pt(900), Height: core.Pt(600)}, Children: []core.Node{

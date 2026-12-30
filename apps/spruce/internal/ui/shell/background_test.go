@@ -11,6 +11,7 @@ import (
 	"spruce/apps/spruce/internal/engine/health"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 	"spruce/apps/spruce/internal/ui/updates"
 )
 
@@ -34,7 +35,7 @@ func TestHighCPUNotices(t *testing.T) {
 	}
 	var stores *store.Stores
 	away := false
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		stores = storefake.Provide(cx, fakes.Deps())
 		alertNotices(cx, stores.Alerts, func() bool { return away })
 		return core.Text{Content: "Spruce"}
@@ -91,7 +92,7 @@ func TestUpdateNoticesWithoutTheWindow(t *testing.T) {
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
 	start := func(st core.UpdaterState, away bool, answer core.UpdateCheck) (*nsgotest.App, *core.Signal[string]) {
 		var found *core.Signal[string]
-		a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		a := testlang.Start(t, func(cx *core.Scope) core.Node {
 			updates.Provide(cx)
 			found = updateNotices(cx, func() bool { return true }, func() bool { return away })
 			return core.Text{Content: "Spruce"}

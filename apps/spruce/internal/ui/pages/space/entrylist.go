@@ -9,8 +9,10 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/space/locales"
 )
 
 // rowHeight is a row's height, for the list's estimate.
@@ -36,6 +38,8 @@ type EntryActions struct {
 
 // EntryList lists entries largest first, each with what it holds and its actions: 打开 for folders, 在访达中显示 (资源管理器) and 移到废纸篓 (回收站). An entry the page may not move keeps its button, which then says why. It is one keyboard list (base.List) that builds only the rows near the view: the arrows, Home, End and typeahead move through Selection, Return opens a folder, and the rows' buttons take no Tab stop of their own. With Checks (大文件) Selection holds any number of rows and every row that can be moved shows a checkbox for it.
 type EntryList struct {
+	// Lang is the language of its texts.
+	Lang    string
 	Label   func() string
 	Entries func() []app.SpaceEntry
 	Detail  Detail
@@ -72,7 +76,7 @@ func (l EntryList) Render(cx *core.Scope) core.Node {
 					l.OnSelect()
 				}
 			},
-			RowLabel: func(i int) string { return EntryLabel(at(i)) },
+			RowLabel: func(i int) string { return EntryLabel(l.Lang, at(i)) },
 			OnActivate: func(i int) {
 				if e := at(i); e.Kind == app.SpaceDir {
 					l.Actions.OnOpen(e)
@@ -99,7 +103,8 @@ func entryRow(cx *core.Scope, entry func() app.SpaceEntry, l EntryList) core.Nod
 
 // entryRowOf is entryRow for an entry of kind.
 func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry, l EntryList) core.Node {
-	name := func() string { return EntryLabel(entry()) }
+	t := locales.In(l.Lang)
+	name := func() string { return EntryLabel(l.Lang, entry()) }
 	share := func() float64 {
 		if l.Total == nil {
 			return 0
@@ -110,11 +115,11 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 		e := entry()
 		switch {
 		case l.Detail == DetailLocation:
-			return locationLine(e)
+			return locationLine(l.Lang, e)
 		case e.Kind == app.SpaceDir && e.Denied:
-			return "无权读取"
+			return t.NoAccess()
 		case e.Kind == app.SpaceDir:
-			return FormatShare(share()) + " · " + FileCount(e.Files)
+			return FormatShare(share()) + " · " + FileCount(l.Lang, e.Files)
 		}
 		return FormatShare(share())
 	}
@@ -133,25 +138,30 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 			CornerRadius: kit.RadiusNavIcon, Background: pal.RowIconBg, Color: iconColor},
 		Children: []core.Node{kit.Glyph{Name: glyph, Size: 16, Color: core.CurrentColor}}}
 
-	textStyle := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.Text}
+	textStyle := core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.Text}
 	var title core.Node = core.Text{ContentFunc: name, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: textStyle}
+	// nameWidth is the width a folded group's name has in the row, 0 before the first layout.
+	nameWidth := core.NewSignal(cx, core.Points(0))
+	if group {
+		title = core.View{OnLayout: func(b core.Bounds) { nameWidth.Set(b.Size.Width) }, Style: core.Style{MinWidth: core.Pt(0)}, Children: []core.Node{title}}
+	}
 	if kind == app.SpaceDir {
 		title = core.View{Role: core.RoleButton, LabelFunc: name, NoFocus: true, OnPress: func(core.PressEvent) { l.Actions.OnOpen(entry()) },
 			Style: core.Style{AlignSelf: core.AlignStart, MaxWidth: core.Pct(100), Cursor: core.CursorPointer, Color: pal.Text,
 				Hover: &core.Style{Color: pal.TextLinkHover}},
 			Children: []core.Node{core.Text{ContentFunc: name, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
-				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody}}}}
+				Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody}}}}
 	}
 	detail := core.Node(core.Text{ContentFunc: sub, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
-		Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, FontVariant: core.FontTabularNums, Color: pal.TextMuted}})
+		Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, FontVariant: core.FontTabularNums, Color: pal.TextMuted}})
 	if l.Detail == DetailLocation && l.Actions.OnOpenParent != nil {
 		// A large file's folder opens on the 空间分布 tab.
-		detail = core.View{Role: core.RoleLink, LabelFunc: func() string { return "在空间分布中打开 " + format.ParentPath(entry().Path) }, NoFocus: true,
+		detail = core.View{Role: core.RoleLink, LabelFunc: func() string { return t.OpenFolderInMap(format.ParentPath(entry().Path)) }, NoFocus: true,
 			OnPress: func(core.PressEvent) { l.Actions.OnOpenParent(entry()) },
 			Style: core.Style{AlignSelf: core.AlignStart, MaxWidth: core.Pct(100), Cursor: core.CursorPointer, Color: pal.TextMuted,
 				Hover: &core.Style{Color: pal.TextLinkHover}},
 			Children: []core.Node{core.Text{ContentFunc: sub, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
-				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, FontVariant: core.FontTabularNums}}}}
+				Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, FontVariant: core.FontTabularNums}}}}
 	}
 	text := []core.Node{title, detail}
 	if l.Detail == DetailShare {
@@ -167,28 +177,31 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 	actions := core.View{Style: core.Style{Width: core.Pt(70), FlexShrink: core.NoShrink, Direction: core.Row, JustifyContent: core.JustifyEnd, Gap: 10}}
 	if !group {
 		trashRef := new(core.Ref)
+		names := format.In(l.Lang)
 		busy := func() bool { return l.Busy != nil && l.Busy() }
 		actions.Children = []core.Node{
 			rowButton{Glyph: "reveal", Ref: new(core.Ref),
-				Label:   func() string { return "在" + format.FileManagerName() + "中显示 " + name() },
-				Tip:     func() string { return "在" + format.FileManagerName() + "中显示" },
+				Label:   func() string { return t.ShowItemIn(name(), names.FileManager()) },
+				Tip:     func() string { return t.ShowIn(names.FileManager()) },
 				OnPress: func() { l.Actions.OnReveal(entry()) }},
 			rowButton{Glyph: "trash", Ref: trashRef,
-				Label: func() string { return "将 " + name() + " 移到" + format.TrashName() },
+				Label: func() string { return t.MoveItemToTrash(name(), names.Trash()) },
 				Tip: func() string {
-					if r := entry().Locked; r != "" {
+					if r := engmsg.For(cx, entry().Locked); r != "" {
 						return r
 					}
-					return "移到" + format.TrashName()
+					return t.MoveToTrash(names.Trash())
 				},
-				Dimmed:  func() bool { return entry().Locked != "" || busy() },
+				Dimmed:  func() bool { return !entry().Locked.IsZero() || busy() },
 				OnPress: func() { l.Actions.OnTrash(entry(), trashRef) }},
 		}
 	}
 
 	lead := core.Node(icon)
 	if l.Checks && !group {
-		lead = core.Show{When: func() bool { return entry().Locked == "" }, Then: func(*core.Scope) core.Node { return rowCheck(pal, entry, name, l.Selection) },
+		lead = core.Show{When: func() bool { return entry().Locked.IsZero() }, Then: func(*core.Scope) core.Node {
+			return rowCheck(pal, entry, func() string { return t.SelectItem(name()) }, l.Selection)
+		},
 			Else: func(*core.Scope) core.Node { return icon }}
 	}
 
@@ -200,6 +213,10 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 		if p := entry().Path; p != "" {
 			return kit.TooltipOf(pal, p)
 		}
+		// A folded group has no path: its name shows whole where the row cuts it, and only there.
+		if whole, width := name(), nameWidth.Get(); width > 0 && cx.MeasureText(whole, core.Font{Family: textStyle.FontFamily, Size: textStyle.FontSize}).Width > float32(width) {
+			return kit.TooltipOf(pal, whole)
+		}
 		return nil
 	}),
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, MinHeight: core.Pt(rowHeight), Padding: core.Edges{Top: 6, Right: 10, Bottom: 6, Left: 14}},
@@ -207,28 +224,28 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 			lead,
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: text},
 			core.Text{ContentFunc: func() string { return format.Bytes(entry().Size) },
-				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans, FontSize: kit.FontBody,
+				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans(), FontSize: kit.FontBody,
 					FontVariant: core.FontTabularNums, Color: pal.Text}},
 			actions,
 		}}
 }
 
 // locationLine is a large file's detail: the folder holding it and its age.
-func locationLine(e app.SpaceEntry) string {
+func locationLine(lang string, e app.SpaceEntry) string {
 	var parts []string
 	if p := format.TruncateMiddle(format.ParentPath(e.Path), 64); p != "" {
 		parts = append(parts, p)
 	}
-	if t := format.RelativeTime(e.ModTime, time.Now()); t != "" {
+	if t := format.In(lang).Relative(e.ModTime, time.Now()); t != "" {
 		parts = append(parts, t)
 	}
 	return strings.Join(parts, " · ")
 }
 
-// rowCheck is a 28-point checkbox in a row's glyph place, chosen with the row in sel: pressing it adds the row to the rows chosen or takes it out, where pressing the row chooses it alone. The list holds the keyboard, so it takes no Tab stop.
-func rowCheck(pal kit.Palette, entry func() app.SpaceEntry, name func() string, sel *base.Selection) core.Node {
+// rowCheck is a 28-point checkbox in a row's glyph place, called label, chosen with the row in sel: pressing it adds the row to the rows chosen or takes it out, where pressing the row chooses it alone. The list holds the keyboard, so it takes no Tab stop.
+func rowCheck(pal kit.Palette, entry func() app.SpaceEntry, label func() string, sel *base.Selection) core.Node {
 	checked := func() bool { return sel.Has(entryKey(entry())) }
-	return core.View{Role: core.RoleCheckbox, LabelFunc: func() string { return "选择 " + name() }, NoFocus: true, Checked: checked,
+	return core.View{Role: core.RoleCheckbox, LabelFunc: label, NoFocus: true, Checked: checked,
 		OnPress: func(core.PressEvent) { sel.Toggle(entryKey(entry())) },
 		Style:   core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Cursor: core.CursorPointer},
 		Children: []core.Node{core.View{

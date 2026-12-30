@@ -14,12 +14,14 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/space"
 	"spruce/apps/spruce/internal/ui/pages/space/spacefake"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const wait = 5 * time.Second
@@ -47,7 +49,7 @@ func start(t *testing.T, svc *spacefake.Service, fakes *storefake.Services, opts
 // mount starts p's app with the page shown or not.
 func mount(t *testing.T, p *page, shown bool, opts ...nsgotest.Option) *page {
 	t.Helper()
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.root = cx
 		p.stores = storefake.Provide(cx, p.fakes.Deps())
 		p.nav = nav.NewNavigator(cx, nav.Space)
@@ -519,7 +521,7 @@ func TestLockedEntrySaysWhy(t *testing.T) {
 		t.Errorf("the locked button is not dimmed: opacity %v", trash.Style.Opacity)
 	}
 	p.Press(moveButton(homeList, "Movies"))
-	if got := p.WaitFor("id:space-notice-error", wait).Text; got != "「Movies」不能移走：个人文件夹和磁盘最上一层的项目请在访达中处理" {
+	if got := p.WaitFor("id:space-notice-error", wait).Text; got != "「Movies」不能移走：个人文件夹和磁盘最上一层的项目请在"+spacefake.FileManager+"中处理" {
 		t.Errorf("alert %q", got)
 	}
 	if p.Exists("id:trash-confirm") || len(svc.Trashes()) != 0 {
@@ -533,7 +535,7 @@ func TestLockedEntrySaysWhy(t *testing.T) {
 
 func TestEntryLeftInPlaceSaysWhy(t *testing.T) {
 	svc := spacefake.New(time.Now())
-	svc.TrashResult = app.SpaceTrashResult{Failed: []app.SpaceFailure{{Path: spacefake.ISO.Path, Reason: "没有权限移动这个项目"}}, Root: spacefake.Root}
+	svc.TrashResult = app.SpaceTrashResult{Failed: []app.SpaceFailure{{Path: spacefake.ISO.Path, Reason: msg.Raw("没有权限移动这个项目")}}, Root: spacefake.Root}
 	p := start(t, svc, newFakes(t))
 	p.WaitFor(homeList, wait)
 	p.Press(moveButton(homeList, "big.iso"))
@@ -706,7 +708,7 @@ func TestCardHeldWhileTheDisksAreReadAgain(t *testing.T) {
 		fresh.Volumes[0].Free = 90e9
 		p.fakes.SetLocations(fresh)
 		p.Post(p.stores.Locations.Bump)
-		p.WaitFor("id:volume-/ >> text:"+space.UsageOf(fresh.Volumes[0]).Text, wait)
+		p.WaitFor("id:volume-/ >> text:"+space.UsageOf("zh-Hans", fresh.Volumes[0]).Text, wait)
 		finger.Lift()
 		p.WaitFor("id:space-scanning", wait)
 	}

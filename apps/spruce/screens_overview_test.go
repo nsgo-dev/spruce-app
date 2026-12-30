@@ -14,11 +14,13 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/pages/overview"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // overviewScan is a check as the design shows 概览: caches and logs deleted for good, a command, idle build output, installers and an incomplete download moved to the Trash, things left unchecked and the Trash.
@@ -34,30 +36,30 @@ func overviewScan() cleanup.ScanResult {
 	}
 	cat := func(id, title, desc, icon string, del cleanup.DeletionMode, its []cleanup.Item) cleanup.Category {
 		src, _, _ := strings.Cut(id, ":")
-		return cleanup.Category{ID: id, Title: title, Description: desc, Icon: icon, Kind: cleanup.KindCache, Deletion: del, Source: src, Items: its}
+		return cleanup.Category{ID: id, Title: msg.Raw(title), Description: msg.Raw(desc), Icon: icon, Kind: cleanup.KindCache, Deletion: del, Source: src, Items: its}
 	}
 	derived := cat("dev-junk:tool-xcode-derived-data", "Xcode 编译缓存", "DerivedData，下次编译时重新生成", "xcode", cleanup.DeletePermanent,
 		[]cleanup.Item{{ID: cleanup.ItemID("/Users/me/Library/Developer/Xcode/DerivedData"), Path: "/Users/me/Library/Developer/Xcode/DerivedData",
 			Size: 17_200_000_000, Dir: true, Selected: true, ModTime: now.Add(-40 * 24 * time.Hour)}})
 	brew := cat("dev-junk:tool-homebrew", "Homebrew 缓存", "运行 brew cleanup，清理下载的安装包和已升级软件的旧版本", "package", cleanup.DeletePermanent,
 		items("/Users/me/Library/Caches/Homebrew/downloads/pkg", 1_100_000_000, 840_000_000))
-	brew.Command, brew.Effect = "brew cleanup -s --prune=all", "清理下载的安装包和已升级软件的旧版本"
+	brew.Command, brew.Effect = "brew cleanup -s --prune=all", msg.Raw("清理下载的安装包和已升级软件的旧版本")
 	caches := cat("system-junk:app-caches", "应用缓存", "应用临时保存的数据，删除后会自动重建", "cache", cleanup.DeletePermanent,
 		items("/Users/me/Library/Caches/com.spotify.client", 2_400_000_000, 610_000_000, 420_000_000, 180_000_000))
 	running := cat("system-junk:app-caches-running", "正在运行的应用的缓存", "", "cache", cleanup.DeletePermanent, items("/Users/me/Library/Caches/Running/com.tinyspeck.slackmacgap", 640_000_000))
-	running.Items[0].Selected, running.Warning = false, "这些应用正在运行，建议先退出再清理"
+	running.Items[0].Selected, running.Warning = false, msg.Raw("这些应用正在运行，建议先退出再清理")
 	logs := cat("system-junk:logs", "日志", "应用和系统的运行记录", "log", cleanup.DeletePermanent, items("/Users/me/Library/Logs/app", 140_000_000, 60_000_000))
 	logs.Items[1].ModTime = now.Add(-200 * 24 * time.Hour)
 	downloads := cat("system-junk:incomplete-downloads", "未完成的下载", "中断后留下的半截文件", "temp", cleanup.DeleteTrash, items("/Users/me/Downloads/big.crdownload", 310_000_000))
 	trash := cat("system-junk:trash", "废纸篓", "废纸篓里的全部项目", "trash", cleanup.DeletePermanent, items("/Users/me/.Trash", 3_400_000_000))
-	trash.Kind, trash.Items[0].Selected, trash.Warning = cleanup.KindTrash, false, "清空后无法恢复，默认不选"
+	trash.Kind, trash.Items[0].Selected, trash.Warning = cleanup.KindTrash, false, msg.Raw("清空后无法恢复，默认不选")
 	dmg := cat("installers:disk-images", "磁盘映像", "下载的 .dmg", "installer", cleanup.DeleteTrash,
 		[]cleanup.Item{{ID: cleanup.ItemID("/Users/me/Downloads/Figma-124.5.dmg"), Path: "/Users/me/Downloads/Figma-124.5.dmg", Size: 512_000_000, Selected: true,
 			ModTime: now.Add(-20 * 24 * time.Hour)}, {ID: cleanup.ItemID("/Users/me/Downloads/Docker.dmg"), Path: "/Users/me/Downloads/Docker.dmg", Size: 1_620_000_000,
 			Selected: true, ModTime: now.Add(-12 * 24 * time.Hour)}})
 	art := func(project string, size int64, git cleanup.GitState, hold string) cleanup.Item {
 		p := project + "/node_modules"
-		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, Dir: true, Selected: hold == "", Project: project, Git: git, Hold: hold,
+		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, Dir: true, Selected: hold == "", Project: project, Git: git, Hold: msg.Raw(hold),
 			ModTime: now.Add(-120 * 24 * time.Hour)}
 	}
 	modules := cat("dev-junk:artifact-node-modules", "node_modules", "依赖", "node", cleanup.DeletePermanent, []cleanup.Item{
@@ -116,9 +118,9 @@ func overviewApp(t *testing.T, ov *storefake.Overview, permission maintenance.Pe
 	fakes.Permission = permission
 	fakes.Overview = ov
 	ov.GrowthList = []growth.Growth{
-		{Path: "/Users/me/Library/Developer/Xcode/DerivedData", Label: "Xcode 编译缓存", Icon: "xcode", Before: 11_100_000_000, After: 17_200_000_000,
+		{Path: "/Users/me/Library/Developer/Xcode/DerivedData", Label: msg.Raw("Xcode 编译缓存"), Icon: "xcode", Before: 11_100_000_000, After: 17_200_000_000,
 			Since: time.Now().Add(-4 * 24 * time.Hour)},
-		{Path: "/Users/me/Downloads", Label: "下载", Icon: "downloads", Before: 4_000_000_000, After: 6_100_000_000, Since: time.Now().Add(-6 * 24 * time.Hour)},
+		{Path: "/Users/me/Downloads", Label: msg.Raw("下载"), Icon: "downloads", Before: 4_000_000_000, After: 6_100_000_000, Since: time.Now().Add(-6 * 24 * time.Hour)},
 	}
 	return screensApp(t, fakes, shell.Deps{Overview: overview.Deps{Files: &cleanflowfake.Files{}, Home: "/Users/me"}}, "overview")
 }
@@ -218,7 +220,7 @@ func TestScreensOverview(t *testing.T) {
 		}
 		spotify := cleanup.ItemID("/Users/me/Library/Caches/com.spotify.client-00")
 		return app.OverviewOutcome{RunID: "run-all", Undoable: true, Result: cleanup.CleanResult{Freed: 5_650_000_000, Trashed: 2_442_000_000, Removed: len(req.ItemIDs) - 1,
-			Failed: []cleanup.Failure{{CategoryID: "system-junk:app-caches", ItemID: spotify, Reason: "没有权限"}}}}, nil
+			Failed: []cleanup.Failure{{CategoryID: "system-junk:app-caches", ItemID: spotify, Reason: msg.Raw("没有权限")}}}}, nil
 	}
 	scrollToTop(a, "id:overview-page")
 	a.Press("id:clean-all")
@@ -245,7 +247,7 @@ func TestScreensOverview(t *testing.T) {
 	// The folders a background check skipped, and a scheduled check waiting for power.
 	skipped := overviewState(res)
 	skipped.Result.Skipped = []string{"/Users/me/Downloads", "/Users/me/Desktop", "/Users/me/Documents"}
-	skipped.Waiting = "正在使用电池，接通电源后再检查"
+	skipped.Waiting = msg.Raw("正在使用电池，接通电源后再检查")
 	ov.Set(skipped)
 	a.WaitFor("id:skipped-notice", wait)
 	a.Screenshot("overview-skipped")
@@ -257,7 +259,7 @@ func TestScreensOverview(t *testing.T) {
 	a.Screenshot("overview-empty")
 
 	// F: the check failed, with no result.
-	ov.Set(app.OverviewState{Phase: app.OverviewIdle, CanUndo: true, Disk: empty.Disk, Error: "无法读取应用支持文件夹"})
+	ov.Set(app.OverviewState{Phase: app.OverviewIdle, CanUndo: true, Disk: empty.Disk, Error: msg.Raw("无法读取应用支持文件夹")})
 	a.WaitFor("id:check-retry", wait)
 	a.Screenshot("overview-failed")
 
@@ -272,4 +274,58 @@ func TestScreensOverview(t *testing.T) {
 	ov.Set(low)
 	a.WaitFor("id:low-disk-offer", wait)
 	a.Screenshot("overview-low-disk")
+}
+
+// fits fails for every text in the view selector names that runs past its right edge, or that its column leaves too little room to read.
+func fits(t *testing.T, a *nsgotest.App, selector string) {
+	t.Helper()
+	outer := a.Find(selector).Bounds()
+	limit := outer.Origin.X + outer.Size.Width
+	for _, v := range a.Query(selector + " >> text:/./") {
+		b := v.Bounds()
+		if right := b.Origin.X + b.Size.Width; right > limit {
+			t.Errorf("%q ends at %.0f, past %.0f", v.Text, float64(right), float64(limit))
+		}
+		if len([]rune(v.Text)) > 20 && b.Size.Width < 100 {
+			t.Errorf("%q has only %.0f points", v.Text, float64(b.Size.Width))
+		}
+	}
+}
+
+// TestOverviewFitsLongTexts shows 概览 in the smallest window with texts longer than any language's (en-XA): a card open and at work, the notice of the skipped folders and the first check.
+func TestOverviewFitsLongTexts(t *testing.T) {
+	const wait = 10 * time.Second
+	res := overviewScan()
+	st := overviewState(res)
+	st.Result.Skipped = []string{"/Users/me/Downloads", "/Users/me/Desktop", "/Users/me/Documents"}
+	for i := range st.Result.Recommendations {
+		st.Result.Recommendations[i].Consequence = msg.Raw("Deleted immediately. Apps create these files again the next time they open, which may take a little longer the first time than usual")
+	}
+	ov := storefake.NewOverview(st)
+	fakes := storefake.New(t.TempDir())
+	fakes.Permission, fakes.Overview = maintenance.PermissionGranted, ov
+	d := shell.Deps{Overview: overview.Deps{Files: &cleanflowfake.Files{}, Home: "/Users/me"}, Stores: fakes.Deps()}
+	a := testlang.StartApp(t, shell.App(d), nsgotest.Locale("en-XA"), nsgotest.Size(960, 680), wallNow)
+	a.WaitFor("id:skipped-notice", wait)
+	a.Press("id:rec-app-caches-head")
+	a.WaitFor("id:rec-app-caches-items", wait)
+	fits(t, a, "id:overview-page")
+
+	release := make(chan struct{})
+	ov.OnClean = func(context.Context, cleanup.CleanRequest, app.CleanOrigin, func(cleanup.Progress)) (app.OverviewOutcome, error) {
+		<-release
+		return app.OverviewOutcome{RunID: "r"}, nil
+	}
+	a.Press("id:rec-tool-homebrew-act")
+	a.WaitFor("id:rec-confirm", wait)
+	fits(t, a, "id:rec-confirm")
+	a.Press("id:confirm-ok")
+	a.WaitFor("id:rec-tool-homebrew-progress", wait)
+	fits(t, a, "id:overview-page")
+	close(release)
+
+	ov.Set(app.OverviewState{Phase: app.OverviewChecking, Progress: &cleanup.Progress{Phase: cleanup.PhaseScanning, Done: 47, Total: 100, Sources: []cleanup.SourceState{
+		{ID: "system-junk", Status: cleanup.SourceScanning, Done: 6, Total: 19, Bytes: 1_200_000_000}, {ID: "dev-junk", Status: cleanup.SourceFailed}}}})
+	a.WaitFor("id:check-progress", wait)
+	fits(t, a, "id:overview-page")
 }

@@ -6,12 +6,16 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/ui/links"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/settings"
+	sharedlocales "spruce/apps/spruce/internal/ui/shared/locales"
+	"spruce/apps/spruce/internal/ui/shell/locales"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/updates"
+	applocales "spruce/apps/spruce/locales"
 )
 
 // menuState is what the application menu shows and does.
@@ -34,8 +38,9 @@ type menuState struct {
 	away func() bool
 }
 
-// applicationMenu is the application menu: the app menu; 编辑, whose 拷贝 and 全选 act on the page's items when no text takes them; 操作 with the commands on the page's selection; 显示 with 重新检查 and 查找; 前往 with the sidebar's pages and 返回 from a drill-down view; and on a Mac 窗口 and 帮助. The page shown registers its commands with nav.UseCommands; reading the menu subscribes to the page and its commands. Windows draws no menu bar but chooses the items by their shortcuts, the roles' own too, so 窗口 is left out there: its Ctrl+W would close the window, which ends Spruce.
-func applicationMenu(m menuState) []desktop.MenuItem {
+// applicationMenu is the application menu in lang, a BCP 47 tag, but for the items with a role, which NSGo labels: the app menu; 编辑, whose 拷贝 and 全选 act on the page's items when no text takes them; 操作 with the commands on the page's selection; 显示 with 重新检查 and 查找; 前往 with the sidebar's pages and 返回 from a drill-down view; and on a Mac 窗口 and 帮助. The page shown registers its commands with nav.UseCommands; reading the menu subscribes to the page and its commands. Windows draws no menu bar but chooses the items by their shortcuts, the roles' own too, so 窗口 is left out there: its Ctrl+W would close the window, which ends Spruce.
+func applicationMenu(lang string, m menuState) []desktop.MenuItem {
+	msgs := locales.In(lang)
 	sep := desktop.MenuItem{Separator: true}
 	n, cmds := m.nav, m.nav.Commands()
 	able := func(c nav.Command, fn func()) bool {
@@ -74,37 +79,37 @@ func applicationMenu(m menuState) []desktop.MenuItem {
 		if i < 9 {
 			shortcut = "mod+" + strconv.Itoa(i+1)
 		}
-		goTo = append(goTo, desktop.MenuItem{Label: r.Meta().Title, Shortcut: shortcut, Disabled: m.blocked, OnSelect: func() { m.show(r) }})
+		goTo = append(goTo, desktop.MenuItem{Label: r.TitleIn(lang), Shortcut: shortcut, Disabled: m.blocked, OnSelect: func() { m.show(r) }})
 	}
-	goTo = append(goTo, sep, desktop.MenuItem{Label: "返回", Shortcut: "mod+[", Disabled: m.blocked || n.Current().Meta().Parent == "", OnSelect: seen(n.Back)})
-	about := []desktop.MenuItem{{Role: desktop.MenuAbout}, {Label: "检查更新…", Disabled: m.updating, OnSelect: m.update}, sep,
-		{Label: "设置…", Shortcut: "mod+,", Disabled: m.blocked, OnSelect: func() { m.show(nav.Settings) }}, sep}
-	reveal := "在资源管理器中显示"
+	goTo = append(goTo, sep, desktop.MenuItem{Label: msgs.MenuBack(), Shortcut: "mod+[", Disabled: m.blocked || n.Current().Meta().Parent == "", OnSelect: seen(n.Back)})
+	about := []desktop.MenuItem{{Role: desktop.MenuAbout}, {Label: msgs.MenuUpdates(), Disabled: m.updating, OnSelect: m.update}, sep,
+		{Label: msgs.MenuSettings(), Shortcut: "mod+,", Disabled: m.blocked, OnSelect: func() { m.show(nav.Settings) }}, sep}
+	fileManager := applocales.In(lang).FileManagerWindows()
 	if m.mac {
 		about = append(about, desktop.MenuItem{Role: desktop.MenuServices}, sep)
-		reveal = "在访达中显示"
+		fileManager = applocales.In(lang).FileManagerMac()
 	}
 	menu := []desktop.MenuItem{
 		{Label: "Spruce", Items: append(about,
 			desktop.MenuItem{Role: desktop.MenuHide}, desktop.MenuItem{Role: desktop.MenuHideOthers}, desktop.MenuItem{Role: desktop.MenuShowAll}, sep,
-			desktop.MenuItem{Label: "退出 Spruce", Shortcut: "mod+q", OnSelect: m.quit})},
-		{Label: "编辑", Items: []desktop.MenuItem{
+			desktop.MenuItem{Label: msgs.MenuQuit(), Shortcut: "mod+q", OnSelect: m.quit})},
+		{Label: msgs.MenuEdit(), Items: []desktop.MenuItem{
 			{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, sep,
 			{Role: desktop.MenuCut}, edit(desktop.MenuCopy, nav.CommandCopy, cmds.Copy), {Role: desktop.MenuPaste},
 			edit(desktop.MenuSelectAll, nav.CommandSelectAll, cmds.SelectAll),
 		}},
-		{Label: "操作", Items: []desktop.MenuItem{
-			action(nav.CommandOpen, "打开", "", cmds.Open),
-			action(nav.CommandReveal, reveal, "", cmds.Reveal),
-			action(nav.CommandPreview, "快速查看", "", cmds.Preview), sep,
-			action(nav.CommandUp, "上层文件夹", "mod+up", cmds.Up), sep,
-			action(nav.CommandTrash, "移到废纸篓", "mod+backspace", cmds.Trash),
+		{Label: msgs.MenuActions(), Items: []desktop.MenuItem{
+			action(nav.CommandOpen, msgs.MenuOpen(), "", cmds.Open),
+			action(nav.CommandReveal, sharedlocales.In(lang).RevealIn(fileManager), "", cmds.Reveal),
+			action(nav.CommandPreview, msgs.MenuPreview(), "", cmds.Preview), sep,
+			action(nav.CommandUp, msgs.MenuUp(), "mod+up", cmds.Up), sep,
+			action(nav.CommandTrash, msgs.MenuTrash(), "mod+backspace", cmds.Trash),
 		}},
-		{Label: "显示", Items: []desktop.MenuItem{
-			{Label: "重新检查", Shortcut: "mod+r", When: core.MenuNotEditing, Disabled: m.blocked || !n.CanRefresh(), OnSelect: seen(cmds.Refresh)},
-			{Label: "查找", Shortcut: "mod+f", Disabled: m.blocked || cmds.Find == nil, OnSelect: seen(cmds.Find)},
+		{Label: msgs.MenuView(), Items: []desktop.MenuItem{
+			{Label: msgs.MenuCheckAgain(), Shortcut: "mod+r", When: core.MenuNotEditing, Disabled: m.blocked || !n.CanRefresh(), OnSelect: seen(cmds.Refresh)},
+			{Label: msgs.MenuFind(), Shortcut: "mod+f", Disabled: m.blocked || cmds.Find == nil, OnSelect: seen(cmds.Find)},
 		}},
-		{Label: "前往", Items: goTo},
+		{Label: msgs.MenuGo(), Items: goTo},
 	}
 	if !m.mac {
 		return menu
@@ -113,12 +118,12 @@ func applicationMenu(m menuState) []desktop.MenuItem {
 		return desktop.MenuItem{Label: label, OnSelect: func() { m.open(url) }}
 	}
 	return append(menu,
-		desktop.MenuItem{Label: "窗口", Role: desktop.MenuWindowMenu, Items: []desktop.MenuItem{
+		desktop.MenuItem{Label: msgs.MenuWindow(), Role: desktop.MenuWindowMenu, Items: []desktop.MenuItem{
 			{Role: desktop.MenuMinimize}, {Role: desktop.MenuZoom}, {Role: desktop.MenuToggleFullScreen}, sep,
 			{Role: desktop.MenuClose}, sep, {Role: desktop.MenuBringAllToFront},
 		}},
-		desktop.MenuItem{Label: "帮助", Role: desktop.MenuHelpMenu, Items: []desktop.MenuItem{
-			page("Spruce 帮助", links.Site), page("更新日志", links.Release(m.version)), page("报告问题", m.report),
+		desktop.MenuItem{Label: msgs.MenuHelp(), Role: desktop.MenuHelpMenu, Items: []desktop.MenuItem{
+			page(msgs.MenuSpruceHelp(), links.Site), page(msgs.MenuReleaseNotes(), links.Release(m.version)), page(msgs.MenuReport(), m.report),
 		}},
 	)
 }
@@ -135,6 +140,6 @@ func mountMenu(app *core.Scope, stores *store.Stores, w *windows) {
 		open: opener(app, stores.Toasts)}
 	app.Effect(func() {
 		m.blocked, m.updating = stores.Block.Blocked(), updates.Busy(app)
-		desktop.SetApplicationMenu(app, applicationMenu(m))
+		desktop.SetApplicationMenu(app, applicationMenu(i18n.Language(app), m))
 	})
 }

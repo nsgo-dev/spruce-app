@@ -7,8 +7,12 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io/fs"
+	"reflect"
 	"slices"
+	"strings"
 	"time"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // CategoryKind is what sort of data a Category holds; the page may group or word categories by it.
@@ -53,8 +57,8 @@ type Item struct {
 	ModTime time.Time `json:"modTime"`
 	// Dir is set for a folder.
 	Dir bool `json:"dir,omitempty"`
-	// Note is an optional short line in Simplified Chinese, e.g. "3 个月未修改" or the project a build folder belongs to.
-	Note string `json:"note,omitempty"`
+	// Note is an optional short line, e.g. "3 个月未修改" or the project a build folder belongs to.
+	Note msg.Msg `json:"note,omitzero"`
 	// Label names what the item belongs to when that is not its path: the browser of a browser's cache folder, the project of a build output folder (relative to its root). Note may repeat it for the page; code reads it here.
 	Label string `json:"label,omitempty"`
 	// Selected is whether the item starts checked. A scanner sets it per item when a category starts checked in part (every Xcode device support version but the newest); NewResult sets it on every item of a category that starts checked, so the page reads the default selection from the items alone.
@@ -65,8 +69,8 @@ type Item struct {
 	Project string `json:"project,omitempty"`
 	// Git is the state of that project's repository.
 	Git GitState `json:"git,omitempty"`
-	// Hold, when set, is why the item must not be cleaned, a sentence in Simplified Chinese; the Executor refuses it and the pages show it disabled.
-	Hold string `json:"hold,omitempty"`
+	// Hold, when set, is why the item must not be cleaned, a sentence; the Executor refuses it and the pages show it disabled.
+	Hold msg.Msg `json:"hold,omitzero"`
 
 	// symlink records that the scan saw a symlink, which is the only case in which the item may be one when it is deleted.
 	symlink bool
@@ -117,14 +121,23 @@ func ItemID(path string) string {
 	return hex.EncodeToString(sum[:8])
 }
 
+// CategoryText is the text part (Title, Description, Effect, Warning …) of the category id, a message named after them: Title of "app-caches" is cleaners.appCachesTitle.
+func CategoryText(id, part string) msg.Msg {
+	words := strings.Split(id, "-")
+	for i, w := range words[1:] {
+		words[i+1] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return msg.New("cleaners."+strings.Join(words, "")+part, nil)
+}
+
 // Category is one group of items the page lists, with one checkbox.
 type Category struct {
 	// ID is stable across scans and unique within a ScanResult, e.g. "user-caches".
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
+	ID          string  `json:"id"`
+	Title       msg.Msg `json:"title"`
+	Description msg.Msg `json:"description"`
 	// Effect is what cleaning the category does, the clause a confirmation puts after 「直接删除」 or after the command it names, e.g. "下次编译时会重新生成"; Deletion and Command say which of the two. Only the tool caches of 开发者垃圾 set it, and a result an older build saved has none.
-	Effect string `json:"effect,omitempty"`
+	Effect msg.Msg `json:"effect,omitzero"`
 	// Icon is a semantic icon key the page maps to a glyph (see src/components/common/CategoryIcon.tsx), e.g. "cache", "log", "xcode", "node".
 	Icon     string       `json:"icon"`
 	Kind     CategoryKind `json:"kind"`
@@ -137,8 +150,8 @@ type Category struct {
 	Selected bool `json:"selected"`
 	// Command, when set, is the tool's own clean command that cleans the category instead of deleting its items, as typed in a terminal, e.g. "brew cleanup -s --prune=all"; the page names it in the confirmation.
 	Command string `json:"command,omitempty"`
-	// Warning is an optional caution in Simplified Chinese shown in the warning colour, e.g. "删除后 Xcode 需要重新建立索引".
-	Warning string `json:"warning,omitempty"`
+	// Warning is an optional caution shown in the warning colour, e.g. "删除后 Xcode 需要重新建立索引".
+	Warning msg.Msg `json:"warning,omitzero"`
 	// Source is, in a combined scan (智能扫描), the cleaner the category comes from, e.g. "system-junk"; empty on a cleaner's own page.
 	Source string `json:"source,omitempty"`
 	// Roots are the folders the items may be deleted from; they stay in Go.
@@ -185,8 +198,15 @@ type SourceState struct {
 	Items int `json:"items"`
 	// Denied counts locations it could not read (see ScanResult.Denied).
 	Denied int64 `json:"denied"`
-	// Error is why the scan failed, a sentence in Simplified Chinese.
-	Error string `json:"error,omitempty"`
+	// Error is why the scan failed, a sentence.
+	Error msg.Msg `json:"error,omitzero"`
+}
+
+// Equal reports whether s and o are the same state.
+func (s SourceState) Equal(o SourceState) bool {
+	same := s.Error.Equal(o.Error)
+	s.Error, o.Error = msg.Msg{}, msg.Msg{}
+	return same && reflect.DeepEqual(s, o)
 }
 
 // NewResult sorts each category's items largest first, fills in the sizes and totals, settles the default selection (a Selected category checks all its items; a category whose items are all Selected is Selected), and stamps the scan as started at started and finished now.
@@ -275,8 +295,8 @@ type Failure struct {
 	ItemID     string `json:"itemId"`
 	CategoryID string `json:"categoryId"`
 	Path       string `json:"path"`
-	// Reason is a short sentence in Simplified Chinese for the page, e.g. "文件正在使用，已跳过".
-	Reason string `json:"reason"`
+	// Reason is a short sentence for the page, e.g. "文件正在使用，已跳过".
+	Reason msg.Msg `json:"reason"`
 	// Detail is the technical cause, for the log.
 	Detail string `json:"detail,omitempty"`
 	// InUse is set when another program held the item open.
@@ -285,8 +305,8 @@ type Failure struct {
 
 // CategoryOutcome is what a clean did in one category.
 type CategoryOutcome struct {
-	CategoryID string `json:"categoryId"`
-	Title      string `json:"title"`
+	CategoryID string  `json:"categoryId"`
+	Title      msg.Msg `json:"title"`
 	// Source is the cleaner the category comes from in a combined clean (Category.Source).
 	Source  string `json:"source,omitempty"`
 	Removed int    `json:"removed"`
@@ -355,22 +375,24 @@ type Scanner interface {
 	Clean(ctx context.Context, req CleanRequest, progress func(Progress)) (CleanResult, error)
 }
 
-// UserError is an error whose Message, a sentence in Simplified Chinese, the page may show as it is. A Scanner returns one for a failure the user can understand or fix (say, "需要「完全磁盘访问权限」才能扫描邮件附件"); the services layer shows other errors as a generic sentence and logs them.
+// UserError is an error whose Message the page may show as it is. A Scanner returns one for a failure the user can understand or fix (say, "需要「完全磁盘访问权限」才能扫描邮件附件"); the services layer shows other errors as a generic sentence and logs them.
 type UserError struct {
-	Message string
+	Message msg.Msg
 	Err     error
 }
 
 // NewUserError returns a *UserError with message for the page and err for the log.
-func NewUserError(message string, err error) error {
+func NewUserError(message msg.Msg, err error) error {
 	return &UserError{Message: message, Err: err}
 }
 
 func (e *UserError) Error() string {
+	// For the log: the key where there is one.
+	text := cmp.Or(e.Message.Key, e.Message.Text)
 	if e.Err == nil {
-		return e.Message
+		return text
 	}
-	return e.Message + ": " + e.Err.Error()
+	return text + ": " + e.Err.Error()
 }
 
 func (e *UserError) Unwrap() error { return e.Err }

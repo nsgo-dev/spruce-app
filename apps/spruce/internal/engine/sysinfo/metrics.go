@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"github.com/shirou/gopsutil/v4/sensors"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 type EngineUsage struct {
-	Name    string
+	Name    msg.Msg
 	Percent float64
 }
 type Sensor struct {

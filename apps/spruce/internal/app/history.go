@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/trash"
 	"spruce/apps/spruce/internal/engine/undo"
 )
@@ -72,7 +73,7 @@ func (h *History) Restorable(runs []history.Run, now time.Time) map[string]bool 
 // Clear deletes every recorded run, the undo ledger (keeping restored.json) and whatever OnClear registered. It cannot be undone; the page confirms first.
 func (h *History) Clear() error {
 	if err := h.store.Clear(); err != nil {
-		return errors.New("无法清空操作历史")
+		return fail(msg.New("app.historyClearFailed", nil))
 	}
 	var errs []error
 	if h.ledger != nil {
@@ -90,7 +91,7 @@ func (h *History) Clear() error {
 	}
 	if err := errors.Join(errs...); err != nil {
 		h.log.Error("clear what goes with the history", "err", err)
-		return errors.New("操作历史已清空，但有些相关记录没能删除，详情已记录到日志")
+		return fail(msg.New("app.historyClearPartial", nil))
 	}
 	return nil
 }

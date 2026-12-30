@@ -1,0 +1,208 @@
+adminPrompt:
+  message: "Spruce needs administrator rights to run the selected maintenance tasks."
+  description: "What macOS shows above its password field when Spruce asks for administrator rights. It must not begin with a hyphen."
+stopped:
+  message: "Maintenance was stopped."
+  description: "The outcome of a task whose command was stopped."
+stoppedNotRun:
+  message: "Maintenance was stopped. This task didn't run."
+  description: "The outcome of a task the user stopped the run before."
+stoppedUncertain:
+  message: "Stopped. There is no way to tell whether this task ran."
+  description: "The outcome of an administrator task that may have started, or may still be running, when the run was stopped."
+adminDeclined:
+  message: "Administrator authorization was canceled. This task didn't run."
+  description: "The outcome of a task when the user declined the system's prompt."
+adminFailed:
+  message: "This task couldn't be run as administrator."
+  description: "The outcome of a task when the program with administrator rights could not be started."
+taskRefused: "This task can't be run."
+toolMissingMac: "This Mac lacks a system tool this task needs, so it can't run."
+toolMissingWindows: "This version of Windows lacks a system tool this task needs."
+dnsTitle:
+  message: "Flush the DNS cache"
+  description: "A maintenance task."
+dnsDescription:
+  message: "Helps when web pages don't open or domain names don't resolve"
+  description: "When the task is useful."
+dnsDone: "The DNS cache was flushed."
+dnsFailed: "The DNS cache couldn't be flushed."
+dnsFailedWindows: "The DNS cache couldn't be flushed."
+dnsPartly: "The directory service cache was cleared, but macOS doesn't allow resetting the DNS resolver. Restart the Mac for this to take full effect."
+dnsServiceUnknown: "The system's DNS service couldn't be confirmed. Nothing was changed."
+dnsVPN: "A VPN is connected, so this was skipped to avoid dropping the connection. Disconnect the VPN, then run this again."
+dnsVPNUnknown: "There is no way to tell whether a VPN is connected, so this was skipped to avoid dropping the connection."
+spotlightTitle:
+  message: "Check the Spotlight index"
+  description: "A maintenance task."
+spotlightDescription:
+  message: "Repairs the index when search results are missing or wrong"
+  description: "What the task does."
+spotlightUnreadable: "The state of the Spotlight index couldn't be read."
+spotlightUnknown: "The state of the Spotlight index wasn't recognized. Nothing was changed."
+spotlightHealthy: "The Spotlight index is healthy. There is nothing to repair."
+spotlightOff: "The Spotlight index is turned off (you may have turned it off yourself). Nothing was changed. You can turn it on again in System Settings › Spotlight if you need it."
+spotlightChanging: "The Spotlight index is changing state. Nothing was changed. Run this again later."
+spotlightRebuildFailed: "The Spotlight index couldn't be rebuilt."
+spotlightRebuilding: "Rebuilding the Spotlight index has started. It goes on in the background and may take a while."
+spotlightRebuildingChanging: "Rebuilding the Spotlight index has started. It goes on in the background and may take a while. The system is changing the state of the index in the background."
+spotlightRebuildingUnconfirmed: "Rebuilding the Spotlight index has started. It goes on in the background and may take a while. The state of the index can't be confirmed for now."
+spotlightClearedOff: "The Spotlight index was erased, but it is currently turned off and wasn't turned on again."
+quickLookTitle:
+  message: "Refresh Quick Look previews"
+  description: "A maintenance task."
+quickLookDescription:
+  message: "Helps when pressing Space keeps previewing old content"
+  description: "When the task is useful."
+quickLookDone: "Quick Look previews were refreshed. They are created again the next time you press Space."
+quickLookFailed: "Quick Look previews couldn't be refreshed."
+iconsTitle:
+  message: "Rebuild the icon cache"
+  description: "A maintenance task on macOS."
+iconsDescription:
+  message: "Repairs wrong icons in the Dock and Finder"
+  description: "What the task does."
+iconsDone: "The icon cache was rebuilt and the Dock was refreshed. If Finder still shows old icons, log out and log in again."
+iconsFolderMissing: "The folder of the icon cache wasn't found."
+iconsFailed: "The icon cache couldn't be cleared."
+iconsInterrupted: "The icon cache was cleared, but maintenance was stopped before the Dock was refreshed. Log out and log in again for this to take effect."
+iconsRestartFailed: "The icon cache was cleared, but the icon service and the Dock couldn't be restarted. Log out and log in again for this to take effect."
+launchServicesTitle:
+  message: "Repair the Open With menu"
+  description: "A maintenance task. Open With is the item of Finder's shortcut menu."
+launchServicesDescription:
+  message: "Helps when the shortcut menu lists apps twice or apps that no longer work"
+  description: "When the task is useful."
+launchServicesDone: "Open With records left by deleted apps were cleaned up."
+launchServicesFailed: "Open With records couldn't be cleaned up."
+launchServicesMissing: "The Launch Services tool wasn't found on this Mac, so this task can't run."
+databasesTitle:
+  message: "Optimize app databases"
+  description: "A maintenance task."
+databasesDescription:
+  message: "Compacts the databases of Safari, Mail, and Messages to make them faster"
+  description: "What the task does."
+databasesHint:
+  message: "Quit Safari and Mail first"
+  description: "What the user has to do before the task runs."
+appMail:
+  message: "Mail"
+  description: "Apple's Mail app, one of the {apps} of other messages."
+appMessages:
+  message: "Messages"
+  description: "Apple's Messages app, one of the {apps} of other messages."
+fullDiskAccess: "Turn on Full Disk Access for Spruce, then run this again."
+databasesAppsUnknown: "There is no way to tell whether Safari, Mail, and Messages are running. Nothing was changed."
+databasesDone:
+  message: "{n, plural, one {# app database was optimized.} other {# app databases were optimized.}}"
+  description: "The outcome of the task."
+databasesInterrupted:
+  message: "{n, plural, one {# database was optimized.} other {# databases were optimized.}} Maintenance was stopped, and the rest didn't run."
+  description: "The outcome of the task the user stopped part-way."
+databasesDoneRest:
+  message: "{n, plural, one {# database was optimized.} other {# databases were optimized.}} {rest}"
+  description: "The outcome of the task when it could not do all of its work. rest is the sentence that says why: fullDiskAccess, or one of the messages below that name an app."
+databasesCompact: "The app databases are already compact. There is nothing to optimize."
+databasesNone: "No app databases that need optimizing were found."
+safariCorrupt:
+  message: "The Safari database didn't pass its integrity check. It wasn't changed."
+  description: "appsCorrupt for Safari alone."
+appsCorrupt:
+  message: "{n, plural, one {The {apps} database didn't pass its integrity check. It wasn't changed.} other {The databases of {apps} didn't pass their integrity check. They weren't changed.}}"
+  description: "Why a database was not optimized. apps lists n apps, such as Safari and Mail."
+safariFailed:
+  message: "The Safari database couldn't be optimized."
+  description: "appsFailed for Safari alone."
+appsFailed:
+  message: "{n, plural, one {The {apps} database couldn't be optimized.} other {The databases of {apps} couldn't be optimized.}}"
+  description: "apps lists n apps, such as Safari and Mail."
+safariRunning:
+  message: "Safari is still running and was skipped. Quit it, then run this again."
+  description: "appsRunning for Safari alone."
+appsRunning:
+  message: "{n, plural, one {{apps} is still running and was skipped. Quit it, then run this again.} other {{apps} are still running and were skipped. Quit them, then run this again.}}"
+  description: "Why databases were not optimized. apps lists n apps, such as Safari and Mail."
+safariBusy:
+  message: "The Safari database is in use and was skipped. Run this again later."
+  description: "appsBusy for Safari alone."
+appsBusy:
+  message: "{n, plural, one {The {apps} database is in use and was skipped.} other {The databases of {apps} are in use and were skipped.}} Run this again later."
+  description: "Why databases were not optimized. apps lists n apps, such as Safari and Mail."
+safariLowSpace:
+  message: "There isn't enough disk space, so the Safari database wasn't optimized."
+  description: "appsLowSpace for Safari alone."
+appsLowSpace:
+  message: "There isn't enough disk space, so {n, plural, one {the {apps} database wasn't optimized.} other {the databases of {apps} weren't optimized.}}"
+  description: "Why databases were not optimized. apps lists n apps, such as Safari and Mail."
+safariTooLarge:
+  message: "The Safari database is large and wasn't compacted, to be safe."
+  description: "appsTooLarge for Safari alone."
+appsTooLarge:
+  message: "{n, plural, one {The {apps} database is large and wasn't compacted, to be safe.} other {The databases of {apps} are large and weren't compacted, to be safe.}}"
+  description: "Why databases were not optimized. apps lists n apps, such as Safari and Mail."
+searchTitle:
+  message: "Check Windows Search"
+  description: "A maintenance task on Windows."
+searchDescription:
+  message: "Helps when Start can't find files. It restarts the search service only if the service stopped unexpectedly, and doesn't rebuild the index"
+  description: "When the task is useful and what it does."
+searchMissing: "The Windows Search service isn't installed on this system."
+searchUnreadable: "The state of the Windows Search service couldn't be read."
+searchDisabled: "The Windows Search service is disabled. Nothing was changed. You can set it to start automatically in Services if you need it."
+searchRunning: "The Windows Search service is running normally."
+searchStarting: "The Windows Search service is starting."
+searchStopping: "The Windows Search service is stopping. Run this again later."
+searchPaused: "The Windows Search service is paused. Nothing was changed."
+searchManual: "The Windows Search service is set to start manually and isn't running. Nothing was changed."
+searchDelayed: "The Windows Search service is set to a delayed start, and its time after startup hasn't come yet. Nothing was changed."
+searchStartFailed: "The Windows Search service couldn't be started."
+searchUnconfirmed: "Spruce tried to start the Windows Search service, but its state couldn't be confirmed."
+searchRestarted: "The Windows Search service was started again. The index goes on updating in the background."
+searchStoppedAgain: "The Windows Search service started and then stopped again."
+searchTimedOut: "The Windows Search service didn't start in the expected time."
+searchInterrupted: "Maintenance was stopped. The Windows Search service may still be starting."
+thumbnailsTitle:
+  message: "Clear the thumbnail cache"
+  description: "A maintenance task on Windows."
+thumbnailsDescription:
+  message: "Helps when thumbnails of pictures and videos are blank or wrong. File Explorer creates them again"
+  description: "When the task is useful."
+thumbnailsDone: "The thumbnail cache was cleared. File Explorer creates thumbnails again when needed."
+thumbnailsPartly: "Part of the thumbnail cache was cleared before maintenance was stopped."
+thumbnailsNone: "There is no thumbnail cache to clear."
+thumbnailsFailed: "The thumbnail cache couldn't be cleared."
+thumbnailsFolderMissing: "The folder of the thumbnail cache wasn't found."
+thumbnailsNoHandler: "This version of Windows has no registered cleaner for the thumbnail cache."
+thumbnailsUnsupported: "This version of Windows doesn't support clearing the thumbnail cache."
+winIconsTitle:
+  message: "Refresh the icon cache"
+  description: "A maintenance task on Windows."
+winIconsDescription:
+  message: "Helps when desktop or folder icons look wrong. It doesn't restart File Explorer"
+  description: "When the task is useful."
+winIconsDone: "The icon cache was refreshed. Some icons may update only after you sign in again."
+winIconsFailed: "The icon cache couldn't be refreshed."
+associationsTitle:
+  message: "Clean up dead Open with entries"
+  description: "A maintenance task on Windows. Open with is the item of File Explorer's shortcut menu."
+associationsDescription:
+  message: "Removes only Open with entries that point to uninstalled programs. Default apps aren't changed"
+  description: "What the task does."
+associationsNone: "No dead Open with entries were found."
+associationsUnreadable: "Open with entries couldn't be read."
+associationsFailed: "Dead Open with entries couldn't be removed."
+associationsDone:
+  message: "{n, plural, one {# Open with entry that pointed to an uninstalled program was removed.} other {# Open with entries that pointed to uninstalled programs were removed.}} Default apps weren't changed."
+  description: "The outcome of the task."
+associationsPartly:
+  message: "{n, plural, one {# dead Open with entry was removed.} other {# dead Open with entries were removed.}} {failed, plural, one {# other place couldn't be changed.} other {# other places couldn't be changed.}} Default apps weren't changed."
+  description: "The outcome of the task when some registry values could not be changed."
+gpuRenderer:
+  message: "Renderer"
+  description: "A part of a graphics processor, beside how busy it is."
+gpuTiler:
+  message: "Tiler"
+  description: "A part of a graphics processor, beside how busy it is."
+gpuMemoryController:
+  message: "Memory controller"
+  description: "A part of a graphics processor, beside how busy it is."

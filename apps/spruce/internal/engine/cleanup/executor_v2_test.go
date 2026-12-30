@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/fsx"
+	"spruce/apps/spruce/internal/engine/msg"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // cleanFixture remembers fx.scan, changed by edit first, in a new Executor over a fakeDeleter.
@@ -56,13 +58,13 @@ func failureOf(res CleanResult, path string) (Failure, bool) {
 
 func TestCleanRefusesHeldItems(t *testing.T) {
 	fx := newFixture(t)
-	e, del := cleanFixture(t, fx, ExecutorOptions{}, func(s *ScanResult) { fx.item(s, "a").Hold = "项目有未提交的改动" })
+	e, del := cleanFixture(t, fx, ExecutorOptions{}, func(s *ScanResult) { fx.item(s, "a").Hold = msg.Raw("项目有未提交的改动") })
 	res, err := e.Clean(t.Context(), CleanRequest{CategoryIDs: []string{"caches"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f, ok := failureOf(res, fx.paths["a"])
-	if !ok || f.Reason != "项目有未提交的改动" || res.Removed != 2 || !res.Partial {
+	if !ok || engmsg.Stored(f.Reason) != "项目有未提交的改动" || res.Removed != 2 || !res.Partial {
 		t.Fatalf("result %+v", res)
 	}
 	if slices.Contains(del.removed, fx.paths["a"]) {
@@ -87,7 +89,7 @@ func TestCleanRechecksExclusionsAddedAfterTheScan(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"b", "x.dmg"} {
-		if f, ok := failureOf(res, fx.paths[name]); !ok || f.Reason != "已在设置中排除，已跳过" {
+		if f, ok := failureOf(res, fx.paths[name]); !ok || engmsg.Stored(f.Reason) != "已在设置中排除，已跳过" {
 			t.Errorf("%s: %+v", name, res.Failed)
 		}
 	}
@@ -109,7 +111,7 @@ func TestCleanRefusesAFolderHoldingAnExclusion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f, ok := failureOf(res, fx.paths["b"]); !ok || f.Reason != "已在设置中排除，已跳过" {
+	if f, ok := failureOf(res, fx.paths["b"]); !ok || engmsg.Stored(f.Reason) != "已在设置中排除，已跳过" {
 		t.Errorf("folder holding an exclusion: %+v", res.Failed)
 	}
 	if slices.Contains(del.removed, fx.paths["b"]) {
@@ -125,9 +127,9 @@ func TestCleanTrashOnly(t *testing.T) {
 	fx := newFixture(t)
 	e, del := cleanFixture(t, fx, ExecutorOptions{}, func(s *ScanResult) {
 		s.Categories = append(s.Categories,
-			Category{ID: "tool", Title: "npm", Kind: KindDevCache, Deletion: DeletePermanent, Command: "npm cache clean --force",
+			Category{ID: "tool", Title: msg.Raw("npm"), Kind: KindDevCache, Deletion: DeletePermanent, Command: "npm cache clean --force",
 				Items: []Item{{ID: "tool-item", Path: filepath.Join(fx.dir, "npm")}}},
-			Category{ID: "bin", Title: "废纸篓", Kind: KindTrash, Deletion: DeletePermanent,
+			Category{ID: "bin", Title: msg.Raw("废纸篓"), Kind: KindTrash, Deletion: DeletePermanent,
 				Items: []Item{{ID: "bin-item", Path: filepath.Join(fx.dir, ".Trash")}}})
 	})
 	res, err := e.Clean(t.Context(), CleanRequest{CategoryIDs: []string{"caches", "installers", "tool", "bin"}, Mode: ModeTrashOnly}, nil)
@@ -142,9 +144,9 @@ func TestCleanTrashOnly(t *testing.T) {
 	}
 	reasons := map[string]string{}
 	for _, f := range res.Failed {
-		reasons[f.ItemID] = f.Reason
+		reasons[f.ItemID] = engmsg.Stored(f.Reason)
 	}
-	if reasons["tool-item"] != ReasonNoCommand || reasons["bin-item"] != ReasonNoEmptyTrash() || len(res.Failed) != 2 {
+	if reasons["tool-item"] != engmsg.Stored(ReasonNoCommand) || reasons["bin-item"] != engmsg.Stored(ReasonNoEmptyTrash()) || len(res.Failed) != 2 {
 		t.Errorf("failures %+v", res.Failed)
 	}
 	if len(res.Moved) != 5 || res.Freed != 0 || res.Trashed == 0 {
@@ -239,7 +241,7 @@ func TestCleanSkipsReplacedItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f, ok := failureOf(res, fx.paths["a"]); !ok || f.Reason != "扫描后发生了变化，已跳过" {
+	if f, ok := failureOf(res, fx.paths["a"]); !ok || engmsg.Stored(f.Reason) != "扫描后发生了变化，已跳过" {
 		t.Errorf("failures %+v", res.Failed)
 	}
 	if slices.Contains(del.removed, fx.paths["a"]) {
@@ -273,7 +275,7 @@ func TestCleanSkipsTrashFilesWhoseContentChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"x.dmg", "y.pkg"} {
-		if f, ok := failureOf(res, fx.paths[name]); !ok || f.Reason != "扫描后发生了变化，已跳过" {
+		if f, ok := failureOf(res, fx.paths[name]); !ok || engmsg.Stored(f.Reason) != "扫描后发生了变化，已跳过" {
 			t.Errorf("%s: %+v", name, res.Failed)
 		}
 	}
@@ -285,12 +287,12 @@ func TestCleanSkipsTrashFilesWhoseContentChanged(t *testing.T) {
 func TestCleanShowsUserErrorReasons(t *testing.T) {
 	fx := newFixture(t)
 	e, del := cleanFixture(t, fx, ExecutorOptions{}, nil)
-	del.fail = map[string]error{fx.paths["a"]: NewUserError("项目有未提交的改动，已跳过", fsx.ErrProtected)}
+	del.fail = map[string]error{fx.paths["a"]: NewUserError(msg.Raw("项目有未提交的改动，已跳过"), fsx.ErrProtected)}
 	res, err := e.Clean(t.Context(), CleanRequest{CategoryIDs: []string{"caches"}, ItemIDs: []string{fx.id("a")}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Failed) != 1 || res.Failed[0].Reason != "项目有未提交的改动，已跳过" {
+	if len(res.Failed) != 1 || engmsg.Stored(res.Failed[0].Reason) != "项目有未提交的改动，已跳过" {
 		t.Errorf("failures %+v", res.Failed)
 	}
 }

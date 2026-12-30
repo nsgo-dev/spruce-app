@@ -10,6 +10,7 @@ import (
 	"spruce/apps/spruce/internal/engine/health"
 	"spruce/apps/spruce/internal/ui/shared"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // The banner's close button hides the process it names for the session: the next alert shows, then none, and a later broadcast does not bring it back.
@@ -17,7 +18,7 @@ func TestAlertBannerIgnoresAProcess(t *testing.T) {
 	const wait = 5 * time.Second
 	fakes := storefake.New(t.TempDir())
 	fakes.Alerts = []health.Alert{{PID: 812, Name: "Xcode", CPUPercent: 148, Duration: 12 * time.Minute}, {PID: 90, Name: "node", CPUPercent: 95, Duration: 3 * time.Minute}}
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		storefake.Provide(cx, fakes.Deps())
 		return core.View{Style: core.Style{Width: core.Pt(800), Padding: core.All(20)}, Children: []core.Node{shared.AlertBanner{}}}
 	}, nsgotest.Size(840, 300))

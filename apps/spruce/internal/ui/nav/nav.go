@@ -10,6 +10,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/ui/kit/tone"
+	"spruce/apps/spruce/internal/ui/nav/locales"
 )
 
 // Route names a page, as the React app's route path without the slash.
@@ -43,38 +44,83 @@ var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, Processes, 
 // Start is the page the app opens on.
 const Start = Overview
 
-// Meta is what the sidebar and a page's header show for a page.
+// Section names a group of the sidebar; its Title is what the sidebar shows.
+type Section string
+
+// The sidebar's groups.
+const (
+	SectionApps        Section = "apps"
+	SectionPerformance Section = "performance"
+	SectionHardware    Section = "hardware"
+)
+
+// Title is the group's name in the language the app shows under cx.
+func (s Section) Title(cx *core.Scope) string {
+	msgs := locales.For(cx)
+	switch s {
+	case SectionApps:
+		return msgs.SectionApps()
+	case SectionPerformance:
+		return msgs.SectionPerformance()
+	case SectionHardware:
+		return msgs.SectionHardware()
+	}
+	return ""
+}
+
+// Meta is what the sidebar and a page's header show for a page, besides its name (Route.Title) and what the header says under it (Route.Subtitle).
 type Meta struct {
-	Title, Subtitle string
-	Tone            tone.Tone
+	Tone tone.Tone
 	// Glyph names the page's icon in package icons.
 	Glyph string
 	// Section is the sidebar group the page is under ("" for none); Footer puts it in the sidebar's footer, drawn as a bare glyph.
-	Section string
+	Section Section
 	Footer  bool
 	// Parent is the page a drill-down view belongs to: its header links back there and the sidebar lights it.
 	Parent Route
 }
 
 var metas = map[Route]Meta{
-	Overview:    {Title: "概览", Subtitle: "Spruce 会在后台定期检查，告诉你哪些空间可以放心释放", Tone: tone.Violet},
-	SystemJunk:  {Title: "系统垃圾", Subtitle: "清理应用缓存、日志和临时文件，不会动你的文档和照片", Tone: tone.Green, Parent: Overview},
-	DevJunk:     {Title: "开发者", Subtitle: "开发工具的缓存和项目里的构建产物，大多会在需要时重新下载或生成", Tone: tone.Orange, Parent: Overview},
-	Installers:  {Title: "安装包", Subtitle: "找出装完就没再用的安装包和磁盘映像", Tone: tone.Pink, Parent: Overview},
-	Uninstall:   {Title: "应用卸载", Subtitle: "连同应用留下的缓存和设置一起移除", Tone: tone.Blue, Section: "应用与空间"},
-	Space:       {Title: "空间透视", Subtitle: "看看磁盘空间都被什么占用了", Tone: tone.Cyan, Section: "应用与空间"},
-	Maintenance: {Title: "维护", Subtitle: "给系统做一次轻量保养，不会动你的文档和照片", Tone: tone.Amber, Section: "性能"},
-	Health:      {Title: "健康监测", Subtitle: "实时查看 CPU、内存、磁盘、网络和电池，找出最占资源的进程", Tone: tone.Red, Section: "性能"},
-	Processes:   {Title: "进程", Subtitle: "按应用或进程查看实时占用、历史和父子关系", Tone: tone.Violet, Glyph: "apps", Section: "性能"},
-	Connections: {Title: "连接", Subtitle: "查看本机进程的网络端点、服务和流量", Tone: tone.Cyan, Glyph: "task/network", Section: "硬件"},
-	CPU:         {Title: "CPU", Subtitle: "实时处理器负载、每核热力分布与占用最高的进程", Tone: tone.Amber, Glyph: "cpu", Section: "硬件"},
-	Memory:      {Title: "内存", Subtitle: "物理内存构成、压力状态、交换空间与内存占用最高的进程", Tone: tone.Violet, Glyph: "memory", Section: "硬件"},
-	GPU:         {Title: "GPU", Subtitle: "图形处理器实时利用率与显存占用", Tone: tone.Pink, Glyph: "gpu", Section: "硬件"},
-	Disk:        {Title: "磁盘", Subtitle: "系统卷空间使用与实时读写吞吐", Tone: tone.Cyan, Glyph: "disk", Section: "硬件"},
-	Network:     {Title: "网络", Subtitle: "实时下载与上传吞吐走势", Tone: tone.Blue, Glyph: "network", Section: "硬件"},
-	Energy:      {Title: "能耗", Subtitle: "电池状态、健康度与高耗能进程", Tone: tone.Green, Glyph: "battery", Section: "硬件"},
-	History:     {Title: "操作历史", Subtitle: "Spruce 做过的每一次维护、清理和卸载", Tone: tone.Slate, Footer: true},
-	Settings:    {Title: "设置", Subtitle: "调整提醒、清理范围、排除的文件夹和历史记录", Tone: tone.Graphite, Footer: true},
+	Overview:    {Tone: tone.Violet},
+	SystemJunk:  {Tone: tone.Green, Parent: Overview},
+	DevJunk:     {Tone: tone.Orange, Parent: Overview},
+	Installers:  {Tone: tone.Pink, Parent: Overview},
+	Uninstall:   {Tone: tone.Blue, Section: SectionApps},
+	Space:       {Tone: tone.Cyan, Section: SectionApps},
+	Maintenance: {Tone: tone.Amber, Section: SectionPerformance},
+	Health:      {Tone: tone.Red, Section: SectionPerformance},
+	Processes:   {Tone: tone.Violet, Glyph: "apps", Section: SectionPerformance},
+	Connections: {Tone: tone.Cyan, Glyph: "task/network", Section: SectionHardware},
+	CPU:         {Tone: tone.Amber, Glyph: "cpu", Section: SectionHardware},
+	Memory:      {Tone: tone.Violet, Glyph: "memory", Section: SectionHardware},
+	GPU:         {Tone: tone.Pink, Glyph: "gpu", Section: SectionHardware},
+	Disk:        {Tone: tone.Cyan, Glyph: "disk", Section: SectionHardware},
+	Network:     {Tone: tone.Blue, Glyph: "network", Section: SectionHardware},
+	Energy:      {Tone: tone.Green, Glyph: "battery", Section: SectionHardware},
+	History:     {Tone: tone.Slate, Footer: true},
+	Settings:    {Tone: tone.Graphite, Footer: true},
+}
+
+// texts write each page's name and subtitle.
+var texts = map[Route]struct{ title, subtitle func(locales.Messages) string }{
+	Overview:    {locales.Messages.OverviewTitle, locales.Messages.OverviewSubtitle},
+	SystemJunk:  {locales.Messages.SystemJunkTitle, locales.Messages.SystemJunkSubtitle},
+	DevJunk:     {locales.Messages.DevJunkTitle, locales.Messages.DevJunkSubtitle},
+	Installers:  {locales.Messages.InstallersTitle, locales.Messages.InstallersSubtitle},
+	Uninstall:   {locales.Messages.UninstallTitle, locales.Messages.UninstallSubtitle},
+	Space:       {locales.Messages.SpaceTitle, locales.Messages.SpaceSubtitle},
+	Maintenance: {locales.Messages.MaintenanceTitle, locales.Messages.MaintenanceSubtitle},
+	Health:      {locales.Messages.HealthTitle, locales.Messages.HealthSubtitle},
+	Processes:   {locales.Messages.ProcessesTitle, locales.Messages.ProcessesSubtitle},
+	Connections: {locales.Messages.ConnectionsTitle, locales.Messages.ConnectionsSubtitle},
+	CPU:         {locales.Messages.CpuTitle, locales.Messages.CpuSubtitle},
+	Memory:      {locales.Messages.MemoryTitle, locales.Messages.MemorySubtitle},
+	GPU:         {locales.Messages.GpuTitle, locales.Messages.GpuSubtitle},
+	Disk:        {locales.Messages.DiskTitle, locales.Messages.DiskSubtitle},
+	Network:     {locales.Messages.NetworkTitle, locales.Messages.NetworkSubtitle},
+	Energy:      {locales.Messages.EnergyTitle, locales.Messages.EnergySubtitle},
+	History:     {locales.Messages.HistoryTitle, locales.Messages.HistorySubtitle},
+	Settings:    {locales.Messages.SettingsTitle, locales.Messages.SettingsSubtitle},
 }
 
 // Meta returns what the sidebar and the header show for r.
@@ -84,6 +130,27 @@ func (r Route) Meta() Meta {
 		m.Glyph = "page/" + string(r)
 	}
 	return m
+}
+
+// Title is the page's name in the language the app shows under cx; a binding that reads it follows a change.
+func (r Route) Title(cx *core.Scope) string { return r.title(locales.For(cx)) }
+
+// Subtitle is what the page's header says under its name, as Title.
+func (r Route) Subtitle(cx *core.Scope) string {
+	if t, ok := texts[r]; ok {
+		return t.subtitle(locales.For(cx))
+	}
+	return ""
+}
+
+// TitleIn is Title in lang, a BCP 47 tag, for text made outside a scope.
+func (r Route) TitleIn(lang string) string { return r.title(locales.In(lang)) }
+
+func (r Route) title(msgs locales.Messages) string {
+	if t, ok := texts[r]; ok {
+		return t.title(msgs)
+	}
+	return ""
 }
 
 // IsLiveHardware reports whether r runs a live sysinfo monitor while shown.

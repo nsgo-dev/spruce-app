@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -41,8 +42,8 @@ func iconsTask() TaskImpl {
 	return TaskImpl{
 		Task: Task{
 			ID:               "icons",
-			Title:            "重建图标缓存",
-			Description:      "Dock 和访达里的图标错乱时修复",
+			Title:            msg.New("maintenance.iconsTitle", nil),
+			Description:      msg.New("maintenance.iconsDescription", nil),
 			Icon:             IconIcons,
 			DefaultOn:        true,
 			NeedsAdmin:       false,
@@ -56,16 +57,16 @@ func runIcons(ctx context.Context, env Env) taskresult.Result {
 	getconf := execx.Command{Name: pathGetconf, Args: []string{"DARWIN_USER_CACHE_DIR"}, Timeout: iconsCommandTimeout}
 	out, err := env.Runner.Run(ctx, getconf)
 	if err != nil {
-		return commandFailure("找不到图标缓存所在的目录", getconf, err)
+		return commandFailure(msg.New("maintenance.iconsFolderMissing", nil), getconf, err)
 	}
 	dir, err := validateUserCacheDir(strings.TrimSpace(string(out.Stdout)))
 	if err != nil {
-		return taskresult.Result{Outcome: taskresult.Failed, Message: "找不到图标缓存所在的目录", Detail: err.Error()}
+		return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.iconsFolderMissing", nil), Detail: err.Error()}
 	}
 
 	removed, err := clearIconCaches(dir)
 	if err != nil {
-		return taskresult.Result{Outcome: taskresult.Failed, Message: "清除图标缓存失败", Detail: err.Error()}
+		return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.iconsFailed", nil), Detail: err.Error()}
 	}
 	env.Log.Debug("icon caches cleared", "dir", dir, "removed", removed)
 
@@ -88,7 +89,7 @@ func runIcons(ctx context.Context, env Env) taskresult.Result {
 				return taskresult.Result{
 					Outcome: taskresult.Applied,
 					Partial: true,
-					Message: "已清除图标缓存，维护中断，未能刷新程序坞；注销并重新登录后生效",
+					Msg:     msg.New("maintenance.iconsInterrupted", nil),
 					Detail:  joinDetail(detail, "interrupted before restarting "+name+": "+err.Error()),
 				}
 			}
@@ -100,11 +101,11 @@ func runIcons(ctx context.Context, env Env) taskresult.Result {
 		return taskresult.Result{
 			Outcome: taskresult.Applied,
 			Partial: true,
-			Message: "已清除图标缓存，但未能重启图标服务和程序坞；注销并重新登录后生效",
+			Msg:     msg.New("maintenance.iconsRestartFailed", nil),
 			Detail:  joinDetail(append([]string{detail}, restartErrs...)...),
 		}
 	}
-	return taskresult.Result{Outcome: taskresult.Applied, Message: "已重建图标缓存并刷新程序坞；如果访达里仍有旧图标，注销并重新登录即可", Detail: detail}
+	return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.iconsDone", nil), Detail: detail}
 }
 
 // validateUserCacheDir checks the output of getconf DARWIN_USER_CACHE_DIR before anything is removed under it: an absolute path whose last element is "C", naming a real directory (not a symlink) owned by the current user.

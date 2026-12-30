@@ -49,9 +49,9 @@ type shellExecuteInfo struct {
 	hProcess       windows.Handle
 }
 
-// NewLauncher returns the Windows Launcher: ShellExecuteEx with the "runas" verb, which shows the UAC prompt, then a wait on the process handle. runner is not used; the parameter keeps the constructor the same on every platform.
+// NewLauncher returns the Windows Launcher: ShellExecuteEx with the "runas" verb, which shows the UAC prompt, then a wait on the process handle. runner and prompt are not used, since Windows writes the text of its own dialog; the parameter keeps the constructor the same on every platform.
 // The running executable is recorded here, when main.go creates the launcher at startup.
-func NewLauncher(execx.Runner) Launcher {
+func NewLauncher(execx.Runner, func() string) Launcher {
 	img, err := snapshotSelf()
 	return &runasLauncher{self: func() (selfImage, error) { return img, err }}
 }

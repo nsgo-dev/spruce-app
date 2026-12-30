@@ -10,9 +10,11 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	engdev "spruce/apps/spruce/internal/engine/devjunk"
 	"spruce/apps/spruce/internal/ui/cleanflow"
+	flow "spruce/apps/spruce/internal/ui/cleanflow/locales"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/devjunk/locales"
 	"spruce/apps/spruce/internal/ui/pages/overview"
 	"spruce/apps/spruce/internal/ui/store"
 )
@@ -27,13 +29,18 @@ func Page(cx *core.Scope) core.Node {
 		k.tab.Set(t)
 		k.filter.Set(FilterAll)
 	}
-	tab := k.tab
 	rev := revealer(deps.Files)
 	l := newLists(cx, d, store.Use(cx).Settings, k.filter, k.sort)
 	cleanRef := new(core.Ref)
-	tabs := kit.Tabs[nav.DevTab]{Label: "开发者", Value: tab.Get, OnChange: tab.Set, Options: []kit.Option[nav.DevTab]{
-		{Value: nav.DevProjects, Label: "项目", TestID: "tab-projects"},
-		{Value: nav.DevTools, Label: "工具缓存", TestID: "tab-tools"},
+	return cleanflow.InLanguage(func(cx *core.Scope) core.Node { return view(cx, d, l, k, rev, cleanRef) })
+}
+
+// view is the page over d, in the language the app shows.
+func view(cx *core.Scope, d *cleanflow.Drill, l *lists, k *kept, rev reveal, cleanRef *core.Ref) core.Node {
+	tab := k.tab
+	tabs := kit.Tabs[nav.DevTab]{Label: nav.DevJunk.Title(cx), Value: tab.Get, OnChange: tab.Set, Options: []kit.Option[nav.DevTab]{
+		{Value: nav.DevProjects, Label: locales.TabProjects(cx), TestID: "tab-projects"},
+		{Value: nav.DevTools, Label: locales.TabTools(cx), TestID: "tab-tools"},
 	}}
 	body := core.Show{When: func() bool { return d.Result() != nil }, Then: func(*core.Scope) core.Node {
 		return core.Group{
@@ -58,18 +65,18 @@ func Page(cx *core.Scope) core.Node {
 	footer := core.Dynamic(func(*core.Scope) core.Node {
 		switch barOf.Get() {
 		case nav.DevTools:
-			return core.Func(func(*core.Scope) core.Node { return toolsBar(d, l, cleanRef) })
+			return core.Func(func(cx *core.Scope) core.Node { return toolsBar(cx, d, l, cleanRef) })
 		case nav.DevProjects:
-			return core.Func(func(*core.Scope) core.Node { return projectsBar(d, l, cleanRef) })
+			return core.Func(func(cx *core.Scope) core.Node { return projectsBar(cx, d, l, cleanRef) })
 		}
 		return core.Group{}
 	})
 	return core.Group{
 		kit.Page{TestID: "drill-dev-junk", Ref: d.Page, ScrollKey: nav.DevJunk, Header: kit.PageHeader{Route: nav.DevJunk, Actions: []core.Node{cleanflow.DrillRecheck(d)}},
 			Footer: footer, Children: []core.Node{
-				cleanflow.DrillStatus(d), cleanflow.DrillNotices(d, DeniedNotice), body,
+				cleanflow.DrillStatus(cx, d), cleanflow.DrillNotices(cx, d, DeniedNotice), body,
 			}},
-		cleanflow.DrillLayers(d),
+		cleanflow.DrillLayers(cx, d),
 	}
 }
 
@@ -106,32 +113,37 @@ func newLists(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, filter *c
 }
 
 // toolsBar is 工具缓存's bar: what is checked among the tools' caches, and 清理.
-func toolsBar(d *cleanflow.Drill, l *lists, cleanRef *core.Ref) core.Node {
+func toolsBar(cx *core.Scope, d *cleanflow.Drill, l *lists, cleanRef *core.Ref) core.Node {
 	plan := func() Plan { return CleanPlan(l.tools.Get(), d.Selection.Get()) }
 	return cleanflow.DrillBar(d,
-		func() kit.Stat { return kit.Stat{Label: "已选择", Value: strconv.Itoa(plan().Count) + " 项"} },
-		func() kit.Stat { return kit.Stat{Label: "已选大小", Value: format.Bytes(plan().Bytes)} },
+		func() kit.Stat { return kit.Stat{Label: flow.Selected(cx), Value: flow.Items(cx, plan().Count)} },
+		func() kit.Stat { return kit.Stat{Label: flow.SelectedSize(cx), Value: format.Bytes(plan().Bytes)} },
 		func() int { return plan().Count },
 		func() {
 			cats := l.tools.GetUntracked()
-			d.RequestClean(cats, confirmation(nil), OverlaySub(CleanPlan(cats, d.Selection.GetUntracked())), cleanRef)
+			d.RequestClean(cats, confirmation(nil), overlaySub(CleanPlan(cats, d.Selection.GetUntracked())), cleanRef)
 		}, cleanRef)
 }
 
 // projectsBar is 项目's bar: the projects checked among those the filter shows, and 清理, which cleans only those.
-func projectsBar(d *cleanflow.Drill, l *lists, cleanRef *core.Ref) core.Node {
+func projectsBar(cx *core.Scope, d *cleanflow.Drill, l *lists, cleanRef *core.Ref) core.Node {
 	plan := func() Plan { return CleanPlan(l.shownArtifacts.Get(), d.Selection.Get()) }
-	names := func(sel cleanflow.Selection) string { return ProjectNames(l.shown.GetUntracked(), sel) }
 	return cleanflow.DrillBar(d,
 		func() kit.Stat {
-			return kit.Stat{Label: "已选择", Value: strconv.Itoa(SelectedProjects(l.shown.Get(), d.Selection.Get())) + " 个项目"}
+			return kit.Stat{Label: flow.Selected(cx), Value: locales.ProjectsSelected(cx, SelectedProjects(l.shown.Get(), d.Selection.Get()))}
 		},
-		func() kit.Stat { return kit.Stat{Label: "已选大小", Value: format.Bytes(plan().Bytes)} },
+		func() kit.Stat { return kit.Stat{Label: flow.SelectedSize(cx), Value: format.Bytes(plan().Bytes)} },
 		func() int { return plan().Count },
 		func() {
-			cats := l.shownArtifacts.GetUntracked()
-			d.RequestClean(cats, confirmation(names), OverlaySub(CleanPlan(cats, d.Selection.GetUntracked())), cleanRef)
+			cats, shown := l.shownArtifacts.GetUntracked(), l.shown.GetUntracked()
+			names := func(lang string, sel cleanflow.Selection) string { return ProjectNames(lang, shown, sel) }
+			d.RequestClean(cats, confirmation(names), overlaySub(CleanPlan(cats, d.Selection.GetUntracked())), cleanRef)
 		}, cleanRef)
+}
+
+// overlaySub is OverlaySub of p, for the clean to write in the language shown.
+func overlaySub(p Plan) func(lang string) string {
+	return func(lang string) string { return OverlaySub(lang, p) }
 }
 
 // firstTab is the tab a link asks the view to open on, and whether one asks: the tab it names (nav.Navigator.GoDevTab), else the tab of the category it reveals, 工具缓存 for a tool's and 项目 for build output.
@@ -159,17 +171,17 @@ func toolsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, rev reveal) core.Nod
 	meta := nav.DevJunk.Meta()
 	return core.Dynamic(func(*core.Scope) core.Node {
 		if empty.Get() && failed.Get() {
-			return core.Func(func(*core.Scope) core.Node { return cleanflow.DrillFailed(d) })
+			return core.Func(func(cx *core.Scope) core.Node { return cleanflow.DrillFailed(cx, d) })
 		}
 		if empty.Get() {
 			return core.Func(func(*core.Scope) core.Node {
-				return kit.EmptyState{Title: "没有找到开发工具的缓存", Description: "开发工具的缓存都已经很干净了。", Tone: meta.Tone, Glyph: meta.Glyph, TestID: "drill-empty"}
+				return kit.EmptyState{Title: locales.ToolsEmptyTitle(cx), Description: locales.ToolsEmptyDescription(cx), Tone: meta.Tone, Glyph: meta.Glyph, TestID: "drill-empty"}
 			})
 		}
 		return core.Func(func(*core.Scope) core.Node {
 			return core.View{TestID: "section-tools", Style: core.Style{Gap: 10, FlexShrink: core.NoShrink}, Children: []core.Node{
-				heading("工具缓存", "heading-tools"),
-				cleanflow.CategoryList{Categories: tools.Get, Selection: d.Selection.Get, Label: "工具缓存", Reveal: rev, Disabled: d.Cleaning, Open: d.Open, OnOpen: d.SetOpen,
+				heading(locales.TabTools(cx), "heading-tools"),
+				cleanflow.CategoryList{Categories: tools.Get, Selection: d.Selection.Get, Label: locales.TabTools(cx), Reveal: rev, Disabled: d.Cleaning, Open: d.Open, OnOpen: d.SetOpen,
 					OnChange: func(next cleanflow.Selection) {
 						d.Change(cleanflow.WithinGroup(d.Selection.GetUntracked(), tools.GetUntracked(), next))
 					},
@@ -179,15 +191,15 @@ func toolsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, rev reveal) core.Nod
 	})
 }
 
-// confirmation is the question asked before cleaning the checked items of cats: the total, the projects names gives (nil for none), then one bulleted line per way things go.
-func confirmation(names func(cleanflow.Selection) string) func(cats []cleanup.Category, sel cleanflow.Selection) kit.ConfirmDialog {
-	return func(cats []cleanup.Category, sel cleanflow.Selection) kit.ConfirmDialog {
-		c := ConfirmationLines(CleanPlan(cats, sel))
+// confirmation is the question asked before cleaning the checked items of cats, in the language it is asked for: the total, the projects names gives (nil for none), then one bulleted line per way things go.
+func confirmation(names func(lang string, sel cleanflow.Selection) string) func(lang string, cats []cleanup.Category, sel cleanflow.Selection) kit.ConfirmDialog {
+	return func(lang string, cats []cleanup.Category, sel cleanflow.Selection) kit.ConfirmDialog {
+		m, c := flow.In(lang), ConfirmationLines(lang, CleanPlan(cats, sel))
 		projects := ""
 		if names != nil {
-			projects = names(sel)
+			projects = names(lang, sel)
 		}
-		return kit.ConfirmDialog{Title: "确认清理", Message: confirmMessage(c, projects), ConfirmLabel: "清理", Danger: c.Danger, TestID: "confirm"}
+		return kit.ConfirmDialog{Title: m.ConfirmTitle(), Message: confirmMessage(c, projects), ConfirmLabel: m.Clean(), Danger: c.Danger, TestID: "confirm"}
 	}
 }
 
@@ -200,12 +212,12 @@ func confirmMessage(c Confirmation, projects string) core.Node {
 	if len(c.Lines) > 0 {
 		lines := make([]core.Node, len(c.Lines))
 		for i, l := range c.Lines {
-			lines[i] = core.View{TestID: "confirm-line-" + strconv.Itoa(i), Style: core.Style{Direction: core.Row, Gap: 6}, Children: []core.Node{
+			lines[i] = core.View{TestID: "confirm-line-" + strconv.Itoa(i), Style: core.Style{Direction: core.Row, Gap: 6, MaxWidth: core.Pct(100)}, Children: []core.Node{
 				core.Text{Content: "•"},
 				core.Text{Content: l, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
 			}}
 		}
-		children = append(children, core.View{TestID: "confirm-lines", Style: core.Style{Gap: 4, TextAlign: core.TextAlignLeft, AlignItems: core.AlignStart}, Children: lines})
+		children = append(children, core.View{TestID: "confirm-lines", Style: core.Style{MaxWidth: core.Pct(100), Gap: 4, TextAlign: core.TextAlignLeft, AlignItems: core.AlignStart}, Children: lines})
 	}
 	return core.View{Style: core.Style{AlignItems: core.AlignCenter}, Children: children}
 }

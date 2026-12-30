@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -11,6 +10,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/shared/locales"
 )
 
 // OverviewService is 概览's controller: *app.Overview.
@@ -28,7 +28,12 @@ type OverviewService interface {
 }
 
 // errNoOverview is what every action answers while no controller is wired (Deps.Overview nil).
-var errNoOverview = errors.New("概览还没有接入")
+var errNoOverview error = noOverview{}
+
+type noOverview struct{}
+
+// Error is the sentence in Simplified Chinese; ErrorText writes it in another language.
+func (noOverview) Error() string { return locales.In("zh-Hans").OverviewMissing() }
 
 // Overview mirrors the controller's state as a signal and runs its actions off the engine goroutine. Without a controller (Deps.Overview nil: tests of other pages, and the app until the controller is wired) the state stays OverviewState{Phase: "idle"}, which 概览 shows as 检查已停止, and every action answers 「概览还没有接入」.
 type Overview struct {

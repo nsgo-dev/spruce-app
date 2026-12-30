@@ -7,6 +7,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
 )
 
 // sortColumn is the column a process list is sorted by, which its header emphasises.
@@ -65,23 +66,23 @@ func (t processTable) state() listState {
 
 // Render implements core.Node.
 func (t processTable) Render(cx *core.Scope) core.Node {
-	pal := kit.PaletteOf(cx)
+	pal, m := kit.PaletteOf(cx), locales.For(cx)
 	state := core.NewMemo(cx, t.state)
 	note := func(s string) core.Node { return kit.Text(s, kit.FontBody, kit.Regular, pal.TextMuted) }
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		switch state.Get() {
 		case listPending:
-			return note("正在读取…")
+			return note(m.Reading())
 		case listUnreadable:
-			return note("无法读取")
+			return note(m.Unreadable())
 		case listMeasuring:
-			return note("正在测量…")
+			return note(m.Measuring())
 		}
-		return core.Func(func(*core.Scope) core.Node { return t.table(pal) })
+		return core.Func(func(*core.Scope) core.Node { return t.table(pal, m) })
 	})
 	return core.View{Role: core.RoleRegion, Label: t.Title, TestID: t.TestID, Style: core.Style{MinWidth: core.Pt(0)}, Children: []core.Node{
 		kit.Card{Padding: core.Symmetric(18, 20), Gap: 8, Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
-			core.Text{Content: t.Title, Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold),
+			core.Text{Content: t.Title, Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Semibold,
 				FontSize: kit.FontBody, Color: pal.TextSecondary}},
 			body,
 		}},
@@ -90,9 +91,9 @@ func (t processTable) Render(cx *core.Scope) core.Node {
 
 // headerCell is a column header, emphasised when the list is sorted by it.
 func headerCell(pal kit.Palette, text string, sorted bool, num bool) core.Node {
-	st := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextMuted}
+	st := core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, Color: pal.TextMuted}
 	if sorted {
-		st.FontFamily, st.FontWeight, st.Color = kit.FontFace(kit.Semibold), kit.FaceWeight(kit.Semibold), pal.Text
+		st.FontFamily, st.FontWeight, st.Color = kit.FontSans(), kit.Semibold, pal.Text
 	}
 	if num {
 		st.Width, st.TextAlign, st.FlexShrink = core.Pt(numWidth), core.TextAlignRight, core.NoShrink
@@ -104,16 +105,16 @@ func headerCell(pal kit.Palette, text string, sorted bool, num bool) core.Node {
 
 // numCell is a right-aligned figure of a row.
 func numCell(pal kit.Palette, fn func() string) core.Node {
-	return core.Text{ContentFunc: fn, Role: core.RoleCell, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.Text,
+	return core.Text{ContentFunc: fn, Role: core.RoleCell, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.Text,
 		Width: core.Pt(numWidth), FlexShrink: core.NoShrink, TextAlign: core.TextAlignRight, FontVariant: core.FontTabularNums}}
 }
 
-func (t processTable) table(pal kit.Palette) core.Node {
+func (t processTable) table(pal kit.Palette, m locales.Messages) core.Node {
 	row := func() core.Style {
 		return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Padding: core.Symmetric(6, 4)}
 	}
 	header := core.View{Role: core.RoleRow, Style: row(), Children: []core.Node{
-		headerCell(pal, "进程", false, false), headerCell(pal, "CPU", t.Sorted == byCPU, true), headerCell(pal, "内存", t.Sorted == byMemory, true),
+		headerCell(pal, m.ProcessColumn(), false, false), headerCell(pal, "CPU", t.Sorted == byCPU, true), headerCell(pal, m.MemoryColumn(), t.Sorted == byMemory, true),
 	}}
 	key := func(p sysinfo.ProcessUsage) int32 { return p.PID }
 	tint := pal.ChartCPU
@@ -164,12 +165,12 @@ func (t processTable) table(pal kit.Palette) core.Node {
 				}
 			},
 		}
-		name := core.View{Role: core.RoleCell, LabelFunc: func() string { return p().Name + "，PID " + strconv.Itoa(int(pid)) }, Tooltip: kit.TooltipOf(pal, p().Name),
+		name := core.View{Role: core.RoleCell, LabelFunc: func() string { return m.ProcessName(p().Name, strconv.Itoa(int(pid))) }, Tooltip: kit.TooltipOf(pal, p().Name),
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, Gap: 8, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
 				core.Text{ContentFunc: func() string { return p().Name }, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
-					Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.Text, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
-				core.Text{Content: "PID " + strconv.Itoa(int(pid)), Style: core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: pal.TextSection, FlexShrink: core.NoShrink}},
+					Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.Text, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
+				core.Text{Content: "PID " + strconv.Itoa(int(pid)), Style: core.Style{FontFamily: kit.FontSans(), FontSize: 11, Color: pal.TextSection, FlexShrink: core.NoShrink}},
 			}}
 		return core.View{Role: core.RoleRow, TestID: t.TestID + "-" + strconv.Itoa(int(pid)), Style: st, Children: []core.Node{
 			bgBar,

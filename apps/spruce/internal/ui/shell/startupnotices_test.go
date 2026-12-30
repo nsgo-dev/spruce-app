@@ -17,6 +17,7 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/history/historyfake"
 	"spruce/apps/spruce/internal/ui/pages/maintenance/maintenancefake"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const noticeWait = 5 * time.Second
@@ -40,7 +41,7 @@ func startNotices(t *testing.T, fakes *storefake.Services, crashes ...crashRepor
 	t.Helper()
 	d := Deps{Stores: fakes.Deps(), Start: nav.History, History: history.Deps{Catalog: historyfake.Catalog(maintenancefake.MacCatalog())},
 		crashes: func() ([]crashReport, error) { return crashes, nil }}
-	a := nsgotest.Start(t, core.AppRoot(App(d)), nsgotest.Size(1280, 820))
+	a := testlang.Start(t, core.AppRoot(App(d)), nsgotest.Size(1280, 820))
 	a.WaitFor("id:sidebar", noticeWait)
 	return a
 }

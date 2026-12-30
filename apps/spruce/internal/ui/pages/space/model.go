@@ -10,20 +10,22 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/growth"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/space/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
-// EntryLabel is what the page calls an entry: its name, or 「其他 N 项」 and 「N 个小文件」 for the groups the scan folded.
-func EntryLabel(e app.SpaceEntry) string {
+// EntryLabel is what the page calls an entry in lang: its name, or 「其他 N 项」 and 「N 个小文件」 for the groups the scan folded.
+func EntryLabel(lang string, e app.SpaceEntry) string {
 	switch e.Kind {
 	case app.SpaceOther:
-		return "其他 " + strconv.FormatInt(e.Count, 10) + " 项"
+		return locales.In(lang).OtherItems(int(e.Count))
 	case app.SpaceFiles:
-		return strconv.FormatInt(e.Count, 10) + " 个小文件"
+		return locales.In(lang).SmallFiles(int(e.Count))
 	}
-	return e.Name
+	return engmsg.Named(lang, e.Label, e.Name)
 }
 
 // IsGroup reports whether an entry stands for several folded entries, which can be neither opened nor moved.
@@ -99,20 +101,20 @@ type VolumeUsage struct {
 	Text  string
 }
 
-// UsageOf returns a disk's VolumeUsage.
-func UsageOf(v app.SpaceVolume) VolumeUsage {
+// UsageOf returns a disk's VolumeUsage, its line in lang.
+func UsageOf(lang string, v app.SpaceVolume) VolumeUsage {
 	used := max(0, v.Total-v.Free)
 	return VolumeUsage{Used: used, Share: ShareOf(used, v.Total),
-		Text: "可用 " + format.Bytes(v.Free) + "，共 " + format.Bytes(v.Total)}
+		Text: locales.In(lang).VolumeUsage(format.Bytes(v.Free), format.Bytes(v.Total))}
 }
 
 // UsedText is the disk card's line for assistive technology, e.g. "已用 76%".
-func UsedText(share float64) string {
-	return "已用 " + strconv.FormatFloat(jsRound(share*100), 'f', 0, 64) + "%"
+func UsedText(lang string, share float64) string {
+	return locales.In(lang).VolumeUsed(int(jsRound(share * 100)))
 }
 
 // FileCount renders how many files an entry holds, e.g. "1,204 个文件".
-func FileCount(files int64) string { return format.Thousands(files) + " 个文件" }
+func FileCount(lang string, files int64) string { return locales.In(lang).FileCount(int(files)) }
 
 // Cell is a rectangle of the treemap, in points from the top left of the map.
 type Cell[T any] struct {
@@ -280,60 +282,64 @@ const (
 )
 
 // TrashToast is the toast after a move to the Trash that moved something. With undo (macOS, where Spruce can put moves back) it offers 撤销 for what the undo ledger kept, says what it could not keep and what was left, and offers 查看 when something was left; without it (Windows) it says the Recycle Bin can restore the items.
-func TrashToast(res app.SpaceTrashResult, undo bool) store.Toast {
-	trash := format.TrashName()
-	text := "已移到" + trash + " " + format.Bytes(res.Trashed)
+func TrashToast(lang string, res app.SpaceTrashResult, undo bool) store.Toast {
+	msgs := locales.In(lang)
+	trash, size := format.In(lang).Trash(), format.Bytes(res.Trashed)
+	whole := func(text string) string {
+		if res.NotRecorded {
+			return msgs.ToastNotRecorded(text)
+		}
+		return text
+	}
 	failed := len(res.Failed)
 	if !undo {
-		t := store.Toast{Text: store.ToastText(text+"，需要时可以在"+trash+"里还原", res.NotRecorded), Duration: toastShort}
+		t := store.Toast{Text: whole(msgs.MovedRestore(size, trash)), Duration: toastShort}
 		if failed > 0 {
 			t.ViewRun = res.RunID
 		}
 		return t
 	}
 	t := store.Toast{Duration: toastLong}
+	text := msgs.Moved(size, trash)
 	switch {
 	case failed > 0:
-		text += "，" + strconv.Itoa(failed) + " 项未能处理"
+		text = msgs.MovedFailed(size, trash, failed)
 		t.ViewRun = res.RunID
 	case res.NotUndoable > 0:
-		text += "，其中 " + strconv.Itoa(res.NotUndoable) + " 项不能撤销"
+		text = msgs.MovedNotUndoable(size, trash, res.NotUndoable)
 	}
 	if res.Undoable && res.RunID != "" {
 		t.UndoRun = res.RunID
 	}
-	t.Text = store.ToastText(text, res.NotRecorded)
+	t.Text = whole(text)
 	return t
 }
 
-// weekdays are 星期 by time.Weekday.
-var weekdays = [...]string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}
-
 // GrowthWhen is when a growth started: hours within a day, the weekday within a week, else the date.
-func GrowthWhen(since, now time.Time) string {
+func GrowthWhen(lang string, since, now time.Time) string {
 	d := now.Sub(since)
 	switch {
 	case d < 24*time.Hour:
-		return strconv.Itoa(max(1, int(d/time.Hour))) + " 小时前"
+		return locales.In(lang).GrowthHoursAgo(max(1, int(d/time.Hour)))
 	case d < 7*24*time.Hour:
-		return weekdays[since.In(now.Location()).Weekday()]
+		return locales.In(lang).GrowthWeekday(since.In(now.Location()))
 	}
-	return format.MonthDay(since, now)
+	return format.In(lang).MonthDay(since, now)
 }
 
 // GrowthSentence is a growth row's sentence: 「从周二到现在涨了 6 GB」, 「至少涨了」 for a folder that was too small to be listed before.
-func GrowthSentence(g growth.Growth, now time.Time) string {
-	verb := "涨了 "
+func GrowthSentence(lang string, g growth.Growth, now time.Time) string {
+	t, size, when := locales.In(lang), format.Bytes(g.After-g.Before), GrowthWhen(lang, g.Since, now)
 	if g.AtLeast {
-		verb = "至少涨了 "
+		return t.GrowthSinceAtLeast(size, when)
 	}
-	return "从" + GrowthWhen(g.Since, now) + "到现在" + verb + format.Bytes(g.After-g.Before)
+	return t.GrowthSince(size, when)
 }
 
-// GrowthName is a growth row's name: its label, else its path with the home folder written ~, shortened in the middle.
-func GrowthName(g growth.Growth, home string) string {
-	if g.Label != "" {
-		return g.Label
+// GrowthName is a growth row's name in lang: its label, else its path with the home folder written ~, shortened in the middle.
+func GrowthName(lang string, g growth.Growth, home string) string {
+	if !g.Label.IsZero() {
+		return engmsg.Render(lang, g.Label)
 	}
 	p := g.Path
 	if home != "" {
@@ -357,18 +363,19 @@ const (
 	GrowthMonth = GrowthWindow(30 * 24 * time.Hour)
 )
 
-// Label is the tab's name: 24 小时, 7 天, 30 天.
-func (w GrowthWindow) Label() string {
+// Label is the tab's name in lang: 24 小时, 7 天, 30 天.
+func (w GrowthWindow) Label(lang string) string {
+	t := locales.In(lang)
 	switch w {
 	case GrowthDay:
-		return "24 小时"
+		return t.GrowthDay()
 	case GrowthMonth:
-		return "30 天"
+		return t.GrowthMonth()
 	}
-	return "7 天"
+	return t.GrowthWeek()
 }
 
 // GrowthNone is what 最近变化 says when nothing grew enough over w.
-func GrowthNone(w GrowthWindow) string {
-	return "最近 " + w.Label() + "没有明显变大的位置。"
+func GrowthNone(lang string, w GrowthWindow) string {
+	return locales.In(lang).GrowthNone(w.Label(lang))
 }

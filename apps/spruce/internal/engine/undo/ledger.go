@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/trash"
 )
 
@@ -81,7 +82,7 @@ type Outcome struct {
 	// To is where the item went back to, "" when it did not.
 	To string
 	// Reason is a sentence for the page, "" on success.
-	Reason string
+	Reason msg.Msg
 	// Err is the cause, for the log; nil on success.
 	Err error
 }
@@ -286,27 +287,27 @@ func regenerated(m cleanup.Moved) bool {
 }
 
 // Reason is the sentence the page shows for a failure of Restorer.Restore on m.
-func Reason(m cleanup.Moved, err error) string {
+func Reason(m cleanup.Moved, err error) msg.Msg {
 	switch {
 	case errors.Is(err, trash.ErrGone):
-		return "已从废纸篓清除，无法放回"
+		return msg.New("cleaners.restoreGone", nil)
 	case errors.Is(err, trash.ErrOccupied):
 		if regenerated(m) {
-			return "原位置已有新生成的内容，未放回"
+			return msg.New("cleaners.restoreRegenerated", nil)
 		}
-		return "原位置已有同名项目"
+		return msg.New("cleaners.restoreOccupied", nil)
 	case errors.Is(err, trash.ErrParentGone):
-		return "原来的文件夹已不存在"
+		return msg.New("cleaners.restoreParentGone", nil)
 	case errors.Is(err, trash.ErrReplaced):
-		return "废纸篓里的项目已被替换，未放回"
+		return msg.New("cleaners.restoreReplaced", nil)
 	case errors.Is(err, fs.ErrPermission):
-		return "没有权限放回，可以在废纸篓里手动放回"
+		return msg.New("cleaners.restoreNoPermission", nil)
 	case errors.Is(err, trash.ErrRestoreUnsupported):
-		return "这台电脑上不能放回原处"
+		return msg.New("cleaners.restoreUnsupported", nil)
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-		return "已取消"
+		return msg.New("cleaners.restoreCancelled", nil)
 	}
-	return "没能放回，可以在废纸篓里手动放回"
+	return msg.New("cleaners.restoreFailed", nil)
 }
 
 // Restore puts back every move of runID that is still open (neither put back nor tried in vain by an earlier 放回原处) through r, one at a time, then rewrites the entry (restored moves, and tried ones that failed for another reason than ctx) and adds every restored move's item ID to restored.json (of its original path and, when it came back under another name, of that path too). Moves are independent: one that fails is reported with its reason and the rest go on; nothing is overwritten or retried. KeepBoth is set for the user's own files (installers, large files, an app and its leftovers, 空间透视's moves), never for caches, logs and build output. The error is non-nil only for a missing or expired entry (ErrNoEntry), a restore of the same run already going on (ErrRestoring), ctx (the outcomes then hold what was done before it ended) or a ledger that could not be rewritten afterwards (ErrNotSaved, with every outcome).

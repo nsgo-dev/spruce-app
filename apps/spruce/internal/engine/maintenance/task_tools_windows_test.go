@@ -9,6 +9,7 @@ import (
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 func TestDNSTask(t *testing.T) {
@@ -34,7 +35,7 @@ func TestDNSTask(t *testing.T) {
 			c.script(f)
 			res := winDNSTask(newTestWinSystem(t)).Run(context.Background(), testEnv(f))
 			if res.Outcome != c.outcome {
-				t.Fatalf("outcome %q (%s; %s), want %q", res.Outcome, res.Message, res.Detail, c.outcome)
+				t.Fatalf("outcome %q (%s; %s), want %q", res.Outcome, engmsg.Stored(res.Msg), res.Detail, c.outcome)
 			}
 			f.AssertCalled(t, ipconfig, "/flushdns")
 			if c.outcome == taskresult.Failed && res.Detail == "" {
@@ -81,7 +82,7 @@ func TestIconsTask(t *testing.T) {
 			c.script(f)
 			res := winIconsTask(newTestWinSystem(t)).Run(context.Background(), testEnv(f))
 			if res.Outcome != c.outcome {
-				t.Fatalf("outcome %q (%s; %s), want %q", res.Outcome, res.Message, res.Detail, c.outcome)
+				t.Fatalf("outcome %q (%s; %s), want %q", res.Outcome, engmsg.Stored(res.Msg), res.Detail, c.outcome)
 			}
 			// Only the in-place refresh may run: never the Windows 7 flag, never anything that restarts Explorer.
 			for _, call := range f.Calls() {

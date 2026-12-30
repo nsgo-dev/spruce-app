@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
@@ -13,7 +12,13 @@ import (
 	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit/tone"
-	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/history/locales"
+)
+
+// zh and zhFormat write the language the expectations here are in.
+var (
+	zh       = locales.In("zh-Hans")
+	zhFormat = format.In("zh-Hans")
 )
 
 func at(y int, m time.Month, d, h, minute int) time.Time {
@@ -41,7 +46,7 @@ func TestGroupByDay(t *testing.T) {
 	}
 	var got []string
 	keys := map[string]bool{}
-	for _, g := range GroupByDay(runs, now) {
+	for _, g := range GroupByDay(zh, zhFormat, runs, now) {
 		ids := ""
 		for _, r := range g.Runs {
 			ids += r.ID
@@ -60,10 +65,10 @@ func TestGroupByDay(t *testing.T) {
 
 func TestDayLabelAcrossAMonth(t *testing.T) {
 	first := at(2026, time.December, 1, 1, 0)
-	if got := DayLabel(at(2026, time.November, 30, 22, 0), first); got != "昨天" {
+	if got := DayLabel(zh, zhFormat, at(2026, time.November, 30, 22, 0), first); got != "昨天" {
 		t.Errorf("Nov 30 = %q", got)
 	}
-	if got := DayLabel(at(2026, time.November, 29, 22, 0), first); got != "11月29日" {
+	if got := DayLabel(zh, zhFormat, at(2026, time.November, 29, 22, 0), first); got != "11月29日" {
 		t.Errorf("Nov 29 = %q", got)
 	}
 }
@@ -78,11 +83,11 @@ func TestRunSummaryMaintenance(t *testing.T) {
 	}
 	r := run("m", enginehist.KindMaintenance, now)
 	r.Results = results
-	if got := RunSummary(r); got != "完成 3 项，2 项未完成" {
+	if got := RunSummary(zh, zhFormat, r); got != "完成 3 项，2 项未完成" {
 		t.Errorf("all = %q", got)
 	}
 	r.Results = results[:3]
-	if got := RunSummary(r); got != "完成 3 项" {
+	if got := RunSummary(zh, zhFormat, r); got != "完成 3 项" {
 		t.Errorf("done = %q", got)
 	}
 }
@@ -93,7 +98,7 @@ func TestRunSummaryCleanUp(t *testing.T) {
 		r.Summary = &s
 		return r
 	}
-	trash := format.TrashName()
+	trash := format.In("zh-Hans").Trash()
 	for _, c := range []struct {
 		run  enginehist.Run
 		want string
@@ -107,7 +112,7 @@ func TestRunSummaryCleanUp(t *testing.T) {
 		{with(enginehist.KindSpace, enginehist.Totals{Failed: 1}), "释放 0 B，0 项，1 项未能处理"},
 		{run("y", enginehist.KindDevJunk, now), "没有记录结果"},
 	} {
-		if got := RunSummary(c.run); got != c.want {
+		if got := RunSummary(zh, zhFormat, c.run); got != c.want {
 			t.Errorf("RunSummary = %q, want %q", got, c.want)
 		}
 	}
@@ -153,7 +158,7 @@ func TestKindsIn(t *testing.T) {
 
 func TestKindMeta(t *testing.T) {
 	for kind, want := range map[enginehist.Kind]string{enginehist.KindDevJunk: "开发者", enginehist.KindMaintenance: "维护", "future": "其他操作"} {
-		if got := KindMeta(kind).Title; got != want {
+		if got := KindTitle(zh, "zh-Hans", kind); got != want {
 			t.Errorf("KindMeta(%s) = %q", kind, got)
 		}
 	}
@@ -165,37 +170,36 @@ func TestKindMeta(t *testing.T) {
 func TestTimes(t *testing.T) {
 	start := time.Date(2026, time.November, 14, 9, 5, 7, 0, time.Local)
 	r := enginehist.Run{StartedAt: start.UTC(), EndedAt: start.Add(28 * time.Second).UTC()}
-	if got := Clock(r.StartedAt, false); got != "09:05" {
+	if got := Clock(zhFormat, r.StartedAt); got != "09:05" {
 		t.Errorf("clock %q", got)
 	}
-	if got := Clock(r.StartedAt, true); got != "09:05:07" {
-		t.Errorf("clock with seconds %q", got)
-	}
-	if got := RunDuration(r); got != "28 秒" {
-		t.Errorf("duration %q", got)
+	if got := RunTimes(zh, zhFormat, r); got != "开始 09:05:07 · 结束 09:05:35 · 用时 28 秒" {
+		t.Errorf("times %q", got)
 	}
 }
 
 func TestCountText(t *testing.T) {
-	if got := CountText(3, 180, true); got != "共 3 条记录，保留最近 180 天" {
+	if got := CountText(zh, 3, 180, true); got != "共 3 条记录，保留最近 180 天" {
 		t.Errorf("known %q", got)
 	}
-	if got := CountText(3, 0, false); got != "共 3 条记录" {
+	if got := CountText(zh, 3, 0, false); got != "共 3 条记录" {
 		t.Errorf("unknown %q", got)
 	}
 }
 
 func TestNewKindsMetaTitlesAndOrder(t *testing.T) {
-	for kind, want := range map[enginehist.Kind]nav.Meta{
-		enginehist.KindAuto:    {Title: "自动清理", Tone: tone.Green, Glyph: "check"},
-		enginehist.KindRestore: {Title: "放回原处", Tone: tone.Slate, Glyph: "undo"},
+	for kind, want := range map[enginehist.Kind]struct {
+		title string
+		tone  tone.Tone
+		glyph string
+	}{
+		enginehist.KindAuto:      {"自动清理", tone.Green, "check"},
+		enginehist.KindRestore:   {"放回原处", tone.Slate, "undo"},
+		enginehist.KindSmartScan: {"清理建议", tone.Violet, "page/overview"},
 	} {
-		if got := KindMeta(kind); got.Title != want.Title || got.Tone != want.Tone || got.Glyph != want.Glyph {
-			t.Errorf("KindMeta(%s) = %+v", kind, got)
+		if got := KindMeta(kind); KindTitle(zh, "zh-Hans", kind) != want.title || got.Tone != want.tone || got.Glyph != want.glyph {
+			t.Errorf("%s is titled %q and looks like %+v", kind, KindTitle(zh, "zh-Hans", kind), got)
 		}
-	}
-	if m := KindMeta(enginehist.KindSmartScan); m.Title != "清理建议" || m.Glyph != "page/overview" {
-		t.Errorf("smartScan meta %+v", m)
 	}
 	got := KindsIn([]enginehist.Run{run("1", enginehist.KindRestore, now), run("2", enginehist.KindSystemJunk, now), run("3", enginehist.KindAuto, now),
 		run("4", enginehist.KindSmartScan, now)})
@@ -207,11 +211,11 @@ func TestNewKindsMetaTitlesAndOrder(t *testing.T) {
 	for rule, title := range map[string]string{"app-caches": "旧的应用缓存", "installers": "旧安装包", "build-output": "闲置项目的构建产物",
 		"incomplete-downloads": "未完成的下载", "": "自动清理", "future": "自动清理"} {
 		auto.Rule = rule
-		if got := RunTitle(auto); got != title {
+		if got := RunTitle(zh, "zh-Hans", auto); got != title {
 			t.Errorf("RunTitle(rule %q) = %q", rule, got)
 		}
 	}
-	if got := RunTitle(run("j", enginehist.KindSystemJunk, now)); got != "系统垃圾" {
+	if got := RunTitle(zh, "zh-Hans", run("j", enginehist.KindSystemJunk, now)); got != "系统垃圾" {
 		t.Errorf("RunTitle = %q", got)
 	}
 }
@@ -219,11 +223,11 @@ func TestNewKindsMetaTitlesAndOrder(t *testing.T) {
 func TestRestoreSummaryNoteAndToast(t *testing.T) {
 	r := run("r", enginehist.KindRestore, now)
 	r.Summary = &enginehist.Totals{Items: 3, Trashed: 3_100_000_000}
-	if got := RunSummary(r); got != "放回 3 项（"+format.Bytes(3_100_000_000)+"）" {
+	if got := RunSummary(zh, zhFormat, r); got != "放回 3 项（"+format.Bytes(3_100_000_000)+"）" {
 		t.Errorf("summary %q", got)
 	}
 	r.Summary.Failed = 2
-	if got := RunSummary(r); got != "放回 3 项（"+format.Bytes(3_100_000_000)+"），2 项没能放回" {
+	if got := RunSummary(zh, zhFormat, r); got != "放回 3 项（"+format.Bytes(3_100_000_000)+"），2 项没能放回" {
 		t.Errorf("summary %q", got)
 	}
 
@@ -232,26 +236,26 @@ func TestRestoreSummaryNoteAndToast(t *testing.T) {
 	partial.RestoreOf, partial.Summary = "m", &enginehist.Totals{Items: 1, Failed: 2}
 	other := run("p2", enginehist.KindRestore, now)
 	other.RestoreOf, other.Summary = "elsewhere", &enginehist.Totals{Items: 5}
-	if got := RestoredNote(moved, []enginehist.Run{other}); got != "" {
+	if got := RestoredNote(zh, moved, []enginehist.Run{other}); got != "" {
 		t.Errorf("note before any restore %q", got)
 	}
-	if got := RestoredNote(moved, []enginehist.Run{partial, other}); got != " · 已放回 1 项" {
+	if got := RestoredNote(zh, moved, []enginehist.Run{partial, other}); got != " · 已放回 1 项" {
 		t.Errorf("partial note %q", got)
 	}
 	whole := run("p3", enginehist.KindRestore, now)
 	whole.RestoreOf, whole.Summary = "m", &enginehist.Totals{Items: 2}
-	if got := RestoredNote(moved, []enginehist.Run{whole, partial}); got != " · 已放回原处" {
+	if got := RestoredNote(zh, moved, []enginehist.Run{whole, partial}); got != " · 已放回原处" {
 		t.Errorf("whole note %q", got)
 	}
 
-	if text, view, d := RestoreToast(app.RestoreOutcome{RunID: "x", Restored: 4}); text != "已放回原处 4 项" || view != "" || d != 6*time.Second {
+	if text, view, d := RestoreToast(zh, app.RestoreOutcome{RunID: "x", Restored: 4}); text != "已放回原处 4 项" || view != "" || d != 6*time.Second {
 		t.Errorf("toast %q %q %v", text, view, d)
 	}
-	if text, view, d := RestoreToast(app.RestoreOutcome{RunID: "x", Restored: 1, Failed: 2}); text != "已放回 1 项，2 项没能放回" || view != "x" || d != 10*time.Second {
+	if text, view, d := RestoreToast(zh, app.RestoreOutcome{RunID: "x", Restored: 1, Failed: 2}); text != "已放回 1 项，2 项没能放回" || view != "x" || d != 10*time.Second {
 		t.Errorf("toast %q %q %v", text, view, d)
 	}
 	for out, want := range map[int]string{0: "已放回原处 1 项。这次操作没有写入历史。", 2: "已放回 1 项，2 项没能放回。这次操作没有写入历史。"} {
-		if text, view, _ := RestoreToast(app.RestoreOutcome{Restored: 1, Failed: out, NotRecorded: true}); text != want || view != "" {
+		if text, view, _ := RestoreToast(zh, app.RestoreOutcome{Restored: 1, Failed: out, NotRecorded: true}); text != want || view != "" {
 			t.Errorf("not recorded: toast %q %q, want %q", text, view, want)
 		}
 	}
@@ -267,7 +271,7 @@ func TestRunLines(t *testing.T) {
 		{Text: "已移到废纸篓：~/Movies/a.mov", Path: in("Movies/a.mov"), Moved: true},
 	}
 	run := enginehist.Run{ID: "new", Details: enginehist.Texts(recorded), Lines: recorded}
-	if got := RunLines(run, home); !slices.Equal(got, recorded) {
+	if got := RunLines(run, home); !reflect.DeepEqual(got, recorded) {
 		t.Errorf("recorded lines %+v", got)
 	}
 
@@ -281,7 +285,7 @@ func TestRunLines(t *testing.T) {
 		{Text: "~/Movies/b.mov：没有权限移动这个项目", Path: in("Movies/b.mov")},
 		{Text: "另有 3 项未能处理"},
 	}
-	if got := RunLines(old, home); !slices.Equal(got, want) {
+	if got := RunLines(old, home); !reflect.DeepEqual(got, want) {
 		t.Errorf("lines of an old run %+v", got)
 	}
 }

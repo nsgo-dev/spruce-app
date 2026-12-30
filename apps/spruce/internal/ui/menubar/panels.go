@@ -14,6 +14,7 @@ import (
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
 )
 
 const (
@@ -34,6 +35,7 @@ func panelShell(children ...core.Node) core.Node {
 
 // cpuPanel is Spruce's original glass-cockpit CPU popover: hero 270-degree dial + user/system bar, capsule telemetry chart, temperature-colored core heatmap, inline-bar top processes, and load/uptime footer.
 func cpuPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
+	msgs := locales.For(cx)
 	pal := kit.PaletteOf(cx)
 	c := colorsFor(pal)
 
@@ -58,11 +60,11 @@ func cpuPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 		}
 		switch {
 		case v.CPU.Percent >= 85:
-			return statusPill("高负载", withAlpha(c.badgeCrit, 0.16), c.badgeCrit)
+			return statusPill(msgs.LoadHigh(), withAlpha(c.badgeCrit, 0.16), c.badgeCrit)
 		case v.CPU.Percent >= 50:
-			return statusPill("活跃", withAlpha(c.badgeWarn, 0.16), c.badgeWarn)
+			return statusPill(msgs.LoadActive(), withAlpha(c.badgeWarn, 0.16), c.badgeWarn)
 		default:
-			return statusPill("平稳", c.badgeOKBg, c.badgeOKFg)
+			return statusPill(msgs.LoadSteady(), c.badgeOKBg, c.badgeOKFg)
 		}
 	})
 	userVal := func() string {
@@ -102,12 +104,14 @@ func cpuPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 							Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 6},
 							Children: []core.Node{
 								core.Text{
-									Content: "处理器",
+									Content: msgs.Processor(),
 									Style: core.Style{
-										FontFamily: kit.FontFace(kit.Semibold),
-										FontWeight: kit.FaceWeight(kit.Semibold),
+										FontFamily: kit.FontSans(),
+										FontWeight: kit.Semibold,
 										FontSize:   14,
 										Color:      pal.Text,
+										FlexShrink: core.Shrink(1),
+										MinWidth:   core.Pt(0),
 									},
 								},
 								cpuBadge,
@@ -117,8 +121,8 @@ func cpuPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 						core.View{
 							Style: core.Style{Direction: core.Row, Gap: 10},
 							Children: []core.Node{
-								chipStat(cx, c.cpuUser, "用户", userVal),
-								chipStat(cx, c.cpuSys, "系统", sysVal),
+								chipStat(cx, c.cpuUser, msgs.CpuUser(), userVal),
+								chipStat(cx, c.cpuSys, msgs.CpuSystem(), sysVal),
 							},
 						},
 					},
@@ -149,11 +153,11 @@ func cpuPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 		cores := perCore()
 		if info != nil {
 			if e, p, ok := coreGroupAverages(cores, info.EfficiencyCores, info.PerformanceCores); ok {
-				return fmt.Sprintf("能效 %.0f%% · 性能 %.0f%%", math.Round(e), math.Round(p))
+				return msgs.CoreGroups(wholePercent(e), wholePercent(p))
 			}
 		}
 		if len(cores) > 0 {
-			return fmt.Sprintf("%d 逻辑核心", len(cores))
+			return msgs.CoreCount(len(cores))
 		}
 		return ""
 	}
@@ -174,20 +178,20 @@ func cpuPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 		if v := st.latest(); v != nil && !v.At.IsZero() {
 			now = v.At
 		}
-		return formatUptime(info.BootTime, now)
+		return formatUptime(msgs, info.BootTime, now)
 	}
 
 	coreCard := core.Show{
 		When: func() bool { return len(perCore()) > 0 },
 		Then: func(cx *core.Scope) core.Node {
 			return cockpitCard(cx,
-				sectionHeading(cx, "核心热力", coreSummary),
+				sectionHeading(cx, msgs.Cores(), coreSummary),
 				coreHeatmap(cx, perCore, effCount),
 				core.View{
 					Style: core.Style{Gap: 4},
 					Children: []core.Node{
-						kvRow(cx, "系统负载 (1/5/15m)", loadStr),
-						kvRow(cx, "已运行", uptimeStr),
+						kvRow(cx, msgs.SystemLoad(), loadStr),
+						kvRow(cx, msgs.Uptime(), uptimeStr),
 					},
 				},
 			)
@@ -209,7 +213,7 @@ func cpuPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 	}
 
 	procCard := cockpitCard(cx,
-		sectionHeading(cx, "占用最高进程", nil),
+		sectionHeading(cx, msgs.TopProcesses(), nil),
 		processBars(cx, topCPU, c.cpuUser, cpuWeight, formatCPUProcess),
 	)
 
@@ -218,6 +222,7 @@ func cpuPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 
 // memoryPanel is Spruce's original glass-cockpit Memory popover: hero gauge + pressure pill, 4-segment breakdown bar with 2x2 grid, capsule trend chart, and inline-bar top memory processes.
 func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
+	msgs := locales.For(cx)
 	pal := kit.PaletteOf(cx)
 	c := colorsFor(pal)
 
@@ -238,7 +243,7 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 	usedSummary := func() string {
 		v := st.latest()
 		if v == nil || v.Memory == nil {
-			return "正在读取…"
+			return msgs.Reading()
 		}
 		return format.Bytes(int64(v.Memory.Used)) + " / " + format.Bytes(int64(v.Memory.Total))
 	}
@@ -249,11 +254,11 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 		}
 		switch v.Memory.Pressure {
 		case sysinfo.PressureWarning:
-			return statusPill("压力偏高", withAlpha(c.badgeWarn, 0.16), c.badgeWarn)
+			return statusPill(msgs.PressureWarning(), withAlpha(c.badgeWarn, 0.16), c.badgeWarn)
 		case sysinfo.PressureCritical:
-			return statusPill("压力严重", withAlpha(c.badgeCrit, 0.16), c.badgeCrit)
+			return statusPill(msgs.PressureCritical(), withAlpha(c.badgeCrit, 0.16), c.badgeCrit)
 		default:
-			return statusPill("压力正常", c.badgeOKBg, c.badgeOKFg)
+			return statusPill(msgs.PressureNormal(), c.badgeOKBg, c.badgeOKFg)
 		}
 	})
 	segments := func() []barSegment {
@@ -294,7 +299,7 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 		core.View{
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14},
 			Children: []core.Node{
-				arcGauge(cx, memFrac, c.memApp, pctLabel, func() string { return "内存" }),
+				arcGauge(cx, memFrac, c.memApp, pctLabel, msgs.Memory),
 				core.View{
 					Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 7},
 					Children: []core.Node{
@@ -302,12 +307,14 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 							Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 6},
 							Children: []core.Node{
 								core.Text{
-									Content: "内存使用",
+									Content: msgs.MemoryUsage(),
 									Style: core.Style{
-										FontFamily: kit.FontFace(kit.Semibold),
-										FontWeight: kit.FaceWeight(kit.Semibold),
+										FontFamily: kit.FontSans(),
+										FontWeight: kit.Semibold,
 										FontSize:   14,
 										Color:      pal.Text,
+										FlexShrink: core.Shrink(1),
+										MinWidth:   core.Pt(0),
 									},
 								},
 								pressureBadge,
@@ -315,7 +322,7 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 						},
 						kit.Tabular(core.Text{
 							ContentFunc: usedSummary,
-							Style:       core.Style{FontFamily: kit.FontSans, FontSize: 12, Color: pal.TextSecondary},
+							Style:       core.Style{FontFamily: kit.FontSans(), FontSize: 12, Color: pal.TextSecondary},
 						}),
 						segmentBar(cx, segments),
 					},
@@ -328,15 +335,15 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 				core.View{
 					Style: core.Style{Direction: core.Row, Gap: 14},
 					Children: []core.Node{
-						chipStat(cx, c.memApp, "App", memField(func(m *sysinfo.MemoryStats) uint64 { return m.App })),
-						chipStat(cx, c.memWired, "不可换出", memField(func(m *sysinfo.MemoryStats) uint64 { return m.Wired })),
+						chipStat(cx, c.memApp, msgs.MemoryApp(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.App })),
+						chipStat(cx, c.memWired, msgs.MemoryWired(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.Wired })),
 					},
 				},
 				core.View{
 					Style: core.Style{Direction: core.Row, Gap: 14},
 					Children: []core.Node{
-						chipStat(cx, c.memComp, "压缩", memField(func(m *sysinfo.MemoryStats) uint64 { return m.Compressed })),
-						chipStat(cx, c.memCached, "缓存", memField(func(m *sysinfo.MemoryStats) uint64 { return m.Cached })),
+						chipStat(cx, c.memComp, msgs.MemoryCompressed(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.Compressed })),
+						chipStat(cx, c.memCached, msgs.MemoryCached(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.Cached })),
 					},
 				},
 			},
@@ -348,8 +355,8 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 		core.View{
 			Style: core.Style{Direction: core.Row, Gap: 14},
 			Children: []core.Node{
-				core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{kvRow(cx, "可用", memField(func(m *sysinfo.MemoryStats) uint64 { return m.Available }))}},
-				core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{kvRow(cx, "交换", swapStr)}},
+				core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{kvRow(cx, msgs.MemoryAvailable(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.Available }))}},
+				core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{kvRow(cx, msgs.MemorySwap(), swapStr)}},
 			},
 		},
 	)
@@ -375,7 +382,7 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 	}
 
 	procCard := cockpitCard(cx,
-		sectionHeading(cx, "占用最高进程", nil),
+		sectionHeading(cx, msgs.TopProcesses(), nil),
 		processBars(cx, topMem, c.memApp, memWeight, formatMemProcess),
 	)
 
@@ -384,6 +391,7 @@ func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node
 
 // networkPanel is Spruce's original glass-cockpit Network popover.
 func networkPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
+	msgs := locales.For(cx)
 	pal := kit.PaletteOf(cx)
 	c := colorsFor(pal)
 
@@ -407,28 +415,30 @@ func networkPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Nod
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween},
 			Children: []core.Node{
 				core.View{
-					Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8},
+					Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 					Children: []core.Node{
 						kit.IconTile{Tone: kit.ToneBlue, Size: 26, GlyphSize: 14, Glyph: "network", Radius: 7},
 						core.Text{
-							Content: "网络吞吐",
+							Content: msgs.NetworkThroughput(),
 							Style: core.Style{
-								FontFamily: kit.FontFace(kit.Semibold),
-								FontWeight: kit.FaceWeight(kit.Semibold),
+								FontFamily: kit.FontSans(),
+								FontWeight: kit.Semibold,
 								FontSize:   14,
 								Color:      pal.Text,
+								FlexShrink: core.Shrink(1),
+								MinWidth:   core.Pt(0),
 							},
 						},
 					},
 				},
-				statusPill("实时", withAlpha(c.netDown, 0.14), c.netDown),
+				statusPill(msgs.Live(), withAlpha(c.netDown, 0.14), c.netDown),
 			},
 		},
 		core.View{
 			Style: core.Style{Direction: core.Row, Gap: 12},
 			Children: []core.Node{
-				rateTile(cx, c.netDown, "↓ 下载", dlFull),
-				rateTile(cx, c.netUp, "↑ 上传", ulFull),
+				rateTile(cx, c.netDown, msgs.Download(), dlFull),
+				rateTile(cx, c.netUp, msgs.Upload(), ulFull),
 			},
 		},
 		CapsuleChart{
@@ -442,6 +452,7 @@ func networkPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Nod
 
 // diskPanel is Spruce's original glass-cockpit Disk popover.
 func diskPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
+	msgs := locales.For(cx)
 	pal := kit.PaletteOf(cx)
 	c := colorsFor(pal)
 
@@ -466,14 +477,14 @@ func diskPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 			return ""
 		}
 		_, unit := splitBytes(v.Disk.Free)
-		return unit + " 可用"
+		return msgs.DiskFreeUnit(unit)
 	}
 	totalCaption := func() string {
 		v := st.latest()
 		if v == nil || v.Disk == nil {
-			return "正在读取…"
+			return msgs.Reading()
 		}
-		return "已用 " + format.Bytes(int64(v.Disk.Used)) + " / 共 " + format.Bytes(int64(v.Disk.Total))
+		return msgs.DiskUsed(format.Bytes(int64(v.Disk.Used)), format.Bytes(int64(v.Disk.Total)))
 	}
 	readRate := func() string {
 		v := st.latest()
@@ -499,23 +510,24 @@ func diskPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
 					Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 6},
 					Children: []core.Node{
 						core.Text{
-							Content: "系统磁盘",
+							Content: msgs.SystemDisk(),
 							Style: core.Style{
-								FontFamily: kit.FontFace(kit.Semibold),
-								FontWeight: kit.FaceWeight(kit.Semibold),
+								FontFamily: kit.FontSans(),
+								FontWeight: kit.Semibold,
 								FontSize:   14,
 								Color:      pal.Text,
 							},
 						},
 						kit.Tabular(core.Text{
 							ContentFunc: totalCaption,
-							Style:       core.Style{FontFamily: kit.FontSans, FontSize: 11.5, Color: pal.TextSecondary},
+							Style:       core.Style{FontFamily: kit.FontSans(), FontSize: 11.5, Color: pal.TextSecondary},
 						}),
+						// Under each other: two rates such as 120.5 MB/s are too wide to stand beside the dial with their names.
 						core.View{
-							Style: core.Style{Direction: core.Row, Gap: 10},
+							Style: core.Style{Gap: 4},
 							Children: []core.Node{
-								chipStat(cx, c.diskRead, "读取", readRate),
-								chipStat(cx, c.diskWrite, "写入", writeRate),
+								chipStat(cx, c.diskRead, msgs.DiskRead(), readRate),
+								chipStat(cx, c.diskWrite, msgs.DiskWrite(), writeRate),
 							},
 						},
 					},
@@ -546,8 +558,8 @@ func rateTile(cx *core.Scope, tint core.Color, label string, value func() string
 			core.Text{
 				Content: label,
 				Style: core.Style{
-					FontFamily: kit.FontFace(kit.Medium),
-					FontWeight: kit.FaceWeight(kit.Medium),
+					FontFamily: kit.FontSans(),
+					FontWeight: kit.Medium,
 					FontSize:   11,
 					Color:      tint,
 				},
@@ -555,8 +567,8 @@ func rateTile(cx *core.Scope, tint core.Color, label string, value func() string
 			kit.Tabular(core.Text{
 				ContentFunc: value,
 				Style: core.Style{
-					FontFamily: kit.FontFace(kit.Semibold),
-					FontWeight: kit.FaceWeight(kit.Semibold),
+					FontFamily: kit.FontSans(),
+					FontWeight: kit.Semibold,
 					FontSize:   14,
 					Color:      pal.Text,
 				},
@@ -580,9 +592,10 @@ func heatFraction(v *sysinfo.Vitals) float64 {
 }
 
 func temperaturePanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
+	msgs := locales.For(cx)
 	pal := kit.PaletteOf(cx)
 	return panelShell(cockpitCard(cx,
-		sectionHeading(cx, "最高温度", func() string { return heatTitle(st.latest()) }),
+		sectionHeading(cx, msgs.TemperatureHighest(), func() string { return heatTitle(st.latest()) }),
 		CapsuleChart{TestID: "popover-temperature-matrix", Series: func() []TelemetrySeries {
 			var values []float64
 			for _, v := range st.samples.Get() {
@@ -593,7 +606,7 @@ func temperaturePanel(cx *core.Scope, st *state, onOpen, onSettings func()) core
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			v := st.latest()
 			if v == nil || len(v.Sensors) == 0 {
-				return kit.Text("未读取到温度传感器", kit.FontBody, kit.Regular, pal.TextMuted)
+				return kit.Text(msgs.TemperatureNone(), kit.FontBody, kit.Regular, pal.TextMuted)
 			}
 			var nodes []core.Node
 			for _, sensor := range v.Sensors[:min(6, len(v.Sensors))] {
@@ -606,13 +619,14 @@ func temperaturePanel(cx *core.Scope, st *state, onOpen, onSettings func()) core
 
 // The network panel reads numeric socket counters only while visible.
 func trafficLeaders(cx *core.Scope, st *state, network bool) core.Node {
+	msgs := locales.For(cx)
 	window := cx.CurrentWindow()
 	return core.Show{When: func() bool { return window != nil && window.Visible() && (!network || st.runner != nil) }, Then: func(cx *core.Scope) core.Node {
 		pal := kit.PaletteOf(cx)
 		rates := core.NewSignalFunc[map[int32]sysinfo.NetworkIO](cx, nil, nil)
-		title := "磁盘读写"
+		title := msgs.TopDisk()
 		if network {
-			title = "网络流量"
+			title = msgs.TopNetwork()
 			var prev sysinfo.TrafficSnapshot
 			var sample func()
 			sample = func() {
@@ -624,7 +638,7 @@ func trafficLeaders(cx *core.Scope, st *state, network bool) core.Node {
 			}
 			sample()
 		}
-		return cockpitCard(cx, sectionHeading(cx, title+"最高的应用", nil), core.Dynamic(func(cx *core.Scope) core.Node {
+		return cockpitCard(cx, sectionHeading(cx, title, nil), core.Dynamic(func(cx *core.Scope) core.Node {
 			current := st.latest()
 			if current == nil || current.Processes == nil {
 				return nil
@@ -645,7 +659,7 @@ func trafficLeaders(cx *core.Scope, st *state, network bool) core.Node {
 			}
 			slices.SortFunc(names, func(a, b string) int { return cmp.Or(cmp.Compare(sums[b], sums[a]), cmp.Compare(a, b)) })
 			if len(names) == 0 {
-				return kit.Text("暂无速率数据", kit.FontSmall, kit.Regular, pal.TextMuted)
+				return kit.Text(msgs.RatesNone(), kit.FontSmall, kit.Regular, pal.TextMuted)
 			}
 			var rows []core.Node
 			for _, name := range names[:min(len(names), 5)] {

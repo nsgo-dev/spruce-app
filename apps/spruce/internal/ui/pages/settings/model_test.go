@@ -9,7 +9,11 @@ import (
 	"spruce/apps/spruce/internal/engine/rules"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/pages/settings/locales"
 )
+
+// zh and zhFormat are the page in Simplified Chinese.
+var zh, zhFormat = locales.In("zh-Hans"), format.In("zh-Hans")
 
 func TestParseWhole(t *testing.T) {
 	for _, tc := range []struct {
@@ -48,7 +52,7 @@ func TestRange(t *testing.T) {
 			t.Errorf("InRange(%d) = %v", n, !want)
 		}
 	}
-	if got := RangeText(r); got != "请输入 7 到 3650 之间的整数" {
+	if got := RangeText(zh, r); got != "请输入 7 到 3650 之间的整数" {
 		t.Errorf("RangeText = %q", got)
 	}
 }
@@ -131,7 +135,7 @@ func TestFieldsWriteTheirOwnPart(t *testing.T) {
 		if len(on) != 1 || on[0] != spec.ID || !RuleField(spec.ID).Get(got) || got.Automation.WeeklySummary != base.Automation.WeeklySummary {
 			t.Errorf("rule %s turns on %v", spec.ID, on)
 		}
-		if RuleDescription(spec.ID) == "" {
+		if RuleDescription(zh, zhFormat, spec.ID) == "" {
 			t.Errorf("rule %s has no description", spec.ID)
 		}
 	}
@@ -140,8 +144,8 @@ func TestFieldsWriteTheirOwnPart(t *testing.T) {
 func TestRuleStatusText(t *testing.T) {
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
 	st := &app.RuleStatus{ID: "app-caches", Matching: 12, MatchingBytes: 3 << 30, LastRun: now.Add(-2 * time.Hour), LastTrashed: 1 << 30}
-	trash := format.TrashName()
-	lastRun := "上次运行：" + format.RelativeTime(st.LastRun, now) + "，移到" + trash + " " + format.Bytes(1<<30)
+	trash := format.In("zh-Hans").Trash()
+	lastRun := "上次运行：" + format.In("zh-Hans").Relative(st.LastRun, now) + "，移到" + trash + " " + format.Bytes(1<<30)
 	for _, c := range []struct {
 		on        bool
 		st        *app.RuleStatus
@@ -157,7 +161,7 @@ func TestRuleStatusText(t *testing.T) {
 		{true, st, true, lastRun},
 		{true, st, false, lastRun},
 	} {
-		if got := RuleStatusText(c.on, c.st, c.hasResult, now); got != c.want {
+		if got := RuleStatusText(zh, zhFormat, c.on, c.st, c.hasResult, now); got != c.want {
 			t.Errorf("RuleStatusText(%v, %+v, %v) = %q, want %q", c.on, c.st, c.hasResult, got, c.want)
 		}
 	}
@@ -168,7 +172,7 @@ func TestRuleStatusText(t *testing.T) {
 	if got == nil || got.Matching != 12 {
 		t.Fatalf("status without a result %+v", got)
 	}
-	if text := RuleStatusText(true, got, state.Result != nil, now); text != lastRun {
+	if text := RuleStatusText(zh, zhFormat, true, got, state.Result != nil, now); text != lastRun {
 		t.Errorf("on, run, no result: %q, want %q", text, lastRun)
 	}
 	state.Result = &app.OverviewResult{}
@@ -181,14 +185,14 @@ func TestRuleStatusText(t *testing.T) {
 }
 
 func TestTexts(t *testing.T) {
-	if Version("0.1.0") != "版本 0.1.0" || Version("") != "版本 开发版" {
+	if Version(zh, "0.1.0") != "版本 0.1.0" || Version(zh, "") != "版本 开发版" {
 		t.Error("Version")
 	}
 	for st, want := range map[maintenance.PermissionState]string{
 		maintenance.PermissionGranted: "已授权", maintenance.PermissionDenied: "未授权",
 		maintenance.PermissionUnknown: "无法确定", maintenance.PermissionNotRequired: "不需要",
 	} {
-		if got := PermissionText(st); got != want {
+		if got := PermissionText(zh, st); got != want {
 			t.Errorf("PermissionText(%v) = %q", st, got)
 		}
 	}

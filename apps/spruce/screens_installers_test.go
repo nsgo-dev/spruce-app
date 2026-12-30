@@ -5,7 +5,9 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/installers"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
@@ -15,7 +17,7 @@ import (
 func installerCategories() []cleanup.Category {
 	now := time.Now()
 	cat := func(id, title, desc, icon string, selected bool, items ...cleanup.Item) cleanup.Category {
-		c := cleanup.Category{ID: id, Title: title, Description: desc, Icon: icon, Kind: cleanup.KindInstaller, Deletion: cleanup.DeleteTrash, Selected: selected, Items: items}
+		c := cleanup.Category{ID: id, Title: msg.Raw(title), Description: msg.Raw(desc), Icon: icon, Kind: cleanup.KindInstaller, Deletion: cleanup.DeleteTrash, Selected: selected, Items: items}
 		for i := range c.Items {
 			c.Items[i].ID = cleanup.ItemID(c.Items[i].Path)
 			c.Items[i].Selected = selected
@@ -24,7 +26,7 @@ func installerCategories() []cleanup.Category {
 		return c
 	}
 	item := func(path string, size int64, age time.Duration, note string) cleanup.Item {
-		return cleanup.Item{Path: path, Size: size, ModTime: now.Add(-age), Note: note}
+		return cleanup.Item{Path: path, Size: size, ModTime: now.Add(-age), Note: msg.Raw(note)}
 	}
 	day := 24 * time.Hour
 	return []cleanup.Category{
@@ -63,4 +65,27 @@ func TestScreensInstallers(t *testing.T) {
 	b := screensApp(t, none, shell.Deps{Installers: installers.Deps{Files: &cleanflowfake.Files{}}}, "installers")
 	b.WaitFor("id:drill-settings-link", wait)
 	b.Screenshot("installers-no-folders")
+}
+
+// TestInstallersFitsLongText shows 安装包 in English and in a language a third longer, in the smallest window, with its installers and without folders to search: no text leaves the page.
+func TestInstallersFitsLongText(t *testing.T) {
+	const wait = 10 * time.Second
+	for _, lang := range []string{"en", "en-XA"} {
+		fakes := storefake.New(t.TempDir())
+		fakes.Settings.Cleanup.InstallerRoots = []string{"/Users/me/Downloads"}
+		fakes.Overview = storefake.NewOverview(drillState("installers", installerCategories()...))
+		d := shell.Deps{Installers: installers.Deps{Files: &cleanflowfake.Files{}}}
+		a := smallest(t, fakes, d, nav.Installers, lang)
+		a.WaitFor("id:category-list", wait)
+		a.Press("id:expand-installers:recent-installers")
+		inside(t, a, "id:drill-installers")
+		inside(t, a, "id:drill-action-bar")
+
+		none := storefake.New(t.TempDir())
+		none.Settings.Cleanup.InstallerRoots = []string{}
+		none.Overview = storefake.NewOverview(drillState("installers"))
+		b := smallest(t, none, d, nav.Installers, lang)
+		b.WaitFor("id:drill-settings-link", wait)
+		inside(t, b, "id:drill-installers")
+	}
 }

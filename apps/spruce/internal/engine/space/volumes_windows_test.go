@@ -1,10 +1,14 @@
 package space
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/shirou/gopsutil/v4/disk"
 	"golang.org/x/sys/windows"
+
+	"spruce/apps/spruce/internal/engine/msg"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 func TestPickVolumesKeepsFixedDriveLetters(t *testing.T) {
@@ -23,10 +27,10 @@ func TestPickVolumesKeepsFixedDriveLetters(t *testing.T) {
 	}
 	got := pickVolumes(parts, kind, usage, label, `D:\`)
 	want := []Volume{
-		{Path: `D:\`, Name: "Data (D:)", Total: 1e12, Free: 4e11, Startup: true},
-		{Path: `C:\`, Name: "本地磁盘 (C:)", Total: 1e12, Free: 4e11},
+		{Path: `D:\`, Name: msg.Raw("Data (D:)"), Total: 1e12, Free: 4e11, Startup: true},
+		{Path: `C:\`, Name: msg.New("cleaners.localDisk", msg.Args{"drive": "C:"}), Total: 1e12, Free: 4e11},
 	}
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+	if len(got) != len(want) || !reflect.DeepEqual(got, want) || engmsg.Stored(got[1].Name) != "本地磁盘 (C:)" {
 		t.Errorf("volumes %+v, want %+v", got, want)
 	}
 }
@@ -38,13 +42,13 @@ func TestStartupVolumeReadsOnlyTheSystemDrive(t *testing.T) {
 		return 1e12, 4e11, nil
 	}
 	v, err := startupVolume(usage, func(string) string { return "" }, `C:\`)
-	if want := (Volume{Path: `C:\`, Name: "本地磁盘 (C:)", Total: 1e12, Free: 4e11, Startup: true}); err != nil || v != want {
+	if want := (Volume{Path: `C:\`, Name: msg.New("cleaners.localDisk", msg.Args{"drive": "C:"}), Total: 1e12, Free: 4e11, Startup: true}); err != nil || !reflect.DeepEqual(v, want) {
 		t.Errorf("startup volume %+v %v, want %+v", v, err, want)
 	}
 	if len(asked) != 1 || asked[0] != `C:\` {
 		t.Errorf("asked %v", asked)
 	}
-	if v, _ := startupVolume(usage, func(string) string { return "Data" }, `D:\`); v.Name != "Data (D:)" {
+	if v, _ := startupVolume(usage, func(string) string { return "Data" }, `D:\`); engmsg.Stored(v.Name) != "Data (D:)" {
 		t.Errorf("labelled drive %+v", v)
 	}
 }

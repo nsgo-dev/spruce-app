@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/host/logfile"
@@ -196,7 +197,7 @@ func (d *Diagnostics) Bundle(ctx context.Context, crashes []DiagnosticsCrash, no
 	})
 	if err != nil {
 		d.Log.Error("export diagnostics", "err", err)
-		return nil, errors.New("没能准备诊断信息，详情已记录到日志")
+		return nil, fail(msg.New("app.diagnosticsFailed", nil))
 	}
 	return b, nil
 }

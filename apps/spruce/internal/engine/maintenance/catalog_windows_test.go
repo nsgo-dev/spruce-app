@@ -15,7 +15,9 @@ import (
 	"spruce/apps/spruce/internal/engine/elevate"
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 const testSystemDir = `C:\Windows\System32`
@@ -69,11 +71,11 @@ func TestPlatformTasksCatalog(t *testing.T) {
 		if !elevate.ValidTaskID(task.ID) {
 			t.Errorf("task %q: invalid ID", task.ID)
 		}
-		if task.Title == "" || task.Description == "" || task.EstimatedSeconds <= 0 {
+		if task.Title.IsZero() || task.Description.IsZero() || task.EstimatedSeconds <= 0 {
 			t.Errorf("task %q: incomplete card %+v", task.ID, task.Task)
 		}
 		// The name is spelled from its bytes so that it appears nowhere in the source tree.
-		if strings.Contains(task.Title+task.Description, string([]byte{77, 111, 108, 101})) {
+		if strings.Contains(engmsg.Stored(task.Title)+engmsg.Stored(task.Description), string([]byte{77, 111, 108, 101})) {
 			t.Errorf("task %q mentions a name the product must not use", task.ID)
 		}
 	}
@@ -132,7 +134,7 @@ func TestToolFailureClassification(t *testing.T) {
 		{"other", errors.New("boom"), taskresult.Failed},
 	}
 	for _, c := range cases {
-		res := winToolFailure(execx.Output{Stdout: []byte("\xff bad bytes")}, c.err, "failed")
+		res := winToolFailure(execx.Output{Stdout: []byte("\xff bad bytes")}, c.err, msg.Raw("failed"))
 		if res.Outcome != c.want {
 			t.Errorf("%s: outcome %q, want %q", c.name, res.Outcome, c.want)
 		}

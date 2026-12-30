@@ -7,10 +7,10 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
-	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/ui/links"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // item returns the item at path of menu, its labels from the menu bar down.
@@ -34,7 +34,7 @@ func TestApplicationMenu(t *testing.T) {
 	t.Cleanup(root.Dispose)
 	n := nav.NewNavigator(root, nav.Overview)
 	quits := 0
-	menu := applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true, quit: func() { quits++ }})
+	menu := applicationMenu("zh-Hans", menuState{nav: n, show: n.Go, away: inSight, mac: true, quit: func() { quits++ }})
 
 	// The sidebar's pages: first nine on Cmd+1 to Cmd+9, the rest without numbered shortcuts.
 	goTo := item(t, menu, "前往").Items
@@ -43,7 +43,7 @@ func TestApplicationMenu(t *testing.T) {
 		if i < 9 {
 			wantKey = "mod+" + string(rune('1'+i))
 		}
-		if it := goTo[i]; it.Label != r.Meta().Title || it.Shortcut != wantKey || it.Disabled {
+		if it := goTo[i]; it.Label != r.TitleIn("zh-Hans") || it.Shortcut != wantKey || it.Disabled {
 			t.Errorf("前往 item %d: %+v", i, it)
 		}
 	}
@@ -51,11 +51,11 @@ func TestApplicationMenu(t *testing.T) {
 	if n.Current() != nav.Space {
 		t.Errorf("前往 → 空间透视 shows %q", n.Current())
 	}
-	if !item(t, applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true}), "前往", "返回").Disabled {
+	if !item(t, applicationMenu("zh-Hans", menuState{nav: n, show: n.Go, away: inSight, mac: true}), "前往", "返回").Disabled {
 		t.Error("返回 enabled on a sidebar page")
 	}
 	n.Go(nav.DevJunk)
-	back := item(t, applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true}), "前往", "返回")
+	back := item(t, applicationMenu("zh-Hans", menuState{nav: n, show: n.Go, away: inSight, mac: true}), "前往", "返回")
 	if back.Disabled || back.Shortcut != "mod+[" {
 		t.Fatalf("返回 on a drill-down view: %+v", back)
 	}
@@ -98,7 +98,7 @@ func TestApplicationMenu(t *testing.T) {
 	}
 
 	// While an overlay holds the sidebar nothing changes the page; 退出 stays.
-	blocked := applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true, blocked: true})
+	blocked := applicationMenu("zh-Hans", menuState{nav: n, show: n.Go, away: inSight, mac: true, blocked: true})
 	for _, path := range [][]string{{"前往", "概览"}, {"前往", "设置"}, {"Spruce", "设置…"}, {"显示", "重新检查"}} {
 		if !item(t, blocked, path...).Disabled {
 			t.Errorf("%v enabled while blocked", path)
@@ -113,12 +113,12 @@ func TestApplicationMenu(t *testing.T) {
 func TestMenuRunsThePageCommands(t *testing.T) {
 	var refreshes, finds int
 	var busy, mounted *core.Signal[bool]
-	a := nsgotest.Start(t, core.AppRoot(func(app *core.Scope) {
+	a := testlang.Start(t, core.AppRoot(func(app *core.Scope) {
 		n := nav.NewNavigator(app, nav.Overview)
 		nav.Key.Provide(app, n)
 		busy, mounted = core.NewSignal(app, false), core.NewSignal(app, true)
 		app.Effect(func() {
-			desktop.SetApplicationMenu(app, applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true}))
+			desktop.SetApplicationMenu(app, applicationMenu("zh-Hans", menuState{nav: n, show: n.Go, away: inSight, mac: true}))
 		})
 		app.SetMainView(func(cx *core.Scope) core.Node {
 			return core.Show{When: mounted.Get, Then: func(cx *core.Scope) core.Node {
@@ -177,7 +177,7 @@ func TestApplicationMenuOnWindowsHasOnlyItsOwnShortcuts(t *testing.T) {
 			}
 		}
 	}
-	walk(applicationMenu(menuState{nav: nav.NewNavigator(root, nav.Overview), away: inSight}))
+	walk(applicationMenu("zh-Hans", menuState{nav: nav.NewNavigator(root, nav.Overview), away: inSight}))
 	want := []string{"mod+,", "mod+q", "mod+up", "mod+backspace", "mod+r", "mod+f", "mod+1", "mod+2", "mod+3", "mod+4", "mod+5", "mod+6", "mod+7", "mod+8", "mod+9", "mod+["}
 	if !slices.Equal(keys, want) {
 		t.Errorf("shortcuts on Windows %v, want %v", keys, want)
@@ -192,7 +192,7 @@ func TestMenuUpdatesAndHelp(t *testing.T) {
 	m := menuState{nav: nav.NewNavigator(root, nav.Overview), mac: true, blocked: true, version: "1.2.3", report: "report",
 		update: func() { checks++ }, open: func(url string) { opened = append(opened, url) }}
 	// Looking for an update changes nothing on the page, so an overlay does not hold it back.
-	check := item(t, applicationMenu(m), "Spruce", "检查更新…")
+	check := item(t, applicationMenu("zh-Hans", m), "Spruce", "检查更新…")
 	if check.Disabled {
 		t.Error("检查更新… disabled while blocked")
 	}
@@ -201,11 +201,11 @@ func TestMenuUpdatesAndHelp(t *testing.T) {
 		t.Error("检查更新… checked nothing")
 	}
 	m.updating = true
-	if !item(t, applicationMenu(m), "Spruce", "检查更新…").Disabled {
+	if !item(t, applicationMenu("zh-Hans", m), "Spruce", "检查更新…").Disabled {
 		t.Error("检查更新… enabled during a check")
 	}
 	for _, label := range []string{"Spruce 帮助", "更新日志", "报告问题"} {
-		item(t, applicationMenu(m), "帮助", label).OnSelect()
+		item(t, applicationMenu("zh-Hans", m), "帮助", label).OnSelect()
 	}
 	if want := []string{links.Site, links.Release("1.2.3"), "report"}; !slices.Equal(opened, want) {
 		t.Errorf("帮助 opened %q, want %q", opened, want)
@@ -217,7 +217,7 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 	var ran []string
 	var can *core.Signal[bool]
 	var n *nav.Navigator
-	nsgotest.Start(t, core.AppRoot(func(app *core.Scope) {
+	testlang.Start(t, core.AppRoot(func(app *core.Scope) {
 		n = nav.NewNavigator(app, nav.Space)
 		nav.Key.Provide(app, n)
 		can = core.NewSignal(app, true)
@@ -229,7 +229,7 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 		})
 	}))
 	roles := func(m menuState) (copied, all desktop.MenuItem) {
-		for _, it := range item(t, applicationMenu(m), "编辑").Items {
+		for _, it := range item(t, applicationMenu("zh-Hans", m), "编辑").Items {
 			switch it.Role {
 			case desktop.MenuCopy:
 				copied = it
@@ -241,7 +241,7 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 	}
 	free := menuState{nav: n, show: n.Go, away: inSight, mac: true}
 	for _, label := range []string{"打开", "在访达中显示", "上层文件夹", "移到废纸篓"} {
-		it := item(t, applicationMenu(free), "操作", label)
+		it := item(t, applicationMenu("zh-Hans", free), "操作", label)
 		if it.Disabled || it.When != core.MenuNotEditing {
 			t.Errorf("%s: %+v", label, it)
 			continue
@@ -254,11 +254,11 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 	if want := []string{"open", "reveal", "up", "trash", "copy", "all"}; !slices.Equal(ran, want) {
 		t.Errorf("ran %q, want %q", ran, want)
 	}
-	if !item(t, applicationMenu(free), "操作", "快速查看").Disabled {
+	if !item(t, applicationMenu("zh-Hans", free), "操作", "快速查看").Disabled {
 		t.Error("快速查看 enabled on a page without it")
 	}
 	off := func(what string, m menuState) {
-		for _, it := range item(t, applicationMenu(m), "操作").Items {
+		for _, it := range item(t, applicationMenu("zh-Hans", m), "操作").Items {
 			if !it.Separator && !it.Disabled {
 				t.Errorf("%s: %s enabled", what, it.Label)
 			}
@@ -269,13 +269,13 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 	}
 	off("blocked", menuState{nav: n, show: n.Go, away: inSight, mac: true, blocked: true})
 	can.Set(false)
-	off("page cannot", free)
+	off("page can't", free)
 }
 
 func TestDockMenu(t *testing.T) {
 	checks := 0
 	var opened []nav.Route
-	items := dockMenu(false, func() { checks++ }, func(r nav.Route) { opened = append(opened, r) })
+	items := dockMenu("zh-Hans", false, func() { checks++ }, func(r nav.Route) { opened = append(opened, r) })
 	for _, it := range items {
 		if it.Disabled {
 			t.Errorf("%s disabled", it.Label)
@@ -285,7 +285,7 @@ func TestDockMenu(t *testing.T) {
 	if checks != 1 || !slices.Equal(opened, []nav.Route{nav.Space, nav.Uninstall, nav.History}) {
 		t.Errorf("%d checks, opened %q", checks, opened)
 	}
-	if busy := dockMenu(true, nil, nil); !busy[0].Disabled || busy[1].Disabled {
+	if busy := dockMenu("zh-Hans", true, nil, nil); !busy[0].Disabled || busy[1].Disabled {
 		t.Errorf("during a check: %+v", busy)
 	}
 }
@@ -303,7 +303,7 @@ func TestMenuShowsAHiddenWindowFirst(t *testing.T) {
 	nav.Key.Provide(root, n)
 	nav.UseCommands(root, nav.Commands{Refresh: run("refresh"), Find: run("find"), Open: run("open"), Trash: run("trash"), Copy: run("copy"), SelectAll: run("all")})
 	var shown []nav.Route
-	menu := applicationMenu(menuState{nav: n, mac: true, away: func() bool { return true }, show: func(r nav.Route) { shown = append(shown, r) }})
+	menu := applicationMenu("zh-Hans", menuState{nav: n, mac: true, away: func() bool { return true }, show: func(r nav.Route) { shown = append(shown, r) }})
 	for _, path := range [][2]string{{"Spruce", "设置…"}, {"前往", "概览"}, {"操作", "移到废纸篓"}, {"显示", "重新检查"}, {"显示", "查找"}} {
 		item(t, menu, path[0], path[1]).OnSelect()
 	}

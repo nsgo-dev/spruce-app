@@ -2,6 +2,7 @@ package advice
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -9,9 +10,10 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/devjunk"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
-// timeToken is where a reason's time goes; ReasonWith fills it in.
+// timeToken is a reason's "time" argument until ReasonWith fills it in.
 const timeToken = "{time}"
 
 // smallBytes is the size under which a card's categories fold into 其他小项: 100 MB.
@@ -151,7 +153,7 @@ func Derive(res cleanup.ScanResult, in Inputs) []Recommendation {
 		}
 		var items []picked
 		for _, it := range cat.Items {
-			if it.Selected && it.Hold == "" {
+			if it.Selected && it.Hold.IsZero() {
 				items = append(items, picked{cat: cat, item: it})
 			}
 		}
@@ -189,7 +191,7 @@ func Derive(res cleanup.ScanResult, in Inputs) []Recommendation {
 		}
 	}
 	slices.SortStableFunc(recs, func(a, b Recommendation) int {
-		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(a.Title, b.Title))
+		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(a.ID, b.ID))
 	})
 	if len(rest.cats) > 0 {
 		recs = append(recs, rest.finish(in))
@@ -232,12 +234,21 @@ func KnownID(id string) bool {
 	return false
 }
 
-// ReasonWith returns Reason with "{time}" replaced by format(ReasonTime, ReasonTimeKind); the page and the command line pass a function over internal/ui/format, which the engine may not import. Pure.
-func (r Recommendation) ReasonWith(format func(t time.Time, kind TimeKind) string) string {
-	if !strings.Contains(r.Reason, timeToken) || format == nil {
+// ReasonWith returns Reason with its "time" argument, or the "{time}" of one that is only text, set to format(ReasonTime, ReasonTimeKind); the page and the command line pass a function over internal/ui/format, which the engine may not import. Pure.
+func (r Recommendation) ReasonWith(format func(t time.Time, kind TimeKind) string) msg.Msg {
+	if format == nil {
 		return r.Reason
 	}
-	return strings.ReplaceAll(r.Reason, timeToken, format(r.ReasonTime, r.ReasonTimeKind))
+	if _, ok := r.Reason.Args["time"]; ok {
+		m := r.Reason
+		m.Args = maps.Clone(m.Args)
+		m.Args["time"] = format(r.ReasonTime, r.ReasonTimeKind)
+		return m
+	}
+	if !strings.Contains(r.Reason.Text, timeToken) {
+		return r.Reason
+	}
+	return msg.Raw(strings.ReplaceAll(r.Reason.Text, timeToken, format(r.ReasonTime, r.ReasonTimeKind)))
 }
 
 // aliases are other names installers of an app go by, by normalized app name, and the other way round.

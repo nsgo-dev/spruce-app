@@ -9,6 +9,7 @@ import (
 
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // pageApp shows a tall kit.Page on route key under a navigator, with a header and a footer, while shown is true, and the toast flag the footer rises for.
@@ -22,7 +23,7 @@ type pageApp struct {
 func startPage(t *testing.T, key nav.Route, rows int) *pageApp {
 	t.Helper()
 	p := &pageApp{}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.nav = nav.NewNavigator(cx, nav.Overview)
 		nav.Key.Provide(cx, p.nav)
 		p.shown, p.toast, p.rows = core.NewSignal(cx, true), core.NewSignal(cx, false), core.NewSignal(cx, rows)

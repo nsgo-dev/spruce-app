@@ -18,6 +18,7 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/maintenance/maintenancefake"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // quitApp is the shell on a desktop with the gate its cleans go through.
@@ -38,7 +39,7 @@ func startQuit(t *testing.T, opts ...nsgotest.Option) *quitApp {
 	q := &quitApp{activity: schedule.NewActivity(nil)}
 	d := shell.Deps{Stores: fakes.Deps(), Start: nav.History, Activity: q.activity, CleanElsewhere: q.elsewhere.Load,
 		History: history.Deps{Catalog: historyfake.Catalog(maintenancefake.MacCatalog())}}
-	q.App = nsgotest.StartApp(t, func(app *core.Scope) {
+	q.App = testlang.StartApp(t, func(app *core.Scope) {
 		q.scope = app
 		shell.App(d)(app)
 	}, append([]nsgotest.Option{nsgotest.Size(1280, 820)}, opts...)...)

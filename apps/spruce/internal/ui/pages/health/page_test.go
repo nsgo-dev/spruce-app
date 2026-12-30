@@ -17,8 +17,10 @@ import (
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/health"
 	"spruce/apps/spruce/internal/ui/pages/health/healthfake"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
 	"spruce/apps/spruce/internal/ui/shared"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const wait = 5 * time.Second
@@ -45,17 +47,17 @@ func newFakes(t *testing.T) *storefake.Services {
 }
 
 // start mounts the page as the shell does, under a switch the test turns off to take the page away.
-func start(t *testing.T, svc *healthfake.Service, fakes *storefake.Services) *page {
+func start(t *testing.T, svc *healthfake.Service, fakes *storefake.Services, opts ...nsgotest.Option) *page {
 	t.Helper()
 	p := &page{t: t, svc: svc, fakes: fakes}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		storefake.Provide(cx, fakes.Deps())
 		p.nav = nav.NewNavigator(cx, nav.Health)
 		nav.Key.Provide(cx, p.nav)
 		health.DepsKey.Provide(cx, health.Deps{Sysinfo: svc})
 		p.shown = core.NewSignal(cx, true)
 		return core.Show{When: p.shown.Get, Then: health.Page}
-	}, nsgotest.Size(1052, 820))
+	}, append([]nsgotest.Option{nsgotest.Size(1052, 820)}, opts...)...)
 	p.WaitFor("id:card-cpu", wait)
 	return p
 }
@@ -172,6 +174,28 @@ func TestShowsEveryCardFromASample(t *testing.T) {
 	p.has("card-system", "11月11日 "+t0.Add(-72*time.Hour).Local().Format("15:04"))
 }
 
+func TestShowsTheCardsInEnglish(t *testing.T) {
+	p := start(t, newService(), newFakes(t), nsgotest.Locale("en"))
+	p.has("card-cpu", "Reading…")
+	p.send(sample(0, nil))
+	p.has("card-cpu", "Load 2.31 / 1.98 / 1.75")
+	p.has("card-cpu", "Apple M4 Max · 12 cores (8 performance + 4 efficiency)")
+	p.has("card-memory", health.FormatBytes(24.5e9)+" used of "+health.FormatBytes(36e9))
+	p.has("card-memory", "Elevated")
+	p.has("card-disk", health.FormatBytes(245e9)+" available")
+	p.has("card-battery", "Charging · 38 min until full")
+	p.has("card-battery", "213 cycles")
+	p.has("card-battery", "89% of design capacity")
+	p.has("card-system", "3 days")
+	p.has("card-system", "Nov 11, "+t0.Add(-72*time.Hour).Local().Format("3:04 PM"))
+	p.has("alert-settings", "High CPU alerts: when one process uses more than 40% CPU for 10 minutes")
+	p.has("top-cpu", "Highest CPU use")
+	p.Find("id:top-memory-300 >> label:launchd-helper, PID 300")
+	p.Find(`text:"` + health.ProcessFootnote(locales.In("en"), runtime.GOOS) + `"`)
+	monitor := map[string]string{"darwin": "Open in Activity Monitor", "windows": "Open in Task Manager"}[runtime.GOOS]
+	p.Find(`role:button "` + monitor + `"`)
+}
+
 func TestDrawsTheHistoryThenEveryNewSample(t *testing.T) {
 	p := start(t, newService(), newFakes(t))
 	low := func(v *sysinfo.Vitals) { v.CPU.Percent = 11 }
@@ -264,7 +288,7 @@ func TestListsTheTopProcesses(t *testing.T) {
 	}
 	// The process cell is named for assistive technology.
 	p.Find("id:top-memory-300 >> label:launchd-helper，PID 300")
-	p.Find(`text:"` + health.ProcessFootnote(runtime.GOOS) + `"`)
+	p.Find(`text:"` + health.ProcessFootnote(locales.In("zh-Hans"), runtime.GOOS) + `"`)
 	p.Find("text:仅可在进程页确认后退出自己的进程")
 }
 
@@ -272,7 +296,7 @@ func TestOverviewOpensSystemMonitorWithoutQuitControls(t *testing.T) {
 	fakes := newFakes(t)
 	p := start(t, newService(), fakes)
 	p.send(sample(0, nil))
-	p.Press(`role:button "在` + shared.Monitor().Name + `中打开"`)
+	p.Press(`role:button "在` + shared.Monitor("zh-Hans").Name + `中打开"`)
 	p.WaitUntil(wait, func() bool { m, _ := fakes.Counts(); return m == 1 })
 	if p.Exists("role:button /结束|退出|强制/") {
 		t.Error("the page offers to end a process")
@@ -292,7 +316,7 @@ func TestSaysWhenTheMonitorCannotOpen(t *testing.T) {
 		t.Error("a pressure row shows without a pressure level")
 	}
 	p.Press("id:open-monitor")
-	if got := p.WaitFor("id:open-monitor-error", wait).Text; got != "无法打开"+shared.Monitor().Name {
+	if got := p.WaitFor("id:open-monitor-error", wait).Text; got != "无法打开"+shared.Monitor("zh-Hans").Name {
 		t.Errorf("error %q", got)
 	}
 }

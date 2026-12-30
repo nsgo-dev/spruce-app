@@ -13,12 +13,15 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/systemjunk"
+	"spruce/apps/spruce/internal/ui/pages/systemjunk/locales"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // wait is real time; the race detector on a loaded machine slows every frame.
@@ -32,8 +35,8 @@ type entry struct {
 }
 
 func category(id, title string, deletion cleanup.DeletionMode, selected bool, items []entry, warning string) cleanup.Category {
-	c := cleanup.Category{ID: "system-junk:" + id, Source: "system-junk", Title: title, Description: title + "的说明", Icon: "cache", Kind: cleanup.KindCache,
-		Deletion: deletion, Selected: selected, Warning: warning}
+	c := cleanup.Category{ID: "system-junk:" + id, Source: "system-junk", Title: msg.Raw(title), Description: msg.Raw(title + "的说明"), Icon: "cache", Kind: cleanup.KindCache,
+		Deletion: deletion, Selected: selected, Warning: msg.Raw(warning)}
 	for _, e := range items {
 		c.Items = append(c.Items, cleanup.Item{ID: id + ":" + e.path, Path: e.path, Size: e.size, ModTime: modTime, Selected: selected})
 		c.Size += e.size
@@ -69,7 +72,7 @@ type page struct {
 	stores *store.Stores
 }
 
-func start(t *testing.T, st app.OverviewState) *page {
+func start(t *testing.T, st app.OverviewState, opts ...nsgotest.Option) *page {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("expectations use the macOS wording and SI sizes")
@@ -77,13 +80,13 @@ func start(t *testing.T, st app.OverviewState) *page {
 	fakes := storefake.New(t.TempDir())
 	p := &page{ov: storefake.NewOverview(st), files: &cleanflowfake.Files{}}
 	fakes.Overview = p.ov
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, fakes.Deps())
 		nav.Key.Provide(cx, nav.NewNavigator(cx, nav.SystemJunk))
 		cleanflow.Provide(cx)
 		systemjunk.Provide(cx, systemjunk.Deps{Files: p.files})
 		return systemjunk.Page(cx)
-	}, nsgotest.Size(1052, 1000))
+	}, append(opts, nsgotest.Size(1052, 1000))...)
 	p.WaitUntil(wait, func() bool {
 		return p.stores.Settings.Loaded() && reflect.DeepEqual(p.stores.Overview.State(), p.ov.State())
 	})
@@ -132,9 +135,29 @@ func TestShowsTheCheck(t *testing.T) {
 }
 
 func TestScanDescriptionOnWindows(t *testing.T) {
-	if got := systemjunk.ScanDescription(true); !strings.HasPrefix(got, "检查临时文件、应用缓存、浏览器缓存、错误报告、未完成的下载和回收站") {
+	if got := systemjunk.ScanDescription(locales.In("zh-Hans"), true); !strings.HasPrefix(got, "检查临时文件、应用缓存、浏览器缓存、错误报告、未完成的下载和回收站") {
 		t.Errorf("windows %q", got)
 	}
+}
+
+// In English the empty view tells how far the check looked, on each system, and the list has its name.
+func TestInEnglish(t *testing.T) {
+	m := locales.In("en")
+	if got := systemjunk.ScanDescription(m, false); got != "Checks app caches, browser caches, logs, crash reports, unfinished downloads, and the Trash. It only looks in your own user folder and doesn't need administrator rights." {
+		t.Errorf("macOS %q", got)
+	}
+	if got := systemjunk.ScanDescription(m, true); got != "Checks temporary files, app caches, browser caches, error reports, unfinished downloads, and the Recycle Bin. It only looks in your own user folder and doesn't need administrator rights." {
+		t.Errorf("Windows %q", got)
+	}
+	p := start(t, stateOf(categories()...), nsgotest.Locale("en"))
+	p.Find("role:region System junk you can clean")
+	if got := p.stat("Selected"); got != "3 items" {
+		t.Errorf("Selected %q", got)
+	}
+	if got := p.stat("Selected size"); got != "510 MB" {
+		t.Errorf("Selected size %q", got)
+	}
+	start(t, stateOf(), nsgotest.Locale("en")).Find("id:drill-empty >> text:No system junk found")
 }
 
 // Emptying the Trash with the rest asks with the plan of the rest and a line for the Trash, measured now; the clean belongs to 系统垃圾 and its toast says what it freed.

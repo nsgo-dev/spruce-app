@@ -7,11 +7,12 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // TestPageBackgroundKeepsWideContentInTheWindow lays out the shell's row (a 228-point sidebar and a main area that may shrink) over the background with a page whose content cannot be narrower than 1100 points, as 空间透视's map and list are with a long file name in the list. The main area must keep the window's remaining width and clip the page, not grow past the window's right edge.
 func TestPageBackgroundKeepsWideContentInTheWindow(t *testing.T) {
-	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	app := testlang.Start(t, func(cx *core.Scope) core.Node {
 		return kit.PageBackground{Children: []core.Node{
 			core.View{TestID: "sidebar", Style: core.Style{Width: core.Pt(228), FlexShrink: core.NoShrink}},
 			core.View{TestID: "main", Style: core.Style{FlexGrow: 999, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(kit.MainMinWidth), MinWidth: core.Pt(0), Overflow: core.Hidden},

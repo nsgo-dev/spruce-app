@@ -12,6 +12,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // fakeRegistry is an in-memory winRegistry. Key paths and value names compare case-insensitively, as in the real registry; value order is insertion order.
@@ -201,8 +202,8 @@ func TestAssociationsRemovesOnlyStaleEntries(t *testing.T) {
 	if res.Outcome != taskresult.Applied || res.Partial {
 		t.Fatalf("result %+v", res)
 	}
-	if want := "已移除 4 条指向已卸载程序的「打开方式」记录，默认应用未改动"; res.Message != want {
-		t.Errorf("message %q, want %q", res.Message, want)
+	if want := "已移除 4 条指向已卸载程序的「打开方式」记录，默认应用未改动"; engmsg.Stored(res.Msg) != want {
+		t.Errorf("message %q, want %q", engmsg.Stored(res.Msg), want)
 	}
 
 	for _, name := range []string{"a", "c", "d", "e"} {
@@ -270,7 +271,7 @@ func TestAssociationsWriteFailures(t *testing.T) {
 	sys.registry = reg
 	sys.pathState = states
 	res := winAssociationsTask(sys).Run(context.Background(), testEnv(execxtest.New()))
-	if res.Outcome != taskresult.Applied || !res.Partial || !strings.Contains(res.Message, "另有 1 处未能修改") {
+	if res.Outcome != taskresult.Applied || !res.Partial || !strings.Contains(engmsg.Stored(res.Msg), "另有 1 处未能修改") {
 		t.Fatalf("result %+v, want a partial applied result", res)
 	}
 	// Only the letter actually deleted leaves the MRUList.

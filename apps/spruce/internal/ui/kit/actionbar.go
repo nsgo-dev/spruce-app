@@ -44,11 +44,14 @@ func (a ActionBar) Render(cx *core.Scope) core.Node {
 	}
 }
 
+// statWidth is where a figure's text wraps: two of them beside the button fit the main area of the smallest window.
+const statWidth core.Points = 210
+
 // statView is one figure, right-aligned left of the button (end) and left-aligned right of it.
 func statView(p Palette, stat func() Stat, end bool) core.Node {
-	align := core.AlignStart
+	align, text := core.AlignStart, core.TextAlignStart
 	if end {
-		align = core.AlignEnd
+		align, text = core.AlignEnd, core.TextAlignEnd
 	}
 	get := func() Stat {
 		if stat == nil {
@@ -57,11 +60,11 @@ func statView(p Palette, stat func() Stat, end bool) core.Node {
 		return stat()
 	}
 	return core.View{
-		Style: core.Style{Gap: 2, MinWidth: core.Pt(140), AlignItems: align},
+		Style: core.Style{Gap: 2, MinWidth: core.Pt(140), MaxWidth: core.Pt(statWidth), AlignItems: align, TextAlign: text},
 		Children: []core.Node{
 			TextFunc(func() string { return get().Label }, FontSmall, Regular, p.TextMuted),
-			core.Text{ContentFunc: func() string { return get().Value },
-				Style: core.Style{FontFamily: FontFace(Bold), FontSize: FontStat, FontWeight: FaceWeight(Bold), LetterSpacingEm: LetterSpacingStat, Color: p.Text}},
+			core.Text{ContentFunc: func() string { return get().Value }, MaxLines: 2,
+				Style: core.Style{FontFamily: FontSans(), FontSize: FontStat, FontWeight: Bold, LetterSpacingEm: LetterSpacingStat, Color: p.Text}},
 		},
 	}
 }

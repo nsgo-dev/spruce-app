@@ -7,16 +7,18 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/ui/cleanflow"
+	flow "spruce/apps/spruce/internal/ui/cleanflow/locales"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/overview"
+	"spruce/apps/spruce/internal/ui/pages/systemjunk/locales"
 )
 
-// ScanDescription is what the check looks at, as the engine (internal/engine/systemjunk) lists its categories on each system.
-func ScanDescription(windows bool) string {
+// ScanDescription is what the check looks at, in the language of m, as the engine (internal/engine/systemjunk) lists its categories on each system.
+func ScanDescription(m locales.Messages, windows bool) string {
 	if windows {
-		return "检查临时文件、应用缓存、浏览器缓存、错误报告、未完成的下载和回收站。只看你自己的用户文件夹，不需要管理员权限。"
+		return m.ScanWindows()
 	}
-	return "检查应用缓存、浏览器缓存、日志、崩溃报告、未完成的下载和废纸篓。只看你自己的用户文件夹，不需要管理员权限。"
+	return m.ScanMac()
 }
 
 // Page is the 系统垃圾 view. Its header says what it is for; what the check looks at (ScanDescription) shows only when it found nothing, where it tells how far the check looked.
@@ -25,10 +27,10 @@ func Page(cx *core.Scope) core.Node {
 	return cleanflow.DrillPage{
 		Route:            nav.SystemJunk,
 		Toast:            overview.CleanToast,
-		ListLabel:        "可以清理的系统垃圾",
-		SizeLabel:        "已选大小",
-		EmptyTitle:       "没有找到系统垃圾",
-		EmptyDescription: ScanDescription(runtime.GOOS == "windows"),
+		ListLabel:        locales.ListLabel,
+		SizeLabel:        flow.SelectedSize,
+		EmptyTitle:       locales.EmptyTitle,
+		EmptyDescription: func(cx *core.Scope) string { return ScanDescription(locales.For(cx), runtime.GOOS == "windows") },
 		Reveal:           revealer(deps.Files),
 	}
 }

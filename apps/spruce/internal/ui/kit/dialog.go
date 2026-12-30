@@ -6,6 +6,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+
+	"spruce/apps/spruce/internal/ui/shared/locales"
 )
 
 // Blocker is the shell's: while a dialog or an overlay is open the sidebar shows disabled. The shell provides it with BlockerKey; store.Block implements it.
@@ -22,7 +24,7 @@ type layer struct {
 	open        func() bool
 	onClose     func()
 	onReturn    func()
-	sidebarTip  string
+	sidebarTip  func() string
 	label       string
 	role        core.Role
 	description string
@@ -69,9 +71,9 @@ func (l layer) render(cx *core.Scope) core.Node {
 	sidebar.Left, sidebar.Width = core.Pt(0), core.Pt(SidebarWidth)
 	absorb := func(core.PressEvent) {}
 	var tip core.Node
-	if l.sidebarTip != "" {
+	if l.sidebarTip != nil {
 		// Beside the sidebar: a view's own tooltip goes above it, out of the window for one this tall.
-		tip = base.Tooltip{Placement: core.PlaceRight, Children: []core.Node{TooltipOf(p, l.sidebarTip)}}
+		tip = base.Tooltip{Placement: core.PlaceRight, Children: []core.Node{tooltipOf(p, core.Text{ContentFunc: l.sidebarTip})}}
 	}
 	hold := core.Func(func(cx *core.Scope) core.Node {
 		if b := BlockerKey.Use(cx); b != nil {
@@ -104,7 +106,7 @@ func (l layer) render(cx *core.Scope) core.Node {
 				cx.Post(func() { cx.Post(l.returnFocus.Focus) })
 			}
 		},
-		LayerStyle: core.Style{Padding: core.Edges{Top: 24, Right: 24, Bottom: 24, Left: SidebarWidth + 24}, FontFamily: FontSans, Color: p.Text,
+		LayerStyle: core.Style{Padding: core.Edges{Top: 24, Right: 24, Bottom: 24, Left: SidebarWidth + 24}, FontFamily: FontSans(), Color: p.Text,
 			TextAlign: core.TextAlignCenter},
 		Before: []core.Node{
 			core.View{Style: sidebar, OnPress: absorb, NoFocus: true, Tooltip: tip, TestID: "sidebar-absorber"},
@@ -135,6 +137,22 @@ func cardStyle(p Palette, padding core.Edges) core.Style {
 	return core.Style{AlignItems: core.AlignCenter, Gap: 12, MaxWidth: core.Pt(480), MaxHeight: core.Pct(100), Padding: padding,
 		CornerRadius: RadiusDialog, Background: p.SurfaceDialog, BorderWidth: 1, BorderColor: p.BorderDialog,
 		Shadows: []core.BoxShadow{shadow(30, 80, p.ShadowDialog)}}
+}
+
+// textOr is text, or the component's own words for it (own), in the language the app shows, when it is "".
+func textOr(cx *core.Scope, text string, own func(locales.Messages) string) func() string {
+	return func() string {
+		if text != "" {
+			return text
+		}
+		return own(locales.For(cx))
+	}
+}
+
+// buttonRow is a dialog's row of buttons, which wraps where their texts are too long to stand side by side.
+func buttonRow(buttons ...core.Node) core.Node {
+	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12, MaxWidth: core.Pct(100),
+		FlexShrink: core.NoShrink, Margin: core.Edges{Top: 10}}, Children: buttons}
 }
 
 // title is a dialog's heading in palette p.
@@ -188,7 +206,7 @@ func (d Dialog) Render(cx *core.Scope) core.Node {
 			}
 			row[i] = Button{Text: a.Text, Variant: a.Variant, OnPress: a.OnPress, Busy: a.Busy, Disabled: a.Disabled, Ref: ref, Large: true, TestID: a.TestID}
 		}
-		children = append(children, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Margin: core.Edges{Top: 10}}, Children: row})
+		children = append(children, buttonRow(row...))
 	}
 	return layer{open: d.Open, onClose: d.OnClose, onReturn: onReturn, label: d.Title, initial: initial, returnFocus: d.ReturnFocus, testID: d.TestID,
 		popup: cardStyle(p, core.Symmetric(32, 40)), children: children}.render(cx)
@@ -211,13 +229,8 @@ type ConfirmDialog struct {
 
 // Render implements core.Node.
 func (c ConfirmDialog) Render(cx *core.Scope) core.Node {
-	confirm, cancel := c.ConfirmLabel, c.CancelLabel
-	if confirm == "" {
-		confirm = "确定"
-	}
-	if cancel == "" {
-		cancel = "取消"
-	}
+	confirm := textOr(cx, c.ConfirmLabel, locales.Messages.DialogConfirm)
+	cancel := textOr(cx, c.CancelLabel, locales.Messages.DialogCancel)
 	busy := core.NewMemo(cx, func() bool { return is(c.Busy) })
 	message := c.Message
 	if message == nil {
@@ -255,10 +268,10 @@ func (c ConfirmDialog) Render(cx *core.Scope) core.Node {
 		}
 	}
 	p := PaletteOf(cx)
-	var buttons core.Node = core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Margin: core.Edges{Top: 10}}, Children: []core.Node{
-		Button{Text: cancel, Variant: ButtonGhost, Large: true, Ref: cancelRef, Disabled: busy.Get, OnPress: c.OnCancel, TestID: "confirm-cancel"},
-		Button{Text: confirm, Variant: variant, Large: true, Ref: confirmRef, Disabled: busy.Get, OnPress: c.OnConfirm, TestID: "confirm-ok"},
-	}}
+	buttons := buttonRow(
+		Button{TextFunc: cancel, Variant: ButtonGhost, Large: true, Ref: cancelRef, Disabled: busy.Get, OnPress: c.OnCancel, TestID: "confirm-cancel"},
+		Button{TextFunc: confirm, Variant: variant, Large: true, Ref: confirmRef, Disabled: busy.Get, OnPress: c.OnConfirm, TestID: "confirm-ok"},
+	)
 	if c.BusyLine != "" {
 		row := buttons
 		buttons = core.Show{When: func() bool { return !busy.Get() }, Then: func(*core.Scope) core.Node { return row }}
@@ -287,10 +300,6 @@ type DoneDialog struct {
 
 // Render implements core.Node.
 func (d DoneDialog) Render(cx *core.Scope) core.Node {
-	label := d.CloseLabel
-	if label == "" {
-		label = "完成"
-	}
 	glyph := "exclaim"
 	if d.Succeeded {
 		glyph = "check"
@@ -301,20 +310,20 @@ func (d DoneDialog) Render(cx *core.Scope) core.Node {
 		Appear{Entrance: EnterPop, Delay: 80 * time.Millisecond, Style: core.Style{Width: core.Pt(88), Height: core.Pt(88), CornerRadius: 44, FlexShrink: core.NoShrink,
 			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gradients: []core.Gradient{GradientAccent()}, Shadows: []core.BoxShadow{shadow(16, 40, p.ShadowAccent)}},
 			Children: []core.Node{Glyph{Name: glyph, Size: 44, StrokeWidth: 2.6, Color: core.RGB(0xffffff)}}},
-		core.Text{Content: d.Title, Role: core.RoleHeader, Style: core.Style{Margin: core.Edges{Top: 6}, FontFamily: FontFace(Bold), FontSize: FontTitle,
-			FontWeight: FaceWeight(Bold), Color: p.Text}},
-		core.Text{Content: d.Big, Style: core.Style{FontFamily: FontFace(Bold), FontSize: FontDone, FontWeight: FaceWeight(Bold), LetterSpacingEm: LetterSpacingStat,
+		core.Text{Content: d.Title, Role: core.RoleHeader, Style: core.Style{Margin: core.Edges{Top: 6}, FontFamily: FontSans(), FontSize: FontTitle,
+			FontWeight: Bold, Color: p.Text}},
+		core.Text{Content: d.Big, Style: core.Style{FontFamily: FontSans(), FontSize: FontDone, FontWeight: Bold, LetterSpacingEm: LetterSpacingStat,
 			LineHeightMultiple: 1.1, Color: p.Text}},
 	}
 	// A card whose Children say it all (维护's grid of tasks) has no lines, and no empty line where they would be.
 	if len(d.Lines) > 0 {
 		children = append(children, core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), AlignSelf: core.AlignStretch},
-			Children: []core.Node{core.Text{Content: strings.Join(d.Lines, "\n"), TestID: "done-lines", Style: core.Style{FontFamily: FontSans,
+			Children: []core.Node{core.Text{Content: strings.Join(d.Lines, "\n"), TestID: "done-lines", Style: core.Style{FontFamily: FontSans(),
 				FontSize: FontSubheading, LineHeightMultiple: 1.6, Color: p.TextNavFooter, TextAlign: core.TextAlignCenter}}}})
 	}
 	children = append(children, d.Children...)
 	children = append(children, core.View{Style: core.Style{Margin: core.Edges{Top: 10}, FlexShrink: core.NoShrink},
-		Children: []core.Node{Button{Text: label, Variant: ButtonLight, Ref: closeRef, OnPress: d.OnClose, TestID: "done-close"}}})
+		Children: []core.Node{Button{TextFunc: textOr(cx, d.CloseLabel, locales.Messages.DialogDone), Variant: ButtonLight, Ref: closeRef, OnPress: d.OnClose, TestID: "done-close"}}})
 	return layer{open: d.Open, onReturn: d.OnClose, label: d.Title, description: d.Big + "\n" + strings.Join(d.Lines, "\n"), initial: closeRef,
 		returnFocus: d.ReturnFocus, testID: d.TestID, popup: cardStyle(p, core.Symmetric(40, 52)), children: children}.render(cx)
 }

@@ -8,6 +8,7 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/growth"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/pages/space/spacefake"
 	"spruce/apps/spruce/internal/ui/store"
 )
@@ -26,7 +27,7 @@ func TestEntryLabel(t *testing.T) {
 		{app.SpaceEntry{Kind: app.SpaceOther}, "其他 0 项"},
 	}
 	for _, c := range cases {
-		if got := EntryLabel(c.e); got != c.want {
+		if got := EntryLabel("zh-Hans", c.e); got != c.want {
 			t.Errorf("EntryLabel(%+v) = %q, want %q", c.e, got, c.want)
 		}
 	}
@@ -58,20 +59,20 @@ func TestShares(t *testing.T) {
 }
 
 func TestVolumeUsageAndFileCount(t *testing.T) {
-	u := UsageOf(app.SpaceVolume{Total: 500e9, Free: 120e9})
+	u := UsageOf("zh-Hans", app.SpaceVolume{Total: 500e9, Free: 120e9})
 	if u.Used != 380e9 || u.Share != 0.76 {
 		t.Errorf("usage %+v", u)
 	}
 	if want := "可用 " + spacefake.Size(120e9) + "，共 " + spacefake.Size(500e9); u.Text != want {
 		t.Errorf("usage text %q", u.Text)
 	}
-	if got := UsedText(u.Share); got != "已用 76%" {
+	if got := UsedText("zh-Hans", u.Share); got != "已用 76%" {
 		t.Errorf("UsedText = %q", got)
 	}
-	if u := UsageOf(app.SpaceVolume{Total: 10, Free: 20}); u.Used != 0 || u.Share != 0 {
+	if u := UsageOf("zh-Hans", app.SpaceVolume{Total: 10, Free: 20}); u.Used != 0 || u.Share != 0 {
 		t.Errorf("more free than total %+v", u)
 	}
-	if got := FileCount(1204); got != "1,204 个文件" {
+	if got := FileCount("zh-Hans", 1204); got != "1,204 个文件" {
 		t.Errorf("FileCount = %q", got)
 	}
 }
@@ -213,13 +214,13 @@ func TestTrashToast(t *testing.T) {
 		{"none undoable", with(moved, func(r *app.SpaceTrashResult) { r.NotUndoable, r.Undoable = 1, false }), true,
 			store.Toast{Text: movedText + "，其中 1 项不能撤销", Duration: 10 * time.Second}},
 		{"some left", with(moved, func(r *app.SpaceTrashResult) {
-			r.Failed = []app.SpaceFailure{{Path: "/a", Reason: "x"}, {Path: "/b", Reason: "y"}}
+			r.Failed = []app.SpaceFailure{{Path: "/a", Reason: msg.Raw("x")}, {Path: "/b", Reason: msg.Raw("y")}}
 		}), true,
 			store.Toast{Text: movedText + "，2 项未能处理", UndoRun: "run-1", ViewRun: "run-1", Duration: 10 * time.Second}},
 		{"recycle bin", with(moved, func(r *app.SpaceTrashResult) { r.Undoable = false }), false,
 			store.Toast{Text: movedText + restore, Duration: 6 * time.Second}},
 		{"recycle bin, some left", with(moved, func(r *app.SpaceTrashResult) {
-			r.Undoable, r.Failed = false, []app.SpaceFailure{{Path: "/a", Reason: "x"}}
+			r.Undoable, r.Failed = false, []app.SpaceFailure{{Path: "/a", Reason: msg.Raw("x")}}
 		}), false,
 			store.Toast{Text: movedText + restore, ViewRun: "run-1", Duration: 6 * time.Second}},
 		{"not recorded", with(moved, func(r *app.SpaceTrashResult) { r.RunID, r.NotRecorded = "", true }), true,
@@ -228,7 +229,7 @@ func TestTrashToast(t *testing.T) {
 			store.Toast{Text: movedText + restore + "。这次操作没有写入历史。", Duration: 6 * time.Second}},
 	}
 	for _, c := range cases {
-		if got := TrashToast(c.res, c.undo); got != c.want {
+		if got := TrashToast("zh-Hans", c.res, c.undo); got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
 		}
 	}
@@ -252,32 +253,32 @@ func TestGrowthText(t *testing.T) {
 		{now.AddDate(-1, 0, -1), "2025年11月14日"},
 	}
 	for _, c := range cases {
-		if got := GrowthWhen(c.since, now); got != c.want {
+		if got := GrowthWhen("zh-Hans", c.since, now); got != c.want {
 			t.Errorf("GrowthWhen(%v) = %q, want %q", c.since, got, c.want)
 		}
 	}
 	g := growth.Growth{Path: "/Users/me/Library/Caches/com.apple.Safari", Before: 1e9, After: 7e9, Since: now.Add(-5 * 24 * time.Hour)}
-	if got := GrowthSentence(g, now); got != "从周二到现在涨了 "+spacefake.Size(6e9) {
+	if got := GrowthSentence("zh-Hans", g, now); got != "从周二到现在涨了 "+spacefake.Size(6e9) {
 		t.Errorf("sentence %q", got)
 	}
 	g.AtLeast = true
-	if got := GrowthSentence(g, now); got != "从周二到现在至少涨了 "+spacefake.Size(6e9) {
+	if got := GrowthSentence("zh-Hans", g, now); got != "从周二到现在至少涨了 "+spacefake.Size(6e9) {
 		t.Errorf("sentence %q", got)
 	}
-	if got := GrowthName(g, "/Users/me"); got != spacefake.Native("~/Library/Caches/com.apple.Safari") {
+	if got := GrowthName("zh-Hans", g, "/Users/me"); got != spacefake.Native("~/Library/Caches/com.apple.Safari") {
 		t.Errorf("name %q", got)
 	}
-	if got := GrowthName(growth.Growth{Path: "/Users/me", Label: ""}, "/Users/me"); got != "~" {
+	if got := GrowthName("zh-Hans", growth.Growth{Path: "/Users/me", Label: msg.Msg{}}, "/Users/me"); got != "~" {
 		t.Errorf("home %q", got)
 	}
-	if got := GrowthName(growth.Growth{Path: "/Users/me/Downloads", Label: "下载"}, "/Users/me"); got != "下载" {
+	if got := GrowthName("zh-Hans", growth.Growth{Path: "/Users/me/Downloads", Label: msg.Raw("下载")}, "/Users/me"); got != "下载" {
 		t.Errorf("label %q", got)
 	}
-	if got := GrowthName(growth.Growth{Path: "/Users/meme/x"}, "/Users/me"); got != "/Users/meme/x" {
+	if got := GrowthName("zh-Hans", growth.Growth{Path: "/Users/meme/x"}, "/Users/me"); got != "/Users/meme/x" {
 		t.Errorf("outside home %q", got)
 	}
 	for w, want := range map[GrowthWindow]string{GrowthDay: "最近 24 小时没有明显变大的位置。", GrowthWeek: "最近 7 天没有明显变大的位置。", GrowthMonth: "最近 30 天没有明显变大的位置。"} {
-		if got := GrowthNone(w); got != want {
+		if got := GrowthNone("zh-Hans", w); got != want {
 			t.Errorf("GrowthNone(%v) = %q", w, got)
 		}
 	}

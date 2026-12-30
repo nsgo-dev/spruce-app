@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -43,8 +44,8 @@ func winSearchTask(sys *winSystem) TaskImpl {
 	return TaskImpl{
 		Task: Task{
 			ID:               "search",
-			Title:            "检查 Windows 搜索",
-			Description:      "开始菜单搜不到文件时有用；仅在搜索服务意外停止时重新启动它，不会重建索引",
+			Title:            msg.New("maintenance.searchTitle", nil),
+			Description:      msg.New("maintenance.searchDescription", nil),
 			Icon:             IconSearch,
 			DefaultOn:        false,
 			NeedsAdmin:       true,
@@ -69,7 +70,7 @@ func winSearchTask(sys *winSystem) TaskImpl {
 			before := fmt.Sprintf("WSearch was stopped (start type %s, last exit code %d)", winStartTypeName(info), info.Win32ExitCode)
 			env.Log.Info("starting Windows Search", "exitCode", info.Win32ExitCode)
 			if err := sys.services.Start(winSearchService); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
-				return taskresult.Result{Outcome: taskresult.Failed, Message: "未能启动 Windows 搜索服务", Detail: before + "; start: " + err.Error()}
+				return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.searchStartFailed", nil), Detail: before + "; start: " + err.Error()}
 			}
 			return winWaitForSearch(ctx, sys, before)
 		},
@@ -81,9 +82,9 @@ func winQuerySearch(sys *winSystem) (winServiceInfo, *taskresult.Result) {
 	info, err := sys.services.Query(winSearchService)
 	switch {
 	case errors.Is(err, errServiceMissing):
-		return info, &taskresult.Result{Outcome: taskresult.Unavailable, Message: "此系统没有安装 Windows 搜索服务", Detail: err.Error()}
+		return info, &taskresult.Result{Outcome: taskresult.Unavailable, Msg: msg.New("maintenance.searchMissing", nil), Detail: err.Error()}
 	case err != nil:
-		return info, &taskresult.Result{Outcome: taskresult.Failed, Message: "无法读取 Windows 搜索服务的状态", Detail: err.Error()}
+		return info, &taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.searchUnreadable", nil), Detail: err.Error()}
 	}
 	return info, nil
 }
@@ -93,19 +94,19 @@ func winSearchVerdict(info winServiceInfo, uptime time.Duration) *taskresult.Res
 	detail := fmt.Sprintf("WSearch state %d, start type %s", info.State, winStartTypeName(info))
 	switch {
 	case info.StartType == mgr.StartDisabled:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "Windows 搜索服务已被禁用，未做改动；需要时可在「服务」里把它设为自动启动", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.searchDisabled", nil), Detail: detail}
 	case info.State == svc.Running:
-		return &taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "Windows 搜索服务运行正常", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Msg: msg.New("maintenance.searchRunning", nil), Detail: detail}
 	case info.State == svc.StartPending || info.State == svc.ContinuePending:
-		return &taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "Windows 搜索服务正在启动", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Msg: msg.New("maintenance.searchStarting", nil), Detail: detail}
 	case info.State == svc.StopPending:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "Windows 搜索服务正在停止，请稍后再运行一次", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.searchStopping", nil), Detail: detail}
 	case info.State != svc.Stopped:
-		return &taskresult.Result{Outcome: taskresult.Unchanged, Message: "Windows 搜索服务已暂停，未做改动", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Unchanged, Msg: msg.New("maintenance.searchPaused", nil), Detail: detail}
 	case info.StartType != mgr.StartAutomatic:
-		return &taskresult.Result{Outcome: taskresult.Unchanged, Message: "Windows 搜索服务设为手动启动，当前未运行，未做改动", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Unchanged, Msg: msg.New("maintenance.searchManual", nil), Detail: detail}
 	case info.DelayedAutoStart && info.Win32ExitCode == uint32(windows.ERROR_SERVICE_NEVER_STARTED) && uptime < winDelayedStartWindow:
-		return &taskresult.Result{Outcome: taskresult.Unchanged, Message: "Windows 搜索服务设为延迟启动，开机后还没到启动时间，未做改动", Detail: fmt.Sprintf("%s, never started, %s since boot", detail, uptime.Round(time.Second))}
+		return &taskresult.Result{Outcome: taskresult.Unchanged, Msg: msg.New("maintenance.searchDelayed", nil), Detail: fmt.Sprintf("%s, never started, %s since boot", detail, uptime.Round(time.Second))}
 	}
 	return nil
 }
@@ -120,17 +121,17 @@ func winWaitForSearch(ctx context.Context, sys *winSystem, before string) taskre
 		info, err := sys.services.Query(winSearchService)
 		switch {
 		case err != nil:
-			return taskresult.Result{Outcome: taskresult.Failed, Message: "已尝试启动 Windows 搜索服务，但无法确认它的状态", Detail: before + "; query: " + err.Error()}
+			return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.searchUnconfirmed", nil), Detail: before + "; query: " + err.Error()}
 		case info.State == svc.Running:
-			return taskresult.Result{Outcome: taskresult.Applied, Message: "已重新启动 Windows 搜索服务，索引会在后台继续更新", Detail: before + "; started"}
+			return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.searchRestarted", nil), Detail: before + "; started"}
 		case info.State == svc.Stopped:
-			return taskresult.Result{Outcome: taskresult.Failed, Message: "Windows 搜索服务启动后又停止了", Detail: fmt.Sprintf("%s; stopped again with exit code %d", before, info.Win32ExitCode)}
+			return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.searchStoppedAgain", nil), Detail: fmt.Sprintf("%s; stopped again with exit code %d", before, info.Win32ExitCode)}
 		}
 		select {
 		case <-ctx.Done():
-			return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断，Windows 搜索服务可能仍在启动", Detail: before + "; " + ctx.Err().Error()}
+			return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.searchInterrupted", nil), Detail: before + "; " + ctx.Err().Error()}
 		case <-deadline.C:
-			return taskresult.Result{Outcome: taskresult.Failed, Message: "Windows 搜索服务没有在预期时间内启动", Detail: fmt.Sprintf("%s; still in state %d after %s", before, info.State, sys.startTimeout)}
+			return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.searchTimedOut", nil), Detail: fmt.Sprintf("%s; still in state %d after %s", before, info.State, sys.startTimeout)}
 		case <-tick.C:
 		}
 	}
