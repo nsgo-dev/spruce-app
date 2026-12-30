@@ -176,7 +176,7 @@ func TestAutoAndRestoreRunsAndTheirChips(t *testing.T) {
 		t.Errorf("chips %q", labels)
 	}
 	p.Find("id:run-a1 >> text:旧的应用缓存")
-	p.Find("id:run-a1 >> text:移到" + format.TrashName() + " " + format.Bytes(4_200_000_000) + "，12 项")
+	p.Find("id:run-a1 >> text:移到" + format.In("zh-Hans").Trash() + " " + format.Bytes(4_200_000_000) + "，12 项")
 	p.Find("id:run-a2 >> text:自动清理")
 	p.Find("id:run-s1 >> text:清理建议")
 	p.Find("id:run-r1 >> text:放回 2 项（" + format.Bytes(1_000_000) + "）")

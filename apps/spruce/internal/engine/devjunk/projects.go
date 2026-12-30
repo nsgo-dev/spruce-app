@@ -72,26 +72,25 @@ func markerOf(name string, dir bool) marker {
 
 // artifactKind is one category of build output.
 type artifactKind struct {
-	id          string
-	title       string
-	description string
-	icon        string
+	// id also names the texts of the category "artifact-<id>" (cleanup.CategoryText).
+	id   string
+	icon string
 }
 
 // The artifact kinds, in the order the page shows them.
 var artifactKinds = []artifactKind{
-	{"node-modules", "node_modules", "安装的 npm 依赖，在项目里重新安装（npm install）即可恢复", "node"},
-	{"web-build", "前端构建缓存", ".next、.nuxt、.svelte-kit、.turbo、.parcel-cache、.angular/cache、.expo，下次构建时重新生成", "build"},
-	{"rust-target", "Rust target", "cargo 的编译输出，下次编译时重新生成", "build"},
-	{"maven-target", "Maven target", "Maven 的构建输出，下次构建时重新生成", "build"},
-	{"gradle", "Gradle 构建输出", "项目里的 build 和 .gradle 文件夹，下次构建时重新生成", "build"},
-	{"cocoapods", "CocoaPods Pods", "pod install 安装的依赖，重新运行 pod install 即可恢复", "package"},
-	{"xcode-project", "项目内的 DerivedData", "项目文件夹里的 Xcode 编译输出，下次编译时重新生成", "xcode"},
-	{"swiftpm", "SwiftPM .build", "Swift 包的编译输出，下次编译时重新生成", "build"},
-	{"python", "Python 缓存", "__pycache__、.pytest_cache、.mypy_cache、.ruff_cache、.tox，运行时重新生成；不包括虚拟环境", "package"},
-	{"dotnet", ".NET bin 和 obj", ".NET 项目的编译输出，下次编译时重新生成", "build"},
-	{"zig", "Zig 缓存", "zig-cache 和 .zig-cache，下次编译时重新生成", "build"},
-	{"dart", "Dart 和 Flutter 构建输出", ".dart_tool 和 build，下次构建时重新生成", "build"},
+	{"node-modules", "node"},
+	{"web-build", "build"},
+	{"rust-target", "build"},
+	{"maven-target", "build"},
+	{"gradle", "build"},
+	{"cocoapods", "package"},
+	{"xcode-project", "xcode"},
+	{"swiftpm", "build"},
+	{"python", "package"},
+	{"dotnet", "build"},
+	{"zig", "build"},
+	{"dart", "build"},
 }
 
 // artifactRule says that a folder named name, next to a project with one of the markers, is build output of kind. sub, when set, is the folder inside it that is the artifact (.angular/cache).

@@ -7,16 +7,17 @@ import (
 	enginehist "spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/settings/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
-func historyTab(st *store.Settings, clearRef *core.Ref, onClear func()) []core.Node {
+func historyTab(cx *core.Scope, st *store.Settings, clearRef *core.Ref, onClear func()) []core.Node {
 	limits := st.Limits()
 	return []core.Node{
-		group("", "section-history",
+		group(nil, "section-history",
 			retentionSetting{Range: limits.RetentionDays},
-			row{Label: "清空历史", Description: "删除全部操作记录，无法恢复。", TestID: "clear-history",
-				Control: []core.Node{kit.Button{Text: "清空历史…", Variant: kit.ButtonGhost, Ref: clearRef, OnPress: onClear, TestID: "clear-history-button"}}},
+			row{Label: locales.ClearHistoryLabel, Description: locales.ClearHistoryDescription, TestID: "clear-history",
+				Control: []core.Node{kit.Button{TextFunc: text(locales.ClearHistoryButton).in(cx), Variant: kit.ButtonGhost, Ref: clearRef, OnPress: onClear, TestID: "clear-history-button"}}},
 		),
 	}
 }
@@ -71,16 +72,18 @@ func (c retentionSetting) Render(cx *core.Scope) core.Node {
 		}
 	}
 	return core.Group{
-		numberSetting{Field: FieldRetentionDays, Label: "保留天数", Description: "更早的操作记录会自动删除。", Range: c.Range, Unit: "天", Confirm: confirm,
+		numberSetting{Field: FieldRetentionDays, Label: locales.RetentionLabel, Description: locales.RetentionDescription, Range: c.Range, Unit: days, Confirm: confirm,
 			SaveOnLeave: func(n int) bool { return n > core.Untracked(cx, stores.Settings.Value).History.RetentionDays }, Ref: field, TestID: "retention-days"},
-		kit.ConfirmDialog{Open: func() bool { return ask.Get() != nil }, Title: "缩短保留天数？", ConfirmLabel: "删除记录", Danger: true, ReturnFocus: field,
-			TestID: "retention-dialog",
-			Message: core.Text{ContentFunc: func() string {
-				if a := ask.Get(); a != nil {
-					return RetentionText(a.days, a.drops, format.TrashName())
-				}
-				return ""
-			}, TestID: "retention-message"},
-			OnConfirm: func() { answer(true) }, OnCancel: func() { answer(false) }},
+		inLanguage(func(cx *core.Scope) core.Node {
+			return kit.ConfirmDialog{Open: func() bool { return ask.Get() != nil }, Title: locales.RetentionTitle(cx), ConfirmLabel: locales.RetentionConfirm(cx), Danger: true, ReturnFocus: field,
+				TestID: "retention-dialog",
+				Message: core.Text{ContentFunc: func() string {
+					if a := ask.Get(); a != nil {
+						return RetentionText(locales.For(cx), format.For(cx), a.days, a.drops)
+					}
+					return ""
+				}, TestID: "retention-message"},
+				OnConfirm: func() { answer(true) }, OnCancel: func() { answer(false) }}
+		}),
 	}
 }

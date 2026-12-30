@@ -17,7 +17,9 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/devjunk"
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/settings"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 var updateGolden = flag.Bool("update", false, "rewrite the golden file of the confirmations")
@@ -86,35 +88,35 @@ func toolScan(t *testing.T, goos string, commands bool) []cleanup.Category {
 	return res.Categories
 }
 
-// confirmText is what acting on the whole card r of cats asks, as the card builds it.
-func confirmText(r advice.Recommendation, cats []cleanup.Category) string {
+// confirmText is what acting on the whole card r of cats asks in lang, as the card builds it.
+func confirmText(lang string, r advice.Recommendation, cats []cleanup.Category) string {
 	var c Confirm
 	switch r.Action {
 	case advice.ActionDelete:
-		c = DeleteConfirm(r, r.Count, r.Bytes)
+		c = DeleteConfirm(lang, r, r.Count, r.Bytes)
 	case advice.ActionCommand:
 		for _, cat := range cats {
 			if slices.Contains(r.Categories, cat.ID) && cat.Command != "" {
-				c = CommandConfirm(cat.Command, cat.Effect, r.Bytes)
+				c = CommandConfirm(lang, cat.Command, engmsg.Render(lang, cat.Effect), r.Bytes)
 				break
 			}
 		}
 	case advice.ActionTrash:
-		c = RecycleConfirm(r, r.Count, r.Bytes)
+		c = RecycleConfirm(lang, r, r.Count, r.Bytes)
 	default:
 		// A mixed card asks with the plan, but a selection of only what it deletes asks as a deletion.
-		c = DeleteConfirm(r, 1, 1_000_000_000)
+		c = DeleteConfirm(lang, r, 1, 1_000_000_000)
 	}
 	return c.Title + " | " + c.Message + c.Command + c.After + " | " + c.ConfirmLabel
 }
 
-// TestEveryConfirmation holds the consequence and the confirmation of every card, tool caches as the scanner words them included, to testdata/confirmations.txt.
+// TestEveryConfirmation holds the consequence and the confirmation of every card, tool caches as the scanner words them included, to testdata/confirmations.txt, and in English to testdata/confirmations.en.txt.
 func TestEveryConfirmation(t *testing.T) {
 	skipOnWindows(t)
 	cat := func(id string, kind cleanup.CategoryKind, del cleanup.DeletionMode, size int64) cleanup.Category {
 		p := "/u/" + strings.ReplaceAll(id, ":", "/")
 		src, _, _ := strings.Cut(id, ":")
-		return cleanup.Category{ID: id, Title: id, Source: src, Kind: kind, Deletion: del, Selected: true,
+		return cleanup.Category{ID: id, Title: msg.Raw(id), Source: src, Kind: kind, Deletion: del, Selected: true,
 			Items: []cleanup.Item{{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-60 * 24 * time.Hour)}}}
 	}
 	const gb, mb = 1_000_000_000, 1_000_000
@@ -145,27 +147,36 @@ func TestEveryConfirmation(t *testing.T) {
 		{"tools without commands", false, toolScan(t, "darwin", false)},
 		{"tools", true, toolScan(t, "windows", false)},
 	}
-	seen := map[string]bool{}
-	var b strings.Builder
-	for _, g := range groups {
-		res := cleanup.NewResult(g.cats, now)
-		recs := advice.Derive(res, advice.Inputs{Now: now, Home: "/u", Windows: g.windows})
-		slices.SortFunc(recs, func(a, b advice.Recommendation) int { return cmp.Compare(a.ID, b.ID) })
-		platform := map[bool]string{false: "macOS", true: "Windows"}[g.windows]
-		fmt.Fprintf(&b, "# %s, %s\n", g.name, platform)
-		for _, r := range recs {
-			seen[r.ID] = true
-			fmt.Fprintf(&b, "%s | %s | %s\n    %s\n", r.ID, r.Action, r.Consequence, confirmText(r, res.Categories))
-		}
+	for lang, file := range map[string]string{zh: "confirmations.txt", "en": "confirmations.en.txt"} {
+		t.Run(lang, func(t *testing.T) {
+			var b strings.Builder
+			seen := map[string]bool{}
+			for _, g := range groups {
+				res := cleanup.NewResult(g.cats, now)
+				recs := advice.Derive(res, advice.Inputs{Now: now, Home: "/u", Windows: g.windows})
+				slices.SortFunc(recs, func(a, b advice.Recommendation) int { return cmp.Compare(a.ID, b.ID) })
+				platform := map[bool]string{false: "macOS", true: "Windows"}[g.windows]
+				fmt.Fprintf(&b, "# %s, %s\n", g.name, platform)
+				for _, r := range recs {
+					seen[r.ID] = true
+					fmt.Fprintf(&b, "%s | %s | %s\n    %s\n", r.ID, r.Action, engmsg.Render(lang, r.Consequence), confirmText(lang, r, res.Categories))
+				}
+			}
+			for _, id := range devjunk.ToolIDs() {
+				if !seen["tool-"+id] {
+					t.Errorf("no card of the tool cache %s: give toolFiles a file of it", id)
+				}
+			}
+			checkGolden(t, filepath.Join("testdata", file), b.String())
+		})
 	}
-	for _, id := range devjunk.ToolIDs() {
-		if !seen["tool-"+id] {
-			t.Errorf("no card of the tool cache %s: give toolFiles a file of it", id)
-		}
-	}
-	file := filepath.Join("testdata", "confirmations.txt")
+}
+
+// checkGolden compares got with the golden file by line, or writes the file with -update.
+func checkGolden(t *testing.T, file, got string) {
+	t.Helper()
 	if *updateGolden {
-		if err := os.WriteFile(file, []byte(b.String()), 0o644); err != nil {
+		if err := os.WriteFile(file, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return
@@ -174,12 +185,12 @@ func TestEveryConfirmation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.String() != string(want) {
-		got, old := strings.Split(b.String(), "\n"), strings.Split(string(want), "\n")
-		for i := range max(len(got), len(old)) {
+	if got != string(want) {
+		lines, old := strings.Split(got, "\n"), strings.Split(string(want), "\n")
+		for i := range max(len(lines), len(old)) {
 			var g, w string
-			if i < len(got) {
-				g = got[i]
+			if i < len(lines) {
+				g = lines[i]
 			}
 			if i < len(old) {
 				w = old[i]

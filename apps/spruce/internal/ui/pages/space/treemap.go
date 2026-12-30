@@ -9,6 +9,7 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/space/locales"
 )
 
 // cellTones are the cells' gradients, in turn: the cyan, blue, violet, pink, orange and green tiles.
@@ -37,6 +38,8 @@ func entryKey(e app.SpaceEntry) string {
 
 // Treemap draws a folder's children (largest first) as a squarified treemap (LayoutTreemap) of absolutely positioned cells: a cell's area is its share of the folder. Folders are buttons that open them; a file or a folded group picks its row in the list beside the map (OnPick); folders and files have a context menu (Menu). Large cells show the name and size, the others show them as a tooltip. The list beside the map holds the same entries for the keyboard and screen readers, so the cells take no keyboard focus.
 type Treemap struct {
+	// Lang is the language of its texts.
+	Lang    string
 	Entries func() []app.SpaceEntry
 	// Total is the folder's size, for the share in each tooltip.
 	Total func() int64
@@ -55,7 +58,7 @@ func (m Treemap) Render(cx *core.Scope) core.Node {
 		sz := size.Get()
 		return LayoutTreemap(m.Entries(), func(e app.SpaceEntry) int64 { return e.Size }, float64(sz.Width), float64(sz.Height))
 	}, nil)
-	return core.View{Role: core.RoleGroup, LabelFunc: func() string { return m.Label() + " 的空间分布图" }, TestID: "treemap",
+	return core.View{Role: core.RoleGroup, LabelFunc: func() string { return locales.In(m.Lang).MapOf(m.Label()) }, TestID: "treemap",
 		// The cells are placed inside the border, so the area they fill is the box less its 1-point border.
 		OnLayout: func(b core.Bounds) {
 			size.Set(core.Size{Width: max(0, b.Size.Width-2), Height: max(0, b.Size.Height-2)})
@@ -72,12 +75,13 @@ func (m Treemap) Render(cx *core.Scope) core.Node {
 func treemapCell(cx *core.Scope, pal kit.Palette, cell func() Cell[app.SpaceEntry], index func() int, m Treemap) core.Node {
 	kind := cell().Item.Kind
 	entry := func() app.SpaceEntry { return cell().Item }
-	name := func() string { return EntryLabel(entry()) }
+	msgs := locales.In(m.Lang)
+	name := func() string { return EntryLabel(m.Lang, entry()) }
 	size := func() string { return format.Bytes(entry().Size) }
 	tip := func() string {
 		t := name() + " · " + size() + " · " + FormatShare(ShareOf(entry().Size, m.Total()))
 		if kind == app.SpaceDir {
-			t += "\n点按打开"
+			t += "\n" + msgs.ClickToOpen()
 		}
 		return t
 	}
@@ -111,9 +115,9 @@ func treemapCell(cx *core.Scope, pal kit.Palette, cell func() Cell[app.SpaceEntr
 	body := core.Show{When: func() bool { c := cell(); return CellShowsLabel(c.Width, c.Height) }, Then: func(*core.Scope) core.Node {
 		return core.Group{
 			core.Text{ContentFunc: name, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
-				Style: core.Style{MaxWidth: core.Pct(100), FontFamily: kit.FontFace(kit.Semibold), FontSize: kit.FontSmall, FontWeight: kit.FaceWeight(kit.Semibold)}},
+				Style: core.Style{MaxWidth: core.Pct(100), FontFamily: kit.FontSans(), FontSize: kit.FontSmall, FontWeight: kit.Semibold}},
 			core.Text{ContentFunc: size, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
-				Style: core.Style{MaxWidth: core.Pct(100), FontFamily: kit.FontSans, FontSize: 11, FontVariant: core.FontTabularNums, Opacity: core.Alpha(0.85)}},
+				Style: core.Style{MaxWidth: core.Pct(100), FontFamily: kit.FontSans(), FontSize: 11, FontVariant: core.FontTabularNums, Opacity: core.Alpha(0.85)}},
 		}
 	}}
 	v := core.View{StyleFunc: style, Tooltip: core.Dynamic(func(*core.Scope) core.Node { return kit.TooltipOf(pal, tip()) }), Children: []core.Node{body}, NoFocus: true}
@@ -122,7 +126,7 @@ func treemapCell(cx *core.Scope, pal kit.Palette, cell func() Cell[app.SpaceEntr
 	}
 	if kind == app.SpaceDir {
 		v.Role = core.RoleButton
-		v.LabelFunc = func() string { return "打开 " + name() + "，" + size() }
+		v.LabelFunc = func() string { return msgs.OpenCell(name(), size()) }
 		v.OnPress = func(core.PressEvent) { m.OnOpen(entry()) }
 	} else {
 		// The list holds the same entry for assistive technology.

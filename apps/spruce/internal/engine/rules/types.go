@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // ID names a rule; its string is what history.Run.Rule and the settings record.
@@ -21,7 +22,7 @@ const (
 type Spec struct {
 	ID ID
 	// Title is the rule's label, e.g. 「旧的应用缓存」.
-	Title string
+	Title msg.Msg
 	// Categories are the merged category IDs, or prefixes of them, the rule may take items from.
 	Categories []string
 	// MinAge is how old an item must be (see Age).

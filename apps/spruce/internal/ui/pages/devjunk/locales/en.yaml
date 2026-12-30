@@ -1,0 +1,62 @@
+tabProjects: "Projects"
+tabTools: "Tool caches"
+projectsSelected:
+  message: "{count, plural, one {# project} other {# projects}}"
+  description: "Beside the Clean button, under Selected."
+projectsSummary: "{count, plural, one {# project} other {# projects}}, {size} in total"
+filterLabel: "Filter projects"
+filterAll:
+  message: "All"
+  description: "Filter that shows every project."
+filterIdle: "Idle for more than {days, plural, one {# day} other {# days}}"
+filterDirty:
+  message: "Uncommitted changes"
+  description: "Filter for projects with changes not committed to Git."
+sortLabel: "Sort by"
+sortSize: "Size"
+sortActive: "Recent activity"
+gitDirty: "Uncommitted changes"
+gitTracked:
+  message: "Tracked files in build output"
+  description: "Git status of a project whose build output folders have files under version control."
+gitUnknown: "Git status unknown"
+gitNone: "Not a Git repository"
+holdDirty:
+  message: "This project has uncommitted changes. Commit or discard them before you clean it."
+  description: "Why a project can't be checked."
+holdTracked:
+  message: "The build output folders have files under version control. Deleting them would leave changes in the repository."
+  description: "Why a project can't be checked."
+projectItems: "Build output of {name}"
+noRoots: "No project folders are set up yet, so only developer tool caches were checked."
+goToSettings: "Go to Settings"
+rootsNotSet: "No project folders are set up, so Spruce didn't look for build output in projects."
+rootsEmpty: "No build output was found in the project folders."
+toolsEmptyTitle: "No developer tool caches found"
+toolsEmptyDescription: "The developer tool caches are already clean."
+listSeparator:
+  message: ", "
+  description: "Between the names of projects, and between commands, in a list after a colon."
+confirmSummary: "This will clean up {count, plural, one {# item} other {# items}}, {size} in total."
+confirmProjects:
+  message: "{count, plural, one {Project} other {Projects}}: {names}"
+  description: "The projects a clean covers, by name."
+confirmProjectsMore:
+  message: "{count, number} projects, including {names}"
+  description: "The projects a clean covers when there are more than the names listed."
+confirmCommands:
+  message: "Run {count, plural, one {# cleanup command} other {# cleanup commands}}: {commands}"
+  description: "Safety text: the developer tools' own commands that will run."
+confirmPermanent:
+  message: "Permanently delete {count, plural, one {# item. It} other {# items. They}} can't be recovered."
+  description: "Safety text: what is deleted for good."
+confirmTrash:
+  message: "Move {count, plural, one {# item to the {trash}. It} other {# items to the {trash}. They}} can be put back."
+  description: "Safety text: what goes to the Trash or Recycle Bin."
+overlayItems:
+  message: "{count, plural, one {# item} other {# items}}"
+  description: "Under Cleaning…: how many items the clean covers."
+overlayItemsCommand:
+  message: "{count, plural, one {# item} other {# items}}. If you stop, the command that is running finishes first."
+  description: "Under Cleaning…, when a developer tool's command is part of the clean."
+denied: "Spruce doesn't have permission to read {count, plural, one {# location} other {# locations}}, so the results may be incomplete."

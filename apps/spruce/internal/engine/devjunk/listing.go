@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // readEntries lists dir's entries with their Lstat information; a missing dir has none.
@@ -55,7 +57,7 @@ func cmpErr(first, err error) error {
 }
 
 // keepNewest checks every entry but the newest of each group, which it notes as kept.
-func keepNewest(groups map[string][]entry, versions map[string][]versioned, newestNote string) []entry {
+func keepNewest(groups map[string][]entry, versions map[string][]versioned, newestNote msg.Msg) []entry {
 	var out []entry
 	for key, es := range groups {
 		newest := newestIndex(versions[key])
@@ -96,7 +98,7 @@ func listDeviceSupport(xcode string) ([]entry, error) {
 			versions[p.path] = append(versions[p.path], versioned{version: parseVersion(dottedVersion.FindString(filepath.Base(e.path))), modTime: e.info.ModTime()})
 		}
 	}
-	return keepNewest(groups, versions, "这个平台最新的版本，默认保留"), firstErr
+	return keepNewest(groups, versions, msg.New("cleaners.newestOfPlatform", nil)), firstErr
 }
 
 // listJetBrains lists the caches of each JetBrains IDE version: all but the newest version of each IDE are checked. On macOS an item is the version's whole folder in ~/Library/Caches/JetBrains, which holds only caches; on Windows %LOCALAPPDATA%\JetBrains\<IDE><version> also holds other data, so the items are its caches, index and tmp folders. Folders that are not an IDE version (Toolbox and the like) are left alone.
@@ -124,7 +126,7 @@ func listJetBrains(base string, windows bool) ([]entry, error) {
 			if err != nil || !info.IsDir() {
 				continue
 			}
-			groups[product] = append(groups[product], entry{path: path, root: p.path, info: info, note: filepath.Base(p.path)})
+			groups[product] = append(groups[product], entry{path: path, root: p.path, info: info, note: msg.Raw(filepath.Base(p.path))})
 			versions[product] = append(versions[product], v)
 		}
 	}
@@ -137,9 +139,9 @@ func listJetBrains(base string, windows bool) ([]entry, error) {
 			same := compareVersioned(versioned{version: vs[i].version}, versioned{version: vs[newest].version}) == 0
 			e.selected = !same
 			if same {
-				kept := "最新版本，默认保留"
-				if e.note != "" {
-					kept = e.note + " · " + kept
+				kept := msg.New("cleaners.newestVersion", nil)
+				if !e.note.IsZero() {
+					kept = joinNotes(e.note, kept)
 				}
 				e.note = kept
 			}

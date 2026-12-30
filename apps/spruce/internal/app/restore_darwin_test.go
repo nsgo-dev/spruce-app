@@ -19,10 +19,12 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/fsx"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/trash"
 	"spruce/apps/spruce/internal/engine/undo"
 	"spruce/apps/spruce/internal/engine/uninstall"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // trashHome points HOME at a temporary home with its own .Trash, so trash.InTrash and trash.SystemRestorer see only that Trash; the real one is never touched. It returns the home, its Trash and a ledger in a temporary data folder.
@@ -116,8 +118,8 @@ func newExecCleaner(t *testing.T, root string, del cleanup.Deleter, trashNames, 
 		return out
 	}
 	cats := []cleanup.Category{
-		{ID: "installers", Title: "安装包", Kind: cleanup.KindInstaller, Deletion: cleanup.DeleteTrash, Roots: []string{root}, Items: items(trashNames)},
-		{ID: "caches", Title: "缓存", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Roots: []string{root}, Items: items(removeNames)},
+		{ID: "installers", Title: msg.Raw("安装包"), Kind: cleanup.KindInstaller, Deletion: cleanup.DeleteTrash, Roots: []string{root}, Items: items(trashNames)},
+		{ID: "caches", Title: msg.Raw("缓存"), Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Roots: []string{root}, Items: items(removeNames)},
 	}
 	res := cleanup.NewResult(cats, time.Now())
 	s := &execCleaner{exec: cleanup.NewExecutor(del)}
@@ -439,7 +441,7 @@ func TestRestoreRecordsWhatCouldNotComeBack(t *testing.T) {
 	if out.NotRecorded {
 		t.Error("a recorded restore says it was not")
 	}
-	if out.Restored != 1 || out.Failed != 1 || !slices.Equal(out.Reasons, []string{want}) {
+	if out.Restored != 1 || out.Failed != 1 || len(out.Reasons) != 1 || engmsg.Stored(out.Reasons[0]) != want {
 		t.Errorf("outcome %+v", out)
 	}
 	rec := store.appended[len(store.appended)-1]

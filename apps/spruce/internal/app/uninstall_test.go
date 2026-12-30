@@ -15,8 +15,10 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/uninstall"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 type fakeUninstallEngine struct {
@@ -77,7 +79,7 @@ func TestUninstallAppsAndLeftovers(t *testing.T) {
 		plan: uninstall.Plan{
 			AppID:     "a",
 			Bundle:    &uninstall.Leftover{ID: "b", Path: "/Applications/Foo.app", Kind: uninstall.KindApp, Size: 100, Dir: true, Selected: true},
-			Leftovers: []uninstall.Leftover{{ID: "c", Path: "/x/Caches/com.example.foo", Kind: uninstall.KindCaches, Size: 5, Selected: true, Note: "n"}},
+			Leftovers: []uninstall.Leftover{{ID: "c", Path: "/x/Caches/com.example.foo", Kind: uninstall.KindCaches, Size: 5, Selected: true, Note: msg.Raw("n")}},
 			Denied:    2, Running: true, SharedWith: "/Users/x/Applications/Foo.app",
 		},
 	}
@@ -94,7 +96,7 @@ func TestUninstallAppsAndLeftovers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Bundle == nil || plan.Bundle.Kind != UninstallKindApp || plan.Bundle.Size != 100 || len(plan.Leftovers) != 1 || plan.Leftovers[0].Kind != UninstallKindCaches || plan.Leftovers[0].Note != "n" || plan.Denied != 2 || !plan.Running || plan.SharedWith == "" {
+	if plan.Bundle == nil || plan.Bundle.Kind != UninstallKindApp || plan.Bundle.Size != 100 || len(plan.Leftovers) != 1 || plan.Leftovers[0].Kind != UninstallKindCaches || plan.Leftovers[0].Note.Text != "n" || plan.Denied != 2 || !plan.Running || plan.SharedWith == "" {
 		t.Errorf("plan = %+v", plan)
 	}
 	eng.plan = uninstall.Plan{AppID: "a"}
@@ -124,7 +126,7 @@ func TestUninstallRemoveRecordsHistory(t *testing.T) {
 	started := time.Date(2026, 11, 14, 2, 0, 0, 0, time.UTC)
 	var failed []cleanup.Failure
 	for i := range 22 {
-		failed = append(failed, cleanup.Failure{Path: filepath.Join(home, "Library", "Caches", fmt.Sprint(i)), Reason: "没有权限删除"})
+		failed = append(failed, cleanup.Failure{Path: filepath.Join(home, "Library", "Caches", fmt.Sprint(i)), Reason: msg.Raw("没有权限删除")})
 	}
 	eng.result = uninstall.Result{
 		App: "Foo", BundleRemoved: true,
@@ -175,12 +177,12 @@ func TestUninstallRemoveRecordsHistory(t *testing.T) {
 	}
 
 	// An app that stayed is recorded with its reason, and nothing else.
-	eng.result = uninstall.Result{App: "Foo", BundleFailure: "需要管理员权限才能把「Foo」移到废纸篓。", Clean: cleanup.CleanResult{StartedAt: started, Failed: []cleanup.Failure{{Path: "/Applications/Foo.app", Reason: "没有权限删除"}}}}
+	eng.result = uninstall.Result{App: "Foo", BundleFailure: msg.Raw("需要管理员权限才能把「Foo」移到废纸篓。"), Clean: cleanup.CleanResult{StartedAt: started, Failed: []cleanup.Failure{{Path: "/Applications/Foo.app", Reason: msg.Raw("没有权限删除")}}}}
 	out, err = u.Remove(t.Context(), UninstallRequest{AppID: "a"}, nil)
-	if err != nil || out.BundleFailure == "" || out.Result.Categories == nil {
+	if err != nil || out.BundleFailure.IsZero() || out.Result.Categories == nil {
 		t.Fatalf("outcome = %+v, %v", out, err)
 	}
-	if run := store.appended[1]; run.Details[0] != eng.result.BundleFailure {
+	if run := store.appended[1]; run.Details[0] != engmsg.Render("zh-Hans", eng.result.BundleFailure) {
 		t.Errorf("failure details = %q", run.Details)
 	}
 
@@ -218,7 +220,7 @@ func TestUninstallRunUninstallerRecordsHistory(t *testing.T) {
 		}
 	}
 	// A declined UAC prompt shows its sentence and records nothing.
-	eng := &fakeUninstallEngine{runErr: cleanup.NewUserError("没有获得管理员授权，卸载程序没有运行", errors.New("cancelled"))}
+	eng := &fakeUninstallEngine{runErr: cleanup.NewUserError(msg.Raw("没有获得管理员授权，卸载程序没有运行"), errors.New("cancelled"))}
 	u, store, _ := newTestUninstall(t, eng)
 	if _, err := u.RunUninstaller(t.Context(), "a", nil); err == nil || err.Error() != "没有获得管理员授权，卸载程序没有运行" {
 		t.Errorf("err = %v", err)
@@ -235,7 +237,7 @@ func TestUninstallRunUninstallerRecordsHistory(t *testing.T) {
 
 func TestUninstallErrors(t *testing.T) {
 	cases := map[error]string{
-		cleanup.NewUserError("请先退出「Foo」再卸载", nil): "请先退出「Foo」再卸载",
+		cleanup.NewUserError(msg.Raw("请先退出「Foo」再卸载"), nil): "请先退出「Foo」再卸载",
 		uninstall.ErrBusy:       "已有卸载正在进行，请等它结束后再试",
 		uninstall.ErrUnknownApp: "应用列表已更新，请刷新后重新选择",
 		fmt.Errorf("%w: leftover x", uninstall.ErrStalePlan): "相关文件已过期，请重新选择应用",

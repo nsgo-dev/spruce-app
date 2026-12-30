@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/updater"
 
 	"spruce/apps/spruce/internal/ui/links"
+	"spruce/apps/spruce/internal/ui/testlang"
 	"spruce/apps/spruce/internal/ui/updates"
 )
 
@@ -38,7 +39,7 @@ type app struct {
 func start(t *testing.T, state core.UpdaterState, press map[string]func(cx *core.Scope, shown *core.Signal[bool])) *app {
 	t.Helper()
 	a := &app{}
-	a.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		updates.Provide(cx)
 		cx.Effect(func() { a.status = updater.Status(cx) })
 		cx.Effect(func() { a.busy, a.checking = updates.Busy(cx), updates.Checking(cx) })

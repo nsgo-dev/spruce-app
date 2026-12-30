@@ -12,6 +12,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // thumbSystem returns a winSystem whose thumbnail handler answers with p and err, and records the volume it was asked to clean.
@@ -60,13 +61,13 @@ func TestThumbnailsOutcomes(t *testing.T) {
 			sys, _ := thumbSystem(t, c.p, c.err)
 			res := winThumbnailsTask(sys).Run(context.Background(), testEnv(execxtest.New()))
 			if res.Outcome != c.want {
-				t.Fatalf("outcome %q (%s; %s), want %q", res.Outcome, res.Message, res.Detail, c.want)
+				t.Fatalf("outcome %q (%s; %s), want %q", res.Outcome, engmsg.Stored(res.Msg), res.Detail, c.want)
 			}
 			if c.err != nil && !strings.Contains(res.Detail, c.err.Error()) {
 				t.Errorf("detail %q lacks the cause", res.Detail)
 			}
-			if strings.Contains(res.Message, "重新登录") {
-				t.Errorf("message %q sends the user to sign in again, which does not release Explorer's cache", res.Message)
+			if strings.Contains(engmsg.Stored(res.Msg), "重新登录") {
+				t.Errorf("message %q sends the user to sign in again, which does not release Explorer's cache", engmsg.Stored(res.Msg))
 			}
 		})
 	}

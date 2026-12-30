@@ -2,15 +2,18 @@ package cleanflow
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/i18n"
 
+	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/cleanflow/locales"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/store"
@@ -56,14 +59,14 @@ func (l CategoryList) Render(cx *core.Scope) core.Node {
 			total += c.Size
 		}
 		// What is checked is the action bar's, pinned under the list.
-		return strconv.Itoa(len(cats)) + " 类，共 " + format.Bytes(total)
+		return locales.ListSummary(cx, len(cats), format.Bytes(total))
 	}
 	toolbar := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 12}, Children: []core.Node{
 		core.View{Style: core.Style{AutoMargin: core.SideRight}, Children: []core.Node{
 			kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.PaletteOf(cx).TextSecondary))}},
-		kit.Button{Text: "全选", Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-all",
+		kit.Button{Text: locales.SelectAll(cx), Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-all",
 			OnPress: func() { l.OnChange(SelectAll(core.Untracked(cx, l.Categories))) }},
-		kit.Button{Text: "全不选", Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-none",
+		kit.Button{Text: locales.SelectNone(cx), Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-none",
 			OnPress: func() { l.OnChange(NothingSelected) }},
 	}}
 	cards := core.Each(l.Categories, func(c cleanup.Category) string { return c.ID }, func(cx *core.Scope, c func() cleanup.Category, index func() int) core.Node {
@@ -91,7 +94,7 @@ func Revealer(cx *core.Scope, reveal func(ctx context.Context, path string) erro
 		}
 		async.Do(cx, ctx, func(ctx context.Context) (struct{}, error) { return struct{}{}, reveal(ctx, path) }, func(_ struct{}, err error) {
 			if err != nil {
-				toasts.ShowLater(store.Toast{Text: err.Error(), Duration: errorToast})
+				toasts.ShowLater(store.Toast{Text: app.ErrorText(i18n.Language(cx), err), Duration: errorToast})
 			}
 		})
 	}
@@ -115,19 +118,19 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 	}
 	// A category whose items are all held (Item.Hold) has nothing to check.
 	none := func() bool { return Selectable(c()) == 0 }
-	title := func() string { return c().Title }
+	title := func() string { return engmsg.For(cx, c().Title) }
 	line := func() string {
-		if w := c().Warning; w != "" {
-			return w
+		if w := c().Warning; !w.IsZero() {
+			return engmsg.For(cx, w)
 		}
-		return c().Description
+		return engmsg.For(cx, c().Description)
 	}
 	count := func() string {
 		cat := c()
 		if state() == CheckSome {
-			return "已选 " + strconv.Itoa(l.Selection().Count(cat.ID)) + "/" + strconv.Itoa(len(cat.Items)) + " 项"
+			return locales.ItemsSelected(cx, l.Selection().Count(cat.ID), len(cat.Items))
 		}
-		return strconv.Itoa(len(cat.Items)) + " 项"
+		return locales.Items(cx, len(cat.Items))
 	}
 	// The whole head opens and closes the items, and looks it only when there are items to show; the chevron stays the control the keyboard reaches.
 	head := core.View{TestID: "head-" + id, NoFocus: true, OnPress: func(core.PressEvent) { toggle() },
@@ -152,17 +155,17 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 				kit.TextFunc(title, kit.FontCardTitle, kit.Semibold, p.Text),
 				core.Text{ContentFunc: line, StyleFunc: func() core.Style {
 					color := p.TextMuted
-					if c().Warning != "" {
+					if !c().Warning.IsZero() {
 						color = p.Warning
 					}
-					return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: color}
+					return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: color}
 				}},
 			}},
 			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
 				kit.Tabular(kit.TextFunc(func() string { return format.Bytes(c().Size) }, kit.FontCardTitle, kit.Bold, p.Text)),
 				kit.Tabular(kit.TextFunc(count, kit.FontSmall, kit.Regular, p.TextMuted)),
 			}},
-			expandButton(p, id, title, open, toggle, empty),
+			expandButton(cx, id, title, open, toggle, empty),
 		}}
 	items := core.Show{When: open, Then: func(cx *core.Scope) core.Node {
 		return kit.Appear{Entrance: kit.EnterFade, Children: []core.Node{itemList(cx, c, l, disabled, reveal)}}
@@ -174,13 +177,14 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 }
 
 // expandButton opens and closes a category's items (.icon-button.category-expand): open reports whether they show, toggle opens or closes them.
-func expandButton(p kit.Palette, id string, title func() string, open func() bool, toggle func(), empty func() bool) core.Node {
+func expandButton(cx *core.Scope, id string, title func() string, open func() bool, toggle func(), empty func() bool) core.Node {
+	p := kit.PaletteOf(cx)
 	return core.View{Role: core.RoleButton, TestID: "expand-" + id, Disabled: empty, Expandable: func() bool { return true }, Expanded: open,
 		LabelFunc: func() string {
 			if open() {
-				return "收起" + title()
+				return locales.Collapse(cx, title())
 			}
-			return "展开" + title()
+			return locales.Expand(cx, title())
 		},
 		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
 			JustifyContent: core.JustifyCenter, Color: p.TextSecondary, Cursor: core.CursorPointer,
@@ -232,7 +236,7 @@ func itemList(cx *core.Scope, c func() cleanup.Category, l CategoryList, disable
 		for i, it := range cat.Items {
 			children[i] = row(it)
 		}
-		return core.View{Role: core.RoleGroup, Label: cat.Title, TestID: "items-" + cat.ID, Style: st, Children: children}
+		return core.View{Role: core.RoleGroup, Label: engmsg.For(cx, cat.Title), TestID: "items-" + cat.ID, Style: st, Children: children}
 	}
 	st.Height = core.Pt(scrollItemsHeight)
 	return core.List{TestID: "items-" + cat.ID, Style: st, EstimatedSize: itemRowHeight,
@@ -257,10 +261,12 @@ type ItemRow struct {
 }
 
 // Render implements core.Node.
-func (r ItemRow) Render(cx *core.Scope) core.Node {
-	it := r.Item
+func (r ItemRow) Render(*core.Scope) core.Node { return InLanguage(r.row) }
+
+func (r ItemRow) row(cx *core.Scope) core.Node {
+	it, f := r.Item, format.For(cx)
 	// can reports whether the row's checkbox may change now.
-	can := func() bool { return it.Hold == "" && (r.Disabled == nil || !r.Disabled()) }
+	can := func() bool { return it.Hold.IsZero() && (r.Disabled == nil || !r.Disabled()) }
 	reveal := func() {
 		if r.Reveal != nil {
 			r.Reveal(it.Path)
@@ -276,13 +282,13 @@ func (r ItemRow) Render(cx *core.Scope) core.Node {
 		}
 	}
 	menu := kit.RowMenu(cx, func() []desktop.MenuItem {
-		items := []desktop.MenuItem{kit.RevealItem(format.FileManagerName(), reveal), kit.CopyPathItem(cx, it.Path)}
+		items := []desktop.MenuItem{kit.RevealItem(cx, f.FileManager(), reveal), kit.CopyPathItem(cx, it.Path)}
 		if !core.Untracked(cx, can) {
 			return items
 		}
-		label, on := "勾选", true
+		label, on := locales.Select(cx), true
 		if core.Untracked(cx, r.Checked) {
-			label, on = "取消勾选", false
+			label, on = locales.Deselect(cx), false
 		}
 		return append(items, desktop.MenuItem{Separator: true}, desktop.MenuItem{Label: label, OnSelect: func() { r.OnChange(on) }})
 	})
@@ -291,8 +297,8 @@ func (r ItemRow) Render(cx *core.Scope) core.Node {
 	if p := format.TruncateMiddle(format.ParentPath(it.Path), 72); p != "" {
 		where = append(where, p)
 	}
-	if it.Note != "" {
-		where = append(where, it.Note)
+	if !it.Note.IsZero() {
+		where = append(where, engmsg.For(cx, it.Note))
 	}
 	ellipsis := func(t core.Text) core.Text {
 		t.MaxLines, t.EllipsizeMode = 1, core.EllipsizeTail
@@ -300,8 +306,8 @@ func (r ItemRow) Render(cx *core.Scope) core.Node {
 	}
 	pal := kit.PaletteOf(cx)
 	var check core.Node = kit.Checkbox{Label: name, TestID: "item-" + it.ID, Disabled: r.Disabled, Checked: r.Checked, OnChange: r.OnChange, OnShift: r.OnRange}
-	if it.Hold != "" {
-		check = core.View{Tooltip: kit.TooltipOf(pal, it.Hold), Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
+	if !it.Hold.IsZero() {
+		check = core.View{Tooltip: kit.TooltipOf(pal, engmsg.For(cx, it.Hold)), Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{
 			kit.Checkbox{Label: name, TestID: "item-" + it.ID, Disabled: func() bool { return true }, Checked: r.Checked, OnChange: r.OnChange},
 		}}
 	}
@@ -312,16 +318,16 @@ func (r ItemRow) Render(cx *core.Scope) core.Node {
 			ellipsis(kit.Text(strings.Join(where, " · "), kit.FontSmall, kit.Regular, pal.TextMuted)),
 		}},
 	}
-	if age := format.RelativeTime(it.ModTime, timeNow()); age != "" {
+	if age := f.Relative(it.ModTime, timeNow()); age != "" {
 		children = append(children, kit.Tabular(kit.Text(age, kit.FontSmall, kit.Regular, pal.TextSecondary)))
 	}
 	size := kit.Tabular(kit.Text(format.Bytes(it.Size), kit.FontBody, kit.Regular, pal.Text))
 	size.Style.MinWidth, size.Style.TextAlign = core.Pt(64), core.TextAlignRight
 	children = append(children, size,
-		kit.IconButton{Glyph: "reveal", Label: "在" + format.FileManagerName() + "中显示 " + name, TestID: "reveal-" + it.ID, OnPress: reveal})
+		kit.IconButton{Glyph: "reveal", Label: locales.ShowItem(cx, name, f.FileManager()), TestID: "reveal-" + it.ID, OnPress: reveal})
 	st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Height: core.Pt(itemRowHeight), Padding: core.Symmetric(0, 18),
 		Hover: &core.Style{Background: pal.SurfaceRowHover}}
-	if it.Hold == "" {
+	if it.Hold.IsZero() {
 		st.Cursor = core.CursorPointer
 	}
 	// The checkbox stays the control the keyboard reaches.

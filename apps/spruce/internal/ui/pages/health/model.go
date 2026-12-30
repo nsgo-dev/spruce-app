@@ -1,14 +1,17 @@
 package health
 
 import (
-	"fmt"
 	"math"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
+
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
 )
 
 // FormatPercent renders a percent rounded to a whole number, e.g. "23%".
@@ -43,84 +46,80 @@ func FormatLoad(l sysinfo.LoadAverage) string {
 	}, " / ")
 }
 
-// FormatMinutes renders a battery time estimate, e.g. "45 分钟", "2 小时 5 分钟", "3 小时".
-func FormatMinutes(minutes float64) string {
-	m := int(math.Round(max(0, minutes)))
-	if m < 60 {
-		return fmt.Sprintf("%d 分钟", m)
+// FormatMinutes renders a battery time estimate, e.g. "45 min", "2 hr 5 min", "3 hr".
+func FormatMinutes(m locales.Messages, minutes float64) string {
+	n := int(math.Round(max(0, minutes)))
+	hours, rest := n/60, n%60
+	switch {
+	case n < 60:
+		return m.DurationMinutes(n)
+	case rest == 0:
+		return m.DurationHours(hours)
 	}
-	hours, rest := m/60, m%60
-	if rest == 0 {
-		return fmt.Sprintf("%d 小时", hours)
-	}
-	return fmt.Sprintf("%d 小时 %d 分钟", hours, rest)
+	return m.DurationHoursMinutes(hours, rest)
 }
 
-// FormatUptime renders how long the system has been up, e.g. "12 分钟", "5 小时 3 分钟", "3 天 4 小时".
-func FormatUptime(d time.Duration) string {
-	minutes := int64(max(0, d) / time.Minute)
-	if minutes < 1 {
-		return "不到 1 分钟"
-	}
-	if minutes < 60 {
-		return fmt.Sprintf("%d 分钟", minutes)
-	}
+// FormatUptime renders how long the system has been up, e.g. "12 min", "5 hr 3 min", "3 days 4 hr".
+func FormatUptime(m locales.Messages, d time.Duration) string {
+	minutes := int(max(0, d) / time.Minute)
 	hours := minutes / 60
-	if hours < 24 {
-		if rest := minutes % 60; rest != 0 {
-			return fmt.Sprintf("%d 小时 %d 分钟", hours, rest)
-		}
-		return fmt.Sprintf("%d 小时", hours)
-	}
 	days, rest := hours/24, hours%24
-	if rest == 0 {
-		return fmt.Sprintf("%d 天", days)
+	switch {
+	case minutes < 1:
+		return m.DurationUnderAMinute()
+	case hours < 24:
+		return FormatMinutes(m, float64(minutes))
+	case rest == 0:
+		return m.DurationDays(days)
 	}
-	return fmt.Sprintf("%d 天 %d 小时", days, rest)
+	return m.DurationDaysHours(days, rest)
 }
 
-// FormatBootTime renders when the system started in local time, e.g. "11月11日 09:12"; "" for an unknown time.
-func FormatBootTime(t time.Time) string {
-	if t.IsZero() || t.UTC().Year() <= 1 {
+// booted reports whether t is a time the system can have started at, rather than an unknown one.
+func booted(t time.Time) bool { return !t.IsZero() && t.UTC().Year() > 1 }
+
+// FormatBootTime renders when the system started in local time, without the year, e.g. "Nov 11, 9:12 AM"; "" for an unknown time.
+func FormatBootTime(m locales.Messages, f format.Format, t time.Time) string {
+	if !booted(t) {
 		return ""
 	}
 	t = t.Local()
-	return fmt.Sprintf("%d月%d日 %s", int(t.Month()), t.Day(), format.Clock(t))
+	return m.BootTime(f.MonthDay(t, t), f.Clock(t))
 }
 
 // BatteryStateText describes what the battery is doing, or "" when unknown.
-func BatteryStateText(s sysinfo.BatteryState) string {
+func BatteryStateText(m locales.Messages, s sysinfo.BatteryState) string {
 	switch s {
 	case sysinfo.BatteryCharging:
-		return "正在充电"
+		return m.BatteryCharging()
 	case sysinfo.BatteryDischarging:
-		return "正在使用电池"
+		return m.BatteryDischarging()
 	case sysinfo.BatteryFull:
-		return "已充满"
+		return m.BatteryFull()
 	case sysinfo.BatteryNotCharging:
-		return "已接通电源，未在充电"
+		return m.BatteryNotCharging()
 	}
 	return ""
 }
 
-// BatteryTimeText is the time estimate for the battery's state, e.g. "剩余约 3 小时 5 分钟" or "充满还需 38 分钟"; "" when there is none.
-func BatteryTimeText(s sysinfo.BatteryState, minutes *int) string {
+// BatteryTimeText is the time estimate for the battery's state, e.g. "About 3 hr 5 min left" or "38 min until full"; "" when there is none.
+func BatteryTimeText(m locales.Messages, s sysinfo.BatteryState, minutes *int) string {
 	if minutes == nil || *minutes <= 0 {
 		return ""
 	}
 	switch s {
 	case sysinfo.BatteryDischarging:
-		return "剩余约 " + FormatMinutes(float64(*minutes))
+		return m.BatteryTimeLeft(FormatMinutes(m, float64(*minutes)))
 	case sysinfo.BatteryCharging:
-		return "充满还需 " + FormatMinutes(float64(*minutes))
+		return m.BatteryTimeToFull(FormatMinutes(m, float64(*minutes)))
 	}
 	return ""
 }
 
-// BatteryCaption is the battery card's line under the charge, e.g. "正在充电 · 充满还需 38 分钟"; "" when neither part is known.
-func BatteryCaption(b sysinfo.BatteryStats) string {
+// BatteryCaption is the battery card's line under the charge, e.g. "Charging · 38 min until full"; "" when neither part is known.
+func BatteryCaption(m locales.Messages, b sysinfo.BatteryStats) string {
 	var parts []string
-	for _, s := range []string{BatteryStateText(b.State), BatteryTimeText(b.State, b.MinutesRemaining)} {
+	for _, s := range []string{BatteryStateText(m, b.State), BatteryTimeText(m, b.State, b.MinutesRemaining)} {
 		if s != "" {
 			parts = append(parts, s)
 		}
@@ -129,39 +128,39 @@ func BatteryCaption(b sysinfo.BatteryStats) string {
 }
 
 // PressureText names a memory pressure level as Activity Monitor's graph colours it.
-func PressureText(p sysinfo.MemoryPressure) string {
+func PressureText(m locales.Messages, p sysinfo.MemoryPressure) string {
 	switch p {
 	case sysinfo.PressureWarning:
-		return "偏高"
+		return m.PressureWarning()
 	case sysinfo.PressureCritical:
-		return "紧张"
+		return m.PressureCritical()
 	}
-	return "正常"
+	return m.PressureNormal()
 }
 
-// CoresText describes the CPU's cores, e.g. "12 核（8 性能核 + 4 能效核）" or "8 核 16 线程"; "" when unknown.
-func CoresText(info sysinfo.SystemInfo) string {
+// CoresText describes the CPU's cores, e.g. "12 cores (8 performance + 4 efficiency)" or "8 cores, 16 threads"; "" when unknown.
+func CoresText(m locales.Messages, info sysinfo.SystemInfo) string {
 	physical, logical := info.PhysicalCores, info.LogicalCores
-	if physical <= 0 && logical <= 0 {
+	kinds := info.PerformanceCores > 0 && info.EfficiencyCores > 0
+	switch {
+	case physical <= 0 && logical <= 0:
 		return ""
+	case physical <= 0:
+		return m.CoresThreadsOnly(logical)
+	case kinds && logical > physical:
+		return m.CoresKindsThreads(physical, info.PerformanceCores, info.EfficiencyCores, logical)
+	case kinds:
+		return m.CoresKinds(physical, info.PerformanceCores, info.EfficiencyCores)
+	case logical > physical:
+		return m.CoresThreads(physical, logical)
 	}
-	if physical <= 0 {
-		return fmt.Sprintf("%d 线程", logical)
-	}
-	text := fmt.Sprintf("%d 核", physical)
-	if info.PerformanceCores > 0 && info.EfficiencyCores > 0 {
-		text += fmt.Sprintf("（%d 性能核 + %d 能效核）", info.PerformanceCores, info.EfficiencyCores)
-	}
-	if logical > physical {
-		text += fmt.Sprintf(" %d 线程", logical)
-	}
-	return text
+	return m.CoresPhysical(physical)
 }
 
-// CPUFoot is the CPU card's last line, the model and the cores, e.g. "Apple M4 Max · 12 核（8 性能核 + 4 能效核）"; "" when neither is known.
-func CPUFoot(info sysinfo.SystemInfo) string {
+// CPUFoot is the CPU card's last line, the model and the cores, e.g. "Apple M4 Max · 12 cores (8 performance + 4 efficiency)"; "" when neither is known.
+func CPUFoot(m locales.Messages, info sysinfo.SystemInfo) string {
 	var parts []string
-	for _, s := range []string{info.CPUModel, CoresText(info)} {
+	for _, s := range []string{info.CPUModel, CoresText(m, info)} {
 		if s != "" {
 			parts = append(parts, s)
 		}
@@ -181,23 +180,37 @@ func OSText(info sysinfo.SystemInfo) string {
 }
 
 // UptimeText is the 系统 card's 已运行 row: 无法读取 without a boot time, 正在读取… before the first sample, else the time from boot to the latest sample, so it moves with the samples.
-func UptimeText(info sysinfo.SystemInfo, latest *sysinfo.Vitals) string {
+func UptimeText(m locales.Messages, info sysinfo.SystemInfo, latest *sysinfo.Vitals) string {
 	switch {
-	case FormatBootTime(info.BootTime) == "":
-		return "无法读取"
+	case !booted(info.BootTime):
+		return m.Unreadable()
 	case latest == nil:
-		return "正在读取…"
+		return m.Reading()
 	}
-	return FormatUptime(latest.At.Sub(info.BootTime))
+	return FormatUptime(m, latest.At.Sub(info.BootTime))
 }
 
-// CoresLabel is what assistive technology says for the per-core bars, e.g. "各核心占用：10%、40%、5%、39%".
-func CoresLabel(perCore []float64) string {
+// CoresLabel is what assistive technology says for the per-core bars, e.g. "Use of each core: 10%, 40%, 5%, 39%".
+func CoresLabel(m locales.Messages, perCore []float64) string {
 	parts := make([]string, len(perCore))
 	for i, p := range perCore {
 		parts[i] = FormatPercent(p)
 	}
-	return "各核心占用：" + strings.Join(parts, "、")
+	return m.CoresUse(strings.Join(parts, m.ListSeparator()))
+}
+
+// startedText is when a process started, to the second in local time and without the year, and its program, as its inspector shows them; only the program where the time is unknown.
+func startedText(cx *core.Scope, m locales.Messages, p sysinfo.ProcessUsage) string {
+	if p.Created <= 0 {
+		return p.Executable
+	}
+	t := time.UnixMilli(p.Created).Local()
+	lang := i18n.Language(cx)
+	// Chinese keeps the figures alone, month and day first, which no pattern of the language writes.
+	if strings.HasPrefix(lang, "zh") {
+		return m.InspectorStarted(t.Format("01-02 15:04:05"), p.Executable)
+	}
+	return m.InspectorStarted(i18n.FormatDate(i18n.WithHourCycle(cx, lang), t, i18n.DateOptions{Skeleton: "MMMdjms"}), p.Executable)
 }
 
 // Level is how full a meter is, which colours its fill.
@@ -249,20 +262,19 @@ func DiskUsedPercent(d sysinfo.DiskUsage) float64 {
 }
 
 // SwapLabel names the swap space as the system does: 页面文件 on Windows, 交换内存 elsewhere.
-func SwapLabel(goos string) string {
+func SwapLabel(m locales.Messages, goos string) string {
 	if goos == "windows" {
-		return "页面文件"
+		return m.SwapPageFile()
 	}
-	return "交换内存"
+	return m.SwapSpace()
 }
 
 // ProcessFootnote is the note under the process lists: what the CPU figure counts on this system, and when a quit is allowed.
-func ProcessFootnote(goos string) string {
-	unit := "CPU 按单个处理器核心计算，100% 即占满一个核心，与活动监视器一致。系统进程的部分数据可能无法读取。"
+func ProcessFootnote(m locales.Messages, goos string) string {
 	if goos == "windows" {
-		unit = "CPU 按单个处理器核心计算，100% 即占满一个核心；任务管理器按全部核心显示，数值会更低。受保护的系统进程读不到 CPU 占用。"
+		return m.FootnoteWindows()
 	}
-	return unit + "仅可在进程页确认后退出自己的进程。"
+	return m.FootnoteMac()
 }
 
 // ProcessCPU is a process list's CPU cell, "—" when unknown.

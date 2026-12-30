@@ -1,0 +1,112 @@
+cpu: "CPU"
+memory: "Memory"
+network: "Network"
+temperature: "Temperature"
+disk: "Disk"
+tooltip:
+  message: "Spruce · {indicator}"
+  description: "Shown as the pointer rests on an icon in the menu bar; indicator is CPU, Memory, Network, Temperature or Disk."
+titleCPU:
+  message: "CPU {percent}%"
+  description: "Text in the menu bar itself, so as short as can be; percent is a number or a dash."
+titleMemory:
+  message: "Memory {percent}%"
+  description: "As titleCPU."
+titleNetwork:
+  message: "Network {rate}"
+  description: "Text in the menu bar itself, so as short as can be; rate is a dash until it is known."
+titleTemperature:
+  message: "Temp {temperature}"
+  description: "Text in the menu bar itself, so as short as can be; temperature is such as 48°C or a dash."
+titleDisk:
+  message: "Disk {rate}"
+  description: "Text in the menu bar itself, so as short as can be; rate is a dash until it is known."
+menuOpenHealth:
+  message: "Open Health"
+  description: "Opens the page called Health."
+menuHide:
+  message: "Hide this indicator"
+  description: "Takes the icon the menu belongs to out of the menu bar."
+menuSettings: "Menu bar settings…"
+menuQuit: "Quit Spruce"
+footerHealth:
+  message: "View Health"
+  description: "Opens the page called Health."
+footerSettings: "Indicator settings"
+loadHigh:
+  message: "High load"
+  description: "A badge beside Processor."
+loadActive:
+  message: "Active"
+  description: "A badge beside Processor: a medium load."
+loadSteady:
+  message: "Steady"
+  description: "A badge beside Processor: a low load."
+processor: "Processor"
+cpuUser:
+  message: "User"
+  description: "The share of the processor that apps use."
+cpuSystem:
+  message: "System"
+  description: "The share of the processor that the system uses."
+cores:
+  message: "Core load"
+  description: "Heading over a small chart of the load of each processor core."
+coreGroups:
+  message: "Efficiency {efficiency}% · Performance {performance}%"
+  description: "The average load of the processor's efficiency cores and of its performance cores."
+coreCount: "{n, plural, one {# logical core} other {# logical cores}}"
+systemLoad:
+  message: "Load (1/5/15 min)"
+  description: "The averages over 1, 5 and 15 minutes."
+uptime:
+  message: "Uptime"
+  description: "How long the computer has been running."
+uptimeDays: "{days, plural, one {# day} other {# days}} {hours, number} hr"
+uptimeHours: "{hours, number} hr {minutes, number} min"
+uptimeMinutes: "{minutes, number} min"
+topProcesses:
+  message: "Top processes"
+  description: "Heading over the processes that use the most CPU or memory."
+processesPending: "Collecting processes…"
+reading:
+  message: "Reading…"
+  description: "In place of a figure that has not been measured yet."
+memoryUsage:
+  message: "Memory"
+  description: "The panel's title, beside a badge such as Normal pressure, so as short as can be."
+pressureNormal: "Normal pressure"
+pressureWarning: "High pressure"
+pressureCritical: "Critical pressure"
+memoryApp:
+  message: "App"
+  description: "Memory that apps use."
+memoryWired:
+  message: "Wired"
+  description: "Memory that cannot be swapped out, as Activity Monitor names it."
+memoryCompressed: "Compressed"
+memoryCached: "Cached"
+memoryAvailable: "Available"
+memorySwap:
+  message: "Swap"
+  description: "Memory swapped out to the disk."
+networkThroughput: "Network throughput"
+live:
+  message: "Live"
+  description: "A badge: the figures are of this moment."
+download: "↓ Download"
+upload: "↑ Upload"
+systemDisk: "System disk"
+diskFreeUnit:
+  message: "{unit} free"
+  description: "Under a large number; unit is GB or the like."
+diskUsed:
+  message: "{used} used of {total}"
+  description: "used and total are sizes."
+diskRead: "Read"
+diskWrite: "Write"
+temperatureHighest: "Highest temperature"
+temperatureNone: "No temperature sensor readings"
+topDisk: "Apps that read and write the most"
+topNetwork: "Apps with the most network traffic"
+ratesNone: "No speeds measured yet"

@@ -3,6 +3,8 @@ package advice
 
 import (
 	"time"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Action is what acting on a card's selected items does.
@@ -41,17 +43,17 @@ type Recommendation struct {
 	// Source is "system-junk", "dev-junk" or "installers".
 	Source string `json:"source"`
 	// Icon is the first category's Icon.
-	Icon  string `json:"icon"`
-	Title string `json:"title"`
-	// Reason is a full sentence; when it needs a time it holds the literal token "{time}", filled in by ReasonWith.
-	Reason         string    `json:"reason"`
+	Icon  string  `json:"icon"`
+	Title msg.Msg `json:"title"`
+	// Reason is why the card is offered; when it needs a time its "time" argument is the literal token "{time}" until ReasonWith fills it in.
+	Reason         msg.Msg   `json:"reason"`
 	ReasonTime     time.Time `json:"reasonTime,omitzero"`
 	ReasonTimeKind TimeKind  `json:"reasonTimeKind,omitempty"`
 	// Reason2 is an optional second line, e.g. 「2 个有未提交改动的项目没有选入」.
-	Reason2     string `json:"reason2,omitempty"`
-	Consequence string `json:"consequence"`
-	// Effect is, on a card whose Consequence starts with 「直接删除，」, the rest of it: what the deletion does, for a confirmation that says 「直接删除」 itself. "" on the other cards. It is for callers in this process and is not serialised.
-	Effect string `json:"-"`
+	Reason2     msg.Msg `json:"reason2,omitzero"`
+	Consequence msg.Msg `json:"consequence"`
+	// Effect is, on a card whose Consequence starts with 「直接删除，」, the rest of it: what the deletion does, for a confirmation that says 「直接删除」 itself, as one or more sentences without the last period. No text on the other cards. It is for callers in this process and is not serialised.
+	Effect msg.Msg `json:"-"`
 	// Action is that of the recommended items.
 	Action Action `json:"action"`
 	// Command is the command a command card runs, as typed in a terminal.

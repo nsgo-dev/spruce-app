@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Workers measuring install folders and extracting icons at once.
@@ -129,16 +130,16 @@ func (e *Engine) runUninstaller(ctx context.Context, app App, started func()) (U
 	}
 	cmd, err := UninstallCommand(app.entry, sysRoot, regularFile)
 	if err != nil {
-		return UninstallerResult{}, cleanup.NewUserError("「"+app.Name+"」没有登记卸载程序", err)
+		return UninstallerResult{}, cleanup.NewUserError(msg.New("cleaners.noUninstaller", msg.Args{"app": app.Name}), err)
 	}
 	process, err := shellExecute(cmd.Program, cmd.Params)
 	switch {
 	case errors.Is(err, errUACDeclined):
-		return UninstallerResult{}, cleanup.NewUserError("没有获得管理员授权，卸载程序没有运行", err)
+		return UninstallerResult{}, cleanup.NewUserError(msg.New("cleaners.uninstallerNotAllowed", nil), err)
 	case errors.Is(err, windows.ERROR_FILE_NOT_FOUND), errors.Is(err, windows.ERROR_PATH_NOT_FOUND):
-		return UninstallerResult{}, cleanup.NewUserError("找不到「"+app.Name+"」的卸载程序，它可能已经被删除了", err)
+		return UninstallerResult{}, cleanup.NewUserError(msg.New("cleaners.uninstallerMissing", msg.Args{"app": app.Name}), err)
 	case err != nil:
-		return UninstallerResult{}, cleanup.NewUserError("没能打开「"+app.Name+"」的卸载程序", err)
+		return UninstallerResult{}, cleanup.NewUserError(msg.New("cleaners.uninstallerNotOpened", msg.Args{"app": app.Name}), err)
 	}
 	started()
 	res := UninstallerResult{Waited: true}

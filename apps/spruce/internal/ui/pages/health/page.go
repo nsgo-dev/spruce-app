@@ -5,21 +5,24 @@ package health
 
 import (
 	"runtime"
-	"strconv"
 
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
 	"spruce/apps/spruce/internal/ui/shared"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
 // Page is the 健康监测 page.
 func Page(cx *core.Scope) core.Node {
-	deps := DepsKey.Use(cx)
+	s := NewState(cx, DepsKey.Use(cx).Sysinfo)
+	return translated(func(cx *core.Scope) core.Node { return healthPage(cx, s) })
+}
+
+func healthPage(cx *core.Scope, s *State) core.Node {
 	stores := store.Use(cx)
-	s := NewState(cx, deps.Sysinfo)
 	c := newCards(cx, s)
 	return kit.Page{TestID: "health-page", ScrollKey: nav.Health, Header: kit.PageHeader{Route: nav.Health}, Children: []core.Node{
 		shared.AlertBanner{},
@@ -35,31 +38,33 @@ type alertSettings struct {
 
 // Render implements core.Node.
 func (a alertSettings) Render(cx *core.Scope) core.Node {
+	pal, m := kit.PaletteOf(cx), locales.For(cx)
 	text := func() string {
 		if !a.settings.Loaded() {
-			return "正在读取提醒设置…"
+			return m.AlertReading()
 		}
 		h := a.settings.Value().Health
 		if !h.Enabled {
-			return "高 CPU 提醒已关闭"
+			return m.AlertOff()
 		}
-		return "高 CPU 提醒：单个进程持续 " + strconv.Itoa(h.SustainMinutes) + " 分钟占用超过 " + strconv.Itoa(h.CPUThreshold) + "% CPU 时提醒"
+		return m.AlertOn(h.CPUThreshold, h.SustainMinutes)
 	}
 	link := func() string {
 		if a.settings.Loaded() && !a.settings.Value().Health.Enabled {
-			return "去设置开启"
+			return m.AlertTurnOn()
 		}
-		return "调整阈值"
+		return m.AlertAdjust()
 	}
-	pal := kit.PaletteOf(cx)
-	return core.View{Role: core.RoleRegion, Label: "高 CPU 提醒设置", TestID: "alert-settings",
+	statement := kit.TextFunc(text, kit.FontBody, kit.Regular, pal.TextSecondary)
+	statement.Style.FlexShrink, statement.Style.MinWidth = core.Shrink(1), core.Pt(0)
+	return core.View{Role: core.RoleRegion, Label: m.AlertLabel(), TestID: "alert-settings",
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween,
 			RowGap: 8, ColumnGap: 16, Padding: core.Symmetric(12, 20), CornerRadius: kit.RadiusCard, Background: pal.SurfaceCardMuted,
 			BorderWidth: 1, BorderColor: pal.BorderCard},
 		Children: []core.Node{
-			kit.TextFunc(text, kit.FontBody, kit.Regular, pal.TextSecondary),
+			statement,
 			core.View{Role: core.RoleLink, LabelFunc: link, TestID: "alert-settings-link", OnPress: func(core.PressEvent) { nav.Use(cx).GoSettings(nav.SettingsHealth) },
-				Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.Warning, Cursor: core.CursorPointer,
+				Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.Warning, Cursor: core.CursorPointer,
 					Hover:        &core.Style{Color: pal.TextLinkHover, TextDecoration: core.TextDecorationUnderline},
 					FocusVisible: kit.FocusRingOf(pal, 2, 2)},
 				Children: []core.Node{core.Text{ContentFunc: link}}},
@@ -74,33 +79,36 @@ type processSection struct {
 
 // Render implements core.Node.
 func (p processSection) Render(cx *core.Scope) core.Node {
-	pal := kit.PaletteOf(cx)
-	monitor := shared.Monitor()
+	pal, m := kit.PaletteOf(cx), locales.For(cx)
+	open, openError := m.OpenMonitorMac(), m.OpenMonitorMacError()
+	if runtime.GOOS == "windows" {
+		open, openError = m.OpenMonitorWindows(), m.OpenMonitorWindowsError()
+	}
 	openFailed := core.NewSignal(cx, false)
 	head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 12},
 		Children: []core.Node{
-			core.Text{Content: "进程", Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold),
+			core.Text{Content: m.Processes(), Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Semibold,
 				FontSize: kit.FontCardTitle, Color: pal.Text}},
-			kit.Button{Text: "在" + monitor.Name + "中打开", Variant: kit.ButtonGhost, TestID: "open-monitor", OnPress: func() {
+			kit.Button{Text: open, Variant: kit.ButtonGhost, TestID: "open-monitor", OnPress: func() {
 				openFailed.Set(false)
 				p.alerts.OpenSystemMonitor(func(err error) { openFailed.Set(err != nil) })
 			}},
 		}}
 	grid := core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", Gap: 14},
 		Children: []core.Node{
-			processTable{Title: "CPU 占用最高", Sorted: byCPU, TestID: "top-cpu", Latest: p.s.Latest},
-			processTable{Title: "内存占用最高", Sorted: byMemory, TestID: "top-memory", Latest: p.s.Latest},
+			processTable{Title: m.TopCPU(), Sorted: byCPU, TestID: "top-cpu", Latest: p.s.Latest},
+			processTable{Title: m.TopMemory(), Sorted: byMemory, TestID: "top-memory", Latest: p.s.Latest},
 		}}
-	return core.View{Role: core.RoleRegion, Label: "进程", Style: core.Style{Gap: 12}, Children: []core.Node{
+	return core.View{Role: core.RoleRegion, Label: m.Processes(), Style: core.Style{Gap: 12}, Children: []core.Node{
 		head,
 		kit.ErrorLine{TestID: "open-monitor-error", Text: func() string {
 			if openFailed.Get() {
-				return "无法打开" + monitor.Name
+				return openError
 			}
 			return ""
 		}},
 		grid,
-		core.Text{Content: ProcessFootnote(runtime.GOOS), Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, LineHeightMultiple: 1.6,
+		core.Text{Content: ProcessFootnote(m, runtime.GOOS), Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, LineHeightMultiple: 1.6,
 			Color: pal.TextMuted}},
 	}}
 }

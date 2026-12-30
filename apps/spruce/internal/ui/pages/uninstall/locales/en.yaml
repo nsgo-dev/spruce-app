@@ -1,0 +1,217 @@
+# The page's own controls.
+refresh: "Refresh"
+refreshing: "Refreshing…"
+retry: "Try again"
+loadingLabel:
+  message: "Reading installed apps"
+  description: "The progress ring's name for assistive technology."
+loading: "Reading installed apps…"
+installedApps:
+  message: "Installed apps"
+  description: "The name of the list's place while it loads, for assistive technology."
+loadFailed: "Couldn't read the installed apps"
+emptyTitle: "No apps to uninstall found"
+emptyMac: "The Applications folder has no apps other than the ones that come with the system."
+emptyWindows: "The list of installed programs has no desktop programs that can be uninstalled."
+footnoteMac: "Apps that come with the system aren't listed."
+footnoteWindows:
+  message: "This lists desktop programs installed by an installer. Uninstall Microsoft Store apps in Windows, under Settings > Apps. Uninstalling runs the program's own uninstaller; Spruce only moves the files it leaves behind to the {trash}."
+  description: "{trash} is what the system calls its Trash."
+
+# The list.
+searchApps: "Search apps"
+sortBy: "Sort by"
+name:
+  message: "Name"
+  description: "An order of the list: by name."
+size:
+  message: "Size"
+  description: "An order of the list, largest first, and the label of the picked app's size."
+longestUnused:
+  message: "Longest unused"
+  description: "An order of the list: the apps not used for the longest time first."
+installDate:
+  message: "Install date"
+  description: "An order of the list, oldest first, and the label of the picked program's install date (Windows)."
+appCount: "{total, plural, one {# app} other {# apps}}"
+appsFound: "Found {found, number} of {total, plural, one {# app} other {# apps}}"
+noMatches: "No apps match your search"
+noApps: "No apps can be uninstalled"
+apps:
+  message: "Apps"
+  description: "The list's name for assistive technology."
+running:
+  message: "Running"
+  description: "A badge on an app that runs now."
+calculating:
+  message: "Calculating…"
+  description: "In place of an app's size while it is measured."
+sizeUnknown: "Size unknown"
+usedAt:
+  message: "Used {when}"
+  description: "{when} is \"5 minutes ago\", \"yesterday\" or a date."
+usedJustNow: "Used just now"
+neverUsed: "Never used"
+installedAt:
+  message: "Installed {when}"
+  description: "{when} is \"5 minutes ago\", \"yesterday\" or a date."
+installedJustNow: "Installed just now"
+uninstallMenu:
+  message: "Uninstall…"
+  description: "An item of a row's menu; it asks first."
+showIn:
+  message: "Show in {fileManager}"
+  description: "{fileManager} is Finder or File Explorer."
+showItemIn:
+  message: "Show {name} in {fileManager}"
+  description: "A button's name for assistive technology."
+
+# The picked app.
+pickApp: "Select an app"
+detailsOf:
+  message: "Details of {name}"
+  description: "The name of the picked app's details for assistive technology."
+version: "Version {version}"
+lastUsed: "Last used"
+unknown:
+  message: "Unknown"
+  description: "In place of when an app was last used or installed."
+location:
+  message: "Location"
+  description: "The label of the path of an app."
+method:
+  message: "Uninstall method"
+  description: "The label of how the picked Windows program is uninstalled."
+ownUninstaller:
+  message: "Its own uninstaller"
+  description: "The uninstall method of a Windows program."
+methodNote: "Uninstalling opens the uninstaller that comes with “{name}”. Follow its steps to finish. When it ends, Spruce looks for the files it left in your user folder, and you decide whether to move them to the {trash}."
+relatedFiles: "Related files"
+findingLabel:
+  message: "Looking for related files"
+  description: "The progress ring's name for assistive technology."
+finding: "Looking for related files…"
+noLeftovers: "No files left by it were found. Uninstalling removes only the app itself."
+quitBefore: "Quit “{name}” before you uninstall it"
+quitFirst:
+  message: "Quit “{name}” first"
+  description: "The tooltip of the Uninstall button while the app runs."
+recheck: "Check again"
+sharedWith:
+  message: "Another copy of “{name}” ({path}) may also use these files, so none of them is selected by default."
+  description: "{path} is where the other copy is."
+denied: "Some locations couldn't be read for lack of permission, so the files and sizes listed may be incomplete."
+
+# The files an app leaves behind.
+leftoversSelected: "{count, number} of {total, plural, one {# item} other {# items}} selected, {size} in total"
+selectAll: "Select all"
+selectNone: "Select none"
+select:
+  message: "Select"
+  description: "A checkable item of a file's menu."
+leftoverLabel:
+  message: "{kind}: {name}"
+  description: "A checkbox's name: what the file is, such as Caches, and its name."
+kindApp:
+  message: "App"
+  description: "What a file is: the app itself."
+kindSupport: "App support files"
+kindCaches: "Caches"
+kindPreferences: "Preferences"
+kindContainers: "Sandbox container"
+kindGroupContainers: "Shared container"
+kindSavedState: "Window state"
+kindHTTPStorage: "Network storage"
+kindWebKit: "Web data"
+kindLogs: "Logs"
+kindCookies: "Cookies"
+kindLaunchAgents: "Login item"
+kindAppData: "User data (Roaming)"
+kindLocalAppData: "Local data (Local)"
+kindPrograms: "Install folder"
+
+# The bar under the page.
+selected:
+  message: "Selected"
+  description: "The label of how many items are selected."
+selectedItems: "{count, plural, one {# item} other {# items}}"
+oneProgram: "1 program"
+toTrash:
+  message: "To move to the {trash}"
+  description: "The label of the size an uninstall would move to the Trash."
+uninstall:
+  message: "Uninstall"
+  description: "The button that asks to uninstall the picked app, and the one that confirms it."
+
+# Asking first.
+confirmTitle: "Uninstall “{name}”?"
+confirmApp: "“{name}” ({size} in total) will be moved to the {trash}. You can put it back at any time."
+confirmAppAndFiles: "“{name}” and {count, plural, one {# selected related file} other {# selected related files}} ({size} in total) will be moved to the {trash}. You can put them back at any time."
+confirmUninstaller: "The uninstaller that comes with “{name}” will open. Follow its steps to finish uninstalling. When it ends, Spruce looks for the files it left behind, and you decide whether to move them to the {trash}."
+openUninstaller: "Open uninstaller"
+
+# While it goes on.
+uninstalling: "Uninstalling “{name}”…"
+movingBack: "Moving to the {trash}. It can be put back at any time"
+progress: "{done, number}/{total, number} processed · {size} freed"
+preparing: "Preparing…"
+opening: "Opening the uninstaller…"
+waiting: "Waiting for the uninstaller…"
+waitingFor: "Waiting for the uninstaller of “{name}”…"
+stopWaiting: "Stop waiting"
+waitingSub: "Finish in the uninstall window of “{name}”"
+waitingAdmin: "If the system asks for administrator permission, confirm it in the window that opens"
+
+# A program that is still there after its uninstaller.
+notRemovedTitle: "The uninstall didn't finish"
+notUninstalled:
+  message: "Not uninstalled"
+  description: "In place of the size on the card at the end of an uninstall that removed nothing."
+notRemovedStopped: "Spruce stopped waiting for the uninstaller. “{name}” is still among the installed programs."
+notRemovedExited: "The uninstaller has exited, but “{name}” is still among the installed programs."
+notRemovedHint:
+  message: "If the uninstall window is still open, finish uninstalling there, then click “Check again”."
+  description: "\"Check again\" is the button's text (checkAgain)."
+checkAgain: "Check again"
+checking: "Checking…"
+stillInstalled: "“{name}” is still among the installed programs"
+
+# What a Windows program left behind.
+leftoversTitle: "Files left by “{name}”"
+leftoversMessage: "The uninstaller removed “{name}”. Below are the files it left in your user folder. The selected ones will be moved to the {trash}, and you can put them back at any time."
+keep:
+  message: "Keep"
+  description: "The button that leaves the files where they are."
+moveFound: "Move to {trash} ({size})"
+
+# What an uninstall did.
+doneTitle: "Uninstalled “{name}”"
+failedTitle: "Couldn't uninstall “{name}”"
+interruptedTitle: "Uninstall interrupted"
+notRunTitle: "The uninstall didn't run"
+filesUntouched: "Its related files weren't changed either."
+appMoved: "“{name}” was moved to the {trash}"
+uninstallerRemoved: "The uninstaller removed “{name}”"
+filesMoved: "Related files: {count, plural, one {# item} other {# items}} moved to the {trash}"
+filesFailed: "Related files: {count, plural, one {# item} other {# items}} couldn't be processed"
+failure:
+  message: "{name}: {reason}"
+  description: "A file that stayed, and why."
+moreFailed: "{count, plural, one {# more item} other {# more items}} couldn't be processed"
+skipped: "{count, plural, one {# item no longer existed after the search and was skipped} other {# items no longer existed after the search and were skipped}}"
+stopped: "The uninstall was stopped partway. The remaining items weren't changed"
+freedWhenEmptied: "Items moved to the {trash} free up space only once the {trash} is emptied"
+noFilesFound: "No files left by it were found"
+filesKept: "{count, plural, one {The # related file it left wasn't changed} other {The # related files it left weren't changed}}"
+findFailed: "Couldn't look for the files it left: {reason}"
+toastDone: "Uninstalled “{name}”. {size} moved to the {trash}"
+toastNotRecorded:
+  message: "{text}. This action wasn't written to the history."
+  description: "{text} is toastDone, which has no full stop."
+undo: "Undo"
+puttingBack: "Putting back…"
+
+# What didn't work.
+copyFailed: "Couldn't copy “{name}”"
+dropOne: "Drag in one app at a time"
+dropUnknown: "It isn't in the list of apps"

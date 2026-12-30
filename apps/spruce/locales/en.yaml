@@ -1,0 +1,41 @@
+appName:
+  message: "Spruce"
+  description: "The app's name, the same in every language."
+NSDownloadsFolderUsageDescription: "Finds installers and unfinished downloads you can clean up."
+NSDesktopFolderUsageDescription: "Finds installers on your desktop that you no longer need."
+NSDocumentsFolderUsageDescription: "Measures how much space the folders you choose take up."
+NSRemovableVolumesUsageDescription: "Measures how much space the folders you choose take up."
+NSNetworkVolumesUsageDescription: "Measures how much space the folders you choose take up."
+trashMac:
+  message: "Trash"
+  description: "What macOS calls the folder deleted files go to."
+trashWindows:
+  message: "Recycle Bin"
+  description: "What Windows calls the folder deleted files go to."
+fileManagerMac:
+  message: "Finder"
+  description: "The macOS file manager, as the system names it."
+fileManagerWindows:
+  message: "File Explorer"
+  description: "The Windows file manager, as the system names it."
+justNow:
+  message: "just now"
+  description: "When something happened, less than a minute ago. Stands alone or after a separator."
+durationUnderASecond:
+  message: "Less than 1 sec"
+  description: "How long something took."
+durationSeconds:
+  message: "{seconds, number} sec"
+  description: "How long something took, under a minute."
+durationMinutes:
+  message: "{minutes, number} min"
+  description: "How long something took, in whole minutes."
+durationMinutesSeconds:
+  message: "{minutes, number} min {seconds, number} sec"
+  description: "How long something took, under ten minutes."
+durationHours:
+  message: "{hours, number} hr"
+  description: "How long something took, in whole hours."
+durationHoursMinutes:
+  message: "{hours, number} hr {minutes, number} min"
+  description: "How long something took, over an hour."

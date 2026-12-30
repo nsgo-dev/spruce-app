@@ -20,6 +20,7 @@ import (
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/engine/settings"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 type host struct {
@@ -507,7 +508,7 @@ func TestPermissionGuideOutlivesThePage(t *testing.T) {
 	var st *Permission
 	var page *core.Scope
 	var shown *core.Signal[bool]
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		st = New(cx, cx.Context(), permissionDeps(perms, GuideFullDiskAccess)).Permission
 		shown = core.NewSignal(cx, true)
 		return core.Show{When: shown.Get, Then: func(cx *core.Scope) core.Node {

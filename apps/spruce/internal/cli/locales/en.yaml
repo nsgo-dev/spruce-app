@@ -1,0 +1,247 @@
+# Errors and notes.
+errorLine:
+  message: "spruce: {message}"
+  description: "An error on the terminal, after the command's name."
+usageHint: "Run {command} to see the usage."
+missingCommand: "Missing command"
+unknownCommand:
+  message: "Unknown command {command}"
+  description: "command is quoted already."
+noSuchCommand:
+  message: "There is no command {command}"
+  description: "command is quoted already. Said by spruce help <command>."
+extraArgument:
+  message: "Unexpected argument {argument}"
+  description: "argument is quoted already."
+unknownFlag: "Unknown option {flag}"
+flagNeedsValue: "Option {flag} needs a value"
+badFlagValue:
+  message: "Invalid option value: {detail}"
+  description: "detail is in English, as the parser says it."
+badAge:
+  message: "Unrecognized age {value}; write it as 12h, 30d or 2w"
+  description: "value is quoted already. h, d and w are hours, days and weeks."
+ageTooLong:
+  message: "The age {value} is too long"
+  description: "value is quoted already."
+unknownSource:
+  message: "Unknown source {source}; it can be {sources}"
+  description: "source is quoted already, sources is a list of IDs (idSeparator)."
+idSeparator:
+  message: ", "
+  description: "Between the IDs of a list."
+unknownCard:
+  message: "Unknown recommendation {id}; run spruce recommendations to see the current ones"
+  description: "id is quoted already."
+unknownCategory:
+  message: "Unknown category {id}; a category is written source:category, as spruce scan lists it"
+  description: "id is quoted already."
+categoryOutside:
+  message: "Category {id} isn't in the sources given with --source"
+  description: "id is quoted already."
+yesAndDryRun: "--yes and --dry-run can't be used together"
+badLimit: "--limit must be between 1 and {max, number}"
+missingRecord: "Missing record ID; run spruce history to see the IDs"
+noRecord: "No record {id} was found"
+noRoot: "Don't run spruce with sudo: it cleans only the current user's files"
+interrupted: "Interrupted"
+busy: "Spruce is cleaning; try again later"
+noEngine: "The command line isn't connected to the engine"
+writeFailed:
+  message: "Couldn't write the result: {error}"
+  description: "error is in English, as the system says it."
+settingsCorrupt: "The settings file is damaged. The default settings are used instead, and the excluded folders aren't in effect. The original was saved as {path}"
+settingsUnreadable: "Couldn't read the settings file. The default settings are used instead, and the excluded folders aren't in effect."
+sourceFailed:
+  message: "Couldn't finish checking {source}: {reason}"
+  description: "source is one of the source names."
+denied: "No permission to read {count, plural, one {# location} other {# locations}}; the results may be incomplete"
+deniedTerminal:
+  message: "No permission to read {count, plural, one {# location} other {# locations}}; the results may be incomplete. When run in a terminal, the permission belongs to the terminal app: you can add yours under Privacy & Security → Full Disk Access"
+  description: "The places in macOS System Settings, as macOS names them."
+notFound: "This check didn't find: {ids}"
+notCleaned: "Nothing was cleaned: add --yes to clean"
+notRestored: "Nothing was put back: add --yes to put the items back"
+restoreUnavailable: "Items can't be put back on this computer; you can restore them yourself in the {trash}"
+restoreExpired: "The items in this record can no longer be put back"
+
+# Progress, on one line that is rewritten.
+checking: "Checking…"
+checkingPercent: "Checking… {percent, number}%"
+cleaning: "Cleaning…"
+cleaningProgress: "Cleaning… {done, number}/{total, number} processed"
+
+# Table heads, a word or two each.
+columnCategory: "Category"
+columnName: "Name"
+columnSize: "Size"
+columnItems:
+  message: "Items"
+  description: "How many items there are."
+columnRecommendation:
+  message: "Recommendation"
+  description: "The recommendation's ID."
+columnTitle: "Title"
+columnAction: "Action"
+columnReason: "Reason"
+columnProject: "Project"
+columnLastActive: "Last active"
+columnBuildOutput: "Build output"
+columnNote: "Note"
+columnRecord:
+  message: "Record"
+  description: "The ID of a record of the history."
+columnTime: "Time"
+columnType: "Type"
+columnSummary: "Summary"
+columnRestore:
+  message: "Put back"
+  description: "Whether spruce restore can put the items back."
+canRestore:
+  message: "Yes"
+  description: "In the column Put back."
+
+# What the commands say.
+sourceSystemJunk:
+  message: "System junk"
+  description: "A source of the check."
+sourceDevJunk:
+  message: "Developer"
+  description: "A source of the check: caches and build output of developer tools."
+sourceInstallers:
+  message: "Installers"
+  description: "A source of the check: app installer files."
+nothingFound: "Found nothing that can be cleaned"
+nothingToClean: "Nothing needs cleaning"
+scanTotal: "{size} in total, {count, plural, one {# item} other {# items}}"
+headline: "{size} can be freed safely, {count, plural, one {# recommendation} other {# recommendations}}"
+twoReasons: "{first}; {second}"
+actionTrash: "Move to the {trash}"
+actionDelete: "Delete permanently"
+actionCommand: "Run {command}"
+actionMixed: "Part of it can't be undone"
+deletionPermanent: "Delete permanently, can't be undone"
+deletionEmptyTrash: "Empty the {trash}, can't be recovered"
+plan: "Will clean {count, plural, one {# item} other {# items}}, {size} in total"
+planTrash:
+  message: "Will clean {count, plural, one {# item} other {# items}}, {size} in total, of which {trashed} moves to the {trash}"
+  description: "size and trashed are sizes; the rest is deleted for good or left to a command."
+planCategory: "{title} ({id}) · {deletion} · {count, plural, one {# item} other {# items}} · {size}"
+more: "{count, plural, one {# more item} other {# more items}}"
+held: "{count, plural, one {# item} other {# items}} won't be cleaned:"
+itemReason: "{path}: {reason}"
+cleaned: "Cleaned {count, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+cleanedFreed: "Cleaned {count, plural, one {# item} other {# items}}, freed {freed}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+cleanedTrashed: "Cleaned {count, plural, one {# item} other {# items}}, moved {trashed} to the {trash}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+cleanedFreedTrashed: "Cleaned {count, plural, one {# item} other {# items}}, freed {freed}, moved {trashed} to the {trash}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+moreFailed: "{count, plural, one {# more item couldn't be processed} other {# more items couldn't be processed}}"
+cleanStopped: "Cleaning stopped partway; the remaining items weren't changed"
+recorded: "Recorded in the history: {id}"
+restoreHint: "If needed, run spruce restore {id} to put items back ({count, plural, one {# item} other {# items}})"
+noProjectFolders: "No project folders are set; you can add them in Spruce under Settings → Cleanup"
+noBuildOutput: "No build output was found in the project folders"
+gitClean:
+  message: "Clean"
+  description: "What Git says about a project: nothing uncommitted."
+gitDirty: "Uncommitted changes"
+gitNone: "Not a Git repository"
+gitUnknown:
+  message: "Couldn't tell"
+  description: "Git gave no answer about a project."
+noRecords: "No records yet"
+kindSmartScan:
+  message: "Suggested cleanup"
+  description: "A record's type: a clean of recommendations."
+kindAuto: "Automatic cleanup"
+kindUninstall: "Uninstaller"
+kindSpace:
+  message: "Space Lens"
+  description: "A record's type: items moved to the Trash from the page that shows what takes up space."
+kindMaintenance: "Maintenance"
+kindRestore: "Put back"
+kindOther: "Other operation"
+maintenanceSummary: "{count, plural, one {# maintenance task} other {# maintenance tasks}}"
+restoreSummary: "Put back {count, plural, one {# item} other {# items}} ({size}){failed, plural, =0 {} one {, # item couldn't be put back} other {, # items couldn't be put back}}"
+summary: "{count, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+summaryFreed: "Freed {freed}, {count, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+summaryTrashed: "Moved {trashed} to the {trash}, {count, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+summaryFreedTrashed: "Freed {freed}, moved {trashed} to the {trash}, {count, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+restorePlan: "Will put back {count, plural, one {# item} other {# items}}, {size} in total"
+restored: "Put back {count, plural, one {# item} other {# items}} ({size})"
+restoredPartly: "Put back {count, plural, one {# item} other {# items}}, {failed, plural, one {# item} other {# items}} couldn't be put back"
+development: "Spruce development version"
+
+# The help. Commands, flags and IDs stay as they are; the descriptions after them line up.
+help: |
+  Usage: spruce <command> [options]
+
+  Commands:
+    scan             Check what can be cleaned, with categories, sizes and item counts
+    recommendations  Check, then list the recommendations (list does the same)
+    clean            Clean by recommendation or category; deletes only with --yes
+    projects         List the build output and Git status of your projects
+    history          List the history
+    restore          Put back the items a cleanup moved to the {trash} (macOS)
+    help             Show the help; spruce help <command> shows how to use a command
+    version          Show the version
+
+  Apart from clean --yes and restore --yes, no command deletes or changes your files; history and restore first record any cleanup during which Spruce quit.
+  Every command except help accepts --json, which writes one JSON object to standard output.
+
+  Exit codes: 0 success (including nothing to do and a dry run), 1 failure, 2 usage error, 3 partly done, 4 Spruce is cleaning, 130 interrupted.
+helpScan: |
+  Usage: spruce scan [--source <source>]... [--json]
+
+  Checks what can be cleaned in system junk, developer junk and installers, and lists the size and item count of each category. It only reads and never deletes anything.
+
+    --source <source>  Check only this source: system-junk, dev-junk or installers; can be repeated
+    --json             Write JSON
+helpRecommendations: |
+  Usage: spruce recommendations [--json]
+
+  Checks, then lists the recommendations: ID, title, size, action and reason. The IDs can be given to spruce clean. It only reads and never deletes anything.
+
+    --json  Write JSON
+helpClean: |
+  Usage: spruce clean [<recommendation ID>...] [--category <category ID>]... [--source <source>]... [--older-than <age>] [--yes | --dry-run] [--json]
+
+  Checks, selects items by the rules below and lists the plan. It cleans only with --yes; otherwise it is a dry run.
+
+    <recommendation ID>       Clean the items of this recommendation (see spruce recommendations), including recommendations that need to run a command
+    --category <category ID>  Clean all items of this category (see spruce scan); can be repeated
+    --source <source>         Check only this source: system-junk, dev-junk or installers; can be repeated
+    --older-than <age>        Clean only items that haven't changed for at least this long, such as 12h, 30d or 2w
+    --yes                     Clean
+    --dry-run                 Only list the plan without cleaning (the same as leaving out --yes)
+    --json                    Write JSON
+
+  Without recommendations or categories, it selects every recommendation that doesn't need to run a command. Cleaning goes through all the checks the app makes: excluded locations, checking each item again before deletion, and projects with uncommitted changes. Such items are never cleaned, however they are named. Cleanups are recorded in the history.{restore, select, yes { Items moved to the {trash} can be put back with spruce restore.} other {}}
+helpProjects: |
+  Usage: spruce projects [--json]
+
+  Checks the project folders and lists the build output, size, last activity and Git status of each project. It only reads and never deletes anything.
+
+    --json  Write JSON
+helpHistory: |
+  Usage: spruce history [--limit <number>] [--json]
+
+  Lists the latest records and which of them can still be put back. It first records any cleanup during which Spruce quit, and doesn't change your files.
+
+    --limit <number>  How many records to list at most: 20 by default, up to 500
+    --json            Write JSON
+helpRestore: |
+  Usage: spruce restore <record ID> [--yes] [--json]
+
+  Lists the items a cleanup moved to the {trash} that can still be put back; it puts them back only with --yes. Before listing, it records any cleanup during which Spruce quit. It never overwrites anything: an item isn't put back if one of the same name is already at its original location. Available only on macOS.
+
+    <record ID>  A record that spruce history lists
+    --yes        Put the items back
+    --json       Write JSON
+helpVersion: |
+  Usage: spruce version [--json]
+
+  Shows the version of Spruce.
+helpHelp: |
+  Usage: spruce help [<command>]
+
+  Shows the help.

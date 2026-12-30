@@ -8,6 +8,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
 )
 
 const (
@@ -57,8 +58,8 @@ func formatRate(bps float64) string {
 	return format.Bytes(int64(math.Round(bps))) + "/s"
 }
 
-// formatUptime formats a system boot time relative to now (e.g. "1天 10小时", "45 分钟").
-func formatUptime(boot, now time.Time) string {
+// formatUptime formats a system boot time relative to now (e.g. "1 day 10 hr", "45 min").
+func formatUptime(msgs locales.Messages, boot, now time.Time) string {
 	if boot.IsZero() || !now.After(boot) {
 		return "—"
 	}
@@ -68,11 +69,11 @@ func formatUptime(boot, now time.Time) string {
 	mins := int(d.Minutes()) % 60
 	switch {
 	case days > 0:
-		return fmt.Sprintf("%d天 %d小时", days, hours)
+		return msgs.UptimeDays(days, hours)
 	case hours > 0:
-		return fmt.Sprintf("%d小时 %d分钟", hours, mins)
+		return msgs.UptimeHours(hours, mins)
 	default:
-		return fmt.Sprintf("%d 分钟", max(mins, 1))
+		return msgs.UptimeMinutes(max(mins, 1))
 	}
 }
 

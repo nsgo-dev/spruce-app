@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -131,6 +132,25 @@ func TestRunRoundTrip(t *testing.T) {
 	}
 }
 
+// TestMessagesCrossTheProcessBoundary: a result's message arrives with its key and every argument of the type it was made with, so the app can write it in its own language.
+func TestMessagesCrossTheProcessBoundary(t *testing.T) {
+	want := msg.New("maintenance.databasesDoneRest", msg.Args{"n": 2, "rest": msg.New("maintenance.appsRunning", msg.Args{"n": 2, "apps": []msg.Msg{msg.Raw("Safari"), msg.New("maintenance.appMail", nil)}})})
+	for name, ch := range channels {
+		t.Run(name, func(t *testing.T) {
+			p, _ := newPair(t, ch, func(_ context.Context, ids []string) []taskresult.Result {
+				return []taskresult.Result{{TaskID: ids[0], Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: want}}
+			})
+			got, err := p.Run(t.Context(), []string{"dns"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got[0].Msg.Equal(want) {
+				t.Errorf("message %v, want %v", got[0].Msg, want)
+			}
+		})
+	}
+}
+
 func TestRunEmptyDoesNotLaunch(t *testing.T) {
 	p, l := newPair(t, platformChannel, echoHandler)
 	got, err := p.Run(t.Context(), nil)
@@ -207,6 +227,13 @@ func TestRunRejectsBadResponses(t *testing.T) {
 		},
 		"unknown reason": func(_ context.Context, ids []string) []taskresult.Result {
 			return []taskresult.Result{{TaskID: ids[0], Outcome: taskresult.Skipped, Reason: "reboot"}, {TaskID: ids[1], Outcome: taskresult.Applied}}
+		},
+		"malformed message key": func(_ context.Context, ids []string) []taskresult.Result {
+			return []taskresult.Result{{TaskID: ids[0], Outcome: taskresult.Applied, Msg: msg.New("../dns", nil)}, {TaskID: ids[1], Outcome: taskresult.Applied}}
+		},
+		"malformed key in an argument": func(_ context.Context, ids []string) []taskresult.Result {
+			m := msg.New("maintenance.appsRunning", msg.Args{"n": 1, "apps": []msg.Msg{msg.New("no area", nil)}})
+			return []taskresult.Result{{TaskID: ids[0], Outcome: taskresult.Applied, Msg: m}, {TaskID: ids[1], Outcome: taskresult.Applied}}
 		},
 	}
 	for name, h := range cases {

@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/shirou/gopsutil/v4/disk"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Volumes returns the disks worth scanning, the startup disk first: local, writable, browsable volumes with a capacity. "/" and the data volume are one APFS container and one disk to the user, so they appear once, as "/" under the startup disk's name and with the data volume's capacity.
@@ -37,7 +39,7 @@ func startupVolume(usage usageFunc, name string) (Volume, error) {
 	if total <= 0 {
 		return Volume{}, errors.New("space: the startup disk reports no size")
 	}
-	return Volume{Path: "/", Name: name, Total: total, Free: free, Startup: true}, nil
+	return Volume{Path: "/", Name: msg.Raw(name), Total: total, Free: free, Startup: true}, nil
 }
 
 func volumeUsage(mount string) (int64, int64, error) {
@@ -67,17 +69,17 @@ func pickVolumes(parts []disk.PartitionStat, usage usageFunc, rootName string) [
 			if err != nil || total <= 0 {
 				continue
 			}
-			out = append(out, Volume{Path: p.Mountpoint, Name: filepath.Base(p.Mountpoint), Total: total, Free: free})
+			out = append(out, Volume{Path: p.Mountpoint, Name: msg.Raw(filepath.Base(p.Mountpoint)), Total: total, Free: free})
 		}
 	}
-	slices.SortFunc(out, func(a, b Volume) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(out, func(a, b Volume) int { return strings.Compare(a.Name.Text, b.Name.Text) })
 	if hasRoot {
 		from := "/"
 		if hasData {
 			from = dataVolume
 		}
 		if total, free, err := usage(from); err == nil && total > 0 {
-			out = slices.Insert(out, 0, Volume{Path: "/", Name: rootName, Total: total, Free: free, Startup: true})
+			out = slices.Insert(out, 0, Volume{Path: "/", Name: msg.Raw(rootName), Total: total, Free: free, Startup: true})
 		}
 	}
 	return out
@@ -118,8 +120,8 @@ func startupName(volumes string) string {
 // Targets returns the quick targets that exist: the home folder, Downloads and Applications.
 func Targets(home string) []Target {
 	return existingDirs([]Target{
-		{ID: "home", Name: "个人文件夹", Path: home},
-		{ID: "downloads", Name: "下载", Path: filepath.Join(home, "Downloads")},
-		{ID: "applications", Name: "应用程序", Path: "/Applications"},
+		{ID: "home", Name: msg.New("cleaners.placeHome", nil), Path: home},
+		{ID: "downloads", Name: msg.New("cleaners.placeDownloads", nil), Path: filepath.Join(home, "Downloads")},
+		{ID: "applications", Name: msg.New("cleaners.placeApplications", nil), Path: "/Applications"},
 	})
 }

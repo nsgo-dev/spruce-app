@@ -91,7 +91,7 @@ func TestCatalogDarwin(t *testing.T) {
 			t.Errorf("%s selected = %v, want %v", id, got, want)
 		}
 	}
-	if a := toolByID(t, ts, "xcode-archives"); !a.trash || a.warning == "" {
+	if a := toolByID(t, ts, "xcode-archives"); !a.trash || !a.warns {
 		t.Errorf("archives must go to the Trash with a warning: %+v", a)
 	}
 	cargo := toolByID(t, ts, "cargo")
@@ -106,7 +106,7 @@ func TestCatalogDarwin(t *testing.T) {
 	}
 
 	running := catalog(e, located{bins: map[string]string{}, vscodeRunning: true})
-	if v := toolByID(t, running, "vscode"); v.selected || v.warning == "" {
+	if v := toolByID(t, running, "vscode"); v.selected || !v.warns {
 		t.Errorf("vscode while running = %+v, want unchecked with a warning", v)
 	}
 }

@@ -284,8 +284,40 @@ func TestUndoneToastSaysWhenTheRestoreWasNotRecorded(t *testing.T) {
 		{app.RestoreOutcome{RunID: "r", Restored: 1, Failed: 1}, Toast{Text: "已放回 1 项，1 项没能放回", ViewRun: "r", Duration: 10 * time.Second}},
 		{app.RestoreOutcome{Restored: 1, Failed: 1, NotRecorded: true}, Toast{Text: "已放回 1 项，1 项没能放回。这次操作没有写入历史。", Duration: 10 * time.Second}},
 	} {
-		if got := UndoneToast(tc.out, nil); got != tc.want {
+		got := UndoneToast(tc.out, nil)
+		if says := got.In("zh-Hans"); says != tc.want.Text {
+			t.Errorf("%+v says %q, want %q", tc.out, says, tc.want.Text)
+		}
+		got.Says = nil
+		if got != tc.want {
 			t.Errorf("%+v: %+v, want %+v", tc.out, got, tc.want)
 		}
+	}
+}
+
+func TestToastsInEnglish(t *testing.T) {
+	for _, tc := range []struct {
+		out  app.RestoreOutcome
+		want string
+	}{
+		{app.RestoreOutcome{Restored: 1}, "Put back 1 item"},
+		{app.RestoreOutcome{Restored: 1234}, "Put back 1,234 items"},
+		{app.RestoreOutcome{Restored: 2, NotRecorded: true}, "Put back 2 items. This operation wasn't saved to History."},
+		{app.RestoreOutcome{Restored: 1, Failed: 3}, "Put back 1 item, 3 items couldn't be put back"},
+		{app.RestoreOutcome{Restored: 5, Failed: 1, NotRecorded: true}, "Put back 5 items, 1 item couldn't be put back. This operation wasn't saved to History."},
+	} {
+		if got := UndoneToast(tc.out, nil).In("en"); got != tc.want {
+			t.Errorf("%+v says %q, want %q", tc.out, got, tc.want)
+		}
+	}
+	if got := BrowserFailedToast().In("en"); got != "Couldn't open the browser" {
+		t.Errorf("no browser: %q", got)
+	}
+	if got := ErrorToast(errNoOverview).In("en"); got != "Overview isn't connected yet" {
+		t.Errorf("no controller: %q", got)
+	}
+	// A toast of a page that has no Sentence says its text.
+	if got := (Toast{Text: "text"}).In("en"); got != "text" {
+		t.Errorf("a plain toast says %q", got)
 	}
 }

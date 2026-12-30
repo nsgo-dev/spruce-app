@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // maxOutputInReason bounds how much of a failed command's output the page shows.
@@ -172,19 +174,19 @@ func (c *Cleaner) forget(categoryID string) {
 }
 
 // commandReason is the sentence the page shows for a command that failed, with the end of what it printed.
-func commandReason(cmd execx.Command, err error) string {
+func commandReason(cmd execx.Command, err error) msg.Msg {
 	name := commandLabel(cmd)
 	var exitErr *execx.ExitError
 	switch {
 	case errors.As(err, &exitErr):
-		if msg := lastLine(exitErr.Stderr); msg != "" {
-			return fmt.Sprintf("%s 没有成功：%s", name, msg)
+		if out := lastLine(exitErr.Stderr); out != "" {
+			return msg.New("cleaners.commandFailed", msg.Args{"command": name, "output": out})
 		}
-		return fmt.Sprintf("%s 没有成功（退出码 %d）", name, exitErr.ExitCode)
+		return msg.New("cleaners.commandExited", msg.Args{"command": name, "code": strconv.Itoa(exitErr.ExitCode)})
 	case errors.Is(err, context.DeadlineExceeded):
-		return fmt.Sprintf("%s 运行超时，已停止", name)
+		return msg.New("cleaners.commandTimedOut", msg.Args{"command": name})
 	}
-	return fmt.Sprintf("无法运行 %s", name)
+	return msg.New("cleaners.commandNotRun", msg.Args{"command": name})
 }
 
 // lastLine is the last non-empty line of s, shortened for the page.

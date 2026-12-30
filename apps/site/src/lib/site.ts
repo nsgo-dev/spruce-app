@@ -65,8 +65,8 @@ export const languages: readonly Language[] = [
 // sourceLang is the language the other content files are translated from, and the page at the root.
 export const sourceLang: LangCode = "en";
 
-// appLang is the language of the app's interface, which is in Simplified Chinese only: the screenshots show it, and the structured data names it as the app's only language.
-export const appLang = "zh-Hans";
+// appLangs are the languages of the app's interface, as the structured data names them.
+export const appLangs = ["en", "zh-Hans"] as const;
 
 export function language(code: LangCode): Language {
   const l = languages.find((x) => x.code === code);
@@ -91,7 +91,7 @@ export function readmeURL(l: Language): string {
   return repoURL + "/blob/main/" + l.readme;
 }
 
-// shotNames are the screenshots of the app the pages show, docs/assets/<name>.png: the screen tests' fixture images, the same in every language because the app's interface is Simplified Chinese only.
+// shotNames are the screenshots of the app the pages show, docs/assets/<name>.png: the screen tests' fixture images, the app in Simplified Chinese on every page.
 export const shotNames = [
   "overview-ready",
   "overview-toast-undo",

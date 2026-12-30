@@ -8,14 +8,26 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/space/locales"
 	"spruce/apps/spruce/internal/ui/store"
+	applocales "spruce/apps/spruce/locales"
 )
+
+// inLanguage is what build makes in the language the app shows, built again when that changes; the State and the Results it shows stay.
+func inLanguage(build func(cx *core.Scope, lang string) core.Node) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		lang := i18n.Language(cx)
+		return core.Func(func(cx *core.Scope) core.Node { return build(cx, lang) })
+	})
+}
 
 // Page is the 空间透视 page. A link that asked it for a folder (空间变化's 在空间透视中查看, Navigator.GoSpace) starts scanning that folder as it opens; an undo of one of its moves scans its location again.
 func Page(cx *core.Scope) core.Node {
@@ -48,13 +60,14 @@ func Page(cx *core.Scope) core.Node {
 		return true
 	})
 
-	actions := core.Dynamic(func(*core.Scope) core.Node {
+	actions := core.Dynamic(func(cx *core.Scope) core.Node {
+		t := locales.In(i18n.Language(cx))
 		switch phase.Get() {
 		case PhaseResults:
-			return kit.Button{Text: "更换位置", Variant: kit.ButtonGhost, TestID: "change-location", OnPress: s.ChangeLocation}
+			return kit.Button{Text: t.ChangeLocation(), Variant: kit.ButtonGhost, TestID: "change-location", OnPress: s.ChangeLocation}
 		case PhaseStart:
 			if sum := s.Current.Get(); sum != nil {
-				return kit.Button{Text: "返回「" + sum.Name + "」", Variant: kit.ButtonGhost, TestID: "return-results", OnPress: s.Return}
+				return kit.Button{Text: t.ReturnTo(engmsg.Named(i18n.Language(cx), sum.Label, sum.Name)), Variant: kit.ButtonGhost, TestID: "return-results", OnPress: s.Return}
 			}
 		}
 		return core.Group{}
@@ -63,9 +76,9 @@ func Page(cx *core.Scope) core.Node {
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		switch phase.Get() {
 		case PhaseStart:
-			return core.Func(func(cx *core.Scope) core.Node { return startView(cx, s, deps.Files) })
+			return inLanguage(func(cx *core.Scope, lang string) core.Node { return startView(cx, lang, s, deps.Files) })
 		case PhaseScanning:
-			return core.Func(func(cx *core.Scope) core.Node { return scanningView(cx, s) })
+			return inLanguage(func(cx *core.Scope, lang string) core.Node { return scanningView(cx, lang, s) })
 		case PhaseResults:
 			return core.Func(func(cx *core.Scope) core.Node { return resultsPhase(cx, s, deps.Files) })
 		}
@@ -77,7 +90,7 @@ func Page(cx *core.Scope) core.Node {
 		if phase.Get() != PhaseResults {
 			return core.Group{}
 		}
-		return core.Func(func(cx *core.Scope) core.Node { return actionBar(cx, s) })
+		return inLanguage(func(cx *core.Scope, lang string) core.Node { return actionBar(cx, lang, s) })
 	})
 
 	return kit.Page{TestID: "space-page", Header: kit.PageHeader{Route: nav.Space, Actions: []core.Node{actions}}, Children: []core.Node{body}, Footer: footer}
@@ -89,25 +102,26 @@ func commands(s *State) nav.Commands {
 }
 
 // scanningView takes the page's place while a scan of a new location runs: the ring, which fills against the disk's used space for a disk and spins for a folder (a walk cannot know its length in advance), the files and space counted so far, the folder being read and 停止 (Escape too).
-func scanningView(cx *core.Scope, s *State) core.Node {
+func scanningView(cx *core.Scope, lang string, s *State) core.Node {
+	t := locales.In(lang)
 	pal := kit.PaletteOf(cx)
 	req := s.Scanning.GetUntracked()
-	title := "正在分析「" + req.Name + "」…"
+	title := t.Analyzing(engmsg.Named(lang, req.Label, req.Name))
 	return core.View{Role: core.RoleGroup, Label: title, Busy: func() bool { return true }, TestID: "space-scanning",
 		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12, Padding: core.Symmetric(24, 0)},
 		Children: []core.Node{
 			kit.ProgressRing{Size: 120, Label: title, Value: s.Fraction, TestID: "space-scan-ring", Children: []core.Node{
 				kit.Tabular(core.Text{ContentFunc: s.Percent, TestID: "space-scan-percent",
-					Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontSize: kit.FontCardTitle, FontWeight: kit.FaceWeight(kit.Bold), Color: pal.Text}}),
+					Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontCardTitle, FontWeight: kit.Bold, Color: pal.Text}}),
 			}},
 			kit.Text(title, kit.FontTitle, kit.Bold, pal.Text),
 			core.Text{ContentFunc: func() string {
 				p := s.Progress.Get()
 				if p == nil {
-					return "正在准备…"
+					return t.Preparing()
 				}
-				return "已扫描 " + FileCount(p.Files) + " · " + format.Bytes(p.Bytes)
-			}, Style: core.Style{MaxWidth: core.Pt(440), TextAlign: core.TextAlignCenter, LineHeightMultiple: 1.5, FontFamily: kit.FontSans,
+				return t.Scanned(int(p.Files), format.Bytes(p.Bytes))
+			}, Style: core.Style{MaxWidth: core.Pt(440), TextAlign: core.TextAlignCenter, LineHeightMultiple: 1.5, FontFamily: kit.FontSans(),
 				FontSize: kit.FontSubheading, FontVariant: core.FontTabularNums, Color: pal.TextOverlaySub}},
 			core.Text{ContentFunc: func() string {
 				if p := s.Progress.Get(); p != nil && p.Path != "" {
@@ -115,9 +129,9 @@ func scanningView(cx *core.Scope, s *State) core.Node {
 				}
 				return " "
 			}, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, TestID: "space-scan-path",
-				Style: core.Style{MaxWidth: core.Pt(520), FontFamily: kit.FontSans, FontSize: kit.FontBody, FontVariant: core.FontTabularNums,
+				Style: core.Style{MaxWidth: core.Pt(520), FontFamily: kit.FontSans(), FontSize: kit.FontBody, FontVariant: core.FontTabularNums,
 					Color: pal.TextMuted}},
-			kit.Button{Text: "停止", Variant: kit.ButtonGhost, TestID: "space-stop", OnPress: s.Stop},
+			kit.Button{Text: t.Stop(), Variant: kit.ButtonGhost, TestID: "space-stop", OnPress: s.Stop},
 		}}
 }
 
@@ -134,7 +148,7 @@ func resultsPhase(cx *core.Scope, s *State, files Files) core.Node {
 	summary := s.summary
 	has := core.NewMemo(cx, func() bool { return scanID.Get() != "" })
 	return core.Group{
-		kit.ErrorLine{Text: s.Err.Get, TestID: "space-error"},
+		kit.ErrorLine{Text: func() string { return s.Err.Get().in(i18n.Language(cx)) }, TestID: "space-error"},
 		core.Dynamic(func(*core.Scope) core.Node {
 			if !has.Get() {
 				return core.Group{}
@@ -148,7 +162,7 @@ func resultsPhase(cx *core.Scope, s *State, files Files) core.Node {
 						cx.Untrack(func() { r.Rescanned(summary()) })
 					}
 				})
-				return resultsView(cx, r, summary)
+				return inLanguage(func(cx *core.Scope, lang string) core.Node { return resultsView(cx, lang, r, summary) })
 			})
 		}),
 	}
@@ -165,7 +179,7 @@ const (
 )
 
 // actionBar is the bar pinned under the results: resultsBar, rescanningBar while their location is scanned again, or chosenBar while rows of 大文件 are chosen.
-func actionBar(cx *core.Scope, s *State) core.Node {
+func actionBar(cx *core.Scope, lang string, s *State) core.Node {
 	summary := s.summary
 	mode := core.NewMemo(cx, func() barMode {
 		switch r := s.results.Get(); {
@@ -179,69 +193,74 @@ func actionBar(cx *core.Scope, s *State) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		switch mode.Get() {
 		case barRescanning:
-			return core.Func(func(*core.Scope) core.Node { return rescanningBar(s, summary) })
+			return core.Func(func(*core.Scope) core.Node { return rescanningBar(lang, s, summary) })
 		case barChosen:
-			return core.Func(func(cx *core.Scope) core.Node { return chosenBar(core.Untracked(cx, s.results.Get)) })
+			return core.Func(func(cx *core.Scope) core.Node { return chosenBar(lang, core.Untracked(cx, s.results.Get)) })
 		}
-		return core.Func(func(*core.Scope) core.Node { return resultsBar(s, summary) })
+		return core.Func(func(*core.Scope) core.Node { return resultsBar(lang, s, summary) })
 	})
 }
 
 // chosenBar is the action bar while rows of 大文件 are chosen: how many, 移到废纸篓 for all of them in one move, and their size.
-func chosenBar(r *Results) core.Node {
+func chosenBar(lang string, r *Results) core.Node {
+	t := locales.In(lang)
 	return kit.ActionBar{
 		Start: func() kit.Stat {
-			return kit.Stat{Label: "已选择", Value: strconv.Itoa(len(r.ChosenEntries())) + " 项"}
+			return kit.Stat{Label: t.Selected(), Value: t.SelectedItems(len(r.ChosenEntries()))}
 		},
 		End: func() kit.Stat {
 			var size int64
 			for _, e := range r.ChosenEntries() {
 				size += e.Size
 			}
-			return kit.Stat{Label: "共", Value: format.Bytes(size)}
+			return kit.Stat{Label: t.Total(), Value: format.Bytes(size)}
 		},
-		Button: kit.ActionButton{Label: "移到" + format.TrashName(), TestID: "trash-chosen", Disabled: r.Trashing.Get,
+		Button: kit.ActionButton{Label: t.MoveToTrash(format.In(lang).Trash()), TestID: "trash-chosen", Disabled: r.Trashing.Get,
 			OnPress: func() { r.RequestTrash(r.ChosenEntries()...) }},
 	}
 }
 
 // resultsBar is the action bar under the results: the scanned location's size, 重新扫描 and when it was scanned.
-func resultsBar(s *State, summary func() app.SpaceSummary) core.Node {
+func resultsBar(lang string, s *State, summary func() app.SpaceSummary) core.Node {
+	t := locales.In(lang)
 	return kit.ActionBar{
 		Start: func() kit.Stat {
 			sum := summary()
-			return kit.Stat{Label: sum.Name, Value: format.Bytes(sum.Root.Size)}
+			return kit.Stat{Label: engmsg.Named(lang, sum.Label, sum.Name), Value: format.Bytes(sum.Root.Size)}
 		},
 		End: func() kit.Stat {
-			when := format.RelativeTime(summary().ScannedAt, time.Now())
+			when := format.In(lang).Relative(summary().ScannedAt, time.Now())
 			if when == "" {
-				when = "刚刚"
+				when = applocales.In(lang).JustNow()
 			}
-			return kit.Stat{Label: "上次扫描", Value: when}
+			return kit.Stat{Label: t.LastScan(), Value: when}
 		},
-		Button: kit.ActionButton{Label: "重新扫描", TestID: "rescan", OnPress: s.Rescan},
+		Button: kit.ActionButton{Label: t.Rescan(), TestID: "rescan", OnPress: s.Rescan},
 	}
 }
 
 // rescanningBar is the action bar while the location of the results is scanned again: what the scan counted, 停止 and how far it is against the last scan's size.
-func rescanningBar(s *State, summary func() app.SpaceSummary) core.Node {
+func rescanningBar(lang string, s *State, summary func() app.SpaceSummary) core.Node {
+	t := locales.In(lang)
 	return kit.ActionBar{
 		Start: func() kit.Stat {
-			counted := "正在准备…"
+			counted := t.Preparing()
 			if p := s.Progress.Get(); p != nil {
 				counted = format.Bytes(p.Bytes)
 			}
-			return kit.Stat{Label: summary().Name, Value: counted}
+			sum := summary()
+			return kit.Stat{Label: engmsg.Named(lang, sum.Label, sum.Name), Value: counted}
 		},
 		End: func() kit.Stat {
-			return kit.Stat{Label: "正在重新扫描", Value: s.Percent()}
+			return kit.Stat{Label: t.Rescanning(), Value: s.Percent()}
 		},
-		Button: kit.ActionButton{Label: "停止", TestID: "space-stop", OnPress: s.Stop},
+		Button: kit.ActionButton{Label: t.Stop(), TestID: "space-stop", OnPress: s.Stop},
 	}
 }
 
 // resultsView is one scan's results: the banner for folders it could not read, the 空间分布 and 大文件 tabs with what they show, the notices, and the confirmation before a move to the Trash that cannot be undone from Spruce (Windows) or is easy to make by mistake. Back (Escape, Cmd+[), Backspace and Cmd+↑ go up a folder; Cmd+Backspace, or Delete on Windows, moves what is chosen to the Trash. A folder dragged onto the results is scanned.
-func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) core.Node {
+func resultsView(cx *core.Scope, lang string, r *Results, summary func() app.SpaceSummary) core.Node {
+	t := locales.In(lang)
 	stores := store.Use(cx)
 	navigator := nav.Use(cx)
 	// The confirmation gives the focus back to the 移到废纸篓 button that opened it, through this Ref pointed at that button; a move from a menu or a key has none.
@@ -303,21 +322,21 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 	cmds.Can = func(c nav.Command) bool { return free() && r.Can(c) }
 	nav.UseCommands(cx, cmds)
 
-	tabs := kit.Tabs[Tab]{Label: "查看方式", Value: r.Tab.Get, OnChange: r.SetTab,
-		Options: []kit.Option[Tab]{{Value: TabMap, Label: "空间分布", TestID: "tab-map"}, {Value: TabLarge, Label: "大文件", TestID: "tab-large"}}}
+	tabs := kit.Tabs[Tab]{Label: t.ViewAs(), Value: r.Tab.Get, OnChange: r.SetTab,
+		Options: []kit.Option[Tab]{{Value: TabMap, Label: t.TabMap(), TestID: "tab-map"}, {Value: TabLarge, Label: t.TabLarge(), TestID: "tab-large"}}}
 
 	noticeErr := kit.ErrorLine{TestID: "space-notice-error", Text: func() string {
 		if n := r.Notice.Get(); n.Kind == NoticeError {
-			return n.Text
+			return n.Text.in(lang)
 		}
 		return ""
 	}}
-	revealErr := kit.ErrorLine{Text: r.RevealErr.Get, TestID: "space-reveal-error"}
+	revealErr := kit.ErrorLine{Text: func() string { return r.RevealErr.Get().in(lang) }, TestID: "space-reveal-error"}
 
 	// A tab's panel fades in as it shows and takes the height the page leaves it.
 	panel := core.Style{FlexGrow: 1, FlexShrink: core.NoShrink}
 	mapPanel := core.Show{When: func() bool { return r.Tab.Get() == TabMap }, Then: func(cx *core.Scope) core.Node {
-		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{mapView(cx, r, actions, mapSearch)}}
+		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{mapView(cx, lang, r, actions, mapSearch)}}
 	}}
 	largePanel := core.Show{When: func() bool { return r.Tab.Get() == TabLarge }, Then: func(cx *core.Scope) core.Node {
 		settings := func() {
@@ -325,22 +344,22 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 				navigator.GoSettings(nav.SettingsCleanup)
 			}
 		}
-		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{largeView(cx, r, actions, summary, settings, largeSearch)}}
+		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{largeView(cx, lang, r, actions, summary, settings, largeSearch)}}
 	}}
 
-	trash := format.TrashName()
-	confirm := kit.ConfirmDialog{Open: func() bool { return r.Confirming.Get() != nil }, Title: "移到" + trash, ConfirmLabel: "移到" + trash,
+	move := t.MoveToTrash(format.In(lang).Trash())
+	confirm := kit.ConfirmDialog{Open: func() bool { return r.Confirming.Get() != nil }, Title: move, ConfirmLabel: move,
 		Busy: r.Trashing.Get, OnConfirm: r.ConfirmTrash, OnCancel: r.CancelTrash, ReturnFocus: opener, TestID: "trash-confirm",
 		Message: core.Text{ContentFunc: func() string {
 			entries := r.Confirming.Get()
 			if len(entries) == 0 {
 				return ""
 			}
-			return r.ConfirmMessage(entries, time.Now())
+			return r.ConfirmMessage(lang, entries, time.Now())
 		}}}
 
 	// While the location is scanned again, the results that are about to change fade back.
-	return dropToScan(cx, r.page, r.Trashing.Get).On(cx, core.View{TestID: "space-results", Busy: func() bool { return r.Trashing.Get() || r.page.InPlace() },
+	return dropToScan(cx, lang, r.page, r.Trashing.Get).On(cx, core.View{TestID: "space-results", Busy: func() bool { return r.Trashing.Get() || r.page.InPlace() },
 		StyleFunc: func() core.Style {
 			st := core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 14, Transition: core.Transition{Duration: 200 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}}
 			if r.page.InPlace() {
@@ -349,13 +368,13 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 			return st
 		},
 		Children: []core.Node{
-			core.Show{When: func() bool { return summary().Denied > 0 }, Then: func(cx *core.Scope) core.Node { return deniedBanner(cx, summary, r.page.Rescan) }},
+			core.Show{When: func() bool { return summary().Denied > 0 }, Then: func(cx *core.Scope) core.Node { return deniedBanner(cx, lang, summary, r.page.Rescan) }},
 			tabs, noticeErr, revealErr, mapPanel, largePanel, confirm,
 		}})
 }
 
 // searched is a list under the search field that filters it: the field, how many of the total entries the search leaves, and list, or the line that says it left none. A press that chooses a row takes the keyboard from the field (EntryList.OnSelect), or the keys that move the row to the Trash would edit the search.
-func searched(cx *core.Scope, label, testID string, query *core.Signal[string], ref *core.Ref, shown func() []app.SpaceEntry, total func() int, list core.Node) core.Node {
+func searched(cx *core.Scope, lang, label, testID string, query *core.Signal[string], ref *core.Ref, shown func() []app.SpaceEntry, total func() int, list core.Node) core.Node {
 	searching := func() bool { return kit.SearchText(query.Get()) != "" }
 	none := core.NewMemo(cx, func() bool { return searching() && len(shown()) == 0 })
 	return core.Group{
@@ -363,8 +382,8 @@ func searched(cx *core.Scope, label, testID string, query *core.Signal[string], 
 			Children: []core.Node{
 				kit.SearchField{Label: label, TestID: testID + "-search", Value: query.Get, OnChange: query.Set, Ref: ref},
 				core.Show{When: searching, Then: func(cx *core.Scope) core.Node {
-					return core.Text{TestID: testID + "-shown", LiveRegion: core.LiveRegionPolite, ContentFunc: func() string { return kit.ShownText(len(shown()), total()) },
-						Style: core.Style{FlexShrink: core.NoShrink, FontFamily: kit.FontSans, FontSize: kit.FontSmall, FontVariant: core.FontTabularNums, Color: kit.PaletteOf(cx).TextMuted}}
+					return core.Text{TestID: testID + "-shown", LiveRegion: core.LiveRegionPolite, ContentFunc: func() string { return locales.In(lang).SearchShown(len(shown()), total()) },
+						Style: core.Style{FlexShrink: core.NoShrink, FontFamily: kit.FontSans(), FontSize: kit.FontSmall, FontVariant: core.FontTabularNums, Color: kit.PaletteOf(cx).TextMuted}}
 				}},
 			}},
 		core.Show{When: none.Get, Then: func(*core.Scope) core.Node { return kit.NoMatches{TestID: testID + "-no-matches"} },
@@ -373,7 +392,8 @@ func searched(cx *core.Scope, label, testID string, query *core.Signal[string], 
 }
 
 // mapView is the 空间分布 tab: the path to the open folder, then the folder's treemap beside the list of its children, which its search field filters; the map always shows the whole folder.
-func mapView(cx *core.Scope, r *Results, actions EntryActions, search *core.Ref) core.Node {
+func mapView(cx *core.Scope, lang string, r *Results, actions EntryActions, search *core.Ref) core.Node {
+	t := locales.In(lang)
 	listing := func() app.SpaceListing {
 		if l := r.Listing.Get(); l != nil {
 			return *l
@@ -383,24 +403,24 @@ func mapView(cx *core.Scope, r *Results, actions EntryActions, search *core.Ref)
 	has := func() bool { return r.Listing.Get() != nil }
 	children := func() []app.SpaceEntry { return listing().Children }
 	total := func() int64 { return listing().Entry.Size }
-	folderName := func() string { return listing().Entry.Name }
+	folderName := func() string { return EntryLabel(lang, listing().Entry) }
 	pal := kit.PaletteOf(cx)
 	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 12}, Children: []core.Node{
-		core.Show{When: has, Then: func(*core.Scope) core.Node { return breadcrumb(pal, r, listing) }},
-		core.Show{When: func() bool { return r.ListingErr.Get() != "" }, Then: func(*core.Scope) core.Node {
+		core.Show{When: has, Then: func(*core.Scope) core.Node { return breadcrumb(pal, lang, r, listing) }},
+		core.Show{When: func() bool { return r.ListingErr.Get() != nil }, Then: func(*core.Scope) core.Node {
 			return core.View{Role: core.RoleAlert, Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 12},
 				Children: []core.Node{
-					core.Text{ContentFunc: r.ListingErr.Get, TestID: "space-listing-error",
-						Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: pal.Warning}},
-					kit.Button{Text: "重新扫描", Variant: kit.ButtonGhost, OnPress: r.page.Rescan},
+					core.Text{ContentFunc: func() string { return r.ListingErr.Get().in(lang) }, TestID: "space-listing-error",
+						Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: pal.Warning}},
+					kit.Button{Text: t.Rescan(), Variant: kit.ButtonGhost, OnPress: r.page.Rescan},
 				}}
 		}},
 		core.Show{When: func() bool { return has() && len(children()) == 0 }, Then: func(*core.Scope) core.Node {
 			return core.Dynamic(func(*core.Scope) core.Node {
 				if listing().Entry.Denied {
-					return kit.EmptyState{Title: "无权读取这个文件夹", Description: "Spruce 没有读取它的权限，它的大小没有算进结果", Tone: kit.ToneCyan, TestID: "space-empty"}
+					return kit.EmptyState{Title: t.FolderDeniedTitle(), Description: t.FolderDenied(), Tone: kit.ToneCyan, TestID: "space-empty"}
 				}
-				return kit.EmptyState{Title: "这个文件夹是空的", Tone: kit.ToneCyan, TestID: "space-empty"}
+				return kit.EmptyState{Title: t.FolderEmpty(), Tone: kit.ToneCyan, TestID: "space-empty"}
 			})
 		}},
 		core.Show{When: func() bool { return has() && len(children()) > 0 }, Then: func(cx *core.Scope) core.Node {
@@ -413,12 +433,12 @@ func mapView(cx *core.Scope, r *Results, actions EntryActions, search *core.Ref)
 						FlexGrow: 1, FlexShrink: core.NoShrink, FlexBasis: core.Pt(0), Height: core.Pt(0), MinHeight: core.Pt(340), Animated: fade}
 				},
 				Children: []core.Node{
-					Treemap{Entries: children, Total: total, Label: folderName, OnOpen: actions.OnOpen, OnPick: r.Highlight, Menu: actions.Menu},
+					Treemap{Lang: lang, Entries: children, Total: total, Label: folderName, OnOpen: actions.OnOpen, OnPick: r.Highlight, Menu: actions.Menu},
 					core.View{TestID: "space-list-box",
 						Style: core.Style{MinWidth: core.Pt(0), MinHeight: core.Pt(0), CornerRadius: kit.RadiusCard, Background: pal.SurfaceCard, BorderWidth: 1, BorderColor: pal.BorderCard,
 							Overflow: core.Hidden},
-						Children: []core.Node{searched(cx, "搜索这个文件夹", "space-list", r.MapQuery, search, r.children.Get, func() int { return countEntries(children()) },
-							EntryList{Label: func() string { return folderName() + " 的内容" }, Entries: r.children.Get, Detail: DetailShare,
+						Children: []core.Node{searched(cx, lang, t.SearchFolder(), "space-list", r.MapQuery, search, r.children.Get, func() int { return countEntries(children()) },
+							EntryList{Lang: lang, Label: func() string { return t.ContentsOf(folderName()) }, Entries: r.children.Get, Detail: DetailShare,
 								Total: total, Actions: actions, Selection: r.Cursor, OnSelect: search.Blur, Busy: r.Busy, Ref: r.List, TestID: "space-list"})}},
 				}}
 		}},
@@ -426,9 +446,9 @@ func mapView(cx *core.Scope, r *Results, actions EntryActions, search *core.Ref)
 }
 
 // breadcrumb is the path from the scanned location to the open folder, each folder above it a link, and the open folder's size.
-func breadcrumb(pal kit.Palette, r *Results, listing func() app.SpaceListing) core.Node {
+func breadcrumb(pal kit.Palette, lang string, r *Results, listing func() app.SpaceListing) core.Node {
 	sep := func() core.Node {
-		return core.Text{Content: "›", Style: core.Style{Margin: core.Symmetric(0, 4), FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextSection}}
+		return core.Text{Content: "›", Style: core.Style{Margin: core.Symmetric(0, 4), FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.TextSection}}
 	}
 	crumbs := core.Dynamic(func(*core.Scope) core.Node {
 		anc := listing().Ancestors
@@ -438,58 +458,70 @@ func breadcrumb(pal kit.Palette, r *Results, listing func() app.SpaceListing) co
 				out = append(out, sep())
 			}
 			if i == len(anc)-1 {
-				out = append(out, core.Text{Content: a.Name, TestID: "space-path-current",
-					Style: core.Style{Padding: core.Symmetric(2, 4), FontFamily: kit.FontFace(kit.Semibold), FontSize: kit.FontBody,
-						FontWeight: kit.FaceWeight(kit.Semibold), Color: pal.Text}})
+				out = append(out, core.Text{Content: EntryLabel(lang, a), TestID: "space-path-current",
+					Style: core.Style{Padding: core.Symmetric(2, 4), FontFamily: kit.FontSans(), FontSize: kit.FontBody,
+						FontWeight: kit.Semibold, Color: pal.Text}})
 				continue
 			}
-			out = append(out, kit.Button{Text: a.Name, Variant: kit.ButtonLink, TestID: "crumb-" + strconv.Itoa(a.ID), OnPress: func() { r.Open(a) }})
+			out = append(out, kit.Button{Text: EntryLabel(lang, a), Variant: kit.ButtonLink, TestID: "crumb-" + strconv.Itoa(a.ID), OnPress: func() { r.Open(a) }})
 		}
 		return out
 	})
-	return core.View{Role: core.RoleNavigation, Label: "位置", TestID: "space-path",
+	return core.View{Role: core.RoleNavigation, Label: locales.In(lang).Location(), TestID: "space-path",
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(28)},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 2, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 				Children: []core.Node{crumbs}},
 			kit.Tabular(core.Text{ContentFunc: func() string { return format.Bytes(listing().Entry.Size) },
-				Style: core.Style{AutoMargin: core.SideLeft, FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextSecondary}}),
+				Style: core.Style{AutoMargin: core.SideLeft, FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.TextSecondary}}),
 		}}
 }
 
 // largeView is the 大文件 tab: what it lists, with a link to 设置 where its size is set (settings), and the files, largest first, any number of them chosen to move together, under the search field that filters them.
-func largeView(cx *core.Scope, r *Results, actions EntryActions, summary func() app.SpaceSummary, settings func(), search *core.Ref) core.Node {
+func largeView(cx *core.Scope, lang string, r *Results, actions EntryActions, summary func() app.SpaceSummary, settings func(), search *core.Ref) core.Node {
 	pal := kit.PaletteOf(cx)
+	t := locales.In(lang)
 	large := func() []app.SpaceEntry { return r.Large.Get() }
-	note := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextMuted}
+	note := core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.TextMuted}
+	// The note is one message whose link is a view of its own: it is written with a mark no name can hold in the link's place, and shown as what is before the mark, the link, and what is after it.
+	const mark = "\x00"
+	around := func() (before, after string) {
+		sum := summary()
+		before, after, _ = strings.Cut(t.LargeNote(format.Bytes(sum.LargeFileMin), engmsg.Named(lang, sum.Label, sum.Name), mark), mark)
+		return before, after
+	}
 	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 12}, Children: []core.Node{
 		core.View{TestID: "space-large-note", Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter}, Children: []core.Node{
 			core.Text{ContentFunc: func() string {
-				sum := summary()
-				return "「" + sum.Name + "」中 " + format.Bytes(sum.LargeFileMin) + " 以上的文件，最多列出 200 个。可以在"
+				before, _ := around()
+				return before
 			}, Style: note},
-			kit.Link{Text: func() string { return "设置" }, OnPress: settings, TestID: "space-large-settings"},
-			core.Text{Content: "中调整大小。", Style: note},
+			kit.Link{Text: func() string { return nav.Settings.TitleIn(lang) }, OnPress: settings, TestID: "space-large-settings"},
+			core.Text{ContentFunc: func() string {
+				_, after := around()
+				return after
+			}, Style: note},
 		}},
-		kit.ErrorLine{Text: r.LargeErr.Get, TestID: "space-large-error"},
+		kit.ErrorLine{Text: func() string { return r.LargeErr.Get().in(lang) }, TestID: "space-large-error"},
 		core.Show{When: func() bool { l := large(); return l != nil && len(l) == 0 }, Then: func(*core.Scope) core.Node {
-			return kit.EmptyState{Title: "没有找到大文件", Description: "这里没有达到这个大小的文件", Tone: kit.ToneCyan, TestID: "space-large-empty"}
+			return kit.EmptyState{Title: t.LargeEmptyTitle(), Description: t.LargeEmpty(), Tone: kit.ToneCyan, TestID: "space-large-empty"}
 		}},
 		core.Show{When: func() bool { return len(large()) > 0 }, Then: func(cx *core.Scope) core.Node {
 			// The list's card is as tall as its rows, up to the height the page leaves it (a height of 0 to grow from, as the map's row), where it scrolls.
 			return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, FlexBasis: core.Pt(0), Height: core.Pt(0), MinHeight: core.Pt(340)},
 				Children: []core.Node{core.View{Style: core.Style{MaxHeight: core.Pct(100), CornerRadius: kit.RadiusCard,
 					Background: pal.SurfaceCard, BorderWidth: 1, BorderColor: pal.BorderCard, Overflow: core.Hidden},
-					Children: []core.Node{searched(cx, "搜索大文件", "space-large", r.LargeQuery, search, r.large.Get, func() int { return len(large()) },
-						EntryList{Label: func() string { return "大文件" }, Entries: r.large.Get, Detail: DetailLocation,
+					Children: []core.Node{searched(cx, lang, t.SearchLarge(), "space-large", r.LargeQuery, search, r.large.Get, func() int { return len(large()) },
+						EntryList{Lang: lang, Label: t.TabLarge, Entries: r.large.Get, Detail: DetailLocation,
 							Actions: actions, Selection: r.Chosen, Checks: true, OnSelect: func() { search.Blur(); r.dropLocked() }, Busy: r.Busy, TestID: "space-large"})}}}}
 		}},
 	}}
 }
 
 // deniedBanner says how many folders the scan could not read and, on macOS without Full Disk Access, offers 去授权 (the same guide as the 维护 page); once granted it offers 重新扫描.
-func deniedBanner(cx *core.Scope, summary func() app.SpaceSummary, rescan func()) core.Node {
+func deniedBanner(cx *core.Scope, lang string, summary func() app.SpaceSummary, rescan func()) core.Node {
 	pal := kit.PaletteOf(cx)
+	t := locales.In(lang)
 	perm := store.Use(cx).Permission
 	// The state is read again whenever the banner shows, as the React page's query did.
 	perm.Recheck()
@@ -500,19 +532,19 @@ func deniedBanner(cx *core.Scope, summary func() app.SpaceSummary, rescan func()
 	sub := func() string {
 		switch {
 		case granted():
-			return "已获得完全磁盘访问权限，重新扫描即可算进这些文件夹"
+			return t.DeniedGranted()
 		case access() == maintenance.PermissionDenied:
-			return "开启「完全磁盘访问权限」后重新扫描，就能算进这些文件夹"
+			return t.DeniedGrant()
 		}
-		return "这些文件夹的大小没有算进结果"
+		return t.DeniedUncounted()
 	}
 	text := []core.Node{
-		kit.TextFunc(func() string { return format.Thousands(summary().Denied) + " 个文件夹无权读取" }, kit.FontCardTitle, kit.Semibold, pal.Text),
+		kit.TextFunc(func() string { return t.DeniedFolders(int(summary().Denied)) }, kit.FontCardTitle, kit.Semibold, pal.Text),
 		kit.TextFunc(sub, kit.FontBody, kit.Regular, pal.TextSecondary),
 		core.Show{When: func() bool { return len(summary().DeniedPaths) > 0 }, Then: func(*core.Scope) core.Node {
 			return core.View{Tooltip: core.Dynamic(func(*core.Scope) core.Node { return kit.TooltipOf(pal, strings.Join(summary().DeniedPaths, "\n")) }), Children: []core.Node{
-				core.Text{ContentFunc: func() string { return "例如 " + format.TruncateMiddle(summary().DeniedPaths[0], 60) }, MaxLines: 1,
-					EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextMuted}},
+				core.Text{ContentFunc: func() string { return t.DeniedExample(format.TruncateMiddle(summary().DeniedPaths[0], 60)) }, MaxLines: 1,
+					EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, Color: pal.TextMuted}},
 			}}
 		}},
 	}
@@ -525,9 +557,9 @@ func deniedBanner(cx *core.Scope, summary func() app.SpaceSummary, rescan func()
 				return kit.Button{Variant: kit.ButtonAccent, TestID: "grant-full-disk-access", Disabled: perm.Guiding,
 					TextFunc: func() string {
 						if perm.Guiding() {
-							return "等待授权…"
+							return t.Granting()
 						}
-						return "去授权"
+						return t.Grant()
 					},
 					OnPress: func() {
 						failed.Set(false)
@@ -538,11 +570,11 @@ func deniedBanner(cx *core.Scope, summary func() app.SpaceSummary, rescan func()
 					}}
 			}},
 			core.Show{When: granted, Then: func(*core.Scope) core.Node {
-				return kit.Button{Text: "重新扫描", Variant: kit.ButtonGhost, TestID: "denied-rescan", OnPress: rescan}
+				return kit.Button{Text: t.Rescan(), Variant: kit.ButtonGhost, TestID: "denied-rescan", OnPress: rescan}
 			}},
 			kit.ErrorLine{Text: func() string {
 				if failed.Get() {
-					return "无法打开系统设置"
+					return t.SettingsFailed()
 				}
 				return ""
 			}},

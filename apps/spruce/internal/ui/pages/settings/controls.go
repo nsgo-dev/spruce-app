@@ -10,6 +10,7 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/settings/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -18,52 +19,61 @@ var rowPadding = core.Symmetric(12, 18)
 
 // row is one setting in a group: the label and its description on the left, the control on the right, and the lines saying a save failed (Error, in the warning color, announced at once) or was adjusted (Note, announced politely).
 type row struct {
-	Label, Description string
-	// DescriptionFunc replaces Description as it changes.
-	DescriptionFunc func() string
+	Label, Description text
 	// Below are lines under the description, such as a rule's status.
 	Below       []core.Node
 	Error, Note func() string
 	Control     []core.Node
 	// Disabled, when set, dims the row while it reports true: its control is off then, as a threshold is while its alert is.
 	Disabled func() bool
-	TestID   string
+	// Wide lets the control go under the text, and take more than one line there, where both do not fit beside each other: a choice of several options is as wide as its language makes it.
+	Wide   bool
+	TestID string
 }
+
+// wideRowText is the least a Wide row's text keeps beside its control: a label of a word or two.
+const wideRowText core.Points = 96
 
 // Render implements core.Node.
 func (r row) Render(cx *core.Scope) core.Node {
 	p := kit.PaletteOf(cx)
+	words := rowText(cx, p, r.Label, r.Description, r.Below, r.Error, r.Note, r.TestID)
+	control := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink}
+	if r.Wide {
+		words.Style.FlexBasis = core.Pt(wideRowText)
+		control.FlexShrink, control.MinWidth, control.MaxWidth = core.Shrink(1), core.Pt(0), core.Pct(100)
+	}
 	return core.View{TestID: r.TestID,
 		StyleFunc: func() core.Style {
 			st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 24, MinHeight: core.Pt(56), Padding: rowPadding, Transition: rowFade}
+			if r.Wide {
+				st.Wrap, st.RowGap, st.JustifyContent = core.Wrap, 8, core.JustifyEnd
+			}
 			if r.Disabled != nil && r.Disabled() {
 				st.Opacity = core.Alpha(0.45)
 			}
 			return st
 		},
-		Children: []core.Node{
-			rowText(p, r.Label, r.Description, r.DescriptionFunc, r.Below, r.Error, r.Note, r.TestID),
-			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink}, Children: r.Control},
-		}}
+		Children: []core.Node{words, core.View{Style: control, Children: r.Control}}}
 }
 
 // rowFade is how a row dims as its control turns off and back.
 var rowFade = core.Transition{Duration: 150 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}
 
 // rowText is a row's label over its description and the lines below it, then its error and note lines; it takes the room the control leaves.
-func rowText(p kit.Palette, label, description string, descriptionFunc func() string, below []core.Node, err, note func() string, testID string) core.Node {
-	text := []core.Node{kit.Text(label, kit.FontSubheading, kit.Medium, p.Text)}
-	if description != "" || descriptionFunc != nil {
-		text = append(text, core.Text{Content: description, ContentFunc: descriptionFunc, Style: lineStyle(p.TextMuted)})
+func rowText(cx *core.Scope, p kit.Palette, label, description text, below []core.Node, err, note func() string, testID string) core.View {
+	lines := []core.Node{kit.TextFunc(label.in(cx), kit.FontSubheading, kit.Medium, p.Text)}
+	if description != nil {
+		lines = append(lines, core.Text{ContentFunc: description.in(cx), Style: lineStyle(p.TextMuted)})
 	}
-	text = append(text, below...)
-	text = append(text, kit.ErrorLine{Text: err, TestID: testID + "-error"}, noteLine{Text: note, TestID: testID + "-note"})
-	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: text}
+	lines = append(lines, below...)
+	lines = append(lines, kit.ErrorLine{Text: err, TestID: testID + "-error"}, noteLine{Text: note, TestID: testID + "-note"})
+	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: lines}
 }
 
 // lineStyle is a description or note line under a row's label.
 func lineStyle(c core.Color) core.Style {
-	return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, LineHeightMultiple: 1.4, Color: c}
+	return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, LineHeightMultiple: 1.4, Color: c}
 }
 
 // noteLine is a row's line in the secondary color that is there only while Text returns something, announced politely as it appears (.setting-note, role=status).
@@ -84,11 +94,18 @@ func equalInt(a, b int) bool       { return a == b }
 func equalBool(a, b bool) bool     { return a == b }
 func equalString(a, b string) bool { return a == b }
 
+// option is one choice of a choiceSetting.
+type option struct {
+	Value  string
+	Label  text
+	TestID string
+}
+
 // choiceSetting is a segmented choice saved as soon as the user picks an option.
 type choiceSetting struct {
 	Field              Field[string]
-	Label, Description string
-	Options            []kit.Option[string]
+	Label, Description text
+	Options            []option
 	// Disabled, when set, turns the choice off and dims its row while it reports true.
 	Disabled func() bool
 	TestID   string
@@ -97,12 +114,12 @@ type choiceSetting struct {
 // Render implements core.Node.
 func (c choiceSetting) Render(cx *core.Scope) core.Node {
 	p := kit.PaletteOf(cx)
-	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalString, func(v string) string { return "已调整为 " + v })
+	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalString, locales.AdjustedTo)
 	disabled := func() bool { return c.Disabled != nil && c.Disabled() }
 	buttons := make([]core.Node, len(c.Options))
 	for i, o := range c.Options {
 		selected := func() bool { return s.value() == o.Value }
-		buttons[i] = core.View{Role: core.RoleButton, Label: o.Label, TestID: o.TestID, Pressed: selected, Disabled: disabled,
+		buttons[i] = core.View{Role: core.RoleButton, LabelFunc: o.Label.in(cx), TestID: o.TestID, Pressed: selected, Disabled: disabled,
 			OnPress: func(core.PressEvent) {
 				if !disabled() && !selected() {
 					s.change(o.Value)
@@ -111,12 +128,12 @@ func (c choiceSetting) Render(cx *core.Scope) core.Node {
 			StyleFunc: func() core.Style {
 				off := disabled()
 				st := core.Style{MinHeight: core.Pt(30), Padding: core.Symmetric(0, 14), CornerRadius: 15, JustifyContent: core.JustifyCenter,
-					FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(p, 2, 2)}
+					FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(p, 2, 2)}
 				if off {
 					st.Cursor = core.CursorDefault
 				}
 				if selected() {
-					st.Background, st.Color, st.FontFamily, st.FontWeight = p.SurfaceNavActive, p.Text, kit.FontFace(kit.Semibold), kit.FaceWeight(kit.Semibold)
+					st.Background, st.Color, st.FontFamily, st.FontWeight = p.SurfaceNavActive, p.Text, kit.FontSans(), kit.Semibold
 				} else if !off {
 					st.Hover = kit.HoverEntryOf(p)
 				}
@@ -125,21 +142,19 @@ func (c choiceSetting) Render(cx *core.Scope) core.Node {
 				}
 				return kit.Pressable(st, 0.96)
 			},
-			Children: []core.Node{core.Text{Content: o.Label}}}
+			Children: []core.Node{core.Text{ContentFunc: o.Label.in(cx)}}}
 	}
-	control := core.View{Role: core.RoleGroup, Label: c.Label,
-		Style:    core.Style{Direction: core.Row, Gap: 4, Padding: core.All(3), CornerRadius: kit.RadiusPill, Background: p.SurfaceBanner},
+	control := core.View{Role: core.RoleGroup, LabelFunc: c.Label.in(cx),
+		Style:    core.Style{Direction: core.Row, Wrap: core.Wrap, FlexShrink: core.Shrink(1), Gap: 4, Padding: core.All(3), CornerRadius: 18, Background: p.SurfaceBanner},
 		Children: buttons}
-	return row{Label: c.Label, Description: c.Description, Error: s.err.Get, Note: s.note.Get, Disabled: c.Disabled, TestID: c.TestID,
+	return row{Label: c.Label, Description: c.Description, Error: s.errorText, Note: s.noteText, Disabled: c.Disabled, Wide: true, TestID: c.TestID,
 		Control: []core.Node{control}}
 }
 
 // switchSetting is an on/off setting, saved as soon as it is flipped.
 type switchSetting struct {
 	Field              Field[bool]
-	Label, Description string
-	// DescriptionFunc replaces Description as it changes.
-	DescriptionFunc func() string
+	Label, Description text
 	// Below are lines under the description.
 	Below []core.Node
 	// OnTurnOn runs as the user turns the switch on, in the same action: asking for a permission the setting needs belongs there.
@@ -151,7 +166,7 @@ type switchSetting struct {
 
 // Render implements core.Node.
 func (c switchSetting) Render(cx *core.Scope) core.Node {
-	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalBool, func(v bool) string { return "已调整为" + OnOff(v) })
+	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalBool, func(cx *core.Scope, v bool) string { return AdjustedSwitch(locales.For(cx), v) })
 	change := func(v bool) {
 		s.change(v)
 		if v && c.OnTurnOn != nil {
@@ -162,8 +177,10 @@ func (c switchSetting) Render(cx *core.Scope) core.Node {
 	if c.Fix != nil {
 		control = append(control, c.Fix(s.failure.Get))
 	}
-	control = append(control, kit.Switch{Label: c.Label, TestID: c.TestID + "-switch", Checked: s.value, OnChange: change})
-	return row{Label: c.Label, Description: c.Description, DescriptionFunc: c.DescriptionFunc, Below: c.Below, Error: s.err.Get, Note: s.note.Get, TestID: c.TestID,
+	control = append(control, inLanguage(func(cx *core.Scope) core.Node {
+		return kit.Switch{Label: c.Label(cx), TestID: c.TestID + "-switch", Checked: s.value, OnChange: change}
+	}))
+	return row{Label: c.Label, Description: c.Description, Below: c.Below, Error: s.errorText, Note: s.noteText, TestID: c.TestID,
 		Control: control}
 }
 
@@ -175,18 +192,18 @@ func statusLine(text func() string, testID string) core.Node {
 }
 
 // noteWhile is a grey line under a row's description, there only while when reports true.
-func noteWhile(text string, when func() bool, testID string) core.Node {
-	return core.Show{When: when, Then: func(*core.Scope) core.Node { return statusLine(func() string { return text }, testID) }}
+func noteWhile(note text, when func() bool, testID string) core.Node {
+	return core.Show{When: when, Then: func(cx *core.Scope) core.Node { return statusLine(note.in(cx), testID) }}
 }
 
 // sliderSetting is a number on a slider over its allowed range, saved once the user stops moving it.
 type sliderSetting struct {
 	Field              Field[int]
-	Label, Description string
+	Label, Description text
 	Range              app.SettingRange
 	Step               int
-	// Format is the value as shown and read out, e.g. "40%" or "10 分钟".
-	Format func(int) string
+	// Format is the value as shown and read out, e.g. "40%" or "10 min".
+	Format func(cx *core.Scope, v int) string
 	// Disabled, when set, turns the slider off and dims its row while it reports true.
 	Disabled func() bool
 	TestID   string
@@ -194,22 +211,37 @@ type sliderSetting struct {
 
 // Render implements core.Node.
 func (c sliderSetting) Render(cx *core.Scope) core.Node {
-	s := newSetting(cx, store.Use(cx).Settings, c.Field, saveDebounce, equalInt, func(v int) string { return "已调整为 " + c.Format(v) })
-	return row{Label: c.Label, Description: c.Description, Error: s.err.Get, Note: s.note.Get, Disabled: c.Disabled, TestID: c.TestID,
-		Control: []core.Node{kit.Slider{Label: c.Label, TestID: c.TestID + "-slider", Disabled: c.Disabled,
-			Min: float64(c.Range.Min), Max: float64(c.Range.Max), Step: float64(c.Step),
-			Value:     func() float64 { return float64(s.value()) },
-			OnChange:  func(v float64) { s.change(int(math.Round(v))) },
-			ValueText: func(v float64) string { return c.Format(int(math.Round(v))) }}}}
+	s := newSetting(cx, store.Use(cx).Settings, c.Field, saveDebounce, equalInt, func(cx *core.Scope, v int) string { return locales.AdjustedTo(cx, c.Format(cx, v)) })
+	return row{Label: c.Label, Description: c.Description, Error: s.errorText, Note: s.noteText, Disabled: c.Disabled, TestID: c.TestID,
+		Control: []core.Node{inLanguage(func(cx *core.Scope) core.Node {
+			return kit.Slider{Label: c.Label(cx), TestID: c.TestID + "-slider", Disabled: c.Disabled,
+				Min: float64(c.Range.Min), Max: float64(c.Range.Max), Step: float64(c.Step),
+				Value:     func() float64 { return float64(s.value()) },
+				OnChange:  func(v float64) { s.change(int(math.Round(v))) },
+				ValueText: func(v float64) string { return c.Format(cx, int(math.Round(v))) }}
+		})}}
+}
+
+// unit is what a numberSetting counts: Name follows its field with n in it, e.g. "days" or "MB", and Amount writes a number of them, e.g. "30 days".
+type unit struct {
+	Name, Amount func(cx *core.Scope, n int) string
+}
+
+// days counts days.
+var days = unit{Name: locales.DaysUnit, Amount: locales.DaysValue}
+
+// sizeUnit counts in name, a unit of size such as "GB", which is written the same in every language.
+func sizeUnit(name string) unit {
+	return unit{Name: func(*core.Scope, int) string { return name }, Amount: func(_ *core.Scope, n int) string { return strconv.Itoa(n) + " " + name }}
 }
 
 // numberSetting is a whole number typed into a field. Text that is not a whole number in range shows the allowed range and is not saved, and drops the save a number typed before it was waiting for; a valid number is saved once the user stops typing, or when the field loses the focus.
 type numberSetting struct {
 	Field              Field[int]
-	Label, Description string
+	Label, Description text
 	Range              app.SettingRange
-	// Unit is what follows the field, e.g. "天" or "MB".
-	Unit string
+	// Unit is what the number counts, which follows the field.
+	Unit unit
 	// Confirm, when set, holds a valid number until Return or the field losing the focus, never saving it as the user types, and then decides what becomes of it: save stores it, revert shows the stored value again. A number that is the stored one is not handed to it.
 	Confirm func(n int, save, revert func())
 	// SaveOnLeave, with Confirm, reports whether a valid number still typed in the field as it goes (the user clicked another tab or page, which does not take the focus) may be saved without asking; one it refuses is dropped.
@@ -227,7 +259,7 @@ func (c numberSetting) Render(cx *core.Scope) core.Node {
 	if c.Confirm != nil {
 		debounce = 0
 	}
-	s := newSetting(cx, store.Use(cx).Settings, c.Field, debounce, equalInt, func(v int) string { return "已调整为 " + strconv.Itoa(v) + " " + c.Unit })
+	s := newSetting(cx, store.Use(cx).Settings, c.Field, debounce, equalInt, func(cx *core.Scope, v int) string { return locales.AdjustedTo(cx, c.Unit.Amount(cx, v)) })
 	// text is what is being edited; nil shows the setting's value.
 	text := core.NewSignal[*string](cx, nil)
 	invalid := func() bool {
@@ -254,7 +286,7 @@ func (c numberSetting) Render(cx *core.Scope) core.Node {
 			text.Set(nil)
 		}, func() { text.Set(nil) })
 	}
-	field := kit.Field{Label: c.Label, Suffix: c.Unit, TestID: c.TestID + "-field", Invalid: invalid, Disabled: c.Disabled, Ref: c.Ref,
+	field := kit.Field{TestID: c.TestID + "-field", Invalid: invalid, Disabled: c.Disabled, Ref: c.Ref,
 		Value: func() string {
 			if t := text.Get(); t != nil {
 				return *t
@@ -293,23 +325,62 @@ func (c numberSetting) Render(cx *core.Scope) core.Node {
 	return row{Label: c.Label, Description: c.Description, Disabled: c.Disabled, TestID: c.TestID,
 		Error: func() string {
 			if invalid() {
-				return RangeText(c.Range)
+				return RangeText(locales.For(cx), c.Range)
 			}
-			return s.err.Get()
+			return s.errorText()
 		},
 		Note: func() string {
 			if invalid() {
 				return ""
 			}
-			return s.note.Get()
+			return s.noteText()
 		},
-		Control: []core.Node{field}}
+		Control: []core.Node{inLanguage(func(cx *core.Scope) core.Node {
+			f := field
+			f.Label = c.Label(cx)
+			f.Suffix = func() string {
+				n, _ := ParseWhole(field.Value())
+				return c.Unit.Name(cx, n)
+			}
+			return f
+		})}}
+}
+
+// folderProblem is why the last folders did not go onto a list, and Left how many a full list had no place for.
+type folderProblem struct {
+	Kind folderProblemKind
+	Left int
+}
+
+type folderProblemKind uint8
+
+const (
+	folderFine folderProblemKind = iota
+	folderListed
+	folderListFull
+	folderPickerFailed
+	folderOnly
+)
+
+// text is the sentence of p, "" when there is none.
+func (p folderProblem) text(m locales.Messages) string {
+	switch p.Kind {
+	case folderListed:
+		return m.FolderListed()
+	case folderListFull:
+		return m.FolderListFull(p.Left)
+	case folderPickerFailed:
+		return m.FolderPickerFailed()
+	case folderOnly:
+		return m.FolderOnly()
+	}
+	return ""
 }
 
 // folderListSetting is a list of folders as rows of its group: its label and description, a row per folder with a remove button, and 添加文件夹…, which opens the system's folder picker; folders dragged in from the file manager are added too. Each change is saved at once.
 type folderListSetting struct {
 	Field              Field[[]string]
-	Label, Description string
+	Label, Description text
 	// MaxPaths is how many entries the list keeps.
 	MaxPaths int
 	TestID   string
@@ -317,8 +388,8 @@ type folderListSetting struct {
 
 // Render implements core.Node.
 func (c folderListSetting) Render(cx *core.Scope) core.Node {
-	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, SameList, func([]string) string { return "有重复或不完整的路径，已从列表中去掉" })
-	problem := core.NewSignal(cx, "")
+	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, SameList, func(cx *core.Scope, _ []string) string { return locales.FolderAdjusted(cx) })
+	problem := core.NewSignal(cx, folderProblem{})
 	choosing := core.NewSignal(cx, false)
 	full := func() bool { return len(s.value()) >= c.MaxPaths }
 	// add puts paths at the end of the list, leaving out those it holds and, saying so, those a full list has no place for, and saves it once.
@@ -328,7 +399,7 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 		for _, p := range paths {
 			switch {
 			case ContainsFold(list, p):
-				problem.Set("这个文件夹已经在列表中了")
+				problem.Set(folderProblem{Kind: folderListed})
 			case len(list) >= c.MaxPaths:
 				left++
 			default:
@@ -336,20 +407,20 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 			}
 		}
 		if left > 0 {
-			problem.Set("列表已满，有 " + strconv.Itoa(left) + " 个文件夹没有添加")
+			problem.Set(folderProblem{Kind: folderListFull, Left: left})
 		}
 		if len(list) > before {
 			s.change(list)
 		}
 	}
 	choose := func() {
-		problem.Set("")
+		problem.Set(folderProblem{})
 		choosing.Set(true)
 		cx.PickDirectories(core.PickDirectoriesOptions{}, func(dirs []core.Directory, err error) {
 			choosing.Set(false)
 			switch {
 			case err != nil:
-				problem.Set("无法打开选择文件夹的窗口")
+				problem.Set(folderProblem{Kind: folderPickerFailed})
 			case len(dirs) == 0 || dirs[0].Path == "":
 				// Cancelled.
 			default:
@@ -359,29 +430,29 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 	}
 	pal := kit.PaletteOf(cx)
 	header := core.View{TestID: c.TestID, Style: core.Style{Padding: rowPadding, MinHeight: core.Pt(56), JustifyContent: core.JustifyCenter},
-		Children: []core.Node{rowText(pal, c.Label, c.Description, nil, nil,
+		Children: []core.Node{rowText(cx, pal, c.Label, c.Description, nil,
 			func() string {
-				if p := problem.Get(); p != "" {
+				if p := problem.Get().text(locales.For(cx)); p != "" {
 					return p
 				}
-				return s.err.Get()
+				return s.errorText()
 			},
 			func() string {
 				if full() {
-					return "最多 " + strconv.Itoa(c.MaxPaths) + " 项"
+					return locales.FolderMaximum(cx, c.MaxPaths)
 				}
-				return s.note.Get()
+				return s.noteText()
 			}, c.TestID)}}
-	list := core.View{Role: core.RoleGroup, Label: c.Label, TestID: c.TestID + "-list",
+	list := core.View{Role: core.RoleGroup, LabelFunc: c.Label.in(cx), TestID: c.TestID + "-list",
 		Children: []core.Node{
-			core.Show{When: func() bool { return len(s.value()) == 0 }, Then: func(*core.Scope) core.Node {
+			core.Show{When: func() bool { return len(s.value()) == 0 }, Then: func(cx *core.Scope) core.Node {
 				return core.Group{line(pal), core.View{Style: core.Style{Padding: rowPadding},
-					Children: []core.Node{kit.Text("还没有添加文件夹", kit.FontBody, kit.Regular, pal.TextMuted)}}}
+					Children: []core.Node{kit.TextFunc(text(locales.FolderNone).in(cx), kit.FontBody, kit.Regular, pal.TextMuted)}}}
 			}},
 			core.Each(s.value, func(p string) string { return p }, func(_ *core.Scope, path func() string, _ func() int) core.Node {
 				p := path()
 				return folderRow(pal, p, func() {
-					problem.Set("")
+					problem.Set(folderProblem{})
 					s.change(Without(core.Untracked(cx, s.value), p))
 				})
 			}),
@@ -389,18 +460,18 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 	addButton := addRow{TestID: c.TestID + "-add", OnPress: choose,
 		Text: func() string {
 			if choosing.Get() {
-				return "正在选择…"
+				return locales.FolderChoosing(cx)
 			}
-			return "添加文件夹…"
+			return locales.FolderAdd(cx)
 		},
 		Disabled: func() bool { return full() || choosing.Get() }}
 	block := store.Use(cx).Block
 	return kit.FileDrop{Can: func() bool { return !full() && !choosing.Get() && !block.Blocked() },
 		OnDrop: func(uris []string) {
-			problem.Set("")
+			problem.Set(folderProblem{})
 			dirs, others := kit.DroppedFolders(uris)
 			if others > 0 {
-				problem.Set("只能添加文件夹")
+				problem.Set(folderProblem{Kind: folderOnly})
 			}
 			add(dirs)
 		}, Radius: kit.RadiusCardIcon}.On(cx, core.View{TestID: c.TestID + "-drop", Children: []core.Node{header, list, addButton}})
@@ -426,7 +497,9 @@ func folderRow(p kit.Palette, path string, remove func()) core.Node {
 				oneLine(name, kit.FontBody, kit.Medium, p.Text),
 				oneLine(path, kit.FontSmall, kit.Regular, p.TextMuted),
 			}},
-			kit.IconButton{Glyph: "close", Label: "移除 " + path, OnPress: remove},
+			inLanguage(func(cx *core.Scope) core.Node {
+				return kit.IconButton{Glyph: "close", Label: locales.FolderRemove(cx, path), OnPress: remove}
+			}),
 		}}}
 }
 
@@ -444,8 +517,8 @@ func (b addRow) Render(cx *core.Scope) core.Node {
 	disabled := func() bool { return b.Disabled != nil && b.Disabled() }
 	return core.Group{line(p), core.View{Role: core.RoleButton, TestID: b.TestID, Disabled: disabled, LabelFunc: b.Text,
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(46), Padding: rowPadding,
-			Color: p.Accent, FontFamily: kit.FontFace(kit.Medium), FontSize: kit.FontBody,
-			FontWeight: kit.FaceWeight(kit.Medium), Cursor: core.CursorPointer,
+			Color: p.Accent, FontFamily: kit.FontSans(), FontSize: kit.FontBody,
+			FontWeight: kit.Medium, Cursor: core.CursorPointer,
 			Hover:        &core.Style{Background: p.SurfaceRowHover, Color: p.AccentBright},
 			Disabled:     &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: p.Accent},
 			FocusVisible: kit.FocusRingOf(p, 2, -2)},

@@ -12,6 +12,7 @@ import (
 
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // place is what window.json holds.
@@ -38,7 +39,7 @@ func startFrame(t *testing.T, file string) *frameApp {
 		}
 	}
 	run := shell.App(shell.Deps{Stores: storefake.New(t.TempDir()).Deps(), DataDir: f.dir})
-	f.App = nsgotest.StartApp(t, func(app *core.Scope) { f.scope = app; run(app) }, nsgotest.Size(1280, 820), onWindows)
+	f.App = testlang.StartApp(t, func(app *core.Scope) { f.scope = app; run(app) }, nsgotest.Size(1280, 820), onWindows)
 	f.WaitFor("id:sidebar", wait)
 	return f
 }

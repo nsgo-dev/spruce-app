@@ -22,7 +22,7 @@
 // # Rules for task implementations
 //
 //   - Run external programs only through Env.Runner (an execx.Runner), never os/exec directly, so tests use execxtest.Fake.
-//   - Return a Result with a Simplified Chinese Message and put commands, exit codes and stderr in Detail. The Service fills TaskID and Duration, so Run need not.
+//   - Return a Result with a Msg of the maintenance catalog (internal/engmsg), a full sentence in every language that does not end by naming its outcome, and put commands, exit codes and stderr in Detail. The Service fills TaskID and Duration, so Run need not.
 //   - A NeedsAdmin task's Run executes inside the elevated child (Env.Elevated is true, Env.HomeDir and Env.Permissions are empty): it must not touch the user's home directory there. Split work that needs both into an admin task and a user task, or do the user part in Precheck.
 //   - Precheck runs in the app process before anything else and returns a non-nil Result to stop the task (Skipped for a prerequisite the user can fix, such as Safari being open or Full Disk Access missing; Unavailable when the system lacks the tool).
 //   - macOS "launchservices" must only garbage-collect registrations of apps that no longer exist (lsregister -gc). Never rebuild the domain-wide database (lsregister -r -domain …): that drops Network Extension VPN registrations and triggers Apple Intelligence re-indexing.

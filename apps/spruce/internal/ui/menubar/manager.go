@@ -6,11 +6,14 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/engine/execx"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -72,13 +75,18 @@ type slot struct {
 	panel   *desktop.Window
 	iconKey string
 	title   string
+	tooltip string
 }
 
-func (s *slot) update(samples []sysinfo.Vitals) {
+func (s *slot) update(msgs locales.Messages, samples []sysinfo.Vitals) {
 	if s == nil || s.tray == nil {
 		return
 	}
-	p := renderTrayPresentation(s.kind, s.style, samples)
+	if tip := indicatorTooltip(msgs, s.kind); tip != s.tooltip {
+		s.tooltip = tip
+		s.tray.SetTooltip(tip)
+	}
+	p := renderTrayPresentation(msgs, s.kind, s.style, samples)
 	if p.iconKey != s.iconKey {
 		s.iconKey = p.iconKey
 		s.tray.SetIcon(p.icon, !p.colored)
@@ -179,7 +187,7 @@ func Mount(app *core.Scope, cfg Config) {
 			delete(slots, kind)
 		} else if item.Enabled && cur != nil && cur.style != item.Style {
 			cur.style = item.Style
-			cur.update(core.Untracked(app, st.samples.Get))
+			cur.update(messages(app), core.Untracked(app, st.samples.Get))
 		}
 	}
 
@@ -203,12 +211,12 @@ func Mount(app *core.Scope, cfg Config) {
 		})
 	})
 
-	// Update native template icons & status titles whenever a new sample arrives.
+	// Update native template icons, status titles and tooltips whenever a new sample arrives or the language changes.
 	app.Effect(func() {
-		samples := st.samples.Get()
+		samples, msgs := st.samples.Get(), locales.For(app)
 		app.Untrack(func() {
 			for _, s := range slots {
-				s.update(samples)
+				s.update(msgs, samples)
 			}
 		})
 	})
@@ -245,25 +253,17 @@ func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config,
 		}
 	}
 
-	var (
-		tooltip string
-		content func(cx *core.Scope) core.Node
-	)
+	var content func(cx *core.Scope) core.Node
 	switch kind {
 	case KindCPU:
-		tooltip = "Spruce · CPU"
 		content = func(cx *core.Scope) core.Node { return cpuPanel(cx, st, openHealth, openSettings) }
 	case KindMemory:
-		tooltip = "Spruce · 内存"
 		content = func(cx *core.Scope) core.Node { return memoryPanel(cx, st, openHealth, openSettings) }
 	case KindNetwork:
-		tooltip = "Spruce · 网络"
 		content = func(cx *core.Scope) core.Node { return networkPanel(cx, st, openHealth, openSettings) }
 	case KindTemperature:
-		tooltip = "Spruce · 温度"
 		content = func(cx *core.Scope) core.Node { return temperaturePanel(cx, st, openHealth, openSettings) }
 	case KindDisk:
-		tooltip = "Spruce · 磁盘"
 		content = func(cx *core.Scope) core.Node { return diskPanel(cx, st, openHealth, openSettings) }
 	default:
 		return nil
@@ -278,8 +278,9 @@ func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config,
 	}, followAppearance(content))
 
 	initialSamples := core.Untracked(app, st.samples.Get)
-	initPres := renderTrayPresentation(kind, style, initialSamples)
+	initPres := renderTrayPresentation(messages(app), kind, style, initialSamples)
 
+	tooltip := indicatorTooltip(messages(app), kind)
 	tray := desktop.NewTray(app, desktop.TrayOptions{
 		Icon:     initPres.icon,
 		Template: !initPres.colored,
@@ -287,7 +288,7 @@ func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config,
 		Tooltip:  tooltip,
 		Panel:    panel,
 		Menu: func() []desktop.MenuItem {
-			return indicatorMenu(openHealth, onHide, openSettings, cfg.Quit)
+			return indicatorMenu(messages(app), openHealth, onHide, openSettings, cfg.Quit)
 		},
 	})
 	if tray == nil {
@@ -303,26 +304,39 @@ func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config,
 		panel:   panel,
 		iconKey: initPres.iconKey,
 		title:   initPres.title,
+		tooltip: tooltip,
 	}
 }
 
-func indicatorMenu(openHealth, hideThis, openSettings, quit func()) []desktop.MenuItem {
+// messages are the texts in the language the app shows now, without following it.
+func messages(cx *core.Scope) locales.Messages {
+	return locales.In(core.Untracked(cx, func() string { return i18n.Language(cx) }))
+}
+
+// indicatorTooltip names the indicator under the pointer.
+func indicatorTooltip(msgs locales.Messages, kind Kind) string {
+	names := map[Kind]func() string{KindCPU: msgs.Cpu, KindMemory: msgs.Memory, KindNetwork: msgs.Network, KindTemperature: msgs.Temperature, KindDisk: msgs.Disk}
+	return msgs.Tooltip(names[kind]())
+}
+
+func indicatorMenu(msgs locales.Messages, openHealth, hideThis, openSettings, quit func()) []desktop.MenuItem {
 	sep := desktop.MenuItem{Separator: true}
 	return []desktop.MenuItem{
-		{Label: "打开健康监测", OnSelect: openHealth},
-		{Label: "隐藏此指示器", OnSelect: hideThis},
+		{Label: msgs.MenuOpenHealth(), OnSelect: openHealth},
+		{Label: msgs.MenuHide(), OnSelect: hideThis},
 		sep,
-		{Label: "菜单栏设置…", OnSelect: openSettings},
+		{Label: msgs.MenuSettings(), OnSelect: openSettings},
 		sep,
-		{Label: "退出 Spruce", OnSelect: quit},
+		{Label: msgs.MenuQuit(), OnSelect: quit},
 	}
 }
 
-// followAppearance builds content again as the system's appearance or contrast changes: a panel stays open, hidden, for as long as its indicator is on, and copies the palette's colours as it is built. What content reads meanwhile stays untracked, as in a panel's own view.
+// followAppearance builds content again as the system's appearance or contrast or the app's language changes: a panel stays open, hidden, for as long as its indicator is on, and copies the palette's colours and the texts as it is built. What content reads meanwhile stays untracked, as in a panel's own view.
 func followAppearance(content func(*core.Scope) core.Node) func(*core.Scope) core.Node {
 	return func(*core.Scope) core.Node {
 		return core.Dynamic(func(cx *core.Scope) core.Node {
 			_, _ = cx.Dark(), cx.Env().IncreaseContrast()
+			kit.UseLanguage(cx)
 			return core.Func(content)
 		})
 	}

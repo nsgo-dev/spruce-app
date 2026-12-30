@@ -26,10 +26,24 @@ import (
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/host/loginitem"
 	"spruce/apps/spruce/internal/ui/shell"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
-// TestMain hands the main thread to the platform under go tool nsgo test -target; headless it only runs the tests.
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+// TestMain hands the main thread to the platform under go tool nsgo test -target, with the fonts of the app, which main gives nsgo.Run, so screenshots look as the app does; headless it only runs the tests.
+func TestMain(m *testing.M) {
+	if runtime.GOOS == "darwin" {
+		for _, path := range fonts {
+			data, err := os.ReadFile(filepath.Join("resources", path))
+			if err == nil {
+				err = nsgotest.RegisterFont(data)
+			}
+			if err != nil {
+				panic(err)
+			}
+		}
+	}
+	nsgotest.Main(m)
+}
 
 // TestCommandLineDetection checks launchKindOf, which main switches on: the elevated child, then the command line, then the app. The command line must never take the elevated child's arguments nor any the app is started with (Finder, Explorer, the login item, NSGo's own flags, the single-instance hand-off passes none).
 func TestCommandLineDetection(t *testing.T) {
@@ -208,7 +222,7 @@ func TestOpenShowsAnUnusableDataFolder(t *testing.T) {
 	}
 	var logged bytes.Buffer
 	s := &session{log: slog.New(slog.NewTextHandler(&logged, nil))}
-	a := nsgotest.StartApp(t, s.open(e), nsgotest.Size(1280, 820))
+	a := testlang.StartApp(t, s.open(e), nsgotest.Size(1280, 820))
 	a.WaitFor("id:startup-failure", 10*time.Second)
 	a.Find("text:无法使用数据文件夹：" + e.dataDir + "。请检查磁盘空间和文件夹权限。")
 	if s.ran.Load() {
@@ -240,5 +254,30 @@ func TestOnlyWindowsUpdatesWaitForTheCommandLine(t *testing.T) {
 	}
 	if !cleanElsewhere("windows", schedule.NewActivity(held))() || cleanElsewhere("windows", schedule.NewActivity(free))() {
 		t.Error("the probe does not follow the clean lock")
+	}
+}
+
+// TestLanguageIn: the command line reads the chosen language from the settings file alone, and a file that is missing or damaged leaves it to the environment, without being touched.
+func TestLanguageIn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if got := languageIn(path); got != "" {
+		t.Errorf("without a file: %q", got)
+	}
+	for content, want := range map[string]string{
+		`{"version":2,"general":{"language":"en"}}`:      "en",
+		`{"version":2,"general":{"language":"zh-Hans"}}`: "zh-Hans",
+		`{"version":2,"general":{"language":""}}`:        "",
+		`{"version":2}`:      "",
+		`{"general":{"langu`: "",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := languageIn(path); got != want {
+			t.Errorf("%s: %q, want %q", content, got, want)
+		}
+		if after, err := os.ReadFile(path); err != nil || string(after) != content {
+			t.Errorf("%s: the file changed to %q, %v", content, after, err)
+		}
 	}
 }

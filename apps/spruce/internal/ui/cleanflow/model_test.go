@@ -1,6 +1,7 @@
 package cleanflow
 
 import (
+	"errors"
 	"reflect"
 	"runtime"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // macWording skips a test whose expectations are the macOS wording and SI sizes (废纸篓, 1000-byte megabytes).
@@ -25,7 +27,7 @@ func item(id string, size int64) cleanup.Item {
 }
 
 func category(id string, selected bool, items ...cleanup.Item) cleanup.Category {
-	c := cleanup.Category{ID: id, Title: id, Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Items: items, Selected: selected}
+	c := cleanup.Category{ID: id, Title: msg.Raw(id), Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Items: items, Selected: selected}
 	for _, it := range items {
 		c.Size += it.Size
 	}
@@ -116,7 +118,7 @@ func TestSelection(t *testing.T) {
 }
 
 func planCategory(id string, deletion cleanup.DeletionMode, sizes ...int64) cleanup.Category {
-	c := cleanup.Category{ID: id, Title: id + " 标题", Icon: "cache", Kind: cleanup.KindCache, Deletion: deletion, Selected: true}
+	c := cleanup.Category{ID: id, Title: msg.Raw(id + " 标题"), Icon: "cache", Kind: cleanup.KindCache, Deletion: deletion, Selected: true}
 	for i, s := range sizes {
 		c.Items = append(c.Items, cleanup.Item{ID: id + "-" + strconv.Itoa(i), Path: "/x/" + id + "/" + strconv.Itoa(i), Size: s})
 		c.Size += s
@@ -134,8 +136,8 @@ func TestCleanPlan(t *testing.T) {
 		}
 		sel := Selection{"a": {"a-1": {}}, "b": {"b-0": {}}, "c": {}}
 		want := Plan{
-			Permanent: []PlanLine{{ID: "a", Title: "a 标题", Count: 1, Bytes: 20}},
-			Trash:     []PlanLine{{ID: "b", Title: "b 标题", Count: 1, Bytes: 5}},
+			Permanent: []PlanLine{{ID: "a", Title: msg.Raw("a 标题"), Count: 1, Bytes: 20}},
+			Trash:     []PlanLine{{ID: "b", Title: msg.Raw("b 标题"), Count: 1, Bytes: 5}},
 		}
 		got := CleanPlan(cats, sel)
 		if !reflect.DeepEqual(got, want) {
@@ -150,7 +152,7 @@ func TestCleanPlan(t *testing.T) {
 		npm := planCategory("npm", cleanup.DeletePermanent, 7)
 		npm.Command = "npm cache clean --force"
 		got := CleanPlan([]cleanup.Category{npm}, Selection{"npm": {"npm-0": {}}})
-		want := Plan{Commands: []PlanLine{{ID: "npm", Title: "npm 标题", Count: 1, Bytes: 7, Command: "npm cache clean --force"}}}
+		want := Plan{Commands: []PlanLine{{ID: "npm", Title: msg.Raw("npm 标题"), Count: 1, Bytes: 7, Command: "npm cache clean --force"}}}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("plan %+v", got)
 		}
@@ -160,10 +162,10 @@ func TestCleanPlan(t *testing.T) {
 func inUseResult() cleanup.CleanResult {
 	return cleanup.CleanResult{Freed: 100, Removed: 1, Partial: true,
 		Failed: []cleanup.Failure{
-			{ItemID: "1", CategoryID: "temp", Path: "/t/1", Reason: "有 2 个文件未能删除，可能正在使用", InUse: true},
-			{ItemID: "2", CategoryID: "temp", Path: "/t/2", Reason: "没有权限删除"},
+			{ItemID: "1", CategoryID: "temp", Path: "/t/1", Reason: msg.Raw("有 2 个文件未能删除，可能正在使用"), InUse: true},
+			{ItemID: "2", CategoryID: "temp", Path: "/t/2", Reason: msg.Raw("没有权限删除")},
 		},
-		Categories: []cleanup.CategoryOutcome{{CategoryID: "temp", Title: "临时文件", Removed: 1, Freed: 100, Failed: 2}},
+		Categories: []cleanup.CategoryOutcome{{CategoryID: "temp", Title: msg.Raw("临时文件"), Removed: 1, Freed: 100, Failed: 2}},
 		StartedAt:  time.Date(2026, 11, 14, 1, 0, 0, 0, time.UTC), Duration: time.Second}
 }
 
@@ -194,18 +196,18 @@ func TestSetInUseAside(t *testing.T) {
 func TestCleanConfirmation(t *testing.T) {
 	macWording(t)
 	cat := func(id string, d cleanup.DeletionMode) cleanup.Category {
-		return cleanup.Category{ID: id, Title: id, Icon: "cache", Kind: cleanup.KindCache, Deletion: d, Selected: true, Size: 1_000_000,
+		return cleanup.Category{ID: id, Title: msg.Raw(id), Icon: "cache", Kind: cleanup.KindCache, Deletion: d, Selected: true, Size: 1_000_000,
 			Items: []cleanup.Item{{ID: id + "-1", Path: "/x/" + id, Size: 1_000_000}}}
 	}
 	cats := []cleanup.Category{cat("a", cleanup.DeletePermanent), cat("b", cleanup.DeleteTrash)}
-	if got := CleanConfirmation(cats, Selection{"b": {"b-1": {}}}); got != (Confirmation{Message: "将清理 1 项，共 1 MB。它们会移到废纸篓，可以随时放回。"}) {
+	if got := CleanConfirmation("zh-Hans", cats, Selection{"b": {"b-1": {}}}); got != (Confirmation{Message: "将清理 1 项，共 1 MB。它们会移到废纸篓，可以随时放回。"}) {
 		t.Errorf("trash %+v", got)
 	}
-	if got := CleanConfirmation(cats, Selection{"a": {"a-1": {}}}); got.Message != "将清理 1 项，共 1 MB。删除后无法恢复。" || !got.Danger {
+	if got := CleanConfirmation("zh-Hans", cats, Selection{"a": {"a-1": {}}}); got.Message != "将清理 1 项，共 1 MB。删除后无法恢复。" || !got.Danger {
 		t.Errorf("permanent %+v", got)
 	}
 	both := Selection{"a": {"a-1": {}}, "b": {"b-1": {}}}
-	if got := CleanConfirmation(cats, both); got != (Confirmation{Message: "将清理 2 项，共 2 MB。其中 1 项会永久删除，无法恢复；其余移到废纸篓。", Danger: true}) {
+	if got := CleanConfirmation("zh-Hans", cats, both); got != (Confirmation{Message: "将清理 2 项，共 2 MB。其中 1 项会永久删除，无法恢复；其余移到废纸篓。", Danger: true}) {
 		t.Errorf("both %+v", got)
 	}
 }
@@ -213,7 +215,7 @@ func TestCleanConfirmation(t *testing.T) {
 // A held item (Item.Hold) is never checked: not by the defaults, its category, 全选 or by itself, and a category whose other items are checked counts as all checked.
 func TestSelectionLeavesHeldItems(t *testing.T) {
 	held := item("h", 70)
-	held.Hold, held.Selected = "项目有未提交的改动", true
+	held.Hold, held.Selected = msg.Raw("项目有未提交的改动"), true
 	c := category("nm", true, item("a", 100), held)
 	cats := []cleanup.Category{c, category("all-held", false, held)}
 	sel := DefaultSelection(cats)
@@ -239,7 +241,7 @@ func TestReconcileAndRequest(t *testing.T) {
 	old := []cleanup.Category{category("caches", true, item("a", 1), item("b", 2)), category("logs", true, item("c", 3))}
 	sel := SelectAll(old)
 	held := item("b", 2)
-	held.Hold = "x"
+	held.Hold = msg.Raw("x")
 	next := []cleanup.Category{category("caches", false, item("a", 1), held, item("n", 5))}
 	got := Reconcile(sel, next)
 	if !reflect.DeepEqual(got, Selection{"caches": {"a": {}}}) {
@@ -280,20 +282,21 @@ func TestNeedsConfirm(t *testing.T) {
 // The status row says why the view may not clean.
 func TestStaleText(t *testing.T) {
 	for _, c := range []struct {
-		checkErr, err string
-		has           bool
-		want          string
+		checkErr error
+		err      string
+		has      bool
+		want     string
 	}{
-		{"正在清理，完成后再检查", "x", true, "正在清理，完成后再检查"},
-		{"", "没有权限", true, "这次检查没有完成：没有权限"},
-		{"", "", false, "还没有检查结果"},
-		{"", "", true, "重新检查后才能清理"},
+		{errors.New("正在清理，完成后再检查"), "x", true, "正在清理，完成后再检查"},
+		{nil, "没有权限", true, "这次检查没有完成：没有权限"},
+		{nil, "", false, "还没有检查结果"},
+		{nil, "", true, "重新检查后才能清理"},
 	} {
-		if got := StaleText(c.checkErr, c.err, c.has); got != c.want {
+		if got := StaleText("zh-Hans", c.checkErr, c.err, c.has); got != c.want {
 			t.Errorf("%+v: %q", c, got)
 		}
 	}
-	if DeniedText(0) != "" || DeniedText(3) != "有 3 个位置没有读取权限，结果可能不完整" {
+	if DeniedText("zh-Hans", 0) != "" || DeniedText("zh-Hans", 3) != "有 3 个位置没有读取权限，结果可能不完整" {
 		t.Error("denied")
 	}
 }
@@ -313,7 +316,7 @@ func TestCleanSub(t *testing.T) {
 		{Selection{"c": {"a": {}}, "t": {"trash": {}}}, "共 1 项，并清空废纸篓"},
 		{Selection{"t": {"trash": {}}}, "清空废纸篓"},
 	} {
-		if got := CleanSub(cats, c.sel); got != c.want {
+		if got := CleanSub("zh-Hans", cats, c.sel); got != c.want {
 			t.Errorf("CleanSub(%v) = %q, want %q", c.sel, got, c.want)
 		}
 	}
@@ -368,7 +371,7 @@ func TestChoice(t *testing.T) {
 // A Shift-press takes the rows from the one pressed before to the one pressed, whichever comes first, and leaves held items unchecked; with nothing pressed before it is the row alone.
 func TestRange(t *testing.T) {
 	held := item("c", 3)
-	held.Hold = "x"
+	held.Hold = msg.Raw("x")
 	c := category("caches", false, item("a", 1), item("b", 2), held, item("d", 4), item("e", 5))
 	if got := Between(c.Items, "d", "a"); !slices.Equal(got, []string{"a", "b", "c", "d"}) {
 		t.Errorf("up %v", got)

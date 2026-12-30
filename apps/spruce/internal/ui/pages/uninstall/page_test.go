@@ -17,11 +17,13 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/uninstall"
 	"spruce/apps/spruce/internal/ui/pages/uninstall/uninstallfake"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const wait = 5 * time.Second
@@ -77,7 +79,7 @@ func startWith(t *testing.T, service uninstall.Service, svc *uninstallfake.Servi
 	fakes := storefake.New(t.TempDir())
 	p.overview = storefake.NewOverview(app.OverviewState{})
 	fakes.Overview = p.overview
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, fakes.Deps())
 		p.nav = nav.NewNavigator(cx, nav.Uninstall)
 		nav.Key.Provide(cx, p.nav)
@@ -428,8 +430,8 @@ func TestUninstallsTheAppWithTheCheckedLeftovers(t *testing.T) {
 	finish <- app.UninstallOutcome{App: "Foo", BundleRemoved: true, RunID: "run-1", Undoable: true,
 		Result: uninstallfake.Result(cleanup.CleanResult{Trashed: 120_000_000, Removed: 2,
 			Categories: []cleanup.CategoryOutcome{
-				{CategoryID: "app", Title: "app", Removed: 1, Trashed: 100_000_000},
-				{CategoryID: "support", Title: "support", Removed: 1, Trashed: 20_000_000},
+				{CategoryID: "app", Title: msg.Raw("app"), Removed: 1, Trashed: 100_000_000},
+				{CategoryID: "support", Title: msg.Raw("support"), Removed: 1, Trashed: 20_000_000},
 			}})}
 	// A whole uninstall ends in the toast, with 撤销, not in a card to close.
 	p.WaitForGone("id:removing", wait)
@@ -855,7 +857,7 @@ func TestExplainsAnAppThatNeedsAnAdministrator(t *testing.T) {
 	const failure = "需要管理员权限才能把「Foo」移到废纸篓。请在访达中把它拖到废纸篓，系统会请你输入管理员密码。"
 	svc := macService()
 	svc.OnRemove = func(context.Context, app.UninstallRequest, func(cleanup.Progress)) (app.UninstallOutcome, error) {
-		return app.UninstallOutcome{App: "Foo", BundleFailure: failure, Result: uninstallfake.Result(cleanup.CleanResult{})}, nil
+		return app.UninstallOutcome{App: "Foo", BundleFailure: msg.Raw(failure), Result: uninstallfake.Result(cleanup.CleanResult{})}, nil
 	}
 	p := start(t, svc, uninstall.PlatformMac)
 	p.waitList()
@@ -885,7 +887,7 @@ func TestDoneCardOffersUndoForWhatMoved(t *testing.T) {
 	svc := macService()
 	svc.OnRemove = func(context.Context, app.UninstallRequest, func(cleanup.Progress)) (app.UninstallOutcome, error) {
 		return app.UninstallOutcome{App: "Foo", BundleRemoved: true, RunID: "run-2", Undoable: true, Result: uninstallfake.Result(cleanup.CleanResult{
-			Trashed: 100_000_000, Removed: 1, Failed: []cleanup.Failure{{Path: "/Users/me/Library/Caches/cache", Reason: "被占用"}}})}, nil
+			Trashed: 100_000_000, Removed: 1, Failed: []cleanup.Failure{{Path: "/Users/me/Library/Caches/cache", Reason: msg.Raw("被占用")}}})}, nil
 	}
 	p := start(t, svc, uninstall.PlatformMac)
 	restored := make(chan struct{})
@@ -965,7 +967,7 @@ func TestWindowsRunsTheUninstallerThenOffersWhatItLeft(t *testing.T) {
 	}}
 	svc.OnRemove = func(context.Context, app.UninstallRequest, func(cleanup.Progress)) (app.UninstallOutcome, error) {
 		return app.UninstallOutcome{App: "Foo", Result: uninstallfake.Result(cleanup.CleanResult{Trashed: 3000, Removed: 1,
-			Categories: []cleanup.CategoryOutcome{{CategoryID: "appData", Title: "appData", Removed: 1, Trashed: 3000}}})}, nil
+			Categories: []cleanup.CategoryOutcome{{CategoryID: "appData", Title: msg.Raw("appData"), Removed: 1, Trashed: 3000}}})}, nil
 	}
 	p := start(t, svc, uninstall.PlatformWindows)
 	p.waitList()
@@ -1166,7 +1168,7 @@ func TestSaysWhenTheUninstallWasNotRecorded(t *testing.T) {
 		svc := macService()
 		var lost atomic.Bool
 		svc.OnRemove = func(context.Context, app.UninstallRequest, func(cleanup.Progress)) (app.UninstallOutcome, error) {
-			return app.UninstallOutcome{App: "Foo", BundleFailure: "需要管理员权限。", NotRecorded: lost.Load(), Result: uninstallfake.Result(cleanup.CleanResult{})}, nil
+			return app.UninstallOutcome{App: "Foo", BundleFailure: msg.Raw("需要管理员权限。"), NotRecorded: lost.Load(), Result: uninstallfake.Result(cleanup.CleanResult{})}, nil
 		}
 		p := start(t, svc, uninstall.PlatformMac)
 		p.waitList()

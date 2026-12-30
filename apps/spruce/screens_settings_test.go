@@ -17,6 +17,7 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/settings/settingsfake"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // TestScreensSettings shows each tab of the 设置 page (自动清理 with its rules off and two of them on), the line under 空间不足时提醒我 when notifications are refused, 登录时启动 waiting for approval in Login Items, a number out of range on 清理, the CPU thresholds off with their alert, the question before fewer days of history delete records and the reset dialog, for comparison with the design.
@@ -48,7 +49,7 @@ func TestScreensSettings(t *testing.T) {
 		done(permission)
 	}
 	d := shell.Deps{Settings: settings.Deps{Files: &settingsfake.Files{}, GOOS: "darwin", NotificationPermission: notify}, Stores: svc.Use(fakes.Deps())}
-	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow)
+	a := testlang.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow)
 	a.WaitFor("id:sidebar", wait)
 	a.Press("id:nav-settings")
 	a.WaitFor("id:section-permissions >> text:未授权", wait)
@@ -150,7 +151,7 @@ func TestScreensAbout(t *testing.T) {
 				svc := settingsfake.New("/Users/me/Library/Application Support/Spruce")
 				d := shell.Deps{Stores: svc.Use(storefake.New(t.TempDir()).Deps()), Settings: settings.Deps{Files: &settingsfake.Files{}, GOOS: goos,
 					LogsDir: "/Users/me/Library/Application Support/Spruce/logs", Diagnostics: noDiagnostics{}}}
-				a = nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow, nsgotest.UpdaterState(state),
+				a = testlang.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow, nsgotest.UpdaterState(state),
 					nsgotest.Environment(core.Environment{OS: system, Idiom: core.IdiomDesktop}))
 				a.WaitFor("id:sidebar", wait)
 				a.Press("id:nav-settings")
@@ -224,7 +225,7 @@ func TestScreensDiagnostics(t *testing.T) {
 	const wait = 10 * time.Second
 	svc := settingsfake.New("/Users/me/Library/Application Support/Spruce")
 	d := shell.Deps{Stores: svc.Use(storefake.New(t.TempDir()).Deps()), Settings: settings.Deps{Files: &settingsfake.Files{}, GOOS: "darwin", Diagnostics: noDiagnostics{}}}
-	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow)
+	a := testlang.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow)
 	a.WaitFor("id:sidebar", wait)
 	a.Press("id:nav-settings")
 	a.Press("id:tab-about")
@@ -240,7 +241,7 @@ func TestScreensWindowsSettings(t *testing.T) {
 	const wait = 10 * time.Second
 	svc := settingsfake.New(`C:\Users\me\AppData\Local\Spruce`)
 	d := shell.Deps{GOOS: "windows", Stores: svc.Use(storefake.New(t.TempDir()).Deps()), Settings: settings.Deps{Files: &settingsfake.Files{}, GOOS: "windows"}}
-	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}))
+	a := testlang.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}))
 	a.WaitFor("id:sidebar", wait)
 	a.Press("id:nav-settings")
 	a.WaitFor("text:关闭窗口后继续在通知区域运行", wait)
@@ -248,4 +249,36 @@ func TestScreensWindowsSettings(t *testing.T) {
 	a.Press("id:tab-tray")
 	a.WaitFor("id:section-tray-app", wait)
 	a.Screenshot("settings-windows-tray")
+}
+
+// TestScreensSettingsInEnglish chooses English under 语言 in the running app: the page and every tab show it at once, and at the window's smallest size too.
+func TestScreensSettingsInEnglish(t *testing.T) {
+	const wait = 10 * time.Second
+	svc := settingsfake.New("/Users/me/Library/Application Support/Spruce")
+	fakes := storefake.New(t.TempDir())
+	fakes.Permission = maintenance.PermissionDenied
+	d := shell.Deps{Stores: svc.Use(fakes.Deps()), Settings: settings.Deps{Files: &settingsfake.Files{}, GOOS: "darwin", Diagnostics: noDiagnostics{}}}
+	a := testlang.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow)
+	a.WaitFor("id:sidebar", wait)
+	a.Press("id:nav-settings")
+	a.WaitFor("id:language >> text:语言", wait)
+	a.Press("id:language-en")
+	a.WaitFor("id:language >> text:Language", wait)
+	a.Find("role:tab General")
+	a.Find("role:switch \"Open Spruce at login\"")
+	// The page shows the choice before it is stored.
+	a.WaitUntil(wait, func() bool { return svc.Get().General.Language == "en" })
+	a.Resize(960, 680)
+	for _, tab := range []struct{ id, shows string }{
+		{"general", "Check regularly in the background"}, {"tray", "Show CPU indicator"}, {"auto", "Old app caches"}, {"cleanup", "Excluded folders"},
+		{"health", "Alert me about high CPU use"}, {"history", "Days to keep"}, {"about", "Check for updates…"},
+	} {
+		a.Press("id:tab-" + tab.id)
+		a.WaitFor("id:settings-tab-"+tab.id+" >> text:"+tab.shows, wait)
+		a.Advance(time.Second)
+		a.Screenshot("settings-en-" + tab.id)
+	}
+	a.Press("id:tab-general")
+	a.Press("id:language-zh-Hans")
+	a.WaitFor("role:switch 登录时启动 Spruce", wait)
 }

@@ -1,9 +1,7 @@
 package devjunk
 
 import (
-	"cmp"
 	"context"
-	"fmt"
 	"log/slog"
 	"maps"
 	"os"
@@ -11,7 +9,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -20,6 +17,7 @@ import (
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/fsx"
 	"spruce/apps/spruce/internal/engine/gitstate"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/settings"
 )
 
@@ -89,7 +87,7 @@ type snapshot struct {
 type commandJob struct {
 	categoryID string
 	itemID     string
-	title      string
+	title      msg.Msg
 	path       string
 	size       int64
 	cmd        execx.Command
@@ -330,8 +328,7 @@ func (c *Cleaner) scanTool(ctx context.Context, t *tool, exclusions []string, re
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	cat := c.category("tool-"+t.id, t.title, t.description, t.icon, t.warning, cleanup.KindDevCache, t.deletion())
-	cat.Effect = cmp.Or(t.effect, t.description)
+	cat := c.toolCategory(t, "", t.deletion())
 	checked := map[string]bool{}
 	var roots []string
 	for i, e := range keep {
@@ -367,7 +364,7 @@ func (c *Cleaner) scanCommandTool(ctx context.Context, t *tool, exclusions []str
 		return false, nil
 	}
 	var paths []string
-	note := ""
+	var note msg.Msg
 	if t.simulators {
 		udids, err := unavailableSimulators(ctx, c.opts.Runner, t.command.Name)
 		if err != nil {
@@ -376,7 +373,7 @@ func (c *Cleaner) scanCommandTool(ctx context.Context, t *tool, exclusions []str
 		for _, u := range udids {
 			paths = append(paths, filepath.Join(dir, u))
 		}
-		note = fmt.Sprintf("%d 台不可用的模拟器", len(paths))
+		note = msg.New("cleaners.unavailableSimulators", msg.Args{"count": len(paths)})
 	} else {
 		paths = []string{dir}
 	}
@@ -401,14 +398,14 @@ func (c *Cleaner) scanCommandTool(ctx context.Context, t *tool, exclusions []str
 	if total == 0 {
 		return false, nil
 	}
-	cat := c.category("tool-"+t.id, t.title, t.commandDescription, t.icon, t.warning, cleanup.KindDevCache, cleanup.DeletePermanent)
-	cat.Command, cat.Effect = commandLabel(*t.command), t.commandEffect
+	cat := c.toolCategory(t, "Command", cleanup.DeletePermanent)
+	cat.Command = commandLabel(*t.command)
 	it := cleanup.NewItem(dir, info, total)
 	it.Note = note
 	it.Newest = newest
 	cat.Items = []cleanup.Item{it}
 	job := &commandJob{
-		categoryID: cat.ID, itemID: it.ID, title: t.title, path: dir, size: total, cmd: *t.command,
+		categoryID: cat.ID, itemID: it.ID, title: cat.Title, path: dir, size: total, cmd: *t.command,
 		measure: func(ctx context.Context) int64 {
 			var left int64
 			for _, p := range paths {
@@ -436,25 +433,40 @@ func (b *builder) addDenied(n int64) {
 }
 
 // category starts a Category.
-func (c *Cleaner) category(id, title, description, icon, warning string, kind cleanup.CategoryKind, del cleanup.DeletionMode) cleanup.Category {
-	return cleanup.Category{ID: id, Title: title, Description: description, Icon: icon, Warning: warning, Kind: kind, Deletion: del}
+func (c *Cleaner) category(id, icon string, kind cleanup.CategoryKind, del cleanup.DeletionMode) cleanup.Category {
+	return cleanup.Category{ID: id, Title: cleanup.CategoryText(id, "Title"), Description: cleanup.CategoryText(id, "Description"), Icon: icon, Kind: kind, Deletion: del}
 }
 
-// binName is what the platform calls its Trash.
-func (c *Cleaner) binName() string {
-	if c.env.windows() {
-		return "回收站"
+// toolCategory starts the category of t; by is "Command" when its command cleans it, which has a Description and an Effect of its own.
+func (c *Cleaner) toolCategory(t *tool, by string, del cleanup.DeletionMode) cleanup.Category {
+	cat := c.category("tool-"+t.id, t.icon, cleanup.KindDevCache, del)
+	cat.Description = cleanup.CategoryText(cat.ID, by+"Description")
+	cat.Effect = cat.Description
+	if t.effect || by != "" {
+		cat.Effect = cleanup.CategoryText(cat.ID, by+"Effect")
 	}
-	return "废纸篓"
+	if t.warns {
+		cat.Warning = cleanup.CategoryText(cat.ID, "Warning")
+	}
+	return cat
 }
 
 // Hold reasons and notes of build output whose project git says must not be cleaned or could not be asked about.
-const (
-	holdDirty     = "项目有未提交的改动"
-	holdTracked   = "构建产物文件夹里有纳入版本控制的文件"
-	noteDirty     = "有未提交的改动"
-	noteGitUnsure = "无法确定 Git 状态"
+var (
+	holdDirty     = msg.New("cleaners.holdDirty", nil)
+	holdTracked   = msg.New("cleaners.holdTracked", nil)
+	noteDirty     = msg.New("cleaners.uncommittedChanges", nil)
+	noteGitUnsure = msg.New("cleaners.gitUnknown", nil)
 )
+
+// joinNotes is notes side by side, first to last.
+func joinNotes(notes ...msg.Msg) msg.Msg {
+	out := notes[0]
+	for _, n := range notes[1:] {
+		out = msg.New("cleaners.notes", msg.Args{"first": out, "second": n})
+	}
+	return out
+}
 
 // scanProjects walks the project roots and adds a category per kind of build output (and one more per kind for output that goes to the Trash). Each item carries its project and what git says about it: only output of a project that is clean or not in a repository, has no tracked file in its build output and was idle long enough starts checked; a dirty project's output and output holding tracked files are held (Item.Hold).
 func (c *Cleaner) scanProjects(ctx context.Context, cfg settings.CleanupSettings, git func(context.Context, string, string, []gitstate.Artifact) (gitstate.Result, error), rep *reporter, b *builder) error {
@@ -542,10 +554,10 @@ func (c *Cleaner) scanProjects(ctx context.Context, cfg settings.CleanupSettings
 		it.Project = a.project
 		it.Git = st.State
 		it.Label = projectLabel(a.root, a.project)
-		notes := []string{it.Label}
+		notes := []msg.Msg{msg.Raw(it.Label)}
 		recent := minAge > 0 && !a.active.IsZero() && now.Sub(a.active) < minAge
 		if recent {
-			notes = append(notes, fmt.Sprintf("最近 %d 天内有改动", cfg.DevArtifactMinAgeDays))
+			notes = append(notes, msg.New("cleaners.changedWithinDays", msg.Args{"days": cfg.DevArtifactMinAgeDays}))
 		}
 		switch {
 		case st.State == cleanup.GitDirty:
@@ -556,13 +568,13 @@ func (c *Cleaner) scanProjects(ctx context.Context, cfg settings.CleanupSettings
 		case st.State == cleanup.GitUnknown:
 			notes = append(notes, noteGitUnsure)
 		}
-		it.Note = strings.Join(notes, " · ")
+		it.Note = joinNotes(notes...)
 		cat.Items = append(cat.Items, it)
 		if !slices.Contains(cat.Roots, a.project) {
 			cat.Roots = append(cat.Roots, a.project)
 		}
 		gitOK := st.State == cleanup.GitClean || st.State == cleanup.GitNone
-		checked[it.ID] = !recent && gitOK && it.Hold == ""
+		checked[it.ID] = !recent && gitOK && it.Hold.IsZero()
 		b.mu.Lock()
 		b.projects[a.path] = a.project
 		b.artifacts[a.project] = byProject[a.project]
@@ -657,15 +669,15 @@ func (c *Cleaner) artifactCategory(kindID string, trash bool) *cleanup.Category 
 			k = ak
 		}
 	}
-	cat := c.category("artifact-"+k.id, k.title, k.description, k.icon, "", cleanup.KindProjectArtifact, cleanup.DeletePermanent)
+	cat := c.category("artifact-"+k.id, k.icon, cleanup.KindProjectArtifact, cleanup.DeletePermanent)
 	if trash {
-		places := "文稿、桌面"
+		title, description := "cleaners.artifactTrashTitle", "cleaners.artifactTrashDescription"
 		if c.env.windows() {
-			places = "文档、桌面"
+			title, description = "cleaners.artifactTrashTitleWindows", "cleaners.artifactTrashDescriptionWindows"
 		}
 		cat.ID += "-trash"
-		cat.Title = fmt.Sprintf("%s（移到%s）", k.title, c.binName())
-		cat.Description = fmt.Sprintf("这些项目在%s等受保护的文件夹里，构建产物会移到%s，不会直接删除", places, c.binName())
+		cat.Title = msg.New(title, msg.Args{"kind": cat.Title})
+		cat.Description = msg.New(description, nil)
 		cat.Deletion = cleanup.DeleteTrash
 	}
 	return &cat
@@ -763,11 +775,11 @@ func (d *scopedDeleter) recheck(ctx context.Context, path string) error {
 	}
 	switch {
 	case res.State == cleanup.GitDirty:
-		return cleanup.NewUserError("项目有未提交的改动，已跳过", nil)
+		return cleanup.NewUserError(msg.New("cleaners.dirtySkipped", nil), nil)
 	case res.Tracked:
-		return cleanup.NewUserError("构建产物文件夹里有纳入版本控制的文件，已跳过", nil)
+		return cleanup.NewUserError(msg.New("cleaners.trackedSkipped", nil), nil)
 	case mode == cleanup.ModeTrashOnly && res.State != cleanup.GitClean && res.State != cleanup.GitNone:
-		return cleanup.NewUserError("无法确认 Git 状态，自动清理已跳过", nil)
+		return cleanup.NewUserError(msg.New("cleaners.gitUnknownSkipped", nil), nil)
 	}
 	return nil
 }

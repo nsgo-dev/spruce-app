@@ -2,7 +2,6 @@ package uninstall
 
 import (
 	"math"
-	"strconv"
 	"strings"
 	"time"
 
@@ -12,10 +11,16 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/uninstall/locales"
 )
 
 // nameFont is an app row's name's font.
-var nameFont = core.Font{Family: kit.FontFace(kit.Semibold), Size: kit.FontBody, Weight: kit.FaceWeight(kit.Semibold)}
+func nameFont() core.Font {
+	return core.Font{Family: kit.FontSans(), Size: kit.FontBody, Weight: kit.Semibold}
+}
+
+// subFont is the font of the line under an app row's name.
+func subFont() core.Font { return core.Font{Family: kit.FontSans(), Size: kit.FontSmall} }
 
 // rowHeight is the height of one app row, which the list's estimate and its reveal rely on.
 const rowHeight = 60
@@ -27,71 +32,73 @@ const listPad = 6
 const listGroup = "applist"
 
 // sortOptions are the list's orders and their labels.
-func sortOptions(windows bool) []struct {
+func sortOptions(lang string, windows bool) []struct {
 	key   SortKey
 	label string
 	id    string
 } {
-	unused := "最久未用"
+	t := locales.In(lang)
+	unused := t.LongestUnused()
 	if windows {
-		unused = "安装时间"
+		unused = t.InstallDate()
 	}
 	return []struct {
 		key   SortKey
 		label string
 		id    string
-	}{{SortName, "名称", "sort-name"}, {SortSize, "大小", "sort-size"}, {SortUnused, unused, "sort-unused"}}
+	}{{SortName, t.Name(), "sort-name"}, {SortSize, t.Size(), "sort-size"}, {SortUnused, unused, "sort-unused"}}
 }
 
 // appList is the left column: the search field, the order, the count and the apps as a single-selection list box. In the search field ↑ and ↓ move the selection, Return picks the first match and Escape clears the search.
-func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) core.Node {
-	search := kit.SearchField{Label: "搜索应用", TestID: "search", Value: s.Query.Get, OnChange: s.Query.Set, OnSubmit: s.PickFirst, OnMove: s.Move, Ref: searchRef}
+func appList(cx *core.Scope, lang string, s *State, searchRef *core.Ref, narrow func() bool) core.Node {
+	t := locales.In(lang)
+	search := kit.SearchField{Label: t.SearchApps(), TestID: "search", Value: s.Query.Get, OnChange: s.Query.Set, OnSubmit: s.PickFirst, OnMove: s.Move, Ref: searchRef}
 	pal := kit.PaletteOf(cx)
-	options := sortOptions(s.Windows())
+	options := sortOptions(lang, s.Windows())
 	buttons := make([]core.Node, len(options))
 	for i, o := range options {
 		buttons[i] = core.View{Role: core.RoleButton, Label: o.label, TestID: o.id,
 			Pressed: func() bool { return s.Sort.Get() == o.key },
 			OnPress: func(core.PressEvent) { s.SetSort(o.key) },
 			Style: core.Style{MinHeight: core.Pt(28), Padding: core.Symmetric(0, 12), CornerRadius: 14, JustifyContent: core.JustifyCenter,
-				FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextSecondary, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(pal, 2, 1),
-				Pressed: &core.Style{Background: pal.SurfaceButtonGhost, Color: pal.Text, FontFamily: kit.FontFace(kit.Semibold),
-					FontWeight: kit.FaceWeight(kit.Semibold)}},
+				FontFamily: kit.FontSans(), FontSize: kit.FontSmall, Color: pal.TextSecondary, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(pal, 2, 1),
+				Pressed: &core.Style{Background: pal.SurfaceButtonGhost, Color: pal.Text, FontFamily: kit.FontSans(),
+					FontWeight: kit.Semibold}},
 			Children: []core.Node{core.Text{Content: o.label}}}
 	}
 	tools := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 10,
 		Padding: core.Edges{Top: 16, Right: 16, Bottom: 8, Left: 16}},
 		Children: []core.Node{
 			search,
-			core.View{Role: core.RoleGroup, Label: "排序方式", Style: core.Style{Direction: core.Row, Padding: core.All(3), CornerRadius: 17,
+			core.View{Role: core.RoleGroup, Label: t.SortBy(), Style: core.Style{Direction: core.Row, Wrap: core.Wrap, MaxWidth: core.Pct(100), Padding: core.All(3), CornerRadius: 17,
 				Background: pal.InputBackground}, Children: buttons},
 		}}
 	count := kit.Tabular(core.Text{LiveRegion: core.LiveRegionPolite, TestID: "app-count",
 		ContentFunc: func() string {
-			total := strconv.Itoa(len(s.Apps.Get()))
+			total := len(s.Apps.Get())
 			if strings.TrimSpace(s.Query.Get()) != "" {
-				return "找到 " + strconv.Itoa(len(s.Visible())) + " 个，共 " + total + " 个应用"
+				return t.AppsFound(len(s.Visible()), total)
 			}
-			return "共 " + total + " 个应用"
+			return t.AppCount(total)
 		},
-		Style: core.Style{Padding: core.Edges{Left: 18, Right: 18, Bottom: 8}, FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextMuted}})
+		Style: core.Style{Padding: core.Edges{Left: 18, Right: 18, Bottom: 8}, FontFamily: kit.FontSans(), FontSize: kit.FontSmall, Color: pal.TextMuted}})
 
-	dropErr := core.View{Style: core.Style{Padding: core.Symmetric(0, 18)}, Children: []core.Node{kit.ErrorLine{Text: s.DropErr.Get, TestID: "drop-error"}}}
+	dropErr := core.View{Style: core.Style{Padding: core.Symmetric(0, 18)}, Children: []core.Node{kit.ErrorLine{Text: func() string { return s.DropErr.Get().in(lang) }, TestID: "drop-error"}}}
 
 	empty := core.NewMemo(cx, func() bool { return len(s.Visible()) == 0 })
 	rows := core.Dynamic(func(cx *core.Scope) core.Node {
 		if !empty.Get() {
-			return core.Func(func(cx *core.Scope) core.Node { return listBox(cx, s, narrow) })
+			return core.Func(func(cx *core.Scope) core.Node { return listBox(cx, lang, s, narrow) })
 		}
 		return core.Func(func(*core.Scope) core.Node {
 			return core.Text{TestID: "list-empty",
 				ContentFunc: func() string {
 					if strings.TrimSpace(s.Query.Get()) != "" {
-						return "没有符合搜索的应用"
+						return t.NoMatches()
 					}
-					return "没有可以卸载的应用"
+					return t.NoApps()
 				},
-				Style: core.Style{Padding: core.Edges{Top: 24, Left: 18, Right: 18, Bottom: 8}, TextAlign: core.TextAlignCenter, FontFamily: kit.FontSans,
+				Style: core.Style{Padding: core.Edges{Top: 24, Left: 18, Right: 18, Bottom: 8}, TextAlign: core.TextAlignCenter, FontFamily: kit.FontSans(),
 					FontSize: kit.FontBody, Color: pal.TextMuted}}
 		})
 	})
@@ -100,7 +107,7 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 }
 
 // listBox is the apps as a virtualized list box of 60-point rows (base.List over Picked): a press or the keyboard picks an app, ↑ ↓ Home End and the page keys go on from the row pressed, typing a name goes to it, and Return or a double click asks to uninstall it. It lands where it was scrolled to when the page last went, and brings the picked row into view when the State asks (Reveals).
-func listBox(cx *core.Scope, s *State, narrow func() bool) core.Node {
+func listBox(cx *core.Scope, lang string, s *State, narrow func() bool) core.Node {
 	scroll := new(core.Ref)
 	reveal := func(i int) {
 		if i < 0 {
@@ -175,7 +182,7 @@ func listBox(cx *core.Scope, s *State, narrow func() bool) core.Node {
 			return ""
 		},
 		EstimatedSize: rowHeight,
-		Label:         "应用",
+		Label:         locales.In(lang).Apps(),
 		Ref:           scroll,
 		TestID:        "app-list",
 		Style:         core.Style{Group: listGroup, FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), Borders: core.Edges{Top: 1}, BorderColor: kit.PaletteOf(cx).BorderSubtle},
@@ -183,7 +190,7 @@ func listBox(cx *core.Scope, s *State, narrow func() bool) core.Node {
 		// A row gives a little under a press.
 		ItemStyle: kit.Pressable(core.Style{CornerRadius: 14}, 0.99),
 		Row: func(cx *core.Scope, row core.ListRow) core.Node {
-			return appRow(cx, s, row, narrow)
+			return appRow(cx, lang, s, row, narrow)
 		},
 	}
 	return core.View{OnLayout: land, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{list}}
@@ -202,7 +209,8 @@ func rowShown(i int, pos core.ListPosition, height core.Points) int {
 }
 
 // appRow is the look of one app of the list: its icon, name, version and last use, its badges and its size; the list's row around it takes the presses. A secondary click opens its menu: 卸载…, 在访达中显示, 拷贝路径.
-func appRow(cx *core.Scope, s *State, row core.ListRow, narrow func() bool) core.Node {
+func appRow(cx *core.Scope, lang string, s *State, row core.ListRow, narrow func() bool) core.Node {
+	t := locales.In(lang)
 	item := func() app.UninstallApp {
 		apps := s.Visible()
 		if i := row.Index(); i >= 0 && i < len(apps) {
@@ -218,22 +226,20 @@ func appRow(cx *core.Scope, s *State, row core.ListRow, narrow func() bool) core
 		if a.Version != "" {
 			parts = append(parts, a.Version)
 		}
-		if u := UsageText(a, details(), s.Windows(), time.Now()); u != "" {
+		if u := UsageText(lang, a, details(), s.Windows(), time.Now()); u != "" {
 			parts = append(parts, u)
 		}
 		return strings.Join(parts, " · ")
 	}
-	// nameWidth is the width the name has in the row, 0 before the first layout.
-	nameWidth := core.NewSignal(cx, core.Points(0))
 	menu := kit.RowMenu(cx, func() []desktop.MenuItem {
 		a := item()
 		if a.ID == "" {
 			return nil
 		}
-		items := []desktop.MenuItem{{Label: "卸载…", Disabled: s.Step.GetUntracked() != StepIdle || !s.Windows() && a.Running,
+		items := []desktop.MenuItem{{Label: t.UninstallMenu(), Disabled: s.Step.GetUntracked() != StepIdle || !s.Windows() && a.Running,
 			OnSelect: func() { s.UninstallApp(a.ID) }}}
 		if a.Path != "" {
-			items = append(items, kit.RevealItem(fileManagerName(s.Windows()), func() { s.Reveal(a.Path) }), kit.CopyPathItem(cx, a.Path))
+			items = append(items, desktop.MenuItem{Label: t.ShowIn(fileManagerName(lang, s.Windows())), OnSelect: func() { s.Reveal(a.Path) }}, kit.CopyPathItem(cx, a.Path))
 		}
 		return items
 	})
@@ -253,27 +259,30 @@ func appRow(cx *core.Scope, s *State, row core.ListRow, narrow func() bool) core
 		Children: []core.Node{
 			appIcon(cx, func() string { return details().Icon }, 36),
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
-				// A name too long for the row, and only such a name, shows whole under the pointer.
-				core.View{OnLayout: func(b core.Bounds) { nameWidth.Set(b.Size.Width) }, Tooltip: core.Dynamic(func(*core.Scope) core.Node {
-					name, width := item().Name, nameWidth.Get()
-					if width <= 0 || cx.MeasureText(name, nameFont).Width <= float32(width) {
-						return core.Group{}
-					}
-					return core.Func(func(*core.Scope) core.Node { return kit.TooltipOf(pal, name) })
-				}), Style: core.Style{MinWidth: core.Pt(0)}, Children: []core.Node{
-					core.Text{ContentFunc: func() string { return item().Name }, MaxLines: 1,
-						Style: core.Style{FontFamily: nameFont.Family, FontSize: nameFont.Size, FontWeight: nameFont.Weight, Color: pal.Text}},
-				}},
-				core.Show{When: func() bool { return sub() != "" }, Then: func(*core.Scope) core.Node {
-					return core.Text{ContentFunc: sub, MaxLines: 1, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextMuted}}
-				}},
+				cutLine(cx, pal, nameFont(), pal.Text, func() string { return item().Name }),
+				core.Show{When: func() bool { return sub() != "" }, Then: func(cx *core.Scope) core.Node { return cutLine(cx, pal, subFont(), pal.TextMuted, sub) }},
 			}},
 			core.Show{When: func() bool { return item().AppStore && !narrow() }, Then: func(*core.Scope) core.Node { return badge(pal, "App Store", false) }},
-			core.Show{When: func() bool { return item().Running }, Then: func(*core.Scope) core.Node { return badge(pal, "运行中", true) }},
-			kit.Tabular(core.Text{ContentFunc: func() string { return SizeText(details(), s.Measuring.Get(), s.Windows()) },
-				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), TextAlign: core.TextAlignEnd, FontFamily: kit.FontSans, FontSize: kit.FontBody,
+			core.Show{When: func() bool { return item().Running }, Then: func(*core.Scope) core.Node { return badge(pal, t.Running(), true) }},
+			kit.Tabular(core.Text{ContentFunc: func() string { return SizeText(lang, details(), s.Measuring.Get(), s.Windows()) },
+				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), MaxWidth: core.Pt(96), TextAlign: core.TextAlignEnd, FontFamily: kit.FontSans(), FontSize: kit.FontBody,
 					Color: pal.Text}}),
 		}}
+}
+
+// cutLine is one line of text in font and color. A text too long for the row, and only such a text, shows whole under the pointer.
+func cutLine(cx *core.Scope, pal kit.Palette, font core.Font, color core.Color, text func() string) core.Node {
+	// shown is the width the line has in the row, 0 before the first layout.
+	shown := core.NewSignal(cx, core.Points(0))
+	return core.View{OnLayout: func(b core.Bounds) { shown.Set(b.Size.Width) }, Tooltip: core.Dynamic(func(*core.Scope) core.Node {
+		whole, width := text(), shown.Get()
+		if width <= 0 || cx.MeasureText(whole, font).Width <= float32(width) {
+			return core.Group{}
+		}
+		return core.Func(func(*core.Scope) core.Node { return kit.TooltipOf(pal, whole) })
+	}), Style: core.Style{MinWidth: core.Pt(0)}, Children: []core.Node{
+		core.Text{ContentFunc: text, MaxLines: 1, Style: core.Style{FontFamily: font.Family, FontSize: font.Size, FontWeight: font.Weight, Color: color}},
+	}}
 }
 
 // badge is a small pill beside an app's name: App Store, or 运行中 in the warning color.
@@ -283,7 +292,7 @@ func badge(pal kit.Palette, text string, running bool) core.Node {
 		bg, color = pal.BadgeRunning, pal.Warning
 	}
 	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Symmetric(2, 8), CornerRadius: kit.RadiusPill, Background: bg},
-		Children: []core.Node{core.Text{Content: text, Style: core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: color, WhiteSpace: core.WhiteSpaceNoWrap}}}}
+		Children: []core.Node{core.Text{Content: text, Style: core.Style{FontFamily: kit.FontSans(), FontSize: 11, Color: color, WhiteSpace: core.WhiteSpaceNoWrap}}}}
 }
 
 // appIcon is an app's icon size points square: its own (a data: URL from Measure) or the generic blue tile with its shadow. Decorative: the name is next to it.

@@ -1,0 +1,68 @@
+clear: "Clear history"
+retry: "Try again"
+loadError:
+  message: "Couldn't read the history: {reason}"
+  description: "{reason} is a sentence of its own."
+emptyTitle: "Nothing recorded yet"
+emptyDescription: "Once you run maintenance or a cleanup, each result is recorded here."
+search: "Search history"
+totalFreed:
+  message: "Total freed "
+  description: "Stands before a size in larger type, such as 1.5 GB; keeps the space at its end."
+countShown: "Showing {shown, number} of {total, plural, one {# record} other {# records}}"
+count: "{count, plural, one {# record} other {# records}}"
+countKept: "{count, plural, one {# record} other {# records}}, kept for the last {days, plural, one {# day} other {# days}}"
+filterAll:
+  message: "All"
+  description: "The filter that shows every kind of record."
+filterLabel: "Filter by type"
+today:
+  message: "Today"
+  description: "The title over a day's records."
+yesterday:
+  message: "Yesterday"
+  description: "The title over a day's records."
+kindSmartScan:
+  message: "Suggested cleanup"
+  description: "A record's title: a cleanup the Overview page suggested."
+kindAuto:
+  message: "Automatic cleanup"
+  description: "A record's title: a cleanup done by a rule."
+kindRestore:
+  message: "Put back"
+  description: "A record's title: items were put back from the Trash."
+kindOther:
+  message: "Other operation"
+  description: "A record's title: of a kind this version does not know."
+runLabel:
+  message: "{title}, {summary}, {time}"
+  description: "For assistive technology: a record, what it did and when."
+summaryNone: "No result was recorded"
+summaryTasks:
+  message: "{done, plural, one {# task} other {# tasks}} completed{left, plural, =0 {} one {, # not completed} other {, # not completed}}"
+  description: "What a maintenance run did."
+summaryFreed:
+  message: "Freed {size}, {items, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+  description: "What a cleanup did."
+summaryTrashed:
+  message: "Moved {size} to the {trash}, {items, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+  description: "What a cleanup did; {trash} is Trash or Recycle Bin."
+summaryFreedTrashed:
+  message: "Freed {freed}, moved {trashed} to the {trash}, {items, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+  description: "What a cleanup did; {trash} is Trash or Recycle Bin."
+summaryRestored: "Put back {items, plural, one {# item} other {# items}} ({size}){failed, plural, =0 {} one {, # item couldn't be put back} other {, # items couldn't be put back}}"
+restore:
+  message: "Put back"
+  description: "A button: puts what a cleanup moved to the Trash back where it was."
+restoring: "Putting back…"
+noteRestored:
+  message: "Put back"
+  description: "After a record's summary: everything it moved to the Trash is back where it was."
+noteRestoredSome:
+  message: "Put back {restored, plural, one {# item} other {# items}}"
+  description: "After a record's summary: some of what it moved to the Trash is back where it was."
+toastRestored: "Put back {restored, plural, one {# item} other {# items}}"
+toastRestoredNotRecorded: "Put back {restored, plural, one {# item} other {# items}}. This wasn't recorded in the history."
+toastRestoredSome: "Put back {restored, plural, one {# item} other {# items}}; {left, plural, one {# item} other {# items}} couldn't be put back"
+toastRestoredSomeNotRecorded: "Put back {restored, plural, one {# item} other {# items}}; {left, plural, one {# item} other {# items}} couldn't be put back. This wasn't recorded in the history."
+times: "Started {start, time, medium} · Ended {end, time, medium} · Took {duration}"

@@ -8,6 +8,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
 )
 
 // indicatorColors holds Spruce's cohesive telemetry palette (amber/violet/emerald/cyan aligned with kit.Palette).
@@ -144,18 +145,23 @@ func arcGauge(cx *core.Scope, fraction func() float64, tint core.Color, value, u
 			kit.Tabular(core.Text{
 				ContentFunc: value,
 				Style: core.Style{
-					FontFamily:      kit.FontFace(kit.Bold),
-					FontWeight:      kit.FaceWeight(kit.Bold),
+					FontFamily:      kit.FontSans(),
+					FontWeight:      kit.Bold,
 					FontSize:        17,
 					LetterSpacingEm: -0.02,
 					Color:           pal.Text,
 				},
 			}),
+			// The dial leaves the caption little room, so a longer one is drawn smaller.
 			core.Text{
-				ContentFunc: unit,
+				ContentFunc:          unit,
+				MaxLines:             1,
+				AdjustsFontSizeToFit: true,
+				MinimumFontScale:     0.6,
 				Style: core.Style{
-					FontFamily: kit.FontFace(kit.Medium),
-					FontWeight: kit.FaceWeight(kit.Medium),
+					MaxWidth:   core.Pt(size - 16),
+					FontFamily: kit.FontSans(),
+					FontWeight: kit.Medium,
 					FontSize:   9.5,
 					Color:      pal.TextMuted,
 				},
@@ -187,8 +193,8 @@ func statusPill(text string, bg, fg core.Color) core.Node {
 			core.Text{
 				Content: text,
 				Style: core.Style{
-					FontFamily: kit.FontFace(kit.Medium),
-					FontWeight: kit.FaceWeight(kit.Medium),
+					FontFamily: kit.FontSans(),
+					FontWeight: kit.Medium,
 					FontSize:   10.5,
 					Color:      fg,
 				},
@@ -307,15 +313,15 @@ func chipStat(cx *core.Scope, dot core.Color, label string, value func() string)
 					core.View{Style: core.Style{Width: core.Pt(6), Height: core.Pt(6), CornerRadius: 3, Background: dot, FlexShrink: core.NoShrink}},
 					core.Text{
 						Content: label,
-						Style:   core.Style{FontFamily: kit.FontSans, FontSize: 11.5, Color: pal.TextMuted},
+						Style:   core.Style{FontFamily: kit.FontSans(), FontSize: 11.5, Color: pal.TextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 					},
 				},
 			},
 			kit.Tabular(core.Text{
 				ContentFunc: value,
 				Style: core.Style{
-					FontFamily: kit.FontFace(kit.Medium),
-					FontWeight: kit.FaceWeight(kit.Medium),
+					FontFamily: kit.FontSans(),
+					FontWeight: kit.Medium,
 					FontSize:   11.5,
 					Color:      pal.Text,
 					FlexShrink: core.NoShrink,
@@ -338,11 +344,11 @@ func kvRow(cx *core.Scope, label string, value func() string) core.Node {
 		Children: []core.Node{
 			core.Text{
 				Content: label,
-				Style:   core.Style{FontFamily: kit.FontSans, FontSize: 11.5, Color: pal.TextMuted},
+				Style:   core.Style{FontFamily: kit.FontSans(), FontSize: 11.5, Color: pal.TextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			},
 			kit.Tabular(core.Text{
 				ContentFunc: value,
-				Style:       core.Style{FontFamily: kit.FontFace(kit.Medium), FontWeight: kit.FaceWeight(kit.Medium), FontSize: 11.5, Color: pal.Text},
+				Style:       core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Medium, FontSize: 11.5, Color: pal.Text, FlexShrink: core.NoShrink},
 			}),
 		},
 	}
@@ -355,17 +361,19 @@ func sectionHeading(cx *core.Scope, title string, right func() string) core.Node
 		core.Text{
 			Content: title,
 			Style: core.Style{
-				FontFamily: kit.FontFace(kit.Semibold),
-				FontWeight: kit.FaceWeight(kit.Semibold),
+				FontFamily: kit.FontSans(),
+				FontWeight: kit.Semibold,
 				FontSize:   11,
 				Color:      pal.TextSecondary,
+				FlexShrink: core.Shrink(1),
+				MinWidth:   core.Pt(0),
 			},
 		},
 	}
 	if right != nil {
 		children = append(children, kit.Tabular(core.Text{
 			ContentFunc: right,
-			Style:       core.Style{FontFamily: kit.FontSans, FontSize: 11, Color: pal.TextMuted},
+			Style:       core.Style{FontFamily: kit.FontSans(), FontSize: 11, Color: pal.TextMuted, TextAlign: core.TextAlignEnd, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 		}))
 	}
 	return core.View{
@@ -386,8 +394,8 @@ func processBars(cx *core.Scope, items func() []sysinfo.ProcessUsage, tint core.
 		list := items()
 		if len(list) == 0 {
 			return core.Text{
-				Content: "正在采集进程…",
-				Style:   core.Style{FontFamily: kit.FontSans, FontSize: 11.5, Color: pal.TextMuted},
+				ContentFunc: func() string { return locales.For(cx).ProcessesPending() },
+				Style:       core.Style{FontFamily: kit.FontSans(), FontSize: 11.5, Color: pal.TextMuted},
 			}
 		}
 		limit := min(len(list), 5)
@@ -427,7 +435,7 @@ func processBars(cx *core.Scope, items func() []sysinfo.ProcessUsage, tint core.
 						Content:  p.Name,
 						MaxLines: 1,
 						Style: core.Style{
-							FontFamily: kit.FontSans,
+							FontFamily: kit.FontSans(),
 							FontSize:   11.5,
 							Color:      pal.Text,
 							FlexShrink: core.Shrink(1),
@@ -437,8 +445,8 @@ func processBars(cx *core.Scope, items func() []sysinfo.ProcessUsage, tint core.
 					kit.Tabular(core.Text{
 						Content: formatVal(p),
 						Style: core.Style{
-							FontFamily: kit.FontFace(kit.Medium),
-							FontWeight: kit.FaceWeight(kit.Medium),
+							FontFamily: kit.FontSans(),
+							FontWeight: kit.Medium,
 							FontSize:   11.5,
 							Color:      pal.TextSecondary,
 							FlexShrink: core.NoShrink,
@@ -457,11 +465,12 @@ func processBars(cx *core.Scope, items func() []sysinfo.ProcessUsage, tint core.
 
 // panelFooter renders Spruce's bottom bar with an amber-tinted primary action and settings button.
 func panelFooter(cx *core.Scope, onOpen, onSettings func()) core.Node {
+	msgs := locales.For(cx)
 	pal := kit.PaletteOf(cx)
 	c := colorsFor(pal)
 	openBtn := core.View{
 		Role:  core.RoleButton,
-		Label: "查看健康监测",
+		Label: msgs.FooterHealth(),
 		OnPress: func(core.PressEvent) {
 			if onOpen != nil {
 				onOpen()
@@ -470,6 +479,8 @@ func panelFooter(cx *core.Scope, onOpen, onSettings func()) core.Node {
 		Style: core.Style{
 			Direction:    core.Row,
 			AlignItems:   core.AlignCenter,
+			FlexShrink:   core.Shrink(1),
+			MinWidth:     core.Pt(0),
 			Gap:          6,
 			Padding:      core.Symmetric(6, 12),
 			CornerRadius: 8,
@@ -482,19 +493,21 @@ func panelFooter(cx *core.Scope, onOpen, onSettings func()) core.Node {
 		Children: []core.Node{
 			kit.Glyph{Name: "page/health", Size: 13, Color: pal.Accent, StrokeWidth: 1.9},
 			core.Text{
-				Content: "查看健康监测",
+				Content: msgs.FooterHealth(),
 				Style: core.Style{
-					FontFamily: kit.FontFace(kit.Semibold),
-					FontWeight: kit.FaceWeight(kit.Semibold),
+					FontFamily: kit.FontSans(),
+					FontWeight: kit.Semibold,
 					FontSize:   11.5,
 					Color:      pal.Text,
+					FlexShrink: core.Shrink(1),
+					MinWidth:   core.Pt(0),
 				},
 			},
 		},
 	}
 	gearBtn := core.View{
 		Role:  core.RoleButton,
-		Label: "指示器设置",
+		Label: msgs.FooterSettings(),
 		OnPress: func(core.PressEvent) {
 			if onSettings != nil {
 				onSettings()
@@ -503,6 +516,7 @@ func panelFooter(cx *core.Scope, onOpen, onSettings func()) core.Node {
 		Style: core.Style{
 			Width:          core.Pt(28),
 			Height:         core.Pt(28),
+			FlexShrink:     core.NoShrink,
 			CornerRadius:   8,
 			Background:     c.cardBg,
 			BorderWidth:    1,
@@ -521,6 +535,7 @@ func panelFooter(cx *core.Scope, onOpen, onSettings func()) core.Node {
 			Direction:      core.Row,
 			AlignItems:     core.AlignCenter,
 			JustifyContent: core.JustifySpaceBetween,
+			Gap:            8,
 		},
 		Children: []core.Node{openBtn, gearBtn},
 	}

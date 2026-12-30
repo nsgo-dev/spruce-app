@@ -36,7 +36,9 @@ type Button struct {
 // buttonStyle is a variant's look in palette p.
 func buttonStyle(p Palette, v ButtonVariant, large bool) core.Style {
 	st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 6,
-		FontFamily: FontSans, FontSize: FontBody, Cursor: core.CursorPointer, FlexShrink: core.NoShrink,
+		FontFamily: FontSans(), FontSize: FontBody, Cursor: core.CursorPointer, FlexShrink: core.NoShrink,
+		// A text longer than its row wraps inside the button instead of running out of the card.
+		MaxWidth: core.Pct(100), TextAlign: core.TextAlignCenter,
 		FocusVisible: FocusRingOf(p, 2, 2)}
 	switch v {
 	case ButtonGhost:
@@ -49,7 +51,7 @@ func buttonStyle(p Palette, v ButtonVariant, large bool) core.Style {
 		st.Disabled = &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: p.Text}
 	case ButtonLight, ButtonDanger:
 		st.MinHeight, st.Padding, st.CornerRadius = core.Pt(46), core.Symmetric(0, 40), 23
-		st.FontSize, st.FontFamily, st.FontWeight = FontCardTitle, FontFace(Bold), FaceWeight(Bold)
+		st.FontSize, st.FontFamily, st.FontWeight = FontCardTitle, FontSans(), Bold
 		st.Background, st.Color = p.ButtonLightBackground, p.ButtonLightText
 		st.Hover = hoverFilled(0.92)
 		if v == ButtonDanger {
@@ -64,7 +66,7 @@ func buttonStyle(p Palette, v ButtonVariant, large bool) core.Style {
 		st.Disabled = &core.Style{Opacity: core.Alpha(0.6), Cursor: core.CursorDefault}
 	case ButtonAccent:
 		st.MinHeight, st.Padding, st.CornerRadius = core.Pt(32), core.Symmetric(0, 14), 16
-		st.FontFamily, st.FontWeight, st.Color = FontFace(Semibold), FaceWeight(Semibold), p.RunButtonText
+		st.FontFamily, st.FontWeight, st.Color = FontSans(), Semibold, p.RunButtonText
 		st.Gradients = []core.Gradient{GradientAccent()}
 		st.Hover = hoverFilled(1.08)
 		st.Disabled = &core.Style{Opacity: core.Alpha(0.6), Cursor: core.CursorDefault}
@@ -94,7 +96,7 @@ func (b Button) Render(cx *core.Scope) core.Node {
 	if b.FullWidth {
 		st.AlignSelf = core.AlignStretch
 	}
-	text := core.Text{Content: b.Text, ContentFunc: b.TextFunc}
+	text := core.Text{Content: b.Text, ContentFunc: b.TextFunc, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}}
 	var children []core.Node
 	if b.Glyph != "" {
 		children = append(children, Glyph{Name: b.Glyph, Size: 16, Color: core.CurrentColor})
@@ -117,7 +119,7 @@ func (b Button) Render(cx *core.Scope) core.Node {
 
 // Tooltip is the small dark label a view shows on hover (a View's Tooltip), such as a shortened path's whole text.
 func Tooltip(s string) core.Node {
-	return core.View{Style: core.Style{Padding: core.Symmetric(4, 8), CornerRadius: 6, Background: core.RGBA(0x1a1030, 0.92)},
+	return core.View{Style: core.Style{MaxWidth: core.Pt(tooltipWidth), Padding: core.Symmetric(4, 8), CornerRadius: 6, Background: core.RGBA(0x1a1030, 0.92)},
 		Children: []core.Node{Text(s, FontSmall, Regular, ColorText)}}
 }
 
@@ -182,7 +184,7 @@ func (b RunButton) Render(cx *core.Scope) core.Node {
 			{Spread: outer, Color: p.RunButtonRingOuter},
 			shadow(dy, blur, p.ShadowAccent),
 		},
-		FontFamily: FontFace(Bold), FontSize: FontRunButton, FontWeight: FaceWeight(Bold), Color: p.RunButtonText, Cursor: core.CursorPointer,
+		FontFamily: FontSans(), FontSize: FontRunButton, FontWeight: Bold, Color: p.RunButtonText, Cursor: core.CursorPointer,
 		FocusVisible: FocusRingOf(p, 3, 4),
 		Disabled:     &core.Style{Opacity: core.Alpha(0.4), Filters: []core.Filter{core.Saturate(0.4)}, Cursor: core.CursorNotAllowed},
 	}
@@ -190,7 +192,9 @@ func (b RunButton) Render(cx *core.Scope) core.Node {
 	if b.Glyph != "" {
 		children = append(children, Glyph{Name: b.Glyph, Size: 40, StrokeWidth: 2.2, Color: core.CurrentColor})
 	}
-	children = append(children, core.Text{Content: b.Text})
+	// A word too long for the circle is drawn smaller rather than over its edge.
+	children = append(children, core.Text{Content: b.Text, MaxLines: 1, AdjustsFontSizeToFit: true, MinimumFontScale: 0.5,
+		Style: core.Style{MaxWidth: core.Pt(size - 16), TextAlign: core.TextAlignCenter}})
 	// The round button swells a little under the pointer and gives under a press.
 	st.Hover = &core.Style{Transform: core.Transform{Scale: 1.03}}
 	st = Pressable(st, 0.95)

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/trash"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // TestMayReadSkipsDownloads: a folder the read gate refuses is neither listed nor counted as denied, and the scan goes on without an error.
@@ -164,7 +165,7 @@ func TestRunningUnknownWarns(t *testing.T) {
 	darwinHome(t, fx.home)
 	res := scan(t, newCleaner(fx.env, darwinSpecs))
 	for _, id := range []string{catAppCaches, catBrowserCaches} {
-		if w := category(t, res, id).Warning; w != "" {
+		if w := category(t, res, id).Warning; !w.IsZero() {
 			t.Errorf("%s: warning %q with a working list", id, w)
 		}
 	}
@@ -172,12 +173,12 @@ func TestRunningUnknownWarns(t *testing.T) {
 	res = scan(t, newCleaner(fx.env, darwinSpecs))
 	for _, id := range []string{catAppCaches, catBrowserCaches} {
 		c := category(t, res, id)
-		if c.Warning != "无法确认哪些应用正在运行" || !c.Selected {
+		if engmsg.Stored(c.Warning) != "无法确认哪些应用正在运行" || !c.Selected {
 			t.Errorf("%s: warning %q, selected %v", id, c.Warning, c.Selected)
 		}
 	}
 	for _, c := range res.Categories {
-		if c.ID != catAppCaches && c.ID != catBrowserCaches && c.Warning == "无法确认哪些应用正在运行" {
+		if c.ID != catAppCaches && c.ID != catBrowserCaches && engmsg.Stored(c.Warning) == "无法确认哪些应用正在运行" {
 			t.Errorf("%s warned too", c.ID)
 		}
 	}

@@ -10,6 +10,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/fsx"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // moving is a fake source's clean that moves every named item to the Trash, failing those in fail.
@@ -18,7 +19,7 @@ func moving(fail ...string) func(context.Context, cleanup.CleanRequest, func(cle
 		res := cleanup.CleanResult{Failed: []cleanup.Failure{}}
 		for _, id := range req.ItemIDs {
 			if slices.Contains(fail, id) {
-				res.Failed = append(res.Failed, cleanup.Failure{ItemID: id, CategoryID: req.CategoryIDs[0], Reason: "删除失败"})
+				res.Failed = append(res.Failed, cleanup.Failure{ItemID: id, CategoryID: req.CategoryIDs[0], Reason: msg.Raw("删除失败")})
 				continue
 			}
 			m := cleanup.Moved{ItemID: id, CategoryID: req.CategoryIDs[0], Path: "/" + id, TrashedPath: "/.Trash/" + id}

@@ -13,6 +13,8 @@ import (
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 func TestCompactRate(t *testing.T) {
@@ -38,19 +40,19 @@ func TestCompactRate(t *testing.T) {
 
 func TestFormatUptime(t *testing.T) {
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	if got := formatUptime(time.Time{}, now); got != "—" {
+	if got := formatUptime(locales.In("zh-Hans"), time.Time{}, now); got != "—" {
 		t.Errorf("zero boot = %q", got)
 	}
-	if got := formatUptime(now.Add(time.Minute), now); got != "—" {
+	if got := formatUptime(locales.In("zh-Hans"), now.Add(time.Minute), now); got != "—" {
 		t.Errorf("future boot = %q", got)
 	}
-	if got := formatUptime(now.Add(-20*time.Second), now); got != "1 分钟" {
+	if got := formatUptime(locales.In("zh-Hans"), now.Add(-20*time.Second), now); got != "1 分钟" {
 		t.Errorf("20s = %q", got)
 	}
-	if got := formatUptime(now.Add(-3*time.Hour-25*time.Minute), now); got != "3小时 25分钟" {
+	if got := formatUptime(locales.In("zh-Hans"), now.Add(-3*time.Hour-25*time.Minute), now); got != "3小时 25分钟" {
 		t.Errorf("3h25m = %q", got)
 	}
-	if got := formatUptime(now.Add(-34*time.Hour), now); got != "1天 10小时" {
+	if got := formatUptime(locales.In("zh-Hans"), now.Add(-34*time.Hour), now); got != "1天 10小时" {
 		t.Errorf("34h = %q", got)
 	}
 }
@@ -116,6 +118,7 @@ func TestAppendVitalsCapsHistory(t *testing.T) {
 func TestIndicatorMenu(t *testing.T) {
 	var opened, hidden, settings, quit bool
 	items := indicatorMenu(
+		locales.In("zh-Hans"),
 		func() { opened = true },
 		func() { hidden = true },
 		func() { settings = true },
@@ -142,7 +145,7 @@ func TestRenderTrayPresentation(t *testing.T) {
 		},
 	}
 	for _, kind := range []Kind{KindCPU, KindMemory, KindNetwork, KindDisk, KindTemperature} {
-		p := renderTrayPresentation(kind, enginesettings.TrayStyleIconText, samples)
+		p := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleIconText, samples)
 		if p.title == "" || p.iconKey == "" || len(p.icon) == 0 {
 			t.Fatalf("%s icon-text returned incomplete presentation: title=%q key=%q bytes=%d", kind, p.title, p.iconKey, len(p.icon))
 		}
@@ -154,21 +157,21 @@ func TestRenderTrayPresentation(t *testing.T) {
 			t.Fatalf("%s icon-text PNG size = %v, want %dx%d", kind, b, iconPx, iconPx)
 		}
 
-		pIcon := renderTrayPresentation(kind, enginesettings.TrayStyleIcon, samples)
+		pIcon := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleIcon, samples)
 		if pIcon.title != "" || len(pIcon.icon) == 0 {
 			t.Fatalf("%s icon style: title=%q bytes=%d", kind, pIcon.title, len(pIcon.icon))
 		}
 
-		pText := renderTrayPresentation(kind, enginesettings.TrayStyleText, samples)
+		pText := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleText, samples)
 		if pText.title == "" || len(pText.icon) != 0 || pText.iconKey != "none" {
 			t.Fatalf("%s text style: title=%q key=%q bytes=%d", kind, pText.title, pText.iconKey, len(pText.icon))
 		}
 
-		lights := renderTrayPresentation(kind, enginesettings.TrayStyleLights, samples)
+		lights := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleLights, samples)
 		if _, err := png.Decode(bytes.NewReader(lights.icon)); err != nil || !lights.colored || lights.title != "" {
 			t.Fatalf("%s lights: colored=%t title=%q error=%v", kind, lights.colored, lights.title, err)
 		}
-		pChart := renderTrayPresentation(kind, enginesettings.TrayStyleChart, samples)
+		pChart := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleChart, samples)
 		if pChart.title != "" || len(pChart.icon) == 0 {
 			t.Fatalf("%s chart style: title=%q bytes=%d", kind, pChart.title, len(pChart.icon))
 		}
@@ -182,10 +185,11 @@ func TestRenderTrayPresentation(t *testing.T) {
 	}
 }
 
-func TestPanelsBuild(t *testing.T) {
+// fullSample is a sample with a figure for everything the panels show.
+func fullSample() sysinfo.Vitals {
 	cpuPct := 42.5
 	memRSS := uint64(512 << 20)
-	sample := sysinfo.Vitals{
+	return sysinfo.Vitals{
 		At: time.Now(),
 		CPU: &sysinfo.CPUStats{
 			Percent:       64,
@@ -214,35 +218,44 @@ func TestPanelsBuild(t *testing.T) {
 			TopMemory: []sysinfo.ProcessUsage{{PID: 1, Name: "Spruce", Memory: &memRSS}},
 		},
 	}
+}
 
-	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+// startPanels shows the panels under each other.
+func startPanels(t *testing.T, opts ...nsgotest.Option) *nsgotest.App {
+	t.Helper()
+	app := testlang.Start(t, func(cx *core.Scope) core.Node {
 		st := newState(cx)
-		st.samples.Set([]sysinfo.Vitals{sample})
+		st.samples.Set([]sysinfo.Vitals{fullSample()})
 		st.info.Set(&sysinfo.SystemInfo{
 			EfficiencyCores:  2,
 			PerformanceCores: 2,
-			BootTime:         time.Now().Add(-26 * time.Hour),
+			BootTime:         time.Now().Add(-26*time.Hour - 30*time.Minute),
 		})
 		return core.View{
-			Style: core.Style{Width: core.Pt(360), Gap: 8},
+			TestID: "panels",
+			Style:  core.Style{Width: core.Pt(360), Gap: 8},
 			Children: []core.Node{
 				cpuPanel(cx, st, nil, nil),
 				memoryPanel(cx, st, nil, nil),
 				networkPanel(cx, st, nil, nil),
 				diskPanel(cx, st, nil, nil),
+				temperaturePanel(cx, st, nil, nil),
 			},
 		}
-	}, nsgotest.Size(360, 1400))
+	}, append([]nsgotest.Option{nsgotest.Size(360, 1800)}, opts...)...)
 	for _, id := range []string{"id:popover-cpu-matrix", "id:popover-memory-matrix", "id:popover-network-matrix", "id:popover-disk-matrix"} {
 		app.WaitFor(id, 5*time.Second)
 	}
+	return app
 }
+
+func TestPanelsBuild(t *testing.T) { startPanels(t) }
 
 // A panel lives as long as its indicator, so it takes the palette again when the system's contrast or appearance changes.
 func TestPanelsFollowTheContrast(t *testing.T) {
 	env := core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}
 	builds, contrast := 0, false
-	a := nsgotest.Start(t, followAppearance(func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, followAppearance(func(cx *core.Scope) core.Node {
 		builds++
 		contrast = kit.PaletteOf(cx).HighContrast
 		return core.Text{Content: "panel"}

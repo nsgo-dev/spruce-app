@@ -1,0 +1,64 @@
+gridLabel:
+  message: "Maintenance tasks"
+  description: "Names the cards for a screen reader."
+selected:
+  message: "Selected"
+  description: "Over how many tasks are selected."
+tasks:
+  message: "{count, plural, one {# task} other {# tasks}}"
+  description: "How many tasks are selected, or completed."
+estimate: "Estimated time"
+estimateNone:
+  message: "0 min"
+  description: "How long the selected tasks take, with none selected."
+estimateUnder: "Less than 1 min"
+estimateAbout: "About {minutes, number} min"
+run:
+  message: "Run"
+  description: "The button that runs the selected tasks."
+running: "Maintaining the system…"
+runningLabel:
+  message: "Maintaining the system"
+  description: "Names the progress ring for a screen reader."
+runningSub: "{count, plural, one {# task} other {# tasks}}. Your documents and photos aren't touched"
+runningLive:
+  message: "Maintaining the system… {count, plural, one {# task} other {# tasks}} in total"
+  description: "Read out as a run starts."
+runningTask:
+  message: "{task} · {done, number} of {total, number} done"
+  description: "task is a task's name."
+preparing: "Preparing…"
+stopping: "Stopping…"
+adminNote: "Some tasks need administrator rights. Confirm in the authorization window the system shows"
+accessNeeded:
+  message: "Full Disk Access is needed to optimize the Safari and Mail databases"
+  description: "Full Disk Access is the macOS permission, as System Settings names it."
+accessGranted: "Full Disk Access is granted. Run again to optimize the databases"
+doneTitle: "Maintenance complete"
+doneInterrupted: "Maintenance interrupted"
+doneNothing:
+  message: "Maintenance not completed"
+  description: "No task completed."
+doneNotRun:
+  message: "Maintenance didn't run"
+  description: "The run could not start."
+interrupted: "Maintenance was stopped partway. The tasks that didn't run make no changes to the system"
+rerun: "Run unfinished tasks again"
+statusDone:
+  message: "Done"
+  description: "How a task ended."
+statusPartial:
+  message: "Partly done"
+  description: "How a task ended."
+statusUnchanged:
+  message: "Nothing to do"
+  description: "How a task ended."
+statusSkipped:
+  message: "Skipped"
+  description: "How a task ended."
+statusUnavailable:
+  message: "Unavailable"
+  description: "How a task ended."
+statusFailed:
+  message: "Failed"
+  description: "How a task ended."

@@ -10,6 +10,7 @@ import (
 	"github.com/yusufpapurcu/wmi"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 var gpuBusy atomic.Bool
@@ -53,9 +54,9 @@ func readGPU(ctx context.Context, _ execx.Runner, _ *Readings) (*GPUStats, error
 			g.UtilizationPercent = max(g.UtilizationPercent, clampPercent(v))
 		}
 		for name, v := range byType {
-			g.Engines = append(g.Engines, EngineUsage{name, v})
+			g.Engines = append(g.Engines, EngineUsage{msg.Raw(name), v})
 		}
-		slices.SortFunc(g.Engines, func(a, b EngineUsage) int { return strings.Compare(a.Name, b.Name) })
+		slices.SortFunc(g.Engines, func(a, b EngineUsage) int { return strings.Compare(a.Name.Text, b.Name.Text) })
 		var memory []struct{ DedicatedUsage, SharedUsage uint64 }
 		if wmi.Query("SELECT DedicatedUsage, SharedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory", &memory) == nil {
 			for _, m := range memory {

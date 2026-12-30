@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/updater"
 
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/shell/locales"
 )
 
 // quitStage is where a request to quit stands.
@@ -143,18 +144,18 @@ func (q *quitGate) keep() {
 // pending reports whether a request is held back now.
 func (q *quitGate) pending() bool { return q.stage.GetUntracked() != quitNone }
 
-// dialogs are the gate's questions over the pages: the one during a run, where 继续清理 has the focus, which then says the run is stopping; and the one while an update waits for the command line.
-func (q *quitGate) dialogs() core.Node {
+// dialogs are the gate's questions over the pages, in the language of msgs: the one during a run, where 继续清理 has the focus, which then says the run is stopping; and the one while an update waits for the command line.
+func (q *quitGate) dialogs(msgs locales.Messages) core.Node {
 	return core.Group{
-		kit.ConfirmDialog{Title: "正在清理", Lines: []string{"现在退出，清理会在当前项目完成后停止。"}, ConfirmLabel: "停止并退出", CancelLabel: "继续清理", Danger: true,
+		kit.ConfirmDialog{Title: msgs.QuitTitle(), Lines: []string{msgs.QuitText()}, ConfirmLabel: msgs.QuitStop(), CancelLabel: msgs.QuitKeep(), Danger: true,
 			Open: func() bool { s := q.stage.Get(); return s == quitAsking || s == quitStopping },
-			Busy: func() bool { return q.stage.Get() == quitStopping }, BusyLine: "正在停止，当前项目完成后退出…",
+			Busy: func() bool { return q.stage.Get() == quitStopping }, BusyLine: msgs.QuitStopping(),
 			OnConfirm: q.stopRun, OnCancel: q.keep, TestID: "quit-confirm"},
-		kit.Dialog{Title: "正在清理", Open: func() bool { return q.stage.Get() == quitElsewhere }, OnClose: q.keep, TestID: "quit-elsewhere",
+		kit.Dialog{Title: msgs.QuitTitle(), Open: func() bool { return q.stage.Get() == quitElsewhere }, OnClose: q.keep, TestID: "quit-elsewhere",
 			Children: []core.Node{core.Func(func(cx *core.Scope) core.Node {
-				return core.Text{Content: "命令行里的清理还在进行，完成后会自动更新。",
+				return core.Text{Content: msgs.QuitElsewhere(),
 					Style: core.Style{MaxWidth: core.Pt(380), FontSize: kit.FontSubheading, LineHeightMultiple: 1.6, Color: kit.PaletteOf(cx).TextNavFooter}}
 			})},
-			Actions: []kit.DialogAction{{Text: "稍后再说", Variant: kit.ButtonLight, Initial: true, OnPress: q.keep, TestID: "quit-later"}}},
+			Actions: []kit.DialogAction{{Text: msgs.QuitLater(), Variant: kit.ButtonLight, Initial: true, OnPress: q.keep, TestID: "quit-later"}}},
 	}
 }

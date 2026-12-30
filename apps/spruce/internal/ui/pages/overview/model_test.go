@@ -13,9 +13,13 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 )
+
+// zh is the language the expectations are in.
+const zh = "zh-Hans"
 
 var now = time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
 
@@ -32,7 +36,7 @@ func TestSourceRowsBeforeTheFirstEvent(t *testing.T) {
 		if r.Status != StatusWaiting || r.Known {
 			t.Errorf("%s %+v", r.ID, r)
 		}
-		if got := RowStatusText(r); got != "等待开始…" {
+		if got := RowStatusText(zh, r); got != "等待开始…" {
 			t.Errorf("%s %q", r.ID, got)
 		}
 	}
@@ -80,10 +84,10 @@ func TestRowStatusText(t *testing.T) {
 		{SourceRow{Status: "scanning"}, "正在检查… 已找到 0 B"},
 		{SourceRow{Status: "done", Items: 4, Bytes: 2_000_000}, "完成，找到 4 项，共 2 MB"},
 		{SourceRow{Status: "done"}, "完成，没有找到可以清理的内容"},
-		{SourceRow{Status: "failed", Error: "需要权限"}, "需要权限"},
+		{SourceRow{Status: "failed", Error: msg.Raw("需要权限")}, "需要权限"},
 		{SourceRow{Status: "failed"}, "没能检查完成"},
 	} {
-		if got := RowStatusText(tc.row); got != tc.want {
+		if got := RowStatusText(zh, tc.row); got != tc.want {
 			t.Errorf("%+v: %q, want %q", tc.row, got, tc.want)
 		}
 	}
@@ -91,14 +95,14 @@ func TestRowStatusText(t *testing.T) {
 
 func TestConclusion(t *testing.T) {
 	skipOnWindows(t)
-	if ConclusionLabel(false) != "可以放心释放" || ConclusionLabel(true) != "空间不多了，可以放心释放" {
+	if ConclusionLabel(zh, false) != "可以放心释放" || ConclusionLabel(zh, true) != "空间不多了，可以放心释放" {
 		t.Error("label")
 	}
 	recs := []advice.Recommendation{{Action: advice.ActionTrash, Bytes: 2_100_000_000}, {Action: advice.ActionDelete, Bytes: 17e9}, {Action: advice.ActionTrash, Bytes: 1e9}}
-	if got := ConclusionSub(recs); got != "3 条建议，其中 3.1 GB 会先移到废纸篓" {
+	if got := ConclusionSub(zh, recs); got != "3 条建议，其中 3.1 GB 会先移到废纸篓" {
 		t.Errorf("sub %q", got)
 	}
-	if got := ConclusionSub(recs[1:2]); got != "1 条建议" {
+	if got := ConclusionSub(zh, recs[1:2]); got != "1 条建议" {
 		t.Errorf("sub without trash %q", got)
 	}
 	at := now.Add(-3 * time.Hour)
@@ -112,31 +116,31 @@ func TestConclusion(t *testing.T) {
 		{true, true, cleanup.Progress{}, "上次检查：3小时前 · 正在更新…"},
 		{false, true, cleanup.Progress{Done: 47, Total: 100}, "上次检查：3小时前 · 正在更新… 47%"},
 	} {
-		if got := CheckedAtText(at, tc.stale, tc.checking, tc.progress, now); got != tc.want {
+		if got := CheckedAtText(zh, at, tc.stale, tc.checking, tc.progress, now); got != tc.want {
 			t.Errorf("%+v: %q", tc, got)
 		}
 	}
 	// A result that arrived after the page's clock last moved is 「刚刚」, not a date.
-	if got := CheckedAtText(now.Add(30*time.Second), false, false, cleanup.Progress{}, now); got != "上次检查：刚刚" {
+	if got := CheckedAtText(zh, now.Add(30*time.Second), false, false, cleanup.Progress{}, now); got != "上次检查：刚刚" {
 		t.Errorf("a result later than the clock: %q", got)
 	}
 }
 
 // ReasonWith's time comes out in the page's words: relative for recent use, the date for the oldest log.
 func TestReasonText(t *testing.T) {
-	r := advice.Recommendation{Reason: "最近一次使用在 {time}", ReasonTime: now.Add(-3 * 24 * time.Hour), ReasonTimeKind: advice.TimeRelative}
-	if got := ReasonText(r, now); got != "最近一次使用在 3天前" {
+	r := advice.Recommendation{Reason: msg.Raw("最近一次使用在 {time}"), ReasonTime: now.Add(-3 * 24 * time.Hour), ReasonTimeKind: advice.TimeRelative}
+	if got := ReasonText(zh, r, now); got != "最近一次使用在 3天前" {
 		t.Errorf("relative %q", got)
 	}
-	r = advice.Recommendation{Reason: "2 个文件，最早的来自 {time}", ReasonTime: time.Date(2026, 3, 2, 9, 0, 0, 0, time.Local), ReasonTimeKind: advice.TimeDate}
-	if got := ReasonText(r, now); got != "2 个文件，最早的来自 3月2日" {
+	r = advice.Recommendation{Reason: msg.Raw("2 个文件，最早的来自 {time}"), ReasonTime: time.Date(2026, 3, 2, 9, 0, 0, 0, time.Local), ReasonTimeKind: advice.TimeDate}
+	if got := ReasonText(zh, r, now); got != "2 个文件，最早的来自 3月2日" {
 		t.Errorf("date %q", got)
 	}
 	r.ReasonTime = time.Date(2025, 3, 2, 9, 0, 0, 0, time.Local)
-	if got := ReasonText(r, now); got != "2 个文件，最早的来自 2025年3月2日" {
+	if got := ReasonText(zh, r, now); got != "2 个文件，最早的来自 2025年3月2日" {
 		t.Errorf("date of another year %q", got)
 	}
-	if got := ReasonText(advice.Recommendation{Reason: "没有时间"}, now); got != "没有时间" {
+	if got := ReasonText(zh, advice.Recommendation{Reason: msg.Raw("没有时间")}, now); got != "没有时间" {
 		t.Errorf("plain %q", got)
 	}
 }
@@ -155,40 +159,40 @@ func TestActions(t *testing.T) {
 		advice.ActionCommand: {"运行清理…", "运行清理… · 3.1 GB", "正在运行…", Badge{Text: "运行命令", Glyph: "alert", Warning: true}, true, true},
 		advice.ActionMixed:   {"清理…", "清理… · 3.1 GB", "正在清理…", Badge{Text: "部分无法撤销", Glyph: "alert"}, true, true},
 	} {
-		if got := ActionLabel(a, false, 3_100_000_000); got != w.label {
+		if got := ActionLabel(zh, a, false, 3_100_000_000); got != w.label {
 			t.Errorf("%s label %q", a, got)
 		}
-		if got := ActionLabel(a, true, 3_100_000_000); got != w.partial {
+		if got := ActionLabel(zh, a, true, 3_100_000_000); got != w.partial {
 			t.Errorf("%s partial %q", a, got)
 		}
-		if got := BusyLabel(a); got != w.busy {
+		if got := BusyLabel(zh, a); got != w.busy {
 			t.Errorf("%s busy %q", a, got)
 		}
-		if got := BadgeFor(a, true); got != w.badge {
+		if got := BadgeFor(zh, a, true); got != w.badge {
 			t.Errorf("%s badge %+v", a, got)
 		}
 		if NeedsConfirm(a, true) != w.confirm || NeedsConfirm(a, false) != w.winConfirm {
 			t.Errorf("%s confirm", a)
 		}
 	}
-	if got := BadgeFor(advice.ActionTrash, false); got != (Badge{Text: "移到回收站", Glyph: "trash"}) {
+	if got := BadgeFor(zh, advice.ActionTrash, false); got != (Badge{Text: "移到回收站", Glyph: "trash"}) {
 		t.Errorf("windows badge %+v", got)
 	}
 }
 
 func TestConfirmations(t *testing.T) {
 	skipOnWindows(t)
-	r := advice.Recommendation{Title: "Xcode 编译缓存", Consequence: "直接删除，下次编译会慢一些，Xcode 会重新建立索引", Effect: "下次编译会慢一些，Xcode 会重新建立索引"}
-	d := DeleteConfirm(r, 1, 17_200_000_000)
+	r := advice.Recommendation{Title: msg.Raw("Xcode 编译缓存"), Consequence: msg.Raw("直接删除，下次编译会慢一些，Xcode 会重新建立索引"), Effect: msg.Raw("下次编译会慢一些，Xcode 会重新建立索引")}
+	d := DeleteConfirm(zh, r, 1, 17_200_000_000)
 	if d.Title != "删除Xcode 编译缓存？" || d.Message != "17.2 GB（1 项）会直接删除，不经过废纸篓，无法撤销。下次编译会慢一些，Xcode 会重新建立索引。" || !d.Danger || d.ConfirmLabel != "删除" {
 		t.Errorf("delete %+v", d)
 	}
-	c := CommandConfirm("brew cleanup -s --prune=all", "清理下载的安装包和旧版本", 2_000_000_000)
+	c := CommandConfirm(zh, "brew cleanup -s --prune=all", "清理下载的安装包和旧版本", 2_000_000_000)
 	if c.Title != "运行 brew cleanup？" || c.Message+c.Command+c.After != "将运行 brew cleanup -s --prune=all，清理下载的安装包和旧版本（约 2 GB），无法撤销。停止后，正在运行的命令会先完成。" ||
 		!c.Danger || c.ConfirmLabel != "运行" {
 		t.Errorf("command %+v", c)
 	}
-	w := RecycleConfirm(advice.Recommendation{Title: "下载里的安装包"}, 3, 2_100_000_000)
+	w := RecycleConfirm(zh, advice.Recommendation{Title: msg.Raw("下载里的安装包")}, 3, 2_100_000_000)
 	if w.Title != "把下载里的安装包移到回收站？" || w.Message != "2.1 GB（3 项）会移到回收站，需要时可以在回收站里还原。" || w.Danger || w.ConfirmLabel != "移到回收站" {
 		t.Errorf("recycle %+v", w)
 	}
@@ -197,7 +201,7 @@ func TestConfirmations(t *testing.T) {
 func TestCleanToast(t *testing.T) {
 	skipOnWindows(t)
 	inUse := cleanup.Failure{ItemID: "u", InUse: true}
-	failed := cleanup.Failure{ItemID: "f", Reason: "没有权限"}
+	failed := cleanup.Failure{ItemID: "f", Reason: msg.Raw("没有权限")}
 	for _, tc := range []struct {
 		name    string
 		a       advice.Action
@@ -228,7 +232,7 @@ func TestCleanToast(t *testing.T) {
 		{"not recorded", advice.ActionDelete, app.OverviewOutcome{NotRecorded: true, Result: cleanup.CleanResult{Freed: 1e9, Failed: []cleanup.Failure{failed}}}, true,
 			"已释放 1 GB，1 项未能处理。这次操作没有写入历史。", "", "", false},
 	} {
-		got := CleanToast(tc.a, tc.out, tc.canUndo)
+		got := CleanToast("zh-Hans", tc.a, tc.out, tc.canUndo)
 		long := got.Duration == toastLong
 		if got.Text != tc.want || got.UndoRun != tc.undo || got.ViewRun != tc.view || long != tc.long || (!long && got.Duration != toastShort) {
 			t.Errorf("%s: %+v", tc.name, got)
@@ -284,7 +288,7 @@ func scanFor(t *testing.T) cleanup.ScanResult {
 		{ID: "system-junk:app-caches", Source: "system-junk", Selected: true, Items: []cleanup.Item{{ID: "a", Size: 100}, {ID: "b", Size: 50}}},
 		{ID: "system-junk:running", Source: "system-junk", Items: []cleanup.Item{{ID: "c", Size: 30}}},
 		trash,
-		{ID: "dev-junk:artifact-x", Source: "dev-junk", Items: []cleanup.Item{{ID: "d", Size: 200, Selected: true}, {ID: "e", Size: 300, Hold: "有改动"}}},
+		{ID: "dev-junk:artifact-x", Source: "dev-junk", Items: []cleanup.Item{{ID: "d", Size: 200, Selected: true}, {ID: "e", Size: 300, Hold: msg.Raw("有改动")}}},
 	}, now)
 	res.Sources = []cleanup.SourceState{{ID: "system-junk", Status: cleanup.SourceDone}, {ID: "dev-junk", Status: cleanup.SourceDone},
 		{ID: "installers", Status: cleanup.SourceFailed}}
@@ -298,7 +302,7 @@ func TestReviewAndBrowse(t *testing.T) {
 	if r.Count != 2 || r.Bytes != 330 || !slices.Equal(r.Sources, []string{"system-junk", "dev-junk"}) {
 		t.Errorf("review %+v", r)
 	}
-	if got := ReviewText(Review{Count: 2, Bytes: 3e9}); got != "还有 2 项默认不选（3 GB），比如正在运行的应用的缓存、最近下载的安装包、有未提交改动的项目，可能还要用" {
+	if got := ReviewText(zh, Review{Count: 2, Bytes: 3e9}); got != "还有 2 项默认不选（3 GB），比如正在运行的应用的缓存、最近下载的安装包、有未提交改动的项目，可能还要用" {
 		t.Errorf("review text %q", got)
 	}
 	recs := []advice.Recommendation{
@@ -309,18 +313,18 @@ func TestReviewAndBrowse(t *testing.T) {
 	want := []Browse{
 		{Source: "system-junk", Bytes: 9_000_000_180, Items: 4, RecItems: 2, RecBytes: 150},
 		{Source: "dev-junk", Bytes: 500, Items: 2, RecItems: 1, RecBytes: 200},
-		{Source: "installers", Error: "没能检查完成"},
+		{Source: "installers", Failed: true},
 	}
 	if !reflect.DeepEqual(b, want) {
 		t.Errorf("browse\n got %+v\nwant %+v", b, want)
 	}
-	if got := BrowseNote(b[1]); got != "2 项，建议清理 1 项（200 B）" {
+	if got := BrowseNote(zh, b[1]); got != "2 项，建议清理 1 项（200 B）" {
 		t.Errorf("note %q", got)
 	}
-	if got := BrowseNote(Browse{}); got != "没有找到可以清理的内容" {
+	if got := BrowseNote(zh, Browse{}); got != "没有找到可以清理的内容" {
 		t.Errorf("empty note %q", got)
 	}
-	if got := BrowseNote(b[2]); got != "没能检查完成" {
+	if got := BrowseNote(zh, b[2]); got != "没能检查完成" {
 		t.Errorf("failed note %q", got)
 	}
 }
@@ -339,7 +343,7 @@ func TestCardCategories(t *testing.T) {
 }
 
 func TestSkippedText(t *testing.T) {
-	if got := SkippedText([]string{"下载", "桌面"}); got != "后台检查没有读取下载、桌面，这些位置要在你使用 Spruce 时才能检查。" {
+	if got := SkippedText(zh, []string{"下载", "桌面"}); got != "后台检查没有读取下载、桌面，这些位置要在你使用 Spruce 时才能检查。" {
 		t.Errorf("text %q", got)
 	}
 }
@@ -347,7 +351,7 @@ func TestSkippedText(t *testing.T) {
 func TestDisk(t *testing.T) {
 	skipOnWindows(t)
 	d := app.DiskState{Volume: "Macintosh HD", Free: 120e9, Total: 1000e9}
-	if got := DiskText(d); got != "Macintosh HD · 可用 120 GB，共 1 TB" {
+	if got := DiskText(zh, d); got != "Macintosh HD · 可用 120 GB，共 1 TB" {
 		t.Errorf("text %q", got)
 	}
 	if got := UsedFraction(d); math.Abs(got-0.88) > 1e-9 {
@@ -370,26 +374,26 @@ func TestGrowthWords(t *testing.T) {
 		{tuesday, "周二"},
 		{now.Add(-20 * 24 * time.Hour), "10月25日"},
 	} {
-		if got := GrowthWhen(tc.since, now); got != tc.want {
-			t.Errorf("%v: %q, want %q", tc.since, got, tc.want)
+		if got, want := GrowthSentence(zh, growth.Growth{After: 6e9, Since: tc.since}, now), "从"+tc.want+"到现在涨了 6 GB"; got != want {
+			t.Errorf("%v: %q, want %q", tc.since, got, want)
 		}
 	}
 	g := growth.Growth{Path: "/Users/me/Library/Caches/com.apple.Safari", Before: 1e9, After: 7e9, Since: tuesday}
-	if got := GrowthSentence(g, now); got != "从周二到现在涨了 6 GB" {
+	if got := GrowthSentence(zh, g, now); got != "从周二到现在涨了 6 GB" {
 		t.Errorf("sentence %q", got)
 	}
 	g.AtLeast = true
-	if got := GrowthSentence(g, now); got != "从周二到现在至少涨了 6 GB" {
+	if got := GrowthSentence(zh, g, now); got != "从周二到现在至少涨了 6 GB" {
 		t.Errorf("at least %q", got)
 	}
-	if got := GrowthName(g, "/Users/me"); got != "~/Library/Caches/com.apple.Safari" {
+	if got := GrowthName("zh-Hans", g, "/Users/me"); got != "~/Library/Caches/com.apple.Safari" {
 		t.Errorf("name %q", got)
 	}
-	g.Label = "下载"
-	if got := GrowthName(g, "/Users/me"); got != "下载" {
+	g.Label = msg.Raw("下载")
+	if got := GrowthName("zh-Hans", g, "/Users/me"); got != "下载" {
 		t.Errorf("label %q", got)
 	}
-	if got := GrowthName(growth.Growth{Path: "/opt/x"}, "/Users/me"); got != "/opt/x" {
+	if got := GrowthName("zh-Hans", growth.Growth{Path: "/opt/x"}, "/Users/me"); got != "/opt/x" {
 		t.Errorf("outside home %q", got)
 	}
 }
@@ -397,7 +401,7 @@ func TestGrowthWords(t *testing.T) {
 func TestRules(t *testing.T) {
 	var a settings.AutomationSettings
 	for _, id := range []string{"app-caches", "installers", "build-output", "incomplete-downloads"} {
-		if _, ok := Rules[id]; !ok {
+		if _, ok := RuleOf(zh, id); !ok {
 			t.Errorf("no copy for %s", id)
 		}
 		if RuleOn(a, id) {
@@ -424,7 +428,7 @@ func TestShouldCheck(t *testing.T) {
 		want bool
 	}{
 		{"no result", app.OverviewState{Phase: app.OverviewIdle}, true},
-		{"failed", app.OverviewState{Phase: app.OverviewIdle, Error: "x"}, false},
+		{"failed", app.OverviewState{Phase: app.OverviewIdle, Error: msg.Raw("x")}, false},
 		{"checking", app.OverviewState{Phase: app.OverviewChecking}, false},
 		{"cleaning", app.OverviewState{Phase: app.OverviewCleaning, Result: &app.OverviewResult{FromCache: true}}, false},
 		{"fresh", app.OverviewState{Phase: app.OverviewIdle, Result: fresh}, false},
@@ -440,7 +444,7 @@ func TestShouldCheck(t *testing.T) {
 	if !unanswered(app.OverviewState{Phase: app.OverviewIdle, CanUndo: true}) || unanswered(app.OverviewState{Phase: app.OverviewIdle, Loaded: true}) {
 		t.Error("unanswered")
 	}
-	if viewOf(app.OverviewState{Phase: app.OverviewChecking}) != viewProgress || viewOf(app.OverviewState{Error: "x"}) != viewFailed ||
+	if viewOf(app.OverviewState{Phase: app.OverviewChecking}) != viewProgress || viewOf(app.OverviewState{Error: msg.Raw("x")}) != viewFailed ||
 		viewOf(app.OverviewState{}) != viewStopped || viewOf(app.OverviewState{Phase: app.OverviewChecking, Result: fresh}) != viewResult {
 		t.Error("views")
 	}
@@ -469,12 +473,12 @@ func TestMaintenanceDue(t *testing.T) {
 	if LastMaintenance(runs[:1]) != nil {
 		t.Error("a 维护 run among cleans")
 	}
-	if MaintenanceNote(nil, true) != "做一次轻量保养，不会动你的文档和照片" || MaintenanceNote(&old, true) != "已经超过 30 天没有维护了，可以再做一次" ||
-		MaintenanceValue(nil, now) != "还没有做过维护" {
+	if MaintenanceNote(zh, nil, true) != "做一次轻量保养，不会动你的文档和照片" || MaintenanceNote(zh, &old, true) != "已经超过 30 天没有维护了，可以再做一次" ||
+		MaintenanceValue(zh, nil, now) != "还没有做过维护" {
 		t.Error("words")
 	}
 	recent := run(history.KindMaintenance, now.Add(-3*24*time.Hour))
-	if got := MaintenanceValue(&recent, now); got != "上次维护：3天前" {
+	if got := MaintenanceValue(zh, &recent, now); got != "上次维护：3天前" {
 		t.Errorf("value %q", got)
 	}
 }
@@ -498,7 +502,7 @@ func TestCleanProgress(t *testing.T) {
 		{advice.ActionTrash, cleanup.Progress{Done: 0, Total: 1}, 600_000_000, "正在移到废纸篓 600 MB", 0},
 		{advice.ActionTrash, cleanup.Progress{Done: 1, Total: 1, Bytes: 600_000_000}, 600_000_000, "已移到废纸篓 600 MB / 600 MB", 1},
 	} {
-		if got := CleanProgressText(tc.a, tc.pr, tc.total); got != tc.text {
+		if got := CleanProgressText(zh, tc.a, tc.pr, tc.total); got != tc.text {
 			t.Errorf("%+v: text %q, want %q", tc, got, tc.text)
 		}
 		if got := CleanProgressFraction(tc.pr, tc.total); math.Abs(got-tc.frac) > 1e-9 {

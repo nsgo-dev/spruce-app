@@ -14,6 +14,7 @@ import (
 	"spruce/apps/spruce/internal/engine/rules"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/pages/settings/locales"
 )
 
 // Field is how one control reads and writes its part of the settings.
@@ -24,6 +25,10 @@ type Field[T any] struct {
 
 // The fields of the page's controls.
 var (
+	FieldLanguage = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.General.Language },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.General.Language = v; return s },
+	}
 	FieldAppearance = Field[string]{
 		Get: func(s settings.AppSettings) string { return s.General.Appearance },
 		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.General.Appearance = v; return s },
@@ -171,32 +176,31 @@ func RuleField(id rules.ID) Field[bool] {
 }
 
 // RuleDescription is what an automatic rule does, as 设置 → 自动清理 says under its label.
-func RuleDescription(id rules.ID) string {
-	trash := format.TrashName()
+func RuleDescription(m locales.Messages, f format.Format, id rules.ID) string {
 	switch id {
 	case rules.AppCaches:
-		return "每周把 30 天没有改动的应用缓存移到" + trash + "。正在运行的应用的缓存不会处理。"
+		return m.RuleAppCachesDescription(f.Trash())
 	case rules.Installers:
-		return "每天把「下载」里超过 7 天、对应的应用已经装好的安装包和磁盘映像（.dmg、.pkg）移到" + trash + "。压缩包、系统映像和其他文件夹里的不会处理，正在挂载或无法确认是否挂载的也不会处理。"
+		return m.RuleInstallersDescription(f.Trash())
 	case rules.BuildOutput:
-		return "每周把 90 天没有改动的项目里的 node_modules、target 等构建产物移到" + trash + "。有未提交改动、无法确定 Git 状态，或构建产物文件夹里有纳入版本控制的文件的项目不会处理；不是 Git 仓库的项目按最后改动时间判断。"
+		return m.RuleBuildOutputDescription(f.Trash())
 	case rules.IncompleteDownloads:
-		return "每天把超过 7 天没有变化的未完成下载移到" + trash + "。"
+		return m.RuleIncompleteDownloadsDescription(f.Trash())
 	}
 	return ""
 }
 
 // RuleStatusText is the grey line under an automatic rule: when it is on, its last run (which does not depend on a check result) or that it has not run yet; when it is off, what it would take from the current result, or that a check will tell while there is no result (hasResult false) or the controller does not report the rule (st nil).
-func RuleStatusText(on bool, st *app.RuleStatus, hasResult bool, now time.Time) string {
+func RuleStatusText(m locales.Messages, f format.Format, on bool, st *app.RuleStatus, hasResult bool, now time.Time) string {
 	switch {
 	case on && st != nil && !st.LastRun.IsZero():
-		return "上次运行：" + format.RelativeTime(st.LastRun, now) + "，移到" + format.TrashName() + " " + format.Bytes(st.LastTrashed)
+		return m.RuleLastRun(f.Relative(st.LastRun, now), format.Bytes(st.LastTrashed), f.Trash())
 	case on:
-		return "还没有运行过，下次后台检查时运行"
+		return m.RuleNotRunYet()
 	case st == nil || !hasResult:
-		return "检查后会显示符合条件的项目"
+		return m.RuleAwaitsCheck()
 	}
-	return "现在符合条件的：" + strconv.Itoa(st.Matching) + " 项，" + format.Bytes(st.MatchingBytes)
+	return m.RuleMatching(st.Matching, format.Bytes(st.MatchingBytes))
 }
 
 // RuleStatusOf returns the status of rule id in st, nil when the controller does not report the rule. It does not depend on st.Result: the last run of a rule is known without a check result.
@@ -246,26 +250,23 @@ func RetentionDrops(runs []history.Run, days int, now time.Time) int {
 }
 
 // RetentionText is what the question before lowering 保留天数 to days says it deletes: drops runs, or, with drops < 0, the runs that could not be counted.
-func RetentionText(days, drops int, trash string) string {
-	what := "更早的操作记录"
-	if drops >= 0 {
-		what = "更早的 " + strconv.Itoa(drops) + " 条操作记录"
+func RetentionText(m locales.Messages, f format.Format, days, drops int) string {
+	if drops < 0 {
+		return m.RetentionMessageUncounted(days, f.Trash())
 	}
-	return "只保留最近 " + strconv.Itoa(days) + " 天，" + what + "会立即删除，无法恢复。这些记录中移到" + trash + "的项目也不能再在操作历史里放回原处。"
+	return m.RetentionMessage(days, drops, f.Trash())
 }
 
-// OnOff names a switch's state, as a note that Go stored another one says it: 开启 or 关闭.
-func OnOff(on bool) string {
+// AdjustedSwitch is the note under a switch that Go stored as on instead of what was sent.
+func AdjustedSwitch(m locales.Messages, on bool) string {
 	if on {
-		return "开启"
+		return m.AdjustedOn()
 	}
-	return "关闭"
+	return m.AdjustedOff()
 }
 
 // RangeText is what a number field shows when its text is not a whole number within r.
-func RangeText(r app.SettingRange) string {
-	return "请输入 " + strconv.Itoa(r.Min) + " 到 " + strconv.Itoa(r.Max) + " 之间的整数"
-}
+func RangeText(m locales.Messages, r app.SettingRange) string { return m.RangeError(r.Min, r.Max) }
 
 // SameList reports whether a and b hold the same paths in the same order.
 func SameList(a, b []string) bool { return slices.Equal(a, b) }
@@ -291,33 +292,33 @@ func With(list []string, path string) []string {
 	return append(slices.Clone(list), path)
 }
 
-// Version is the 关于 section's version line: the version, or 开发版 in a development build.
-func Version(v string) string {
+// Version is the 关于 section's version line: the version, or that this is a development build.
+func Version(m locales.Messages, v string) string {
 	if v == "" {
-		v = "开发版"
+		return m.AboutDevelopmentVersion()
 	}
-	return "版本 " + v
+	return m.AboutVersion(v)
 }
 
 // UpdateStatusText is the line under 新版本: what the updater is doing (checking says a check is under way), the version it found, else when it last checked.
-func UpdateStatusText(st updater.State, checking bool, now time.Time) string {
+func UpdateStatusText(m locales.Messages, f format.Format, st updater.State, checking bool, now time.Time) string {
 	switch {
 	case st.Phase == updater.PhaseDownloading && st.Total > 0:
-		return "正在下载 " + strconv.Itoa(int(st.Fraction()*100)) + "%"
+		return m.UpdateDownloadingPercent(int(st.Fraction() * 100))
 	case st.Phase == updater.PhaseDownloading:
-		return "正在下载"
+		return m.UpdateDownloading()
 	case st.Phase == updater.PhaseInstalling:
-		return "正在安装"
+		return m.UpdateInstalling()
 	case checking:
-		return "正在检查…"
+		return m.Checking()
 	case st.Phase == updater.PhaseReady:
-		return "更新已就绪"
+		return m.UpdateReady()
 	case st.Available.Version != "":
-		return "发现新版本 " + st.Available.Version
+		return m.UpdateFound(st.Available.Version)
 	case st.LastCheck.IsZero():
-		return "还没有检查过"
+		return m.UpdateNeverChecked()
 	}
-	return "上次检查：" + format.RelativeTime(st.LastCheck, now)
+	return m.UpdateLastChecked(f.Relative(st.LastCheck, now))
 }
 
 // SystemName is how a problem report names goos.
@@ -332,38 +333,40 @@ func SystemName(goos string) string {
 }
 
 // PermissionText is how the 权限 section names a Full Disk Access state.
-func PermissionText(st maintenance.PermissionState) string {
+func PermissionText(m locales.Messages, st maintenance.PermissionState) string {
 	switch st {
 	case maintenance.PermissionGranted:
-		return "已授权"
+		return m.PermissionGranted()
 	case maintenance.PermissionDenied:
-		return "未授权"
+		return m.PermissionDenied()
 	case maintenance.PermissionNotRequired:
-		return "不需要"
+		return m.PermissionNotRequired()
 	}
-	return "无法确定"
+	return m.PermissionUnknown()
 }
 
-// License is one third-party library Spruce ships, for 关于 → 开源许可.
+// License is one third-party library or font Spruce ships, for 关于 → 开源许可.
 type License struct {
 	Name string
 	// License is its SPDX licence identifier.
 	License string
+	// Font marks a bundled font, which the list names as one.
+	Font bool
 }
 
 // Licenses are the third-party modules linked into the app on macOS or Windows (go list -deps of the app for each target) and the bundled fonts, kept by hand with the dependencies, each with the licences of the code the app links from it: every one is permissive. NSGo is Apache-2.0, and the packages the app links carry Tailwind's palette (MIT), Ebitengine's Kage compiler as MyGo forked it (Apache-2.0 and MIT) and CLDR tables (Unicode-3.0), as its NOTICE says; plist's first licence is BSD-2-Clause with the FreeBSD "views and conclusions" clause, BSD-2-Clause-Views. The full texts ship in THIRD_PARTY_NOTICES.txt, which nsgo build generates into each package.
 var Licenses = []License{
-	{"NSGo", "Apache-2.0 AND MIT AND Unicode-3.0"},
-	{"purego", "Apache-2.0"},
-	{"gopsutil", "BSD-3-Clause"},
-	{"go-sysconf", "BSD-3-Clause"},
-	{"battery", "MIT"},
-	{"plist", "BSD-2-Clause-Views AND BSD-3-Clause"},
-	{"wmi", "MIT"},
-	{"go-ole", "MIT"},
-	{"go-yaml", "MIT AND Apache-2.0"},
-	{"Go x/sys", "BSD-3-Clause"},
-	{"Go x/text", "BSD-3-Clause"},
-	{"Go x/image", "BSD-3-Clause"},
-	{"Inter 字体", "OFL-1.1"},
+	{Name: "NSGo", License: "Apache-2.0 AND MIT AND Unicode-3.0"},
+	{Name: "purego", License: "Apache-2.0"},
+	{Name: "gopsutil", License: "BSD-3-Clause"},
+	{Name: "go-sysconf", License: "BSD-3-Clause"},
+	{Name: "battery", License: "MIT"},
+	{Name: "plist", License: "BSD-2-Clause-Views AND BSD-3-Clause"},
+	{Name: "wmi", License: "MIT"},
+	{Name: "go-ole", License: "MIT"},
+	{Name: "go-yaml", License: "MIT AND Apache-2.0"},
+	{Name: "Go x/sys", License: "BSD-3-Clause"},
+	{Name: "Go x/text", License: "BSD-3-Clause"},
+	{Name: "Go x/image", License: "BSD-3-Clause"},
+	{Name: "Inter", License: "OFL-1.1", Font: true},
 }

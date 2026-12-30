@@ -1,4 +1,4 @@
-// Package format renders numbers, sizes, times and paths the way the pages show them, in Simplified Chinese. It is the Go form of src/components/common/format.ts.
+// Package format renders numbers, sizes, times and paths the way the pages show them. It is the Go form of src/components/common/format.ts.
 package format
 
 import (
@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // windows is whether sizes and names follow Windows (Explorer, 回收站) rather than macOS (Finder, 废纸篓).
@@ -42,73 +41,6 @@ func BytesIn(n int64, binary bool) string {
 	}
 	return strconv.FormatFloat(val, 'f', -1, 64) + " " + sizeUnits[e]
 }
-
-// Duration renders d in Chinese: "不到 1 秒", "12 秒", "3 分 20 秒", "12 分钟" (from 10 minutes the seconds go), "1 小时 5 分", "2 小时".
-func Duration(d time.Duration) string {
-	seconds := int64(max(d, 0) / time.Second)
-	if seconds < 1 {
-		return "不到 1 秒"
-	}
-	if seconds < 60 {
-		return strconv.FormatInt(seconds, 10) + " 秒"
-	}
-	minutes := seconds / 60
-	if minutes < 60 {
-		rest := seconds % 60
-		if rest == 0 || minutes >= 10 {
-			return strconv.FormatInt(minutes, 10) + " 分钟"
-		}
-		return strconv.FormatInt(minutes, 10) + " 分 " + strconv.FormatInt(rest, 10) + " 秒"
-	}
-	hours := minutes / 60
-	rest := minutes % 60
-	if rest == 0 {
-		return strconv.FormatInt(hours, 10) + " 小时"
-	}
-	return strconv.FormatInt(hours, 10) + " 小时 " + strconv.FormatInt(rest, 10) + " 分"
-}
-
-// RelativeTime renders t relative to now in Chinese, as Intl.RelativeTimeFormat("zh-CN", {numeric: "auto"}) does: "刚刚", "5分钟前", "3小时前", "昨天", "前天", "3天前", then the date (MonthDay). The zero time gives "". Days count calendar days in t's location.
-func RelativeTime(t, now time.Time) string {
-	if t.IsZero() || t.Year() <= 1 {
-		return ""
-	}
-	diff := now.Sub(t)
-	switch {
-	case diff < 0:
-		return MonthDay(t, now)
-	case diff < time.Minute:
-		return "刚刚"
-	case diff < time.Hour:
-		return strconv.Itoa(int(diff/time.Minute)) + "分钟前"
-	case diff < 24*time.Hour:
-		return strconv.Itoa(int(diff/time.Hour)) + "小时前"
-	}
-	now = now.In(t.Location())
-	day := func(x time.Time) time.Time { return time.Date(x.Year(), x.Month(), x.Day(), 0, 0, 0, 0, x.Location()) }
-	days := max(int(math.Round(day(now).Sub(day(t)).Hours()/24)), 1)
-	switch {
-	case days == 1:
-		return "昨天"
-	case days == 2:
-		return "前天"
-	case days < 7:
-		return strconv.Itoa(days) + "天前"
-	}
-	return MonthDay(t, now)
-}
-
-// MonthDay renders t's date: "11月2日" in now's year, "2025年11月2日" in another.
-func MonthDay(t, now time.Time) string {
-	md := strconv.Itoa(int(t.Month())) + "月" + strconv.Itoa(t.Day()) + "日"
-	if t.Year() == now.In(t.Location()).Year() {
-		return md
-	}
-	return strconv.Itoa(t.Year()) + "年" + md
-}
-
-// Clock renders t's time of day on a 24-hour clock, "09:05".
-func Clock(t time.Time) string { return t.Format("15:04") }
 
 // Thousands renders n with a comma every three digits, "12,345".
 func Thousands(n int64) string {
@@ -159,20 +91,4 @@ func ParentPath(path string) string {
 		return p[:i+1]
 	}
 	return p[:i]
-}
-
-// TrashName is what the system calls its Trash: 废纸篓 on macOS, 回收站 on Windows.
-func TrashName() string {
-	if windows {
-		return "回收站"
-	}
-	return "废纸篓"
-}
-
-// FileManagerName is the system's file manager: 访达 on macOS, 资源管理器 on Windows.
-func FileManagerName() string {
-	if windows {
-		return "资源管理器"
-	}
-	return "访达"
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/ui/nav/locales"
 )
 
 func newNav(t *testing.T, start Route) *Navigator {
@@ -26,14 +27,14 @@ func TestPagesAndMeta(t *testing.T) {
 			t.Errorf("%s: %+v", r, m)
 		}
 	}
-	if m := Overview.Meta(); m.Title != "概览" || m.Glyph != "page/overview" || m.Subtitle != "Spruce 会在后台定期检查，告诉你哪些空间可以放心释放" {
+	if m := Overview.Meta(); m.Glyph != "page/overview" || Overview.TitleIn("zh-Hans") != "概览" || texts[Overview].subtitle(locales.In("zh-Hans")) != "Spruce 会在后台定期检查，告诉你哪些空间可以放心释放" {
 		t.Errorf("overview %+v", m)
 	}
-	if m := DevJunk.Meta(); m.Title != "开发者" || m.Subtitle != "开发工具的缓存和项目里的构建产物，大多会在需要时重新下载或生成" {
-		t.Errorf("dev junk %+v", m)
+	if title, sub := DevJunk.TitleIn("zh-Hans"), texts[DevJunk].subtitle(locales.In("zh-Hans")); title != "开发者" || sub != "开发工具的缓存和项目里的构建产物，大多会在需要时重新下载或生成" {
+		t.Errorf("dev junk %q, %q", title, sub)
 	}
 	for _, r := range Pages {
-		if r.Meta().Parent != "" || r.Meta().Title == "" {
+		if r.Meta().Parent != "" || r.TitleIn("zh-Hans") == "" {
 			t.Errorf("sidebar page %s: %+v", r, r.Meta())
 		}
 	}
@@ -252,5 +253,30 @@ func TestSelectionCommandsAreTheNewestPagesOwn(t *testing.T) {
 	}
 	if c.Can(CommandTrash) || !c.Can(CommandOpen) {
 		t.Error("Can is not the page's")
+	}
+}
+
+// Every page and section has a name in both languages, and Meta keeps the Chinese ones for the callers that have no language.
+func TestTitlesInBothLanguages(t *testing.T) {
+	root := core.NewRoot(core.RootOptions{Post: func(fn func()) { fn() }, Report: func(err error) { t.Errorf("graph failed: %v", err) }})
+	t.Cleanup(root.Dispose)
+	seen := map[string]Route{}
+	for _, r := range slices.Concat(Pages, []Route{SystemJunk, DevJunk, Installers}) {
+		en := r.TitleIn("en")
+		if en == "" || en == string(r) {
+			t.Errorf("%s has no English title", r)
+		}
+		if other, ok := seen[en]; ok {
+			t.Errorf("%s and %s are both called %q", r, other, en)
+		}
+		seen[en] = r
+		if r.Subtitle(root) == "" {
+			t.Errorf("%s has no subtitle", r)
+		}
+	}
+	for r, want := range map[Route]string{Overview: "Overview", Uninstall: "Uninstall apps", Space: "Space Lens", Settings: "Settings"} {
+		if got := r.TitleIn("en"); got != want {
+			t.Errorf("%s is %q in English, want %q", r, got, want)
+		}
 	}
 }

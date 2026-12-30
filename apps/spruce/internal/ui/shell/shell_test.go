@@ -10,6 +10,7 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
 	"spruce/apps/spruce/internal/ui/nav"
@@ -20,6 +21,7 @@ import (
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const wait = 5 * time.Second
@@ -35,7 +37,7 @@ func startShell(t *testing.T, fakes *storefake.Services, start nav.Route) (*nsgo
 	d := shell.Deps{Stores: fakes.Deps(), Start: start, SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}},
 		History: history.Deps{Catalog: historyfake.Catalog(maintenancefake.MacCatalog())}}
 	stores := &showing{}
-	a := nsgotest.Start(t, core.AppRoot(func(cx *core.Scope) {
+	a := testlang.Start(t, core.AppRoot(func(cx *core.Scope) {
 		shell.App(d)(cx)
 		stores.Stores, stores.app = store.Use(cx), cx
 	}), nsgotest.Size(1280, 820))
@@ -152,7 +154,7 @@ func startLaunch(t *testing.T, launched func() (bool, bool), keepInTray bool) (*
 			*views++
 			cx.SetMainView(view)
 		}}
-	a := nsgotest.Start(t, core.AppRoot(shell.App(d)), nsgotest.Size(1280, 820))
+	a := testlang.Start(t, core.AppRoot(shell.App(d)), nsgotest.Size(1280, 820))
 	return a, views
 }
 
@@ -216,7 +218,7 @@ func TestEscapeLeavesADrillDownView(t *testing.T) {
 
 // drillState is a finished check whose 系统垃圾 holds one selected category that goes to the Trash, so 清理 asks a question that is not a danger one.
 func drillState() app.OverviewState {
-	logs := cleanup.Category{ID: "system-junk:logs", Source: "system-junk", Title: "日志", Kind: cleanup.KindCache, Deletion: cleanup.DeleteTrash, Selected: true,
+	logs := cleanup.Category{ID: "system-junk:logs", Source: "system-junk", Title: msg.Raw("日志"), Kind: cleanup.KindCache, Deletion: cleanup.DeleteTrash, Selected: true,
 		Items: []cleanup.Item{{ID: "/Users/me/Library/Logs/a.log", Path: "/Users/me/Library/Logs/a.log", Size: 24_000_000, Selected: true}}, Size: 24_000_000}
 	res := cleanflowfake.Result(logs)
 	res.Sources = []cleanup.SourceState{{ID: "system-junk", Status: cleanup.SourceDone}}
@@ -262,7 +264,7 @@ func TestReturnUnderTheQuitQuestionLeavesThePageDialogAlone(t *testing.T) {
 	}
 	fakes.Overview = ov
 	d := shell.Deps{Stores: fakes.Deps(), Start: nav.SystemJunk, Activity: activity, SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}}}
-	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), onMac)
+	a := testlang.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), onMac)
 	a.WaitFor("id:clean", wait)
 	a.Press("id:clean")
 	a.WaitFor("id:confirm", wait)
@@ -298,7 +300,7 @@ func TestQuitDuringACleanAsks(t *testing.T) {
 	}
 	d := shell.Deps{Stores: storefake.New(t.TempDir()).Deps(), Start: nav.History, Activity: activity,
 		History: history.Deps{Catalog: historyfake.Catalog(maintenancefake.MacCatalog())}}
-	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), onMac)
+	a := testlang.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), onMac)
 	a.WaitFor("id:sidebar", wait)
 
 	a.ChooseMenu("Spruce", "退出 Spruce")
@@ -409,7 +411,7 @@ func TestWindowsKeys(t *testing.T) {
 			env = onWindows
 		}
 		d := shell.Deps{Stores: fakes.Deps(), Start: nav.SystemJunk, SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}}}
-		a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), env)
+		a := testlang.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), env)
 		a.WaitFor("id:sidebar", wait)
 		checks := func() int { n, _, _, _, _ := fakes.Overview.Calls(); return n }
 		a.Key("f5")

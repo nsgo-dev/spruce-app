@@ -3,6 +3,8 @@ package growth
 import (
 	"path/filepath"
 	"testing"
+
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 func byID(ws []Watch) map[string]Watch {
@@ -52,7 +54,7 @@ func TestDefaultWatchesMac(t *testing.T) {
 			t.Errorf("no %s", id)
 			continue
 		}
-		if g.Path != w.path || g.Label != w.label || g.Icon != w.icon || g.Children != w.children {
+		if g.Path != w.path || engmsg.Stored(g.Label) != w.label || g.Icon != w.icon || g.Children != w.children {
 			t.Errorf("%s = %+v", id, g)
 		}
 	}
@@ -95,7 +97,7 @@ func TestDefaultWatchesWindows(t *testing.T) {
 			t.Errorf("%s = %+v", id, g)
 		}
 	}
-	if got["temp"].Label != "临时文件" || got["downloads"].Label != "下载" {
+	if engmsg.Stored(got["temp"].Label) != "临时文件" || engmsg.Stored(got["downloads"].Label) != "下载" {
 		t.Errorf("labels %+v %+v", got["temp"], got["downloads"])
 	}
 	// Without the variables the folders under the profile stand in.

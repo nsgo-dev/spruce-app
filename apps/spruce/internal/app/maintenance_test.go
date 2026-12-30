@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
@@ -38,7 +39,7 @@ func TestRunErrorsAreChinese(t *testing.T) {
 	release := make(chan struct{})
 	entered := make(chan struct{})
 	slow := maintenance.TaskImpl{
-		Task: maintenance.Task{ID: "slow", Title: "slow", Icon: maintenance.IconNetwork},
+		Task: maintenance.Task{ID: "slow", Title: msg.Raw("slow"), Icon: maintenance.IconNetwork},
 		Run: func(context.Context, maintenance.Env) taskresult.Result {
 			close(entered)
 			<-release

@@ -3,6 +3,7 @@ package smartscan
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // fake is a source scanner that returns what it is given and records the requests it gets.
@@ -45,7 +48,7 @@ func (f *fake) Clean(ctx context.Context, req cleanup.CleanRequest, progress fun
 	res := cleanup.CleanResult{Failed: []cleanup.Failure{}}
 	for i, id := range req.CategoryIDs {
 		progress(cleanup.Progress{Phase: cleanup.PhaseCleaning, CategoryID: id, Done: i, Total: len(req.ItemIDs), Bytes: int64(i)})
-		res.Categories = append(res.Categories, cleanup.CategoryOutcome{CategoryID: id, Title: id, Removed: 1, Freed: 10})
+		res.Categories = append(res.Categories, cleanup.CategoryOutcome{CategoryID: id, Title: msg.Raw(id), Removed: 1, Freed: 10})
 		res.Removed++
 		res.Freed += 10
 	}
@@ -98,13 +101,13 @@ func TestNewBuildsItsOwnScanners(t *testing.T) {
 func TestScanMergesSources(t *testing.T) {
 	shared := item("/home/Library/Caches/shared", 50, true)
 	a := &fake{steps: 3, res: result(
-		cleanup.Category{ID: "caches", Title: "应用缓存", Deletion: cleanup.DeletePermanent, Selected: true, Roots: []string{"/home/Library/Caches"}, Items: []cleanup.Item{item("/home/Library/Caches/x", 100, false), shared}},
-		cleanup.Category{ID: "trash", Title: "废纸篓", Deletion: cleanup.DeletePermanent, Warning: "需要权限", Items: []cleanup.Item{}},
+		cleanup.Category{ID: "caches", Title: msg.Raw("应用缓存"), Deletion: cleanup.DeletePermanent, Selected: true, Roots: []string{"/home/Library/Caches"}, Items: []cleanup.Item{item("/home/Library/Caches/x", 100, false), shared}},
+		cleanup.Category{ID: "trash", Title: msg.Raw("废纸篓"), Deletion: cleanup.DeletePermanent, Warning: msg.Raw("需要权限"), Items: []cleanup.Item{}},
 	)}
 	a.res.Denied = 2
 	b := &fake{steps: 2, res: result(
-		cleanup.Category{ID: "tools", Title: "工具缓存", Deletion: cleanup.DeletePermanent, Command: "npm cache clean --force", Items: []cleanup.Item{item("/home/.npm", 300, true), item("/home/.npm-old", 30, false)}},
-		cleanup.Category{ID: "dup", Title: "重复", Deletion: cleanup.DeleteTrash, Items: []cleanup.Item{shared}},
+		cleanup.Category{ID: "tools", Title: msg.Raw("工具缓存"), Deletion: cleanup.DeletePermanent, Command: "npm cache clean --force", Items: []cleanup.Item{item("/home/.npm", 300, true), item("/home/.npm-old", 30, false)}},
+		cleanup.Category{ID: "dup", Title: msg.Raw("重复"), Deletion: cleanup.DeleteTrash, Items: []cleanup.Item{shared}},
 	)}
 	b.res.Denied = 1
 	s := newScanner(t, a, b)
@@ -134,10 +137,10 @@ func TestScanMergesSources(t *testing.T) {
 		t.Fatalf("categories %v, want %v (the duplicate dropped)", ids, want)
 	}
 	caches, trash, tools := res.Categories[0], res.Categories[1], res.Categories[2]
-	if caches.Source != "a" || !caches.Selected || caches.Title != "应用缓存" || caches.Deletion != cleanup.DeletePermanent {
+	if caches.Source != "a" || !caches.Selected || engmsg.Stored(caches.Title) != "应用缓存" || caches.Deletion != cleanup.DeletePermanent {
 		t.Errorf("caches = %+v", caches)
 	}
-	if trash.Warning != "需要权限" || len(trash.Items) != 0 {
+	if engmsg.Stored(trash.Warning) != "需要权限" || len(trash.Items) != 0 {
 		t.Errorf("an item-less category with a warning is kept: %+v", trash)
 	}
 	if tools.Source != "b" || tools.Selected || tools.Command != "npm cache clean --force" || !tools.Items[0].Selected || tools.Items[1].Selected {
@@ -150,7 +153,7 @@ func TestScanMergesSources(t *testing.T) {
 		{ID: "a", Status: cleanup.SourceDone, Bytes: 150, Items: 2, Denied: 2},
 		{ID: "b", Status: cleanup.SourceDone, Bytes: 380, Items: 3, Denied: 1},
 	}
-	if !slices.Equal(res.Sources, wantSources) {
+	if !reflect.DeepEqual(res.Sources, wantSources) {
 		t.Errorf("sources = %+v", res.Sources)
 	}
 
@@ -169,7 +172,7 @@ func TestScanMergesSources(t *testing.T) {
 }
 
 func TestScanKeepsGoingWhenASourceFails(t *testing.T) {
-	a := &fake{err: cleanup.NewUserError("需要「完全磁盘访问权限」", errors.New("EPERM"))}
+	a := &fake{err: cleanup.NewUserError(msg.Raw("需要「完全磁盘访问权限」"), errors.New("EPERM"))}
 	b := &fake{res: result(cleanup.Category{ID: "x", Deletion: cleanup.DeleteTrash, Items: []cleanup.Item{item("/d/x.dmg", 5, true)}})}
 	c := &fake{err: errors.New("walk: boom")}
 	res, err := newScanner(t, a, b, c).Scan(t.Context(), nil)
@@ -179,10 +182,10 @@ func TestScanKeepsGoingWhenASourceFails(t *testing.T) {
 	if len(res.Categories) != 1 || res.Categories[0].ID != "b:x" {
 		t.Errorf("categories = %+v", res.Categories)
 	}
-	if st := res.Sources[0]; st.Status != cleanup.SourceFailed || st.Error != "需要「完全磁盘访问权限」" {
+	if st := res.Sources[0]; st.Status != cleanup.SourceFailed || engmsg.Stored(st.Error) != "需要「完全磁盘访问权限」" {
 		t.Errorf("a = %+v", st)
 	}
-	if st := res.Sources[2]; st.Status != cleanup.SourceFailed || st.Error != scanFailed {
+	if st := res.Sources[2]; st.Status != cleanup.SourceFailed || engmsg.Stored(st.Error) != engmsg.Stored(scanFailed) {
 		t.Errorf("c = %+v", st)
 	}
 
@@ -293,12 +296,12 @@ func TestCleanRejectsWithoutCleaning(t *testing.T) {
 func TestCleanStopsBetweenSources(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	a := &fake{res: result(cleanup.Category{ID: "caches", Title: "缓存", Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{item("/a1", 1, true)}})}
+	a := &fake{res: result(cleanup.Category{ID: "caches", Title: msg.Raw("缓存"), Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{item("/a1", 1, true)}})}
 	a.cleanFn = func(context.Context, cleanup.CleanRequest, func(cleanup.Progress)) (cleanup.CleanResult, error) {
 		cancel()
-		return cleanup.CleanResult{Removed: 1, Freed: 1, Categories: []cleanup.CategoryOutcome{{CategoryID: "caches", Title: "缓存", Removed: 1, Freed: 1}}}, nil
+		return cleanup.CleanResult{Removed: 1, Freed: 1, Categories: []cleanup.CategoryOutcome{{CategoryID: "caches", Title: msg.Raw("缓存"), Removed: 1, Freed: 1}}}, nil
 	}
-	b := &fake{res: result(cleanup.Category{ID: "dmg", Title: "磁盘映像", Deletion: cleanup.DeleteTrash, Items: []cleanup.Item{item("/b1", 1, true)}})}
+	b := &fake{res: result(cleanup.Category{ID: "dmg", Title: msg.Raw("磁盘映像"), Deletion: cleanup.DeleteTrash, Items: []cleanup.Item{item("/b1", 1, true)}})}
 	s := newScanner(t, a, b)
 	if _, err := s.Scan(t.Context(), nil); err != nil {
 		t.Fatal(err)
@@ -310,14 +313,14 @@ func TestCleanStopsBetweenSources(t *testing.T) {
 	if len(b.reqs) != 0 {
 		t.Error("the second source cleaned after the stop")
 	}
-	if !res.Interrupted || !res.Partial || res.Removed != 1 || len(res.Categories) != 2 || res.Categories[1] != (cleanup.CategoryOutcome{CategoryID: "b:dmg", Title: "磁盘映像", Source: "b"}) {
+	if !res.Interrupted || !res.Partial || res.Removed != 1 || len(res.Categories) != 2 || !reflect.DeepEqual(res.Categories[1], cleanup.CategoryOutcome{CategoryID: "b:dmg", Title: msg.Raw("磁盘映像"), Source: "b"}) {
 		t.Errorf("result = %+v", res)
 	}
 }
 
 func TestCleanReportsALaterSourceThatRefuses(t *testing.T) {
-	a := &fake{res: result(cleanup.Category{ID: "caches", Title: "缓存", Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{item("/a1", 1, true)}})}
-	b := &fake{res: result(cleanup.Category{ID: "dmg", Title: "磁盘映像", Deletion: cleanup.DeleteTrash, Items: []cleanup.Item{item("/b1", 1, true), item("/b2", 1, true)}})}
+	a := &fake{res: result(cleanup.Category{ID: "caches", Title: msg.Raw("缓存"), Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{item("/a1", 1, true)}})}
+	b := &fake{res: result(cleanup.Category{ID: "dmg", Title: msg.Raw("磁盘映像"), Deletion: cleanup.DeleteTrash, Items: []cleanup.Item{item("/b1", 1, true), item("/b2", 1, true)}})}
 	b.cleanFn = func(context.Context, cleanup.CleanRequest, func(cleanup.Progress)) (cleanup.CleanResult, error) {
 		return cleanup.CleanResult{}, cleanup.ErrStale
 	}

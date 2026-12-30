@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"sync"
@@ -18,6 +17,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/fsx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/trash"
 )
@@ -68,7 +68,7 @@ const (
 )
 
 // warnRunningUnknown is the warning of the caches a scan could not sort by running app.
-const warnRunningUnknown = "无法确认哪些应用正在运行"
+var warnRunningUnknown = msg.New("cleaners.runningUnknown", nil)
 
 // maxItems caps the items of one category, keeping the largest: the page virtualizes long lists, but tens of thousands of crash reports help nobody. Items left out are not deleted.
 const maxItems = 3000
@@ -292,25 +292,16 @@ func (c *Cleaner) mayMeasureTrash() bool {
 	return true
 }
 
-// binName is what the system calls its Trash.
-func binName() string {
-	if runtime.GOOS == "windows" {
-		return "回收站"
-	}
-	return "废纸篓"
-}
-
 // trashCategory measures the Trash. It returns no category for an empty Trash, and a category without items, explaining why, when the Trash cannot be read. Only a cancelled ctx is an error.
 func (c *Cleaner) trashCategory(ctx context.Context) (*cleanup.Category, *cleanup.Item, error) {
-	bin := binName()
 	cat := cleanup.Category{
 		ID:          catTrash,
-		Title:       bin,
-		Description: bin + "里的全部项目",
+		Title:       cleanup.CategoryText(catTrash, "Title"),
+		Description: cleanup.CategoryText(catTrash, "Description"),
 		Icon:        "trash",
 		Kind:        cleanup.KindTrash,
 		Deletion:    cleanup.DeletePermanent,
-		Warning:     "清空后无法恢复，默认不选",
+		Warning:     cleanup.CategoryText(catTrash, "Warning"),
 		Items:       []cleanup.Item{},
 	}
 	if !c.mayMeasureTrash() {
@@ -322,16 +313,16 @@ func (c *Cleaner) trashCategory(ctx context.Context) (*cleanup.Category, *cleanu
 	case err != nil && ctx.Err() != nil:
 		return nil, nil, ctx.Err()
 	case errors.Is(err, fs.ErrPermission):
-		cat.Warning = "需要为 Spruce 开启「完全磁盘访问权限」才能读取" + bin + "，开启后重新检查"
+		cat.Warning = msg.New("cleaners.trashNeedsAccess", nil)
 		return &cat, nil, nil
 	case err != nil:
 		c.env.Log.Warn("measure trash", "err", err)
-		cat.Warning = "无法读取" + bin + "的大小"
+		cat.Warning = msg.New("cleaners.trashSizeUnknown", nil)
 		return &cat, nil, nil
 	case u.Items == 0 && u.Bytes == 0:
 		return nil, nil, nil
 	}
-	it := cleanup.Item{ID: cleanup.ItemID(c.env.TrashPath), Path: c.env.TrashPath, Size: u.Bytes, Dir: true, Note: fmt.Sprintf("共 %d 项", u.Items)}
+	it := cleanup.Item{ID: cleanup.ItemID(c.env.TrashPath), Path: c.env.TrashPath, Size: u.Bytes, Dir: true, Note: msg.New("cleaners.trashItems", msg.Args{"count": int(u.Items)})}
 	if info, err := os.Lstat(c.env.TrashPath); err == nil {
 		it.ModTime = info.ModTime()
 	}
@@ -383,7 +374,7 @@ func (c *Cleaner) Clean(ctx context.Context, req cleanup.CleanRequest, progress 
 	steps := 0
 	if refuseTrash {
 		res.Failed = append(res.Failed, cleanup.Failure{ItemID: trashItem.ID, CategoryID: catTrash, Path: trashItem.Path, Reason: cleanup.ReasonNoEmptyTrash()})
-		trashOut = &cleanup.CategoryOutcome{CategoryID: catTrash, Title: binName(), Failed: 1}
+		trashOut = &cleanup.CategoryOutcome{CategoryID: catTrash, Title: cleanup.CategoryText(catTrash, "Title"), Failed: 1}
 	}
 	if emptyTrash {
 		steps = 1
@@ -426,8 +417,7 @@ func (c *Cleaner) Clean(ctx context.Context, req cleanup.CleanRequest, progress 
 
 // empty empties the Trash into res and returns its category outcome.
 func (c *Cleaner) empty(ctx context.Context, it cleanup.Item, res *cleanup.CleanResult) cleanup.CategoryOutcome {
-	bin := binName()
-	out := cleanup.CategoryOutcome{CategoryID: catTrash, Title: bin}
+	out := cleanup.CategoryOutcome{CategoryID: catTrash, Title: cleanup.CategoryText(catTrash, "Title")}
 	u, err := c.env.Bin.Empty(ctx)
 	res.Freed += u.Bytes
 	out.Freed = u.Bytes
@@ -441,12 +431,12 @@ func (c *Cleaner) empty(ctx context.Context, it cleanup.Item, res *cleanup.Clean
 		out.Removed = 1
 		return out
 	}
-	reason := "清空" + bin + "没有完成"
+	reason := msg.New("cleaners.emptyFailed", nil)
 	switch {
 	case errors.Is(err, fs.ErrPermission):
-		reason = "需要为 Spruce 开启「完全磁盘访问权限」才能清空" + bin
+		reason = msg.New("cleaners.emptyNeedsAccess", nil)
 	case ctx.Err() != nil:
-		reason = "清理被中断，" + bin + "没有清空"
+		reason = msg.New("cleaners.emptyInterrupted", nil)
 		res.Interrupted = true
 	}
 	res.Failed = append(res.Failed, cleanup.Failure{ItemID: it.ID, CategoryID: catTrash, Path: it.Path, Reason: reason, Detail: err.Error()})

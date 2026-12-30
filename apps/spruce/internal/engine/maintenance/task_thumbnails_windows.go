@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path/filepath"
 
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -15,8 +16,8 @@ func winThumbnailsTask(sys *winSystem) TaskImpl {
 	return TaskImpl{
 		Task: Task{
 			ID:               "thumbnails",
-			Title:            "清除缩略图缓存",
-			Description:      "图片、视频缩略图空白或显示错误时有用，资源管理器会重新生成",
+			Title:            msg.New("maintenance.thumbnailsTitle", nil),
+			Description:      msg.New("maintenance.thumbnailsDescription", nil),
 			Icon:             IconPreview,
 			DefaultOn:        true,
 			EstimatedSeconds: 2,
@@ -24,7 +25,7 @@ func winThumbnailsTask(sys *winSystem) TaskImpl {
 		Run: func(ctx context.Context, env Env) taskresult.Result {
 			dir, err := sys.explorerCacheDir()
 			if err != nil {
-				return taskresult.Result{Outcome: taskresult.Failed, Message: "找不到缩略图缓存所在的文件夹", Detail: err.Error()}
+				return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.thumbnailsFolderMissing", nil), Detail: err.Error()}
 			}
 			res := winClearThumbnails(ctx, sys, filepath.VolumeName(dir)+`\`)
 			env.Log.Info("thumbnail cache", "dir", dir, "outcome", res.Outcome, "detail", res.Detail)
@@ -40,17 +41,17 @@ func winClearThumbnails(ctx context.Context, sys *winSystem, volume string) task
 	switch {
 	case err != nil && ctx.Err() != nil:
 		if p.freed > 0 {
-			return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Message: "已清除部分缩略图缓存，维护已中断", Detail: detail + "; " + err.Error()}
+			return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Msg: msg.New("maintenance.thumbnailsPartly", nil), Detail: detail + "; " + err.Error()}
 		}
 		return interrupted()
 	case errors.Is(err, fs.ErrNotExist):
-		return taskresult.Result{Outcome: taskresult.Unavailable, Message: "此版本的 Windows 没有注册缩略图缓存清理程序", Detail: err.Error()}
+		return taskresult.Result{Outcome: taskresult.Unavailable, Msg: msg.New("maintenance.thumbnailsNoHandler", nil), Detail: err.Error()}
 	case errors.Is(err, errors.ErrUnsupported):
-		return taskresult.Result{Outcome: taskresult.Unavailable, Message: "此版本的 Windows 不支持清除缩略图缓存", Detail: err.Error()}
+		return taskresult.Result{Outcome: taskresult.Unavailable, Msg: msg.New("maintenance.thumbnailsUnsupported", nil), Detail: err.Error()}
 	case err != nil:
-		return taskresult.Result{Outcome: taskresult.Failed, Message: "未能清除缩略图缓存", Detail: detail + "; " + err.Error()}
+		return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.thumbnailsFailed", nil), Detail: detail + "; " + err.Error()}
 	case p.empty:
-		return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "没有需要清除的缩略图缓存", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Msg: msg.New("maintenance.thumbnailsNone", nil), Detail: detail}
 	}
-	return taskresult.Result{Outcome: taskresult.Applied, Message: "已清除缩略图缓存，资源管理器会按需重新生成", Detail: detail}
+	return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.thumbnailsDone", nil), Detail: detail}
 }

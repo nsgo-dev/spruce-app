@@ -13,6 +13,7 @@ import (
 	"github.com/shirou/gopsutil/v4/mem"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 func systemVolume() string { return "/" }
@@ -148,7 +149,7 @@ func readGPU(ctx context.Context, r execx.Runner, raw *Readings) (*GPUStats, err
 		g.MemoryInUse, _ = sysUint(device + "mem_info_vram_used")
 		g.MemoryAllocated, _ = sysUint(device + "mem_info_vram_total")
 		if v, ok := sysUint(device + "mem_busy_percent"); ok {
-			g.Engines = []EngineUsage{{"显存控制器", clampPercent(float64(v))}}
+			g.Engines = []EngineUsage{{msg.New("maintenance.gpuMemoryController", nil), clampPercent(float64(v))}}
 		}
 		return g, nil
 	}

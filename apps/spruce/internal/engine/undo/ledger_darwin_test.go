@@ -17,6 +17,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/trash"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // fixture is a home with its own Trash and a root of items in a temporary folder: HOME points there, so trash.InTrash and trash.SystemRestorer see only that Trash. The real Trash is never touched.
@@ -175,7 +176,7 @@ func TestRestorePutsBackAndRemembers(t *testing.T) {
 		t.Fatalf("outcomes %+v", outs)
 	}
 	for _, o := range outs {
-		if o.Err != nil || o.Reason != "" || o.To != o.Move.Path || !o.Move.Restored {
+		if o.Err != nil || !o.Reason.IsZero() || o.To != o.Move.Path || !o.Move.Restored {
 			t.Errorf("outcome %+v", o)
 		}
 		if _, err := os.Lstat(o.Move.Path); err != nil {
@@ -234,7 +235,7 @@ func TestRestoreReportsEachFailure(t *testing.T) {
 	}
 	reasons := map[string]string{}
 	for _, o := range outs {
-		reasons[filepath.Base(o.Move.Path)] = o.Reason
+		reasons[filepath.Base(o.Move.Path)] = engmsg.Stored(o.Reason)
 	}
 	want := map[string]string{
 		"gone":     "已从废纸篓清除，无法放回",

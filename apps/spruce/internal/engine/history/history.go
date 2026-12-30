@@ -3,6 +3,7 @@ package history
 import (
 	"time"
 
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -58,6 +59,9 @@ type Run struct {
 
 // Line is one of a Run's Details with the file or folder it names.
 type Line struct {
+	// Msg is the line, for the page to show in its own language. Runs recorded before Msg existed have only Text.
+	Msg msg.Msg `json:"msg,omitzero"`
+	// Text is Msg in Simplified Chinese, for older versions of Spruce and for scripts.
 	Text string `json:"text"`
 	// Path is the whole path the line names, "" when it names none.
 	Path string `json:"path,omitempty"`

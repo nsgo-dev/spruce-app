@@ -5,9 +5,11 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/updater"
 
 	"spruce/apps/spruce/internal/ui/links"
+	"spruce/apps/spruce/internal/ui/shared/locales"
 )
 
 // checkLimit is how long NSGo gives one check before it answers with an error (its internal/platform/updates bounds every platform's at 30 seconds), so no check is under way after it.
@@ -63,8 +65,9 @@ func Check(cx *core.Scope) {
 		if !Supported(c.app) {
 			c.app.OpenURL(links.LatestRelease, func(opened bool) {
 				if !opened {
-					c.app.ShowAlert(core.AlertConfig{Title: "无法打开浏览器", Message: links.LatestRelease,
-						Actions: []core.AlertAction{{Label: "好", Role: core.AlertDefault}}, Cancelable: true}, func(int) {})
+					msgs := locales.In(core.Untracked(c.app, func() string { return i18n.Language(c.app) }))
+					c.app.ShowAlert(core.AlertConfig{Title: msgs.BrowserFailed(), Message: links.LatestRelease,
+						Actions: []core.AlertAction{{Label: msgs.AlertOK(), Role: core.AlertDefault}}, Cancelable: true}, func(int) {})
 				}
 			})
 			return

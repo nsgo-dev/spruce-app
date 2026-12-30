@@ -7,12 +7,16 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/app"
 	enginehist "spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/history/locales"
 	"spruce/apps/spruce/internal/ui/pages/maintenance"
 	"spruce/apps/spruce/internal/ui/store"
 )
@@ -28,8 +32,8 @@ type State struct {
 	Runs *core.Signal[[]enginehist.Run]
 	// Loaded is set once a load succeeded.
 	Loaded *core.Signal[bool]
-	// LoadErr is the sentence of the last load's failure, "" once a load succeeds.
-	LoadErr *core.Signal[string]
+	// LoadErr is the last load's failure, nil once a load succeeds.
+	LoadErr *core.Signal[error]
 	// Filter is the kind the user chose, "" for every kind.
 	Filter *core.Signal[enginehist.Kind]
 	// Query is what the user typed into 搜索记录, for this visit of the page.
@@ -59,7 +63,7 @@ func NewState(cx *core.Scope, stores *store.Stores, catalog Catalog, n *nav.Navi
 	s := &State{cx: cx, ctx: cx.Context(), hist: hist, stores: stores,
 		Runs:       core.NewSignalFunc[[]enginehist.Run](cx, nil, nil),
 		Loaded:     core.NewSignal(cx, false),
-		LoadErr:    core.NewSignal(cx, ""),
+		LoadErr:    core.NewSignalFunc[error](cx, nil, nil),
 		Filter:     k.filter,
 		Query:      core.NewSignal(cx, ""),
 		Catalog:    core.NewSignalFunc[[]app.TaskView](cx, nil, nil),
@@ -106,10 +110,10 @@ func (s *State) Load() {
 			return
 		}
 		if err != nil {
-			s.LoadErr.Set("无法读取操作历史：" + err.Error())
+			s.LoadErr.Set(err)
 			return
 		}
-		s.LoadErr.Set("")
+		s.LoadErr.Set(nil)
 		s.Runs.Set(runs)
 		s.Loaded.Set(true)
 		s.hist.Restorable(s.cx, s.ctx, runs, func(ids map[string]bool) {
@@ -159,10 +163,10 @@ func (s *State) Restore(id string) {
 		stores.Trash.Bump()
 		stores.Locations.Bump()
 		if err != nil {
-			stores.Toasts.Show(store.Toast{Text: err.Error(), Duration: toastShort})
+			stores.Toasts.Show(store.Toast{Text: app.ErrorText(i18n.Language(s.cx), err), Duration: toastShort})
 			return
 		}
-		text, view, d := RestoreToast(out)
+		text, view, d := RestoreToast(locales.For(s.cx), out)
 		stores.Toasts.Show(store.Toast{Text: text, ViewRun: view, Duration: d})
 	})
 }
@@ -185,27 +189,32 @@ func (s *State) Shown() []enginehist.Run {
 	if active == "" && q == "" {
 		return runs
 	}
-	var catalog []app.TaskView
+	var has func(enginehist.Run) bool
 	if q != "" {
-		catalog = s.Catalog.Get()
+		has = finder(locales.For(s.cx), i18n.Language(s.cx), q, s.Catalog.Get())
 	}
 	return slices.DeleteFunc(slices.Clone(runs), func(r enginehist.Run) bool {
-		return active != "" && r.Kind != active || !matches(r, q, catalog)
+		return active != "" && r.Kind != active || has != nil && !has(r)
 	})
 }
 
 // Searching reports whether a search narrows the list; reading it subscribes.
 func (s *State) Searching() bool { return kit.SearchText(s.Query.Get()) != "" }
 
-// matches reports whether r holds the search text q (kit.SearchText): its kind's name or its own title, or a line of its details, which name the apps, folders and files it was about; a maintenance run's are its tasks by the names catalog gives them.
-func matches(r enginehist.Run, q string, catalog []app.TaskView) bool {
+// finder returns whether a run holds the search text q (kit.SearchText) in what the page shows of it in lang and its messages m: its kind's name or its own title, or a line of its details, which name the apps, folders and files it was about; a maintenance run's are its tasks by the names catalog gives them.
+func finder(m locales.Messages, lang, q string, catalog []app.TaskView) func(enginehist.Run) bool {
 	has := func(s string) bool { return strings.Contains(strings.ToLower(s), q) }
-	if q == "" || has(KindMeta(r.Kind).Title) || has(RunTitle(r)) || slices.ContainsFunc(r.Details, has) ||
-		slices.ContainsFunc(r.Lines, func(l enginehist.Line) bool { return has(l.Path) }) {
-		return true
+	return func(r enginehist.Run) bool {
+		if has(KindTitle(m, lang, r.Kind)) || has(RunTitle(m, lang, r)) ||
+			slices.ContainsFunc(r.Lines, func(l enginehist.Line) bool { return has(engmsg.Line(lang, l)) || has(l.Path) }) ||
+			len(r.Lines) == 0 && slices.ContainsFunc(r.Details, has) {
+			return true
+		}
+		return slices.ContainsFunc(maintenance.TaskLines(lang, r.Results, catalog), func(l maintenance.TaskLine) bool { return has(l.Title) || has(l.Message) })
 	}
-	return slices.ContainsFunc(maintenance.TaskLines(r.Results, catalog), func(l maintenance.TaskLine) bool { return has(l.Title) || has(l.Message) })
 }
 
 // Groups returns the shown runs by local day as of now.
-func (s *State) Groups() []DayGroup { return GroupByDay(s.Shown(), time.Now()) }
+func (s *State) Groups() []DayGroup {
+	return GroupByDay(locales.For(s.cx), format.For(s.cx), s.Shown(), time.Now())
+}

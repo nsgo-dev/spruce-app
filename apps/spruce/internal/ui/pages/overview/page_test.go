@@ -19,12 +19,14 @@ import (
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/overview"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const (
@@ -44,25 +46,25 @@ func item(path string, size int64, selected bool, age time.Duration) cleanup.Ite
 
 func category(id, title, desc, icon string, del cleanup.DeletionMode, items ...cleanup.Item) cleanup.Category {
 	src, _, _ := strings.Cut(id, ":")
-	return cleanup.Category{ID: id, Title: title, Description: desc, Icon: icon, Kind: cleanup.KindCache, Deletion: del, Source: src, Items: items}
+	return cleanup.Category{ID: id, Title: msg.Raw(title), Description: msg.Raw(desc), Icon: icon, Kind: cleanup.KindCache, Deletion: del, Source: src, Items: items}
 }
 
 func artifact(project, name string, size int64, git cleanup.GitState, hold string) cleanup.Item {
 	i := item(project+"/"+name, size, hold == "", 100*24*time.Hour)
-	i.Project, i.Git, i.Hold = project, git, hold
+	i.Project, i.Git, i.Hold = project, git, msg.Raw(hold)
 	return i
 }
 
 // scan is a check with something of most kinds: caches deleted for good, a command, build output partly in 文稿 (mixed), an installer, an incomplete download and logs, things left unchecked, and the Trash.
 func scan() cleanup.ScanResult {
 	trash := category("system-junk:trash", "废纸篓", "废纸篓里的全部项目", "trash", cleanup.DeletePermanent, item(home+"/.Trash", 2*gb, false, 0))
-	trash.Kind, trash.Warning = cleanup.KindTrash, "清空后无法恢复，默认不选"
+	trash.Kind, trash.Warning = cleanup.KindTrash, msg.Raw("清空后无法恢复，默认不选")
 	npm := category("dev-junk:tool-npm", "npm 缓存", "运行 npm cache clean --force，清空 npm 下载的包", "node", cleanup.DeletePermanent,
 		item(home+"/.npm/_cacache", 1340*mb, true, 3*24*time.Hour))
-	npm.Command, npm.Effect = "npm cache clean --force", "清空 npm 下载的包"
+	npm.Command, npm.Effect = "npm cache clean --force", msg.Raw("清空 npm 下载的包")
 	running := category("system-junk:app-caches-running", "正在运行的应用的缓存", "这些应用正在运行", "cache", cleanup.DeletePermanent,
 		item(home+"/Library/Caches/com.running", 300*mb, false, time.Hour))
-	running.Warning = "这些应用正在运行，建议先退出再清理"
+	running.Warning = msg.Raw("这些应用正在运行，建议先退出再清理")
 	res := cleanup.NewResult([]cleanup.Category{
 		category("system-junk:app-caches", "应用缓存", "应用的缓存文件", "cache", cleanup.DeletePermanent,
 			item(home+"/Library/Caches/com.spotify.client", 1200*mb, true, 40*24*time.Hour),
@@ -102,6 +104,7 @@ func ready() app.OverviewState {
 
 type page struct {
 	*nsgotest.App
+	cx     *core.Scope
 	fakes  *storefake.Services
 	ov     *storefake.Overview
 	stores *store.Stores
@@ -119,12 +122,19 @@ func newFakes(t *testing.T) *storefake.Services {
 // start opens 概览 on the controller ov (nil leaves it unwired), with fakes' stores.
 func start(t *testing.T, fakes *storefake.Services, ov *storefake.Overview, before ...func(*nav.Navigator)) *page {
 	t.Helper()
+	return startIn(t, "zh-Hans", fakes, ov, before...)
+}
+
+// startIn is start in lang.
+func startIn(t *testing.T, lang string, fakes *storefake.Services, ov *storefake.Overview, before ...func(*nav.Navigator)) *page {
+	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("expectations use the macOS wording and SI sizes")
 	}
 	fakes.Overview = ov
 	p := &page{fakes: fakes, ov: ov, files: &cleanflowfake.Files{}, tb: t}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
+		p.cx = cx
 		p.stores = storefake.Provide(cx, fakes.Deps())
 		p.nav = nav.NewNavigator(cx, nav.Overview)
 		nav.Key.Provide(cx, p.nav)
@@ -140,12 +150,12 @@ func start(t *testing.T, fakes *storefake.Services, ov *storefake.Overview, befo
 			case nav.SystemJunk:
 				// 系统垃圾 as the app shows it, to check what it shares with the cards.
 				return core.Func(func(*core.Scope) core.Node {
-					return cleanflow.DrillPage{Route: nav.SystemJunk, Toast: overview.CleanToast, ListLabel: "可以清理的系统垃圾", SizeLabel: "已选大小", Reveal: p.files.Reveal}
+					return cleanflow.DrillPage{Route: nav.SystemJunk, Toast: overview.CleanToast, ListLabel: func(*core.Scope) string { return "可以清理的系统垃圾" }, SizeLabel: func(*core.Scope) string { return "已选大小" }, Reveal: p.files.Reveal}
 				})
 			}
 			return core.Group{}
 		})
-	}, nsgotest.Size(1052, 1400), func(a *nsgotest.App) { a.Clock.SetWallTime(now) })
+	}, nsgotest.Size(1052, 1400), nsgotest.Locale(lang), func(a *nsgotest.App) { a.Clock.SetWallTime(now) })
 	p.WaitUntil(wait, func() bool { return p.stores.Settings.Loaded() })
 	// The page has the controller's state before the test acts on it.
 	if ov != nil {
@@ -452,7 +462,7 @@ func TestEmpty(t *testing.T) {
 	}
 	// So does a source that failed.
 	res = cleanup.NewResult([]cleanup.Category{}, now)
-	res.Sources = []cleanup.SourceState{{ID: "installers", Status: cleanup.SourceFailed, Error: "无法读取下载文件夹"}}
+	res.Sources = []cleanup.SourceState{{ID: "installers", Status: cleanup.SourceFailed, Error: msg.Raw("无法读取下载文件夹")}}
 	st.Result = result(res)
 	p.set(st)
 	p.waitText("id:browse-note-installers", "无法读取下载文件夹")
@@ -461,7 +471,7 @@ func TestEmpty(t *testing.T) {
 // State F: a failed check keeps the old result, outdated, with 重试; without one it is the error alone.
 func TestFailed(t *testing.T) {
 	st := ready()
-	st.Error = "需要权限"
+	st.Error = msg.Raw("需要权限")
 	p := open(t, st)
 	p.waitText("id:check-error", "这次检查没有完成：需要权限")
 	p.waitText("id:checked-at", "上次检查：5分钟前，结果可能已经变化")
@@ -469,7 +479,7 @@ func TestFailed(t *testing.T) {
 	p.Press("id:check-retry")
 	p.WaitUntil(wait, func() bool { return p.checks() == 1 })
 
-	q := open(t, app.OverviewState{Phase: app.OverviewIdle, Error: "没能读取", CanUndo: true})
+	q := open(t, app.OverviewState{Phase: app.OverviewIdle, Error: msg.Raw("没能读取"), CanUndo: true})
 	q.waitText("id:conclusion >> id:check-error", "这次检查没有完成：没能读取")
 	if q.Exists("id:conclusion-value") || q.Exists("id:recs") {
 		t.Error("a conclusion without a result")
@@ -569,9 +579,9 @@ func TestLowDisk(t *testing.T) {
 // A failed source, the folders a background check skipped and why a scheduled check waits.
 func TestNotices(t *testing.T) {
 	st := ready()
-	st.Result.Scan.Sources[2] = cleanup.SourceState{ID: "installers", Status: cleanup.SourceFailed, Error: "无法读取下载文件夹"}
+	st.Result.Scan.Sources[2] = cleanup.SourceState{ID: "installers", Status: cleanup.SourceFailed, Error: msg.Raw("无法读取下载文件夹")}
 	st.Result.Skipped = []string{home + "/Downloads", home + "/Desktop", home + "/Library/Mobile Documents", "/Volumes/T7"}
-	st.Waiting = "正在使用电池，接通电源后再检查"
+	st.Waiting = msg.Raw("正在使用电池，接通电源后再检查")
 	p := open(t, st)
 	p.waitText("id:source-failed-installers", "安装包没能检查完成：无法读取下载文件夹")
 	p.waitText("id:skipped-notice", "后台检查没有读取下载、桌面、iCloud 云盘、外接磁盘，这些位置要在你使用 Spruce 时才能检查。")
@@ -777,7 +787,7 @@ func TestCleanAll(t *testing.T) {
 	p.ov.CleanRelease = make(chan struct{})
 	p.ov.OnClean = func(context.Context, cleanup.CleanRequest, app.CleanOrigin, func(cleanup.Progress)) (app.OverviewOutcome, error) {
 		return app.OverviewOutcome{RunID: "r9", Undoable: true, Result: cleanup.CleanResult{Freed: 3200 * mb, Trashed: 1300 * mb, Removed: 6,
-			Failed: []cleanup.Failure{{CategoryID: "system-junk:logs", ItemID: logs, Reason: "没有权限"}}}}, nil
+			Failed: []cleanup.Failure{{CategoryID: "system-junk:logs", ItemID: logs, Reason: msg.Raw("没有权限")}}}}, nil
 	}
 	p.Press("id:clean-all")
 	p.WaitFor("id:all-confirm", wait)
@@ -854,7 +864,7 @@ func TestTrashCardPartlyFailed(t *testing.T) {
 	p := open(t, ready())
 	p.ov.OnClean = func(context.Context, cleanup.CleanRequest, app.CleanOrigin, func(cleanup.Progress)) (app.OverviewOutcome, error) {
 		return app.OverviewOutcome{RunID: "r2", Undoable: true, NotUndoable: 1, Result: cleanup.CleanResult{Trashed: 200 * mb,
-			Failed: []cleanup.Failure{{ItemID: "x", Reason: "没有权限"}, {ItemID: "y", InUse: true}}}}, nil
+			Failed: []cleanup.Failure{{ItemID: "x", Reason: msg.Raw("没有权限")}, {ItemID: "y", InUse: true}}}}, nil
 	}
 	p.Press("id:rec-incomplete-downloads-act")
 	p.ticking(func() bool { return p.toast() != nil })
@@ -876,7 +886,7 @@ func TestTrashCardPartlyFailed(t *testing.T) {
 func TestFailedCountGoesWithANewerCheck(t *testing.T) {
 	p := open(t, ready())
 	p.ov.OnClean = func(context.Context, cleanup.CleanRequest, app.CleanOrigin, func(cleanup.Progress)) (app.OverviewOutcome, error) {
-		return app.OverviewOutcome{RunID: "r2", Undoable: true, Result: cleanup.CleanResult{Trashed: 200 * mb, Failed: []cleanup.Failure{{ItemID: "x", Reason: "没有权限"}}}}, nil
+		return app.OverviewOutcome{RunID: "r2", Undoable: true, Result: cleanup.CleanResult{Trashed: 200 * mb, Failed: []cleanup.Failure{{ItemID: "x", Reason: msg.Raw("没有权限")}}}}, nil
 	}
 	p.Press("id:rec-incomplete-downloads-act")
 	p.ticking(func() bool { return p.toast() != nil })
@@ -1170,7 +1180,7 @@ func TestTrashUnreadable(t *testing.T) {
 	for i := range res.Categories {
 		if res.Categories[i].ID == "system-junk:trash" {
 			res.Categories[i].Items, res.Categories[i].Size = nil, 0
-			res.Categories[i].Warning = "需要为 Spruce 开启「完全磁盘访问权限」才能读取废纸篓，开启后重新检查"
+			res.Categories[i].Warning = msg.Raw("需要为 Spruce 开启「完全磁盘访问权限」才能读取废纸篓，开启后重新检查")
 		}
 	}
 	st := ready()
@@ -1188,7 +1198,7 @@ func TestGrowth(t *testing.T) {
 	ov := storefake.NewOverview(st)
 	ov.GrowthList = []growth.Growth{
 		{Path: home + "/Library/Caches/com.spotify.client", Before: 1 * gb, After: 7 * gb, Since: now.Add(-3 * 24 * time.Hour)},
-		{Path: home + "/Movies", Label: "影片", Icon: "video", Before: 10 * gb, After: 12 * gb, Since: now.Add(-6 * time.Hour), AtLeast: true},
+		{Path: home + "/Movies", Label: msg.Raw("影片"), Icon: "video", Before: 10 * gb, After: 12 * gb, Since: now.Add(-6 * time.Hour), AtLeast: true},
 		{Path: home + "/a", Before: 1 * gb, After: 2 * gb, Since: now.Add(-3 * 24 * time.Hour)},
 		{Path: home + "/b", Before: 1 * gb, After: 2 * gb, Since: now.Add(-3 * 24 * time.Hour)},
 	}

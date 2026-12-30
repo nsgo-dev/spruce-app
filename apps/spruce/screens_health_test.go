@@ -10,10 +10,12 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/health"
 	"spruce/apps/spruce/internal/ui/pages/health/healthfake"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // interFonts are the app's bundled fonts, which nsgo.Fonts registers in main and a test must register itself.
@@ -25,7 +27,7 @@ var interFonts embed.FS
 func healthScreensApp(t *testing.T, fakes *storefake.Services, d shell.Deps) *nsgotest.App {
 	t.Helper()
 	d.Stores = fakes.Deps()
-	a := nsgotest.StartApp(t, func(cx *core.Scope) {
+	a := testlang.StartApp(t, func(cx *core.Scope) {
 		files, err := interFonts.ReadDir("resources/fonts")
 		if err != nil {
 			t.Fatal(err)
@@ -134,4 +136,51 @@ func TestScreensProcessInspector(t *testing.T) {
 	a.Press("id:process-812")
 	a.WaitFor("id:process-inspector", 10*time.Second)
 	a.Screenshot("health-inspector")
+}
+
+// TestHardwarePagesFitLongerTexts opens every page of the hardware and the processes in the smallest window with texts as long as the pseudo locale makes them, and checks that none leaves the view it is in.
+func TestHardwarePagesFitLongerTexts(t *testing.T) {
+	for _, r := range []nav.Route{nav.Health, nav.Processes, nav.CPU, nav.Memory, nav.GPU, nav.Disk, nav.Network, nav.Connections, nav.Energy} {
+		t.Run(string(r), func(t *testing.T) {
+			svc := &healthfake.Service{SystemInfo: healthfake.Info()}
+			fakes := storefake.New(t.TempDir())
+			fakes.Settings.Health.CPUThreshold, fakes.Settings.Health.SustainMinutes, fakes.Settings.Health.Enabled = 40, 10, true
+			a := testlang.StartApp(t, shell.App(shell.Deps{Health: health.Deps{Sysinfo: svc}, Stores: fakes.Deps()}), nsgotest.Size(960, 680), nsgotest.Locale("en-XA"))
+			a.WaitFor("id:nav-"+string(r), 10*time.Second)
+			a.Press("id:nav-" + string(r))
+			a.WaitFor("id:"+string(r)+"-page", 10*time.Second)
+			a.WaitUntil(10*time.Second, func() bool { _, open := svc.Watches(); return open })
+			samples := screenSamples(time.Now())
+			last := &samples[len(samples)-1]
+			last.Battery.State = sysinfo.BatteryNotCharging
+			last.Memory.App, last.Memory.Wired, last.Memory.Compressed, last.Memory.Cached = 10e9, 2e9, 3e9, 4e9
+			last.Interfaces = []sysinfo.Interface{{Name: "en0", NetCount: sysinfo.NetCount{Received: 123456789, Sent: 23456789}, Rate: last.Network}}
+			svc.Send(samples...)
+			for range 20 {
+				a.Advance(50 * time.Millisecond)
+			}
+			if r == nav.Processes {
+				a.WaitFor("id:process-812", 10*time.Second)
+				a.Press("id:process-812")
+				a.WaitFor("id:process-inspector", 10*time.Second)
+			}
+			texts := 0
+			for _, v := range a.Query("id:" + string(r) + "-page >> text:/./") {
+				if v.Text == "" {
+					continue
+				}
+				texts++
+				f := v.WindowFrame()
+				for p := v.Parent; p != nil; p = p.Parent {
+					if b := p.WindowFrame(); f.Origin.X < b.Origin.X-0.5 || f.Origin.X+f.Size.Width > b.Origin.X+b.Size.Width+0.5 {
+						t.Errorf("%q at %v leaves its view at %v", v.Text, f, b)
+						break
+					}
+				}
+			}
+			if texts < 3 {
+				t.Errorf("the page shows %d texts", texts)
+			}
+		})
+	}
 }

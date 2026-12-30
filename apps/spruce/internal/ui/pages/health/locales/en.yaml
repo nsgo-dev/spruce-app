@@ -1,0 +1,307 @@
+reading:
+  message: "Reading…"
+  description: "Stands where a figure will be, before the first one was read."
+unreadable:
+  message: "Unavailable"
+  description: "Stands where a figure would be: the system did not let Spruce read it."
+measuring: "Measuring…"
+noData: "No data"
+pollFailed: "The system gave no data, or access was denied"
+retry: "Try again"
+watchError: "Couldn't read the system’s status"
+listSeparator:
+  message: ", "
+  description: "Between the figures of a plain list, such as 10%, 40%, 5%."
+durationUnderAMinute:
+  message: "Less than 1 min"
+  description: "How long the computer has been on."
+durationMinutes: "{minutes, number} min"
+durationHours: "{hours, number} hr"
+durationHoursMinutes: "{hours, number} hr {minutes, number} min"
+durationDays: "{days, plural, one {# day} other {# days}}"
+durationDaysHours: "{days, plural, one {# day} other {# days}} {hours, number} hr"
+bootTime:
+  message: "{date}, {time}"
+  description: "When the computer started: a day, such as Nov 11, and a time of day."
+dashboardUpdated:
+  message: "Last 2 minutes   ·   {time, time, medium}"
+  description: "What the charts cover, and when the newest figures were read."
+dashboardIndicators:
+  message: "Menu bar readings"
+  description: "A link to the settings of the figures the menu bar shows."
+dashboardAllProcesses: "All processes"
+cardDetails:
+  message: "{page} details"
+  description: "For assistive technology: opens the page named, such as Memory."
+cardMemory: "Memory"
+cardDisk: "Disk"
+cardNetwork: "Network"
+cardBattery: "Battery"
+cardSystem:
+  message: "System"
+  description: "The computer's system and model."
+coresUse:
+  message: "Use of each core: {list}"
+  description: "For assistive technology: the bars of the CPU card, {list} being percentages."
+load:
+  message: "Load {averages}"
+  description: "The system's load averages over 1, 5 and 15 minutes."
+cpuUser:
+  message: "User {percent}"
+  description: "The CPU's share spent on programs."
+cpuSystem:
+  message: "System {percent}"
+  description: "The CPU's share spent in the system itself."
+usedOfTotal:
+  message: "{used} used of {total}"
+  description: "Sizes of memory or of a disk."
+usedSize:
+  message: "{used} used"
+  description: "The size of the swap space in use."
+availableSize:
+  message: "{size} available"
+  description: "The free space of a disk."
+volumeSpace: "{free} available  /  {total}"
+memoryPressure: "Memory pressure"
+pressureNormal:
+  message: "Normal"
+  description: "A level of memory pressure."
+pressureWarning:
+  message: "Elevated"
+  description: "A level of memory pressure."
+pressureCritical:
+  message: "Critical"
+  description: "A level of memory pressure."
+memoryUsed: "Memory used"
+memoryApp:
+  message: "App {size}"
+  description: "Memory in use by apps, as Activity Monitor calls it."
+memoryWired:
+  message: "Wired {size}"
+  description: "Memory that must stay in place, as Activity Monitor calls it."
+memoryCompressed: "Compressed {size}"
+memoryCached: "Cached {size}"
+swapSpace:
+  message: "Swap"
+  description: "The disk space memory is moved to, on macOS."
+swapPageFile:
+  message: "Page file"
+  description: "The disk space memory is moved to, as Windows calls it."
+systemDiskUsed: "System disk used"
+readRate:
+  message: "Read {rate}"
+  description: "How fast the disk is read."
+writeRate:
+  message: "Write {rate}"
+  description: "How fast the disk is written."
+ratesUnreadable: "Read and write speeds: unavailable"
+download:
+  message: "Download"
+  description: "The name of a chart's line."
+upload:
+  message: "Upload"
+  description: "The name of a chart's line."
+downloadRate: "Download {rate}"
+uploadRate: "Upload {rate}"
+gpuMemoryUse: "GPU memory in use"
+batteryCharging: "Charging"
+batteryDischarging: "On battery power"
+batteryFull: "Fully charged"
+batteryNotCharging: "Plugged in, not charging"
+batteryTimeLeft: "About {time} left"
+batteryTimeToFull: "{time} until full"
+batteryCharge: "Battery charge"
+batteryDial:
+  message: "Battery"
+  description: "Under the percentage inside the ring of the battery's charge, where a short word fits."
+batteryCycles: "Cycle count"
+batteryCycleCount: "Cycle count"
+batteryCyclesValue: "{count, plural, one {# cycle} other {# cycles}}"
+batteryCapacity: "Maximum capacity"
+batteryCapacityValue: "{percent} of design capacity"
+batteryStatus: "Status"
+batteryHealth: "Battery health"
+systemBuild:
+  message: "Build"
+  description: "The system's build number."
+systemModel:
+  message: "Model"
+  description: "The computer's model."
+systemUptime:
+  message: "Uptime"
+  description: "How long the computer has been on."
+systemBooted:
+  message: "Started"
+  description: "When the computer started."
+coresPhysical: "{cores, plural, one {# core} other {# cores}}"
+coresThreads: "{cores, plural, one {# core} other {# cores}}, {threads, plural, one {# thread} other {# threads}}"
+coresKinds: "{cores, plural, one {# core} other {# cores}} ({performance, number} performance + {efficiency, number} efficiency)"
+coresKindsThreads: "{cores, plural, one {# core} other {# cores}} ({performance, number} performance + {efficiency, number} efficiency), {threads, plural, one {# thread} other {# threads}}"
+coresThreadsOnly: "{threads, plural, one {# thread} other {# threads}}"
+alertReading: "Reading the alert settings…"
+alertOff: "High CPU alerts are off"
+alertOn: "High CPU alerts: when one process uses more than {threshold, number}% CPU for {minutes, plural, one {# minute} other {# minutes}}"
+alertTurnOn: "Turn on in Settings"
+alertAdjust: "Change the threshold"
+alertLabel: "High CPU alert settings"
+processes:
+  message: "Processes"
+  description: "A section's title."
+processColumn:
+  message: "Process"
+  description: "A column's title, over the processes' names."
+memoryColumn:
+  message: "Memory"
+  description: "A column's title."
+topCPU: "Highest CPU use"
+topMemory: "Highest memory use"
+topCPUProcesses: "Processes using the most CPU"
+topMemoryProcesses: "Processes using the most memory"
+processName:
+  message: "{name}, PID {pid}"
+  description: "For assistive technology: a process and its number."
+openMonitorMac: "Open in Activity Monitor"
+openMonitorWindows: "Open in Task Manager"
+openMonitorMacError: "Couldn't open Activity Monitor"
+openMonitorWindowsError: "Couldn't open Task Manager"
+footnoteMac: "CPU is measured against one processor core: 100% means one core is fully used, as in Activity Monitor. Some data of system processes may be unavailable. You can quit only your own processes, on the Processes page, after confirming."
+footnoteWindows: "CPU is measured against one processor core: 100% means one core is fully used. Task Manager measures against all cores, so its figures are lower. The CPU use of protected system processes can't be read. You can quit only your own processes, on the Processes page, after confirming."
+dialTotal:
+  message: "Total"
+  description: "Under the CPU's percentage in a small dial: all of its use."
+dialUsed:
+  message: "Used"
+  description: "Under the disk's percentage in a small dial."
+cpuUserLabel:
+  message: "User"
+  description: "The CPU's share spent on programs."
+cpuSystemLabel:
+  message: "System"
+  description: "The CPU's share spent in the system's kernel."
+loadLabel: "System load"
+cpuTemperature: "CPU temperature"
+cpuCores: "Logical cores"
+coreName:
+  message: "Core {number}"
+  description: "One core of the CPU; {number} is 01, 02 and so on."
+corePerformance:
+  message: "P-core {number}"
+  description: "One performance core of the CPU, kept short: it stands in a narrow column."
+coreEfficiency:
+  message: "E-core {number}"
+  description: "One efficiency core of the CPU, kept short: it stands in a narrow column."
+memoryTotal:
+  message: "Total"
+  description: "The computer's memory."
+memoryAvailable:
+  message: "Available"
+  description: "The memory that is free for use."
+memoryStall: "{percent}% of the last 10 seconds was spent waiting for memory"
+gpuReading: "Reading the GPU’s status…"
+gpuUnavailable: "This system doesn't report the GPU’s current use."
+gpuModel: "Graphics processor"
+gpuMemoryInUse: "GPU memory in use"
+gpuMemoryTotal:
+  message: "GPU memory"
+  description: "How much memory the graphics processor has."
+gpuMemoryAllocated: "Allocated GPU memory"
+gpuMemoryShared:
+  message: "Shared GPU memory"
+  description: "The computer's memory the graphics processor may use, as Task Manager calls it."
+diskAvailable:
+  message: "Available"
+  description: "The disk's free space."
+diskReadSpeed: "Read speed"
+diskWriteSpeed: "Write speed"
+diskOpenSpace:
+  message: "Open {page}"
+  description: "{page} is the name of the page that shows what takes up the disk."
+networkDownload:
+  message: "↓ Download now"
+  description: "The current download speed."
+networkUpload:
+  message: "↑ Upload now"
+  description: "The current upload speed."
+networkConnections: "View all connections"
+energyReading: "Reading the battery and energy status…"
+energyNoBattery: "No built-in battery was found (a desktop computer, or one on external power)."
+volumes: "Mounted volumes"
+interfaces: "Network interfaces"
+interfaceTotals: "{name}  ·  Received {received}  ·  Sent {sent}"
+appsByCPU: "By app · CPU"
+appsByMemory: "By app · Memory"
+appsByRead: "By app · Disk reads"
+appsByWrite: "By app · Disk writes"
+appsByEnergy: "By app · Energy use"
+appsByTraffic: "By app · Network traffic"
+power: "Power and temperature"
+powerInput:
+  message: "System input"
+  description: "The power the computer draws."
+powerBattery:
+  message: "Battery charge or discharge"
+  description: "The power that goes into or comes out of the battery."
+awake:
+  message: "Preventing sleep"
+  description: "The title over the programs that keep the computer awake."
+awakeNone: "Nothing was found to be preventing sleep"
+connectionSearch: "Search connections"
+connectionSearchHint: "Search by app, PID, address, protocol or service"
+connectionUnknownApp:
+  message: "Unknown"
+  description: "Stands for the app of a connection when it is not known."
+connectionLookup: "Look up host name"
+connectionLookupHint: "Look up this address’s name with the system’s DNS"
+connectionLookingUp: "Looking up…"
+connectionNoHost: "No host name"
+connectionNote: "Services are guessed from their ports. “Look up host name” sends the address to the system’s DNS."
+processSearch: "Search processes"
+processSearchHint: "Search by process, PID or path"
+processSeparate:
+  message: "Show separately"
+  description: "Ends the grouping of processes by app."
+processGroup: "Group by app"
+columnName:
+  message: "Name"
+  description: "A column's title."
+columnRead:
+  message: "Read"
+  description: "A column's title: how fast a process reads the disk."
+columnWrite:
+  message: "Write"
+  description: "A column's title: how fast a process writes the disk."
+processCount:
+  message: "{count, plural, one {# item} other {# items}}"
+  description: "How many processes a group holds, in a narrow column."
+pagerNone: "No matches"
+pagerPrevious:
+  message: "Previous"
+  description: "Shows the page of the list before this one."
+pagerNext:
+  message: "Next"
+  description: "Shows the page of the list after this one."
+processNote: "CPU is measured against one logical core. Some data of system processes can't be read."
+processNoteWindows: "CPU is measured against one logical core. Some data of system processes can't be read. Read and write speeds include I/O with other devices."
+inspectorClose:
+  message: "Collapse"
+  description: "Hides the details of the selected process."
+inspectorMemory: "Memory   {size}"
+inspectorGone: "The process has quit or can't be read"
+inspectorParent: "Parent process · {name} ({pid})"
+inspectorChild: "Child process · {name} ({pid})"
+inspectorStarted:
+  message: "Started {time}  ·  {path}"
+  description: "When a process started, and its program."
+quit:
+  message: "Quit process"
+  description: "A button and the button of its confirmation."
+quitTitle: "Quit process?"
+quitSent: "Sent the request to quit the process"
+forceQuit:
+  message: "Force quit"
+  description: "A button and the button of its confirmation."
+forceQuitTitle: "Force quit?"
+forceQuitSent: "Sent the request to force quit"
+quitMessage: "This affects only this process of the current user. Unsaved work may be lost."
+quitChanged: "The process has changed, so the action was canceled"
+quitFailed: "The action failed. Check who owns the process, your permissions, or the state of its window."

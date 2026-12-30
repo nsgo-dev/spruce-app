@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // leftoverFixture lays out a Library with the leftovers of com.example.foo ("Foo Pro", file Foo.app) and near misses that must not match.
@@ -111,7 +112,7 @@ func TestLeftoverRules(t *testing.T) {
 	}
 	for _, c := range cands {
 		byName := strings.HasSuffix(c.Path, "Foo Pro") || strings.HasSuffix(c.Path, string(filepath.Separator)+"Foo")
-		if byName != (c.Note == noteByName) {
+		if byName != c.Note.Equal(noteByName) {
 			t.Errorf("%s note %q", c.Path, c.Note)
 		}
 	}
@@ -161,7 +162,7 @@ func TestLaunchAgents(t *testing.T) {
 		if c.Selected != selected {
 			t.Errorf("%s selected = %v, want %v", name, c.Selected, selected)
 		}
-		if c.Note == "" {
+		if c.Note.IsZero() {
 			t.Errorf("%s has no note", name)
 		}
 	}
@@ -227,7 +228,7 @@ func TestPlanAndRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !res.BundleRemoved || res.BundleFailure != "" || res.App != "Foo Pro" {
+	if !res.BundleRemoved || !res.BundleFailure.IsZero() || res.App != "Foo Pro" {
 		t.Errorf("result = %+v", res)
 	}
 	if res.Clean.Removed != 1+len(ids) || len(res.Clean.Failed) != 0 || res.Clean.Trashed <= 0 {
@@ -274,7 +275,7 @@ func TestRemoveKeepsLeftoversWhenTheBundleStays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.BundleRemoved || !strings.Contains(res.BundleFailure, "管理员") || !strings.Contains(res.BundleFailure, "访达") {
+	if res.BundleRemoved || !strings.Contains(engmsg.Stored(res.BundleFailure), "管理员") || !strings.Contains(engmsg.Stored(res.BundleFailure), "访达") {
 		t.Errorf("result = %+v", res)
 	}
 	if len(del.moved()) != 0 {
@@ -290,7 +291,7 @@ func TestRemoveKeepsLeftoversWhenTheBundleStays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(res.BundleFailure, "管理员") || !strings.Contains(res.BundleFailure, "访达") {
+	if strings.Contains(engmsg.Stored(res.BundleFailure), "管理员") || !strings.Contains(engmsg.Stored(res.BundleFailure), "访达") {
 		t.Errorf("failure = %q", res.BundleFailure)
 	}
 }
@@ -313,7 +314,7 @@ func TestRemoveRefusesARunningApp(t *testing.T) {
 	running = true
 	_, err := e.Remove(t.Context(), Request{AppID: apps[0].ID}, nil)
 	var ue *cleanup.UserError
-	if !errors.As(err, &ue) || ue.Message != "请先退出「Foo」再卸载" {
+	if !errors.As(err, &ue) || engmsg.Stored(ue.Message) != "请先退出「Foo」再卸载" {
 		t.Fatalf("err = %v", err)
 	}
 	if !exists(appPath) || len(del.moved()) != 0 {
@@ -375,7 +376,7 @@ func TestRemoveRefusesWhenRunningCannotBeChecked(t *testing.T) {
 	}
 	broken = true
 	var ue *cleanup.UserError
-	if _, err := e.Remove(t.Context(), Request{AppID: apps[0].ID}, nil); !errors.As(err, &ue) || !strings.Contains(ue.Message, "无法确认") {
+	if _, err := e.Remove(t.Context(), Request{AppID: apps[0].ID}, nil); !errors.As(err, &ue) || !strings.Contains(engmsg.Stored(ue.Message), "无法确认") {
 		t.Fatalf("err = %v", err)
 	}
 	if !exists(appPath) || len(del.moved()) != 0 {
@@ -391,7 +392,7 @@ func TestPlanRefusesABundleHoldingAnExclusion(t *testing.T) {
 	e := f.engine(t, Config{Exclusions: func() []string { return []string{keep} }})
 	apps, _ := e.Apps(t.Context())
 	var ue *cleanup.UserError
-	if _, err := e.Plan(t.Context(), apps[0].ID); !errors.As(err, &ue) || !strings.Contains(ue.Message, "排除") {
+	if _, err := e.Plan(t.Context(), apps[0].ID); !errors.As(err, &ue) || !strings.Contains(engmsg.Stored(ue.Message), "排除") {
 		t.Errorf("err = %v", err)
 	}
 }

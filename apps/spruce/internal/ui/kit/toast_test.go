@@ -8,13 +8,14 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // toastApp shows a 6-second toast with one action until it closes, and counts its closes and presses.
 func toastApp(t *testing.T, opts ...nsgotest.Option) (*nsgotest.App, *int, *int) {
 	t.Helper()
 	closes, presses := 0, 0
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		open := core.NewSignal(cx, true)
 		return core.View{TestID: "root", Style: core.Style{Width: core.Pt(800), Height: core.Pt(400)}, Children: []core.Node{
 			core.View{TestID: "elsewhere", Style: core.Style{Height: core.Pt(100)}},

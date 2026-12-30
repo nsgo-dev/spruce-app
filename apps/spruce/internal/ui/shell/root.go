@@ -3,14 +3,16 @@ package shell
 import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/shell/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
-// Root is the window's root view: the sidebar and the page area over the page background, with the toast at the bottom of the page area, above the pages and below the dialogs. It shows the page of the navigator the app provides (nav.Key), which outlives the window, so a window opened again shows the page the last one did; it hides the system's title bar (the sidebar and the page headers drag the window) and reports the window's place to frame as it changes. Escape (back) leaves a drill-down view unless an overlay holds the sidebar. notices, about what went wrong before this start, and gate's questions before quitting show over the page.
+// Root is the window's root view: the sidebar and the page area over the page background, with the toast at the bottom of the page area, above the pages and below the dialogs. It shows the page of the navigator the app provides (nav.Key), which outlives the window, so a window opened again shows the page the last one did; it hides the system's title bar (the sidebar and the page headers drag the window) and reports the window's place to frame as it changes. Escape (back) leaves a drill-down view unless an overlay holds the sidebar. notices, about what went wrong before this start, and gate's questions before quitting show over the page. The whole view is made again as the appearance, the contrast or the language changes, so a text a page or a component read as it was made follows the language too.
 func Root(cx *core.Scope, block *store.Block, frame *frameKeeper, gate *quitGate, notices *startupNotices) core.Node {
 	desktop.SetTitleBar(cx, desktop.TitleBarHidden, 0)
 	navigator := nav.Use(cx)
@@ -27,6 +29,8 @@ func Root(cx *core.Scope, block *store.Block, frame *frameKeeper, gate *quitGate
 	cx.Untrack(notices.begin)
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		_, _ = cx.Dark(), cx.Env().IncreaseContrast()
+		kit.UseLanguage(cx)
+		msgs := locales.For(cx)
 		main := core.View{TestID: "main",
 			Style: core.Style{FlexGrow: 999, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(kit.MainMinWidth), MinWidth: core.Pt(0), Overflow: core.Hidden,
 				Position: core.Relative},
@@ -39,7 +43,7 @@ func Root(cx *core.Scope, block *store.Block, frame *frameKeeper, gate *quitGate
 				}),
 				toastLayer(cx, store.Use(cx), navigator),
 			}}
-		return kit.PageBackground{Children: []core.Node{Sidebar{Nav: navigator, Block: block}, main, notices.dialogs(), gate.dialogs()}}
+		return kit.PageBackground{Children: []core.Node{Sidebar{Nav: navigator, Block: block}, main, notices.dialogs(msgs), gate.dialogs(msgs)}}
 	})
 }
 
@@ -92,18 +96,18 @@ func toastLayer(cx *core.Scope, stores *store.Stores, navigator *nav.Navigator) 
 			}
 			text := func() string {
 				if t.UndoRun != "" && undoing.Get() {
-					return "正在放回…"
+					return locales.For(cx).ToastUndoing()
 				}
-				return t.Text
+				return t.In(i18n.Language(cx))
 			}
 			var actions []kit.ToastAction
 			if t.UndoRun != "" {
 				runID := t.UndoRun
-				actions = append(actions, kit.ToastAction{Text: "撤销", TestID: "toast-undo", Busy: undoing.Get, OnPress: func() { undo(runID) }})
+				actions = append(actions, kit.ToastAction{Text: locales.For(cx).ToastUndo(), TestID: "toast-undo", Busy: undoing.Get, OnPress: func() { undo(runID) }})
 			}
 			if t.ViewRun != "" {
 				runID := t.ViewRun
-				actions = append(actions, kit.ToastAction{Text: "查看", TestID: "toast-details", OnPress: func() { navigator.GoHistory("", runID) }})
+				actions = append(actions, kit.ToastAction{Text: locales.For(cx).ToastView(), TestID: "toast-details", OnPress: func() { navigator.GoHistory("", runID) }})
 			}
 			return kit.Toast{Text: text, Actions: actions, Duration: t.Duration, OnClose: toasts.Dismiss, Leaving: leaving.Get, OnGone: gone}
 		})}}

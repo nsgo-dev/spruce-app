@@ -15,6 +15,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/fsx"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/host/instance"
 )
@@ -68,7 +69,7 @@ func newExecScanner(t *testing.T) *execScanner {
 		items = append(items, it)
 		ids = append(ids, it.ID)
 	}
-	scan := cleanup.NewResult([]cleanup.Category{{ID: "caches", Title: "缓存", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Roots: []string{dir}, Items: items}}, time.Now())
+	scan := cleanup.NewResult([]cleanup.Category{{ID: "caches", Title: msg.Raw("缓存"), Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Roots: []string{dir}, Items: items}}, time.Now())
 	del := &recordingDeleter{}
 	s := &execScanner{exec: cleanup.NewExecutor(del), del: del, scan: scan, ids: ids}
 	if err := s.exec.Remember(scan); err != nil {
@@ -114,7 +115,7 @@ func TestCleanWithAutoOnlyMovesToTheTrash(t *testing.T) {
 	defer endAuto()
 	// The caller asks for the default mode: CleanWith forces trash-only anyway.
 	got, err := c.CleanWith(auto, CleanerSmartScanBackground, cleanup.CleanRequest{CategoryIDs: []string{"caches"}, ItemIDs: s.ids},
-		CleanOptions{Kind: history.KindAuto, Rule: "app-caches", Detail: "旧的应用缓存：2 项"}, nil)
+		CleanOptions{Kind: history.KindAuto, Rule: "app-caches", Detail: msg.Raw("旧的应用缓存：2 项")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +190,7 @@ func TestCleanWithRecordsKindDetailAndRunsInTheGate(t *testing.T) {
 	cleaning := false
 	s.during = func(context.Context) { cleaning = a.Cleaning() }
 	RegisterCleaner(c, CleanerSmartScan, s)
-	got, err := c.CleanWith(t.Context(), CleanerSmartScan, cleanup.CleanRequest{CategoryIDs: []string{"caches"}}, CleanOptions{Detail: "命令行"}, nil)
+	got, err := c.CleanWith(t.Context(), CleanerSmartScan, cleanup.CleanRequest{CategoryIDs: []string{"caches"}}, CleanOptions{Detail: msg.Raw("命令行")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

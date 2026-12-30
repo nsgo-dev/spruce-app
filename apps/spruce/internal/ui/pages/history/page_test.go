@@ -14,6 +14,7 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	enginehist "spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/nav"
@@ -21,13 +22,14 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/history/historyfake"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const wait = 5 * time.Second
 
 var catalog = historyfake.Catalog{
-	{ID: "dns", Title: "刷新 DNS 缓存", Icon: "network", DefaultOn: true, NeedsAdmin: true, EstimatedSeconds: 5},
-	{ID: "databases", Title: "优化应用数据库", Icon: "database", EstimatedSeconds: 45},
+	{ID: "dns", Title: msg.Raw("刷新 DNS 缓存"), Icon: "network", DefaultOn: true, NeedsAdmin: true, EstimatedSeconds: 5},
+	{ID: "databases", Title: msg.Raw("优化应用数据库"), Icon: "database", EstimatedSeconds: 45},
 }
 
 // daysAgo is a local time days before today, so the grouping does not depend on the time zone the tests run in.
@@ -74,6 +76,8 @@ type page struct {
 	svc    *historyfake.Service
 	stores *store.Stores
 	nav    *nav.Navigator
+	// scope is the app's own, to change its language.
+	scope *core.Scope
 }
 
 // options change how start mounts the page: 概览's controller (nil leaves it unwired, as in the app before it is) and a navigator call made before the page opens.
@@ -86,6 +90,9 @@ type options struct {
 	files *historyfake.Files
 	// mac runs the page on a macOS desktop, where rows have context menus.
 	mac bool
+	// locale is the app's language, Simplified Chinese when "", and size the window's, 1052 by 820 when nil.
+	locale string
+	size   nsgotest.Option
 }
 
 func start(t *testing.T, svc *historyfake.Service) *page { return startWith(t, svc, options{}) }
@@ -99,7 +106,14 @@ func startWith(t *testing.T, svc *historyfake.Service, o options) *page {
 	if o.mac {
 		opts = append(opts, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
 	}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	if o.locale != "" {
+		opts = append(opts, nsgotest.Locale(o.locale))
+	}
+	if o.size != nil {
+		opts = append(opts, o.size)
+	}
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
+		p.scope = cx
 		d := fakes.Deps()
 		d.History = svc
 		p.stores = storefake.Provide(cx, d)
@@ -168,7 +182,7 @@ func TestListGroupsByDayAndTotals(t *testing.T) {
 	p.Find("id:run-j1 >> text:系统垃圾")
 	p.Find("id:run-j1 >> text:释放 " + format.Bytes(1_200_000_000) + "，34 项，1 项未能处理")
 	p.Find("id:day-" + dayKey(1) + " >> text:应用卸载")
-	p.Find("id:run-u1 >> text:释放 " + format.Bytes(300_000_000) + "，移到" + format.TrashName() + " " + format.Bytes(2_000_000_000) + "，3 项")
+	p.Find("id:run-u1 >> text:释放 " + format.Bytes(300_000_000) + "，移到" + format.In("zh-Hans").Trash() + " " + format.Bytes(2_000_000_000) + "，3 项")
 
 	// 1.2 GB + 300 MB freed; what went to the Trash is not counted.
 	if got := strings.Join(p.texts("id:history-total >> text:/./"), ""); got != "累计释放 "+format.Bytes(1_500_000_000) {
@@ -295,7 +309,7 @@ func TestDetailsSelectAndOfferTheirPaths(t *testing.T) {
 	for _, it := range p.PopupMenu {
 		labels = append(labels, it.Label)
 	}
-	if want := []string{"在" + format.FileManagerName() + "中显示", "拷贝路径"}; !reflect.DeepEqual(labels, want) {
+	if want := []string{"在" + format.In("zh-Hans").FileManager() + "中显示", "拷贝路径"}; !reflect.DeepEqual(labels, want) {
 		t.Fatalf("menu %q", labels)
 	}
 	p.ChoosePopup("拷贝路径")
@@ -303,7 +317,7 @@ func TestDetailsSelectAndOfferTheirPaths(t *testing.T) {
 		t.Errorf("clipboard %q", p.Clipboard)
 	}
 	p.RightClick("id:run-line-1")
-	p.ChoosePopup("在" + format.FileManagerName() + "中显示")
+	p.ChoosePopup("在" + format.In("zh-Hans").FileManager() + "中显示")
 	p.WaitUntil(wait, func() bool { return len(files.Revealed()) == 1 })
 	if got := files.Revealed()[0]; got != filepath.FromSlash("/Users/me/Library/Caches/x") {
 		t.Errorf("revealed %q", got)
@@ -430,7 +444,7 @@ func TestClearAsksFirstThenClears(t *testing.T) {
 	p.WaitFor("id:clear-dialog", wait)
 	p.Find("text:清空操作历史？ >> nth=0")
 	if got := p.Find("id:clear-message").Text; !strings.Contains(got, "将删除全部 3 条操作记录，无法恢复") ||
-		!strings.Contains(got, "之前移到"+format.TrashName()+"的项目也不能再在这里放回原处，记下的空间变化和上次检查的结果也会一并删除。") {
+		!strings.Contains(got, "之前移到"+format.In("zh-Hans").Trash()+"的项目也不能再在这里放回原处，记下的空间变化和上次检查的结果也会一并删除。") {
 		t.Errorf("message %q", got)
 	}
 	if !p.stores.Block.Blocked() {

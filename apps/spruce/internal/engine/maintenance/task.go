@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -32,12 +33,12 @@ const (
 type Task struct {
 	// ID is stable across releases; see the package documentation.
 	ID string `json:"id"`
-	// Title is the card title in Simplified Chinese, e.g. "刷新 DNS 缓存".
-	Title string `json:"title"`
+	// Title is the card title, e.g. "刷新 DNS 缓存".
+	Title msg.Msg `json:"title"`
 	// Description is the card's secondary line, e.g. "网页打不开、域名解析异常时有用".
-	Description string `json:"description"`
+	Description msg.Msg `json:"description"`
 	// Hint is an optional prerequisite shown in the accent colour instead of Description, e.g. "需要先退出 Safari 和邮件". Empty when there is none.
-	Hint string `json:"hint,omitempty"`
+	Hint msg.Msg `json:"hint,omitzero"`
 	// Icon picks the card's glyph.
 	Icon Icon `json:"icon"`
 	// DefaultOn is whether the card's switch starts on.

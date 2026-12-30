@@ -3,7 +3,6 @@ package devjunk
 import (
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	engdev "spruce/apps/spruce/internal/engine/devjunk"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/pages/devjunk/locales"
 )
 
 // SplitGroups splits a scan into the page's two sections: the tool caches (every kind but KindProjectArtifact) and the build output found in projects (KindProjectArtifact), each in scan order.
@@ -72,49 +72,48 @@ type Confirmation struct {
 	Danger bool
 }
 
-// ConfirmationLines words a plan for the confirmation dialog: the total, then one line per way things go.
-func ConfirmationLines(p Plan) Confirmation {
-	bin := format.TrashName()
+// ConfirmationLines words a plan in lang, a BCP 47 tag, for the confirmation dialog: the total, then one line per way things go.
+func ConfirmationLines(lang string, p Plan) Confirmation {
+	m := locales.In(lang)
 	var lines []string
 	if len(p.Commands) > 0 {
-		lines = append(lines, "运行 "+strconv.Itoa(len(p.Commands))+" 个清理命令："+strings.Join(p.Commands, "、"))
+		lines = append(lines, m.ConfirmCommands(len(p.Commands), strings.Join(p.Commands, m.ListSeparator())))
 	}
 	if p.Permanent > 0 {
-		lines = append(lines, "永久删除 "+strconv.Itoa(p.Permanent)+" 项，无法恢复")
+		lines = append(lines, m.ConfirmPermanent(p.Permanent))
 	}
 	if p.Trashed > 0 {
-		lines = append(lines, strconv.Itoa(p.Trashed)+" 项移到"+bin+"，可以放回")
+		lines = append(lines, m.ConfirmTrash(p.Trashed, format.In(lang).Trash()))
 	}
 	return Confirmation{
-		Summary: "将清理 " + strconv.Itoa(p.Count) + " 项，共 " + format.Bytes(p.Bytes) + "。",
+		Summary: m.ConfirmSummary(p.Count, format.Bytes(p.Bytes)),
 		Lines:   lines,
 		Danger:  p.Permanent > 0 || len(p.Commands) > 0,
 	}
 }
 
-// OverlaySub is the line under the cleaning overlay's title: the count, and when a command runs, that stopping lets it finish first.
-func OverlaySub(p Plan) string {
-	sub := "共 " + strconv.Itoa(p.Count) + " 项"
+// OverlaySub is the line under the cleaning overlay's title in lang: the count, and when a command runs, that stopping lets it finish first.
+func OverlaySub(lang string, p Plan) string {
 	if len(p.Commands) > 0 {
-		sub += "；停止后，正在运行的命令会先完成"
+		return locales.In(lang).OverlayItemsCommand(p.Count)
 	}
-	return sub
+	return locales.In(lang).OverlayItems(p.Count)
 }
 
-// RootsNotice is the line in place of the projects' section when the scan found no build output: whether there was nowhere to look (no project folder set, once the settings are loaded) or nothing in the folders.
-func RootsNotice(roots []string, loaded bool) string {
+// RootsNotice is the line in lang in place of the projects' section when the scan found no build output: whether there was nowhere to look (no project folder set, once the settings are loaded) or nothing in the folders.
+func RootsNotice(lang string, roots []string, loaded bool) string {
 	if loaded && len(roots) == 0 {
-		return "没有设置项目文件夹，所以没有查找项目的构建产物。"
+		return locales.In(lang).RootsNotSet()
 	}
-	return "项目文件夹里没有找到构建产物。"
+	return locales.In(lang).RootsEmpty()
 }
 
-// DeniedNotice is the warning above the results, or above the empty state, when the scan could not read denied places; empty when it read them all.
-func DeniedNotice(denied int64) string {
+// DeniedNotice is the warning in lang above the results, or above the empty state, when the scan could not read denied places; empty when it read them all.
+func DeniedNotice(lang string, denied int64) string {
 	if denied <= 0 {
 		return ""
 	}
-	return "有 " + strconv.FormatInt(denied, 10) + " 个位置没有权限读取，结果可能不完整。"
+	return locales.In(lang).Denied(int(denied))
 }
 
 // ProjectFilter is a chip of the 项目 tab.
@@ -126,8 +125,8 @@ const (
 	FilterDirty ProjectFilter = "dirty"
 )
 
-// IdleLabel is the 闲置 chip for projects idle at least days days.
-func IdleLabel(days int) string { return "闲置超过 " + strconv.Itoa(days) + " 天" }
+// IdleLabel is the 闲置 chip in lang for projects idle at least days days.
+func IdleLabel(lang string, days int) string { return locales.In(lang).FilterIdle(days) }
 
 // Idle reports whether p was last active at least days days before now; a project whose activity is unknown is not.
 func Idle(p engdev.Project, days int, now time.Time) bool {
@@ -172,30 +171,31 @@ type GitLabel struct {
 	Badge bool
 }
 
-// GitLabelOf words p's Git status; a project held for tracked files in its build output says so.
-func GitLabelOf(p engdev.Project) GitLabel {
+// GitLabelOf words p's Git status in lang; a project held for tracked files in its build output says so.
+func GitLabelOf(lang string, p engdev.Project) GitLabel {
+	m := locales.In(lang)
 	switch {
 	case p.Git == cleanup.GitDirty:
-		return GitLabel{Text: "有未提交的改动", Badge: true}
-	case p.Hold != "":
-		return GitLabel{Text: "构建产物里有纳入版本控制的文件"}
+		return GitLabel{Text: m.GitDirty(), Badge: true}
+	case !p.Hold.IsZero():
+		return GitLabel{Text: m.GitTracked()}
 	case p.Git == cleanup.GitUnknown:
-		return GitLabel{Text: "无法确定 Git 状态"}
+		return GitLabel{Text: m.GitUnknown()}
 	case p.Git == cleanup.GitNone:
-		return GitLabel{Text: "不是 Git 仓库"}
+		return GitLabel{Text: m.GitNone()}
 	}
 	return GitLabel{}
 }
 
-// HoldTip is why a held project cannot be checked, "" for one that can.
-func HoldTip(p engdev.Project) string {
+// HoldTip is why, in lang, a held project cannot be checked, "" for one that can.
+func HoldTip(lang string, p engdev.Project) string {
 	switch {
-	case p.Hold == "":
+	case p.Hold.IsZero():
 		return ""
 	case p.Git == cleanup.GitDirty:
-		return "有未提交的改动。提交或丢弃改动后才能清理。"
+		return locales.In(lang).HoldDirty()
 	}
-	return "构建产物文件夹里有纳入版本控制的文件，删除后仓库会出现改动。"
+	return locales.In(lang).HoldTracked()
 }
 
 // ProjectItems are the build output items of p in categories (a merged scan's), in p's order, each with its category; items no longer there are left out.
@@ -247,7 +247,7 @@ type ProjectArtifact struct {
 func ProjectState(arts []ProjectArtifact, sel cleanflow.Selection) cleanflow.CheckState {
 	n, all := 0, 0
 	for _, a := range arts {
-		if a.Item.Hold != "" {
+		if !a.Item.Hold.IsZero() {
 			continue
 		}
 		all++
@@ -266,11 +266,11 @@ func ProjectState(arts []ProjectArtifact, sel cleanflow.Selection) cleanflow.Che
 
 // Checkable reports whether any of p's build output arts (ProjectItems) may be checked.
 func Checkable(p engdev.Project, arts []ProjectArtifact) bool {
-	if p.Hold != "" {
+	if !p.Hold.IsZero() {
 		return false
 	}
 	for _, a := range arts {
-		if a.Item.Hold == "" {
+		if a.Item.Hold.IsZero() {
 			return true
 		}
 	}
@@ -280,7 +280,7 @@ func Checkable(p engdev.Project, arts []ProjectArtifact) bool {
 // SetProjects checks or unchecks the build output of projects; held items stay unchecked.
 func SetProjects(sel cleanflow.Selection, projects []engdev.Project, categories []cleanup.Category, on bool) cleanflow.Selection {
 	for _, p := range projects {
-		if on && p.Hold != "" {
+		if on && !p.Hold.IsZero() {
 			continue
 		}
 		for _, a := range ProjectItems(p, categories) {
@@ -325,8 +325,8 @@ func ArtifactsOf(projects []engdev.Project, categories []cleanup.Category) []cle
 // shownNames is how many projects the confirmation names before 等.
 const shownNames = 5
 
-// ProjectNames names the projects with any build output checked, for the confirmation: 项目：shop、blog, past shownNames 项目：a、b、c、d、e 等 7 个; "" for none.
-func ProjectNames(projects []engdev.Project, sel cleanflow.Selection) string {
+// ProjectNames names the projects with any build output checked, in lang, for the confirmation: 项目：shop、blog, past shownNames 项目：a、b、c、d、e 等 7 个; "" for none.
+func ProjectNames(lang string, projects []engdev.Project, sel cleanflow.Selection) string {
 	var names []string
 	for _, p := range projects {
 		for _, ref := range p.Items {
@@ -336,13 +336,14 @@ func ProjectNames(projects []engdev.Project, sel cleanflow.Selection) string {
 			}
 		}
 	}
+	m := locales.In(lang)
 	switch {
 	case len(names) == 0:
 		return ""
 	case len(names) > shownNames:
-		return "项目：" + strings.Join(names[:shownNames], "、") + " 等 " + strconv.Itoa(len(names)) + " 个"
+		return m.ConfirmProjectsMore(len(names), strings.Join(names[:shownNames], m.ListSeparator()))
 	}
-	return "项目：" + strings.Join(names, "、")
+	return m.ConfirmProjects(len(names), strings.Join(names, m.ListSeparator()))
 }
 
 // SelectedProjects counts the projects with any build output checked.

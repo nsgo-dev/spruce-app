@@ -6,6 +6,7 @@ import (
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/devjunk"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/rules"
 )
 
@@ -47,8 +48,10 @@ type OverviewResult struct {
 // DiskState is the system volume's space.
 type DiskState struct {
 	Volume string `json:"volume"`
-	Free   int64  `json:"free"`
-	Total  int64  `json:"total"`
+	// VolumeLabel is the disk's name to show, in the language of the page; Volume holds it in Simplified Chinese.
+	VolumeLabel msg.Msg `json:"volumeLabel,omitzero"`
+	Free        int64   `json:"free"`
+	Total       int64   `json:"total"`
 	// Low is the rule of DiskLow.
 	Low bool      `json:"low"`
 	At  time.Time `json:"at"`
@@ -80,9 +83,10 @@ type OverviewState struct {
 	Result     *OverviewResult   `json:"result"`
 	Progress   *cleanup.Progress `json:"progress"`
 	// Waiting is schedule.Verdict.Reason when a scheduled check is due but blocked.
-	Waiting  string       `json:"waiting"`
-	Next     time.Time    `json:"next"`
-	Error    string       `json:"error"`
+	Waiting msg.Msg   `json:"waiting,omitzero"`
+	Next    time.Time `json:"next"`
+	// Error is why the last check failed, zero when it did not.
+	Error    msg.Msg      `json:"error,omitzero"`
 	Disk     *DiskState   `json:"disk"`
 	Rules    []RuleStatus `json:"rules"`
 	LastAuto *AutoRun     `json:"lastAuto"`
@@ -117,11 +121,11 @@ type OverviewOutcome struct {
 // RestoreOutcome is what a 放回原处 did.
 type RestoreOutcome struct {
 	// RunID is the KindRestore run that records it.
-	RunID    string   `json:"runId"`
-	Restored int      `json:"restored"`
-	Failed   int      `json:"failed"`
-	Bytes    int64    `json:"bytes"`
-	Reasons  []string `json:"reasons,omitempty"`
+	RunID    string    `json:"runId"`
+	Restored int       `json:"restored"`
+	Failed   int       `json:"failed"`
+	Bytes    int64     `json:"bytes"`
+	Reasons  []msg.Msg `json:"reasons,omitempty"`
 	// NotRecorded is set when the run could not be written to the history. The command line prints this type as JSON, which does not carry it.
 	NotRecorded bool `json:"-"`
 }
@@ -146,8 +150,10 @@ const (
 type Notice struct {
 	Kind NoticeKind
 	// ID replaces an earlier notification of the same ID: "low-disk", "auto-summary:2026-W46".
-	ID          string
-	Volume      string
+	ID     string
+	Volume string
+	// VolumeLabel is DiskState.VolumeLabel.
+	VolumeLabel msg.Msg
 	Free, Total int64
 	// Recommended is what 概览 can free (low-disk).
 	Recommended int64

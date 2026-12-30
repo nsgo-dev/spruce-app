@@ -34,8 +34,8 @@ func (t Tabs[T]) Render(cx *core.Scope) core.Node {
 			},
 			StyleFunc: func() core.Style {
 				st := core.Style{MinHeight: core.Pt(32), Padding: core.Symmetric(0, 16), CornerRadius: 16, JustifyContent: core.JustifyCenter,
-					FontFamily: FontSans, FontSize: FontBody, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 2),
-					Selected: &core.Style{Background: p.SurfaceNavActive, Color: p.Text, FontFamily: FontFace(Semibold), FontWeight: FaceWeight(Semibold)}}
+					FontFamily: FontSans(), FontSize: FontBody, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 2),
+					Selected: &core.Style{Background: p.SurfaceNavActive, Color: p.Text, FontFamily: FontSans(), FontWeight: Semibold}}
 				if !selected() {
 					st.Hover = HoverEntryOf(p)
 				}
@@ -44,7 +44,7 @@ func (t Tabs[T]) Render(cx *core.Scope) core.Node {
 			Children: []core.Node{core.Text{Content: o.Label}}}
 	}
 	return base.Tabs{Label: t.Label, Children: tabs,
-		Style: core.Style{AlignSelf: core.AlignStart, Direction: core.Row, Gap: 4, Padding: core.All(4), CornerRadius: RadiusPill, Background: p.SurfaceBanner}}
+		Style: core.Style{AlignSelf: core.AlignStart, Direction: core.Row, Wrap: core.Wrap, MaxWidth: core.Pct(100), Gap: 4, Padding: core.All(4), CornerRadius: RadiusPill, Background: p.SurfaceBanner}}
 }
 
 // Chips is the 操作历史 page's row of filter chips: pills with a border, the selected one amber.
@@ -69,11 +69,11 @@ func (c Chips[T]) Render(cx *core.Scope) core.Node {
 			},
 			StyleFunc: func() core.Style {
 				st := core.Style{MinHeight: core.Pt(32), Padding: core.Symmetric(0, 14), BorderWidth: 1, BorderColor: p.BorderCard,
-					CornerRadius: RadiusPill, Background: p.SurfaceCardMuted, JustifyContent: core.JustifyCenter, FontFamily: FontSans,
+					CornerRadius: RadiusPill, Background: p.SurfaceCardMuted, JustifyContent: core.JustifyCenter, FontFamily: FontSans(),
 					FontSize: FontBody, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 2),
 					Hover: &core.Style{Color: p.Text}}
 				if selected() {
-					st.BorderColor, st.Background, st.Color, st.FontFamily, st.FontWeight = core.Transparent, 0, p.RunButtonText, FontFace(Semibold), FaceWeight(Semibold)
+					st.BorderColor, st.Background, st.Color, st.FontFamily, st.FontWeight = core.Transparent, 0, p.RunButtonText, FontSans(), Semibold
 					st.Gradients = []core.Gradient{GradientAccent()}
 					st.Hover = &core.Style{Color: p.RunButtonText}
 				}

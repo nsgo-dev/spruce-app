@@ -21,10 +21,9 @@ func (b Badge) Render(cx *core.Scope) core.Node {
 	if b.Glyph != "" {
 		children = append(children, Glyph{Name: b.Glyph, Size: 12, Color: core.CurrentColor})
 	}
-	children = append(children, core.Text{Content: b.Text, MaxLines: 1})
+	children = append(children, core.Text{Content: b.Text, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}})
 	return core.View{TestID: b.TestID,
-		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, AlignSelf: core.AlignStart, Gap: 4, Height: core.Pt(22), FlexShrink: core.NoShrink,
-			Padding: core.Symmetric(0, 9), CornerRadius: 11, Background: p.SurfaceButtonGhost, FontFamily: FontSans, FontSize: FontSmall, Color: color,
-			WhiteSpace: core.WhiteSpaceNoWrap},
+		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, AlignSelf: core.AlignStart, Gap: 4, MinHeight: core.Pt(22), MaxWidth: core.Pct(100), FlexShrink: core.NoShrink,
+			Padding: core.Symmetric(0, 9), CornerRadius: 11, Background: p.SurfaceButtonGhost, FontFamily: FontSans(), FontSize: FontSmall, Color: color},
 		Children: children}
 }

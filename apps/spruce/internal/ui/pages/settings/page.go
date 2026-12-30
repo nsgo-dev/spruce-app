@@ -2,29 +2,31 @@
 package settings
 
 import (
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/settings/locales"
 	"spruce/apps/spruce/internal/ui/shared"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/updates"
 )
 
-// tabsOf are the page's tabs, in order.
-func tabsOf(windows bool) []kit.Option[nav.SettingsTab] {
-	tray := "菜单栏"
+// tabsOf are the page's tabs, in order, named in the language of m.
+func tabsOf(m locales.Messages, windows bool) []kit.Option[nav.SettingsTab] {
+	tray := m.TabMenuBar()
 	if windows {
-		tray = "通知区域"
+		tray = m.TabNotificationArea()
 	}
 	return []kit.Option[nav.SettingsTab]{
-		{Value: nav.SettingsGeneral, Label: "通用", TestID: "tab-general"},
+		{Value: nav.SettingsGeneral, Label: m.TabGeneral(), TestID: "tab-general"},
 		{Value: nav.SettingsTray, Label: tray, TestID: "tab-tray"},
-		{Value: nav.SettingsAuto, Label: "自动清理", TestID: "tab-auto"},
-		{Value: nav.SettingsCleanup, Label: "清理", TestID: "tab-cleanup"},
-		{Value: nav.SettingsHealth, Label: "健康监测", TestID: "tab-health"},
-		{Value: nav.SettingsHistory, Label: "历史记录", TestID: "tab-history"},
-		{Value: nav.SettingsAbout, Label: "关于", TestID: "tab-about"},
+		{Value: nav.SettingsAuto, Label: m.TabAuto(), TestID: "tab-auto"},
+		{Value: nav.SettingsCleanup, Label: m.TabCleanup(), TestID: "tab-cleanup"},
+		{Value: nav.SettingsHealth, Label: m.TabHealth(), TestID: "tab-health"},
+		{Value: nav.SettingsHistory, Label: m.TabHistory(), TestID: "tab-history"},
+		{Value: nav.SettingsAbout, Label: m.TabAbout(), TestID: "tab-about"},
 	}
 }
 
@@ -61,7 +63,7 @@ func Page(cx *core.Scope) core.Node {
 		})
 	}
 	resetRef, clearRef := new(core.Ref), new(core.Ref)
-	resetting, resetBusy, resetErr := core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignal(cx, "")
+	resetting, resetBusy, resetErr := core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignal[error](cx, nil)
 	clearing := core.NewSignal(cx, false)
 	notify := newNotifyPermission(cx, deps.NotificationPermission)
 	// What the user allows in System Settings (打开登录项, 打开通知设置) is not announced, so the page reads it again as Spruce comes back to the front.
@@ -88,11 +90,11 @@ func Page(cx *core.Scope) core.Node {
 				case nav.SettingsHealth:
 					groups = healthTab(stores.Settings, notify)
 				case nav.SettingsHistory:
-					groups = historyTab(stores.Settings, clearRef, func() { clearing.Set(true) })
+					groups = historyTab(cx, stores.Settings, clearRef, func() { clearing.Set(true) })
 				case nav.SettingsAbout:
 					groups = aboutTab(cx, ctx, stores.Settings, deps, notify)
 				default:
-					groups = generalTab(stores, notify, windows, resetRef, func() { resetErr.Set(""); resetting.Set(true) })
+					groups = generalTab(stores, notify, windows, resetRef, func() { resetErr.Set(nil); resetting.Set(true) })
 				}
 				// Each tab fades in as it shows.
 				return core.View{TestID: "settings-tab-" + string(t), Style: core.Style{Gap: 22, Animated: kit.Enter(cx, kit.EnterFade, 0)}, Children: groups}
@@ -100,30 +102,41 @@ func Page(cx *core.Scope) core.Node {
 		})
 	}}
 
-	reset := kit.ConfirmDialog{Open: resetting.Get, Title: "恢复默认设置？", ConfirmLabel: "恢复默认", Danger: true, Busy: resetBusy.Get,
-		ReturnFocus: resetRef, TestID: "reset-dialog",
-		Message: confirmMessage(resetText, resetErr.Get, "reset-error"),
-		OnConfirm: func() {
-			resetBusy.Set(true)
-			resetErr.Set("")
-			stores.Settings.Reset(func(err error) {
-				resetBusy.Set(false)
-				if err != nil {
-					resetErr.Set(err.Error())
-					return
-				}
-				updates.Reset(cx)
-				resetting.Set(false)
-			})
-		},
-		OnCancel: func() { resetting.Set(false) },
+	restore := func() {
+		resetBusy.Set(true)
+		resetErr.Set(nil)
+		stores.Settings.Reset(func(err error) {
+			resetBusy.Set(false)
+			if err != nil {
+				resetErr.Set(err)
+				return
+			}
+			updates.Reset(cx)
+			resetting.Set(false)
+		})
 	}
+	reset := inLanguage(func(cx *core.Scope) core.Node {
+		return kit.ConfirmDialog{Open: resetting.Get, Title: locales.ResetTitle(cx), ConfirmLabel: locales.ResetConfirm(cx), Danger: true, Busy: resetBusy.Get,
+			ReturnFocus: resetRef, TestID: "reset-dialog",
+			Message:   confirmMessage(text(locales.ResetDescription).in(cx), func() string { return errorText(cx, resetErr.Get()) }, "reset-error"),
+			OnConfirm: restore, OnCancel: func() { resetting.Set(false) },
+		}
+	})
 
 	clear := shared.ClearHistoryDialog{Open: clearing.Get, OnClose: func() { clearing.Set(false) }, ReturnFocus: clearRef}
 
 	return core.Group{
 		kit.Page{TestID: "settings-page", ScrollKey: nav.Settings, Header: kit.PageHeader{Route: nav.Settings}, Children: []core.Node{
-			kit.Tabs[nav.SettingsTab]{Label: "设置分类", Options: tabsOf(windows), Value: tab.Get, OnChange: tab.Set},
+			inLanguage(func(cx *core.Scope) core.Node {
+				m := locales.For(cx)
+				tabs := kit.Tabs[nav.SettingsTab]{Label: m.TabsLabel(), Options: tabsOf(m, windows), Value: tab.Get, OnChange: tab.Set}.Render(cx)
+				if list, ok := tabs.(base.Tabs); ok {
+					// Seven names in English are wider than the smallest window: they go on in a second line, in a corner radius that suits one line and two.
+					list.Style.Wrap, list.Style.MaxWidth, list.Style.CornerRadius = core.Wrap, core.Pct(100), 20
+					return list
+				}
+				return tabs
+			}),
 			content,
 		}},
 		reset, clear,
@@ -131,20 +144,24 @@ func Page(cx *core.Scope) core.Node {
 }
 
 // confirmMessage is a confirmation's text with the error the action failed with under it.
-func confirmMessage(text string, err func() string, testID string) core.Node {
+func confirmMessage(message, err func() string, testID string) core.Node {
 	return core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 8},
-		Children: []core.Node{core.Text{Content: text}, kit.ErrorLine{Text: err, TestID: testID}}}
+		Children: []core.Node{core.Text{ContentFunc: message}, kit.ErrorLine{Text: err, TestID: testID}}}
 }
 
-// group is a titled group of rows: its title over a glass card holding the rows, with a line between each two. A row that is itself several rows (a folder list) draws its own lines.
-func group(title, testID string, rows ...core.Node) core.Node {
+// group is a group of rows: its title, nil for none, over a glass card holding the rows, with a line between each two. A row that is itself several rows (a folder list) draws its own lines.
+func group(title text, testID string, rows ...core.Node) core.Node {
 	return core.Func(func(cx *core.Scope) core.Node {
 		p := kit.PaletteOf(cx)
 		var head []core.Node
-		if title != "" {
-			head = []core.Node{core.View{Style: core.Style{Padding: core.Edges{Left: 4}}, Children: []core.Node{kit.SectionTitleOf(p, title)}}}
+		var label func() string
+		if title != nil {
+			label = title.in(cx)
+			heading := kit.SectionTitleOf(p, "")
+			heading.ContentFunc = label
+			head = []core.Node{core.View{Style: core.Style{Padding: core.Edges{Left: 4}}, Children: []core.Node{heading}}}
 		}
-		return core.View{Role: core.RoleGroup, Label: title, TestID: testID, Style: core.Style{Gap: 8},
+		return core.View{Role: core.RoleGroup, LabelFunc: label, TestID: testID, Style: core.Style{Gap: 8},
 			Children: append(head, kit.Card{Clip: true, Children: withLines(p, rows)})}
 	})
 }

@@ -4,19 +4,21 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/space/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -41,7 +43,7 @@ const (
 // Notice is the line under the tabs after an action that did not work.
 type Notice struct {
 	Kind NoticeKind
-	Text string
+	Text sentence
 }
 
 // A move to the Trash that can be undone still asks first for what is easy to move by mistake: a folder from bigFolder up or right under the scanned location, a file changed within recentFile, which may be in use, and several entries that come to bigFolder or more together.
@@ -64,11 +66,11 @@ type Results struct {
 	Tab *core.Signal[Tab]
 	// Listing is the open folder, kept while another loads; nil until the first arrives or after an error (ListingErr).
 	Listing    *core.Signal[*app.SpaceListing]
-	ListingErr *core.Signal[string]
+	ListingErr *core.Signal[sentence]
 	Fetching   *core.Signal[bool]
 	// Large is the scan's large files, nil until the 大文件 tab first shows (or after an error, LargeErr).
 	Large    *core.Signal[[]app.SpaceEntry]
-	LargeErr *core.Signal[string]
+	LargeErr *core.Signal[sentence]
 	// MapQuery is the search over the open folder, "" again in the next one opened; LargeQuery the search over the large files.
 	MapQuery, LargeQuery *core.Signal[string]
 	// Cursor is the row chosen in the 空间分布 list (by entryKey): the keyboard's, a pressed row's, the folder just left's or a treemap cell's.
@@ -82,7 +84,7 @@ type Results struct {
 	// Trashing is set while a move to the Trash runs, confirmed or not.
 	Trashing  *core.Signal[bool]
 	Notice    *core.Signal[Notice]
-	RevealErr *core.Signal[string]
+	RevealErr *core.Signal[sentence]
 
 	// children and large are the open folder's entries and the large files that the searches leave, as the lists show them.
 	children, large *core.Memo[[]app.SpaceEntry]
@@ -116,10 +118,10 @@ func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, 
 	r := &Results{cx: cx, ctx: cx.Context(), page: page, svc: page.svc, files: files, moves: moves, scanID: sum.ScanID, root: sum.Root.Path,
 		Tab:        core.NewSignal(cx, at.tab),
 		Listing:    core.NewSignalFunc[*app.SpaceListing](cx, nil, nil),
-		ListingErr: core.NewSignal(cx, ""),
+		ListingErr: core.NewSignalFunc[sentence](cx, nil, nil),
 		Fetching:   core.NewSignal(cx, false),
 		Large:      core.NewSignalFunc[[]app.SpaceEntry](cx, nil, nil),
-		LargeErr:   core.NewSignal(cx, ""),
+		LargeErr:   core.NewSignalFunc[sentence](cx, nil, nil),
 		MapQuery:   core.NewSignal(cx, ""),
 		LargeQuery: core.NewSignal(cx, ""),
 		Cursor:     base.NewSelection(cx, false),
@@ -127,8 +129,8 @@ func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, 
 		List:       new(core.Ref),
 		Confirming: core.NewSignalFunc[[]app.SpaceEntry](cx, nil, nil),
 		Trashing:   core.NewSignal(cx, false),
-		Notice:     core.NewSignal(cx, Notice{}),
-		RevealErr:  core.NewSignal(cx, ""),
+		Notice:     core.NewSignalFunc(cx, Notice{}, nil),
+		RevealErr:  core.NewSignalFunc[sentence](cx, nil, nil),
 		positions:  map[string]core.ListPosition{},
 	}
 	r.children = core.NewMemoFunc(cx, func() []app.SpaceEntry {
@@ -240,10 +242,10 @@ func (r *Results) loadListing(fetch func() (app.SpaceListing, error)) {
 			r.Fetching.Set(false)
 			if err != nil {
 				r.Listing.Set(nil)
-				r.ListingErr.Set(err.Error())
+				r.ListingErr.Set(errorSentence(err))
 				return
 			}
-			r.ListingErr.Set("")
+			r.ListingErr.Set(nil)
 			prev := r.Listing.GetUntracked()
 			if r.settle {
 				r.settle = false
@@ -306,10 +308,10 @@ func (r *Results) loadLarge() {
 			}
 			if err != nil {
 				r.Large.Set(nil)
-				r.LargeErr.Set(err.Error())
+				r.LargeErr.Set(errorSentence(err))
 				return
 			}
-			r.LargeErr.Set("")
+			r.LargeErr.Set(nil)
 			r.Large.Set(files)
 		})
 }
@@ -364,11 +366,11 @@ func (r *Results) Highlight(e app.SpaceEntry) {
 
 // Reveal shows e in Finder or Explorer.
 func (r *Results) Reveal(e app.SpaceEntry) {
-	r.RevealErr.Set("")
+	r.RevealErr.Set(nil)
 	async.Do(r.cx, r.ctx, func(ctx context.Context) (struct{}, error) { return struct{}{}, r.files.Reveal(ctx, e.Path) },
 		func(_ struct{}, err error) {
 			if err != nil {
-				r.RevealErr.Set(err.Error())
+				r.RevealErr.Set(errorSentence(err))
 			}
 		})
 }
@@ -385,7 +387,7 @@ func (r *Results) Preview(entries ...app.SpaceEntry) {
 	}
 	r.Notice.Set(Notice{})
 	if !desktop.QuickLook(r.cx, pathsOf(entries), 0) {
-		r.Notice.Set(Notice{Kind: NoticeError, Text: "无法快速查看「" + EntryLabel(entries[0]) + "」"})
+		r.Notice.Set(Notice{Kind: NoticeError, Text: func(lang string) string { return locales.In(lang).PreviewFailed(EntryLabel(lang, entries[0])) }})
 	}
 }
 
@@ -397,7 +399,7 @@ func (r *Results) Copy(entries ...app.SpaceEntry) {
 	r.Notice.Set(Notice{})
 	r.cx.WriteClipboardFiles(pathsOf(entries), func(err error) {
 		if err != nil {
-			r.Notice.Set(Notice{Kind: NoticeError, Text: "无法拷贝所选的项目"})
+			r.Notice.Set(Notice{Kind: NoticeError, Text: say(locales.Messages.CopyFailed)})
 		}
 	})
 }
@@ -415,7 +417,7 @@ func pathsOf(entries []app.SpaceEntry) []string {
 func (r *Results) Can(c nav.Command) bool {
 	large := r.Tab.Get() == TabLarge
 	chosen := r.chosen()
-	movable := func(e app.SpaceEntry) bool { return e.Locked == "" }
+	movable := func(e app.SpaceEntry) bool { return e.Locked.IsZero() }
 	switch c {
 	case nav.CommandOpen:
 		return len(chosen) == 1 && chosen[0].Kind == app.SpaceDir
@@ -457,7 +459,7 @@ func (r *Results) SelectAll() {
 	}
 	var keys []any
 	for _, e := range r.large.GetUntracked() {
-		if e.Locked == "" {
+		if e.Locked.IsZero() {
 			keys = append(keys, entryKey(e))
 		}
 	}
@@ -473,7 +475,7 @@ func (r *Results) dropLocked() {
 	}
 	files := r.large.GetUntracked()
 	keepKeys(r.Chosen, func(key any) bool {
-		return slices.ContainsFunc(files, func(e app.SpaceEntry) bool { return e.Locked == "" && entryKey(e) == key })
+		return slices.ContainsFunc(files, func(e app.SpaceEntry) bool { return e.Locked.IsZero() && entryKey(e) == key })
 	})
 }
 
@@ -500,18 +502,20 @@ func (r *Results) Menu(cx *core.Scope, e app.SpaceEntry) []desktop.MenuItem {
 	if IsGroup(e) {
 		return nil
 	}
+	lang := core.Untracked(cx, func() string { return i18n.Language(cx) })
+	t, names := locales.In(lang), format.In(lang)
 	var items []desktop.MenuItem
 	if e.Kind == app.SpaceDir {
-		items = append(items, desktop.MenuItem{Label: "打开", OnSelect: func() { r.Open(e) }})
+		items = append(items, desktop.MenuItem{Label: t.Open(), OnSelect: func() { r.Open(e) }})
 	}
 	if core.Untracked(cx, func() bool { return r.CanPreview(e) }) {
-		items = append(items, desktop.MenuItem{Label: "快速查看", OnSelect: func() { r.Preview(e) }})
+		items = append(items, desktop.MenuItem{Label: t.QuickLook(), OnSelect: func() { r.Preview(e) }})
 	}
-	items = append(items, kit.RevealItem(format.FileManagerName(), func() { r.Reveal(e) }), kit.CopyPathItem(cx, e.Path), desktop.MenuItem{Separator: true})
-	trash := desktop.MenuItem{Label: "移到" + format.TrashName(), Disabled: e.Locked != "" || r.busy(), OnSelect: func() { r.RequestTrash(e) }}
+	items = append(items, desktop.MenuItem{Label: t.ShowIn(names.FileManager()), OnSelect: func() { r.Reveal(e) }}, kit.CopyPathItem(cx, e.Path), desktop.MenuItem{Separator: true})
+	trash := desktop.MenuItem{Label: t.MoveToTrash(names.Trash()), Disabled: !e.Locked.IsZero() || r.busy(), OnSelect: func() { r.RequestTrash(e) }}
 	items = append(items, trash)
-	if e.Locked != "" {
-		items = append(items, desktop.MenuItem{Label: e.Locked, Disabled: true})
+	if !e.Locked.IsZero() {
+		items = append(items, desktop.MenuItem{Label: engmsg.Render(lang, e.Locked), Disabled: true})
 	}
 	return items
 }
@@ -528,7 +532,7 @@ func (r *Results) Selected() []app.SpaceEntry {
 func (r *Results) ChosenEntries() []app.SpaceEntry {
 	var out []app.SpaceEntry
 	for _, e := range r.large.Get() {
-		if e.Locked == "" && r.Chosen.Has(entryKey(e)) {
+		if e.Locked.IsZero() && r.Chosen.Has(entryKey(e)) {
 			out = append(out, e)
 		}
 	}
@@ -548,11 +552,13 @@ func (r *Results) RequestTrash(entries ...app.SpaceEntry) {
 	if len(entries) == 0 || r.busy() {
 		return
 	}
-	if e := entries[0]; len(entries) == 1 && e.Locked != "" {
-		r.Notice.Set(Notice{Kind: NoticeError, Text: "「" + EntryLabel(e) + "」不能移走：" + e.Locked})
+	if e := entries[0]; len(entries) == 1 && !e.Locked.IsZero() {
+		r.Notice.Set(Notice{Kind: NoticeError, Text: func(lang string) string {
+			return locales.In(lang).Locked(EntryLabel(lang, e), engmsg.Render(lang, e.Locked))
+		}})
 		return
 	}
-	entries = slices.DeleteFunc(slices.Clone(entries), func(e app.SpaceEntry) bool { return e.Locked != "" || IsGroup(e) })
+	entries = slices.DeleteFunc(slices.Clone(entries), func(e app.SpaceEntry) bool { return !e.Locked.IsZero() || IsGroup(e) })
 	r.Notice.Set(Notice{})
 	now := time.Now()
 	if r.undoable() && !bulky(entries) && !slices.ContainsFunc(entries, func(e app.SpaceEntry) bool { return r.needsCare(e, now) }) {
@@ -588,9 +594,9 @@ func bulky(entries []app.SpaceEntry) bool {
 	return size >= bigFolder
 }
 
-// ConfirmMessage is what the confirmation says about entries: what moves and how much, a file changed lately, and how to get it back.
-func (r *Results) ConfirmMessage(entries []app.SpaceEntry, now time.Time) string {
-	trash := format.TrashName()
+// ConfirmMessage is what the confirmation says in lang about entries: what moves and how much, a file changed lately, and how to get it back.
+func (r *Results) ConfirmMessage(lang string, entries []app.SpaceEntry, now time.Time) string {
+	t, trash := locales.In(lang), format.In(lang).Trash()
 	var size int64
 	recent := 0
 	var changed time.Time
@@ -601,24 +607,24 @@ func (r *Results) ConfirmMessage(entries []app.SpaceEntry, now time.Time) string
 			changed = e.ModTime
 		}
 	}
-	var b strings.Builder
+	move := t.ConfirmItems(len(entries), format.Bytes(size), trash)
 	if len(entries) == 1 {
-		b.WriteString("将把「" + EntryLabel(entries[0]) + "」（" + format.Bytes(size) + "）移到" + trash + "。")
-	} else {
-		b.WriteString("将把 " + strconv.Itoa(len(entries)) + " 项（" + format.Bytes(size) + "）移到" + trash + "。")
+		move = t.ConfirmItem(EntryLabel(lang, entries[0]), format.Bytes(size), trash)
+	}
+	back := t.CanRestore(trash)
+	if r.undoable() {
+		back = t.CanUndo()
 	}
 	switch {
 	case recent == 1 && len(entries) == 1:
-		b.WriteString("它" + format.RelativeTime(changed, now) + "还在修改，可能正在使用。")
+		if d := now.Sub(changed); d >= 0 && d < time.Minute {
+			return t.ConfirmThree(move, t.RecentItemNow(), back)
+		}
+		return t.ConfirmThree(move, t.RecentItem(format.In(lang).Relative(changed, now)), back)
 	case recent > 0:
-		b.WriteString("其中 " + strconv.Itoa(recent) + " 个文件一小时内还在修改，可能正在使用。")
+		return t.ConfirmThree(move, t.RecentFiles(recent), back)
 	}
-	if r.undoable() {
-		b.WriteString("移走后可以撤销。")
-	} else {
-		b.WriteString("需要时可以从" + trash + "放回原处。")
-	}
-	return b.String()
+	return t.ConfirmTwo(move, back)
 }
 
 // CancelTrash closes the confirmation.
@@ -662,7 +668,7 @@ func (r *Results) trash(entries []app.SpaceEntry) {
 		r.Trashing.Set(false)
 		r.Confirming.Set(nil)
 		if err != nil {
-			r.Notice.Set(Notice{Kind: NoticeError, Text: err.Error()})
+			r.Notice.Set(Notice{Kind: NoticeError, Text: errorSentence(err)})
 			return
 		}
 		r.unchoose(paths)
@@ -680,18 +686,20 @@ func (r *Results) trash(entries []app.SpaceEntry) {
 		}
 		if res.Items > 0 {
 			if r.moves.Toast != nil {
-				r.moves.Toast(TrashToast(res, undo))
+				r.moves.Toast(TrashToast(core.Untracked(r.cx, func() string { return i18n.Language(r.cx) }), res, undo))
 			}
 			return
 		}
-		reason := "原因不明"
-		if len(res.Failed) > 0 {
-			reason = res.Failed[0].Reason
-		}
-		what := "「" + EntryLabel(entries[0]) + "」"
-		if len(entries) > 1 {
-			what = strconv.Itoa(len(entries)) + " 项都"
-		}
-		r.Notice.Set(Notice{Kind: NoticeError, Text: what + "没有移走：" + reason})
+		r.Notice.Set(Notice{Kind: NoticeError, Text: func(lang string) string {
+			t := locales.In(lang)
+			reason := t.ReasonUnknown()
+			if len(res.Failed) > 0 {
+				reason = engmsg.Render(lang, res.Failed[0].Reason)
+			}
+			if len(entries) > 1 {
+				return t.NoneMoved(len(entries), reason)
+			}
+			return t.NotMoved(EntryLabel(lang, entries[0]), reason)
+		}})
 	})
 }

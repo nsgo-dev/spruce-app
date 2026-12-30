@@ -16,6 +16,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/fsx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/settings"
 )
 
@@ -55,7 +56,7 @@ const (
 )
 
 // warnMountedUnknown is the warning of the disk images a scan could not check against the attached ones.
-const warnMountedUnknown = "无法确认哪些磁盘映像正在使用"
+var warnMountedUnknown = msg.New("cleaners.mountedUnknown", nil)
 
 // minAge is how long ago an installer must have arrived to be checked by default: one downloaded this week may not be installed yet.
 const minAge = 7 * 24 * time.Hour
@@ -171,22 +172,23 @@ func (c *Cleaner) Scan(ctx context.Context, progress func(cleanup.Progress)) (cl
 
 // categories sorts what was found into the type categories and the unchecked recent one, dropping anything the Trash would refuse; empty categories are left out.
 func (c *Cleaner) categories(list []found, roots []string, mounted map[string]bool, now time.Time) []cleanup.Category {
-	tmpl := func(id, title, desc, icon string, selected bool) cleanup.Category {
+	tmpl := func(id string, desc msg.Msg, icon string, selected bool) cleanup.Category {
 		return cleanup.Category{
-			ID: id, Title: title, Description: desc, Icon: icon, Kind: cleanup.KindInstaller,
+			ID: id, Title: cleanup.CategoryText(id, "Title"), Description: desc, Icon: icon, Kind: cleanup.KindInstaller,
 			Deletion: cleanup.DeleteTrash, Selected: selected, Roots: roots, Items: []cleanup.Item{},
 		}
 	}
-	pkgDesc := ".pkg 安装器，装好应用后通常就不再需要"
+	desc := func(id string) msg.Msg { return cleanup.CategoryText(id, "Description") }
+	pkgDesc := desc(catPackages)
 	if c.env.windows {
-		pkgDesc = ".exe、.msi 等安装程序，装好应用后通常就不再需要"
+		pkgDesc = cleanup.CategoryText(catPackages, "DescriptionWindows")
 	}
 	cats := []cleanup.Category{
-		tmpl(catDiskImages, "磁盘映像", ".dmg 磁盘映像，装好应用后通常就不再需要", "installer", true),
-		tmpl(catPackages, "安装器", pkgDesc, "package", true),
-		tmpl(catArchives, "压缩包", "名称像安装包的 .zip 和 .xip 文件", "archive", true),
-		tmpl(catSystemImages, "系统映像", ".iso 光盘映像", "disk", true),
-		tmpl(catRecent, "最近下载或正在使用的安装包", "7 天内下载的，或仍处于挂载状态的磁盘映像，可能还要用", "temp", false),
+		tmpl(catDiskImages, desc(catDiskImages), "installer", true),
+		tmpl(catPackages, pkgDesc, "package", true),
+		tmpl(catArchives, desc(catArchives), "archive", true),
+		tmpl(catSystemImages, desc(catSystemImages), "disk", true),
+		tmpl(catRecent, desc(catRecent), "temp", false),
 	}
 	byKind := map[kind]*cleanup.Category{kindDiskImage: &cats[0], kindPackage: &cats[1], kindArchive: &cats[2], kindSystemImage: &cats[3]}
 	for _, f := range list {
@@ -201,7 +203,7 @@ func (c *Cleaner) categories(list []found, roots []string, mounted map[string]bo
 		attached := f.kind == kindDiskImage && mounted[pathKey(f.path)]
 		switch {
 		case attached:
-			it.Note = f.kind.label() + " · 已挂载"
+			it.Note = msg.New("cleaners.mounted", msg.Args{"kind": f.kind.label()})
 			cat = &cats[4]
 		case now.Sub(f.added) < minAge:
 			it.Note = f.kind.label()

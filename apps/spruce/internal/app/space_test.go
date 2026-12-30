@@ -16,10 +16,12 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/space"
 	"spruce/apps/spruce/internal/engine/trash"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // spaceBin is a Trash that records what it was given and fails the paths in fail; it moves nothing.
@@ -130,14 +132,14 @@ func TestSpaceScanAndBrowse(t *testing.T) {
 		t.Errorf("root listing %+v", root)
 	}
 	videos := findEntry(t, root.Children, "videos")
-	if videos.Kind != SpaceDir || videos.Locked != "" || videos.Path != filepath.Join(f.data, "videos") {
+	if videos.Kind != SpaceDir || !videos.Locked.IsZero() || videos.Path != filepath.Join(f.data, "videos") {
 		t.Errorf("videos %+v", videos)
 	}
-	if keep := findEntry(t, root.Children, "keep"); keep.Locked != "这个位置在「设置」的排除列表中" {
+	if keep := findEntry(t, root.Children, "keep"); engmsg.Stored(keep.Locked) != "这个位置在「设置」的排除列表中" {
 		t.Errorf("excluded folder %+v", keep)
 	}
 	small := slices.IndexFunc(root.Children, func(e SpaceEntry) bool { return e.Kind == SpaceFiles })
-	if small < 0 || root.Children[small].Count != 1 || root.Children[small].Locked != "" {
+	if small < 0 || root.Children[small].Count != 1 || !root.Children[small].Locked.IsZero() {
 		t.Errorf("small files in %+v", root.Children)
 	}
 
@@ -261,7 +263,7 @@ func TestSpaceTrashRefusals(t *testing.T) {
 	}
 	reasons := map[string]string{}
 	for _, fl := range res.Failed {
-		reasons[fl.Path] = fl.Reason
+		reasons[fl.Path] = engmsg.Render("zh-Hans", fl.Reason)
 	}
 	want := map[string]string{
 		pinned:  "这个位置在「设置」的排除列表中",
@@ -306,7 +308,7 @@ func TestSpaceTrashSaysWhatTheRecycleBinDidNotTake(t *testing.T) {
 	}
 	reasons := map[string]string{}
 	for _, fl := range res.Failed {
-		reasons[fl.Path] = fl.Reason
+		reasons[fl.Path] = engmsg.Render("zh-Hans", fl.Reason)
 	}
 	if reasons[film] != "回收站放不下，没有移动" || reasons[clip] != "没有放进回收站，被 Windows 直接删除了" {
 		t.Errorf("failures %+v", res.Failed)
@@ -329,7 +331,7 @@ func TestSpaceTopLevelOfHomeIsLocked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if data := findEntry(t, root.Children, "data"); !strings.HasPrefix(data.Locked, "个人文件夹和磁盘最上一层的项目请在") {
+	if data := findEntry(t, root.Children, "data"); !strings.HasPrefix(engmsg.Stored(data.Locked), "个人文件夹和磁盘最上一层的项目请在") {
 		t.Errorf("data %+v", data)
 	}
 	res, err := f.svc.Trash(t.Context(), sum.ScanID, []string{f.data})
@@ -372,11 +374,21 @@ func TestSpaceScanErrors(t *testing.T) {
 func TestSpaceLocations(t *testing.T) {
 	f := newSpaceFixture(t)
 	f.svc.volumes = func(context.Context) ([]space.Volume, error) {
-		return []space.Volume{{Path: "/", Name: "Macintosh HD", Total: 10, Free: 4, Startup: true}}, nil
+		return []space.Volume{{Path: "/", Name: msg.Raw("Macintosh HD"), Total: 10, Free: 4, Startup: true}}, nil
 	}
 	loc := f.svc.Locations(t.Context())
 	if len(loc.Volumes) != 1 || loc.Volumes[0].Name != "Macintosh HD" || len(loc.Targets) == 0 || loc.Targets[0].ID != "home" || loc.Targets[0].Path != f.home {
 		t.Errorf("locations %+v", loc)
+	}
+	for _, v := range loc.Volumes {
+		if engmsg.Stored(v.Label) != v.Name {
+			t.Errorf("disk %q labelled %+v", v.Name, v.Label)
+		}
+	}
+	for _, f := range loc.Targets {
+		if engmsg.Stored(f.Label) != f.Name {
+			t.Errorf("folder %q labelled %+v", f.Name, f.Label)
+		}
 	}
 	f.svc.volumes = func(context.Context) ([]space.Volume, error) { return nil, errors.New("boom") }
 	if loc := f.svc.Locations(t.Context()); loc.Volumes == nil || len(loc.Volumes) != 0 || len(loc.Targets) == 0 {
@@ -403,7 +415,7 @@ func TestSpaceStartupDisk(t *testing.T) {
 		return nil, errors.New("unused")
 	}
 	f.svc.startup = func() (space.Volume, error) {
-		return space.Volume{Path: "/", Name: "Macintosh HD", Total: 500e9, Free: 30e9, Startup: true}, nil
+		return space.Volume{Path: "/", Name: msg.Raw("Macintosh HD"), Total: 500e9, Free: 30e9, Startup: true}, nil
 	}
 	if d, err := f.svc.StartupDisk(t.Context()); err != nil || d.Volume != "Macintosh HD" || d.Free != 30e9 || d.Total != 500e9 {
 		t.Errorf("startup disk %+v %v", d, err)

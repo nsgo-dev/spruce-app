@@ -5,6 +5,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/shared/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -33,13 +34,13 @@ func (p PermissionAction) Render(cx *core.Scope) core.Node {
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: justify, RowGap: 8, ColumnGap: 12,
 			Margin: core.Edges{Top: 6}},
 		Children: []core.Node{
-			core.Text{Content: p.Text, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
+			core.Text{Content: p.Text, Style: core.Style{FlexShrink: core.Shrink(1), FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
 			kit.Button{Variant: kit.ButtonAccent, TestID: "grant-full-disk-access",
 				TextFunc: func() string {
 					if perm.Guiding() {
-						return "等待授权…"
+						return locales.For(cx).PermissionWaiting()
 					}
-					return "去授权"
+					return locales.For(cx).PermissionGrant()
 				},
 				Disabled: perm.Guiding,
 				OnPress: func() {
@@ -51,11 +52,6 @@ func (p PermissionAction) Render(cx *core.Scope) core.Node {
 						}
 					})
 				}},
-			kit.ErrorLine{Text: func() string {
-				if failed.Get() {
-					return "无法打开系统设置"
-				}
-				return ""
-			}},
+			kit.ErrorLine{Text: settingsFailed(cx, failed.Get)},
 		}}
 }

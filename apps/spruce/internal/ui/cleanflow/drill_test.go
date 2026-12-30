@@ -16,12 +16,14 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // wait is real time; the race detector on a loaded machine slows every frame.
@@ -40,16 +42,16 @@ var modTime = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 // junk are a check's 系统垃圾 categories: app caches (two items, checked), logs (unchecked, with a warning) and downloads that go to the Trash (checked), in merged IDs.
 func junk() []cleanup.Category {
 	return []cleanup.Category{
-		{ID: "system-junk:caches", Source: "system-junk", Title: "应用缓存", Description: "应用临时保存的数据，删除后会自动重建", Icon: "cache", Kind: cleanup.KindCache,
+		{ID: "system-junk:caches", Source: "system-junk", Title: msg.Raw("应用缓存"), Description: msg.Raw("应用临时保存的数据，删除后会自动重建"), Icon: "cache", Kind: cleanup.KindCache,
 			Deletion: cleanup.DeletePermanent, Selected: true, Size: 3_000_000, Items: []cleanup.Item{
 				{ID: "a", Path: "/Users/me/Library/Caches/com.example.a", Size: 2_000_000, ModTime: modTime, Dir: true, Selected: true},
-				{ID: "b", Path: "/Users/me/Library/Caches/com.example.b", Size: 1_000_000, ModTime: modTime, Note: "3 个月未修改", Selected: true},
+				{ID: "b", Path: "/Users/me/Library/Caches/com.example.b", Size: 1_000_000, ModTime: modTime, Note: msg.Raw("3 个月未修改"), Selected: true},
 			}},
-		{ID: "system-junk:logs", Source: "system-junk", Title: "日志", Description: "应用和系统的运行记录", Warning: "排查问题时可能用得到", Icon: "log", Kind: cleanup.KindLog,
+		{ID: "system-junk:logs", Source: "system-junk", Title: msg.Raw("日志"), Description: msg.Raw("应用和系统的运行记录"), Warning: msg.Raw("排查问题时可能用得到"), Icon: "log", Kind: cleanup.KindLog,
 			Deletion: cleanup.DeletePermanent, Size: 500_000, Items: []cleanup.Item{
 				{ID: "c", Path: "/Users/me/Library/Logs/x.log", Size: 500_000, ModTime: modTime},
 			}},
-		{ID: "system-junk:downloads", Source: "system-junk", Title: "未完成的下载", Description: "中断后留下的半截文件", Icon: "temp", Kind: cleanup.KindCache,
+		{ID: "system-junk:downloads", Source: "system-junk", Title: msg.Raw("未完成的下载"), Description: msg.Raw("中断后留下的半截文件"), Icon: "temp", Kind: cleanup.KindCache,
 			Deletion: cleanup.DeleteTrash, Selected: true, Size: 10_000_000, Items: []cleanup.Item{
 				{ID: "d", Path: "/Users/me/Downloads/a.crdownload", Size: 10_000_000, ModTime: modTime, Selected: true},
 			}},
@@ -58,7 +60,7 @@ func junk() []cleanup.Category {
 
 // other is a category of another source, which 系统垃圾 does not show.
 func other() cleanup.Category {
-	return cleanup.Category{ID: "installers:disk-images", Source: "installers", Title: "磁盘映像", Icon: "installer", Kind: cleanup.KindInstaller,
+	return cleanup.Category{ID: "installers:disk-images", Source: "installers", Title: msg.Raw("磁盘映像"), Icon: "installer", Kind: cleanup.KindInstaller,
 		Deletion: cleanup.DeleteTrash, Selected: true, Size: 7, Items: []cleanup.Item{{ID: "e", Path: "/Users/me/Downloads/x.dmg", Size: 7, ModTime: modTime, Selected: true}}}
 }
 
@@ -74,7 +76,7 @@ func stateOf(cats ...cleanup.Category) app.OverviewState {
 func ready() app.OverviewState { return stateOf(append(junk(), other())...) }
 
 // toastOf is the tests' Toaster: the action and what the clean did.
-func toastOf(a advice.Action, out app.OverviewOutcome, canUndo bool) store.Toast {
+func toastOf(_ string, a advice.Action, out app.OverviewOutcome, canUndo bool) store.Toast {
 	t := store.Toast{Text: fmt.Sprintf("%s %d %v", a, out.Result.Removed, canUndo), Duration: time.Hour}
 	if canUndo && out.Undoable {
 		t.UndoRun = out.RunID
@@ -90,7 +92,11 @@ type page struct {
 	nav    *nav.Navigator
 	shown  *core.Signal[bool]
 	tb     testing.TB
+	cx     *core.Scope
 }
+
+// text is a DrillPage's text that is the same in every language.
+func text(s string) func(*core.Scope) string { return func(*core.Scope) string { return s } }
 
 // start opens 系统垃圾 as a DrillPage on the controller state st.
 func start(t *testing.T, st app.OverviewState, before ...func(*nav.Navigator)) *page {
@@ -106,7 +112,8 @@ func startSized(t *testing.T, st app.OverviewState, size nsgotest.Option, before
 	ov := storefake.NewOverview(st)
 	fakes.Overview = ov
 	p := &page{ov: ov, files: &cleanflowfake.Files{}, tb: t}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
+		p.cx = cx
 		p.stores = storefake.Provide(cx, fakes.Deps())
 		cleanflow.Provide(cx)
 		kit.ToastShownKey.Provide(cx, func() bool { return p.stores.Toasts.Current() != nil })
@@ -117,8 +124,8 @@ func startSized(t *testing.T, st app.OverviewState, size nsgotest.Option, before
 		}
 		p.shown = core.NewSignal(cx, true)
 		return core.Show{When: p.shown.Get, Then: func(*core.Scope) core.Node {
-			return cleanflow.DrillPage{Route: nav.SystemJunk, Toast: toastOf, Notice: func() string { return "检查应用缓存和日志" }, ListLabel: "可以清理的系统垃圾",
-				SizeLabel: "可释放", EmptyTitle: "没有找到系统垃圾", EmptyDescription: "很干净", Reveal: p.files.Reveal}
+			return cleanflow.DrillPage{Route: nav.SystemJunk, Toast: toastOf, Notice: func() string { return "检查应用缓存和日志" }, ListLabel: text("可以清理的系统垃圾"),
+				SizeLabel: text("可释放"), EmptyTitle: text("没有找到系统垃圾"), EmptyDescription: text("很干净"), Reveal: p.files.Reveal}
 		}}
 	}, size, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
 	p.WaitUntil(wait, func() bool {
@@ -272,7 +279,7 @@ func TestCategoryListVirtualizesLongLists(t *testing.T) {
 	for i := range items {
 		items[i] = cleanup.Item{ID: fmt.Sprintf("i%04d", i), Path: fmt.Sprintf("/Users/me/Library/Caches/item-%04d", i), Size: int64(3000 - i), ModTime: modTime, Selected: true}
 	}
-	big := cleanup.Category{ID: "system-junk:big", Source: "system-junk", Title: "大量缓存", Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent,
+	big := cleanup.Category{ID: "system-junk:big", Source: "system-junk", Title: msg.Raw("大量缓存"), Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent,
 		Selected: true, Size: 4_501_500, Items: items}
 	p := start(t, stateOf(big))
 	p.Press("role:button 展开大量缓存")
@@ -294,7 +301,7 @@ func TestCategoryListVirtualizesLongLists(t *testing.T) {
 // A held item (Item.Hold) never starts checked, cannot be checked by hand, by its category or by 全选, and its category counts as all checked without it.
 func TestHeldItemsStayUnchecked(t *testing.T) {
 	cats := junk()
-	cats[0].Items[1].Hold, cats[0].Items[1].Selected = "项目有未提交的改动", false
+	cats[0].Items[1].Hold, cats[0].Items[1].Selected = msg.Raw("项目有未提交的改动"), false
 	cats[0].Selected = false
 	p := start(t, stateOf(cats...))
 	if !p.checked("id:check-system-junk:caches") {
@@ -449,7 +456,7 @@ func TestChoiceFollowsOnlyANewerCheck(t *testing.T) {
 	fakes.Overview = ov
 	var changes atomic.Int32
 	var stores *store.Stores
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		stores = storefake.Provide(cx, fakes.Deps())
 		cleanflow.Provide(cx)
 		k := cleanflow.UseKept(cx)
@@ -522,7 +529,7 @@ func TestNoResult(t *testing.T) {
 	if p.Exists("id:category-list") || p.Exists("id:clean") {
 		t.Error("a list without a result")
 	}
-	p.set(app.OverviewState{Phase: app.OverviewIdle, CanUndo: true, Error: "没有权限"})
+	p.set(app.OverviewState{Phase: app.OverviewIdle, CanUndo: true, Error: msg.Raw("没有权限")})
 	p.waitText("id:drill-stale-text", "这次检查没有完成：没有权限")
 }
 
@@ -591,7 +598,7 @@ func TestEmptyFailedAndDenied(t *testing.T) {
 
 	// A failed source found nothing because it was not read: no clean empty state under its notice, and 重新检查 checks again.
 	st := stateOf(other())
-	st.Result.Scan.Sources = []cleanup.SourceState{{ID: "system-junk", Status: cleanup.SourceFailed, Error: "读取超时"}}
+	st.Result.Scan.Sources = []cleanup.SourceState{{ID: "system-junk", Status: cleanup.SourceFailed, Error: msg.Raw("读取超时")}}
 	p.set(st)
 	p.waitText("id:source-failed-system-junk", "系统垃圾没能检查完成：读取超时")
 	p.WaitFor("id:drill-failed >> text:暂时没有结果", wait)
@@ -632,7 +639,7 @@ func many(n int) []cleanup.Category {
 	cats := make([]cleanup.Category, n)
 	for i := range cats {
 		id := fmt.Sprintf("system-junk:c%02d", i)
-		cats[i] = cleanup.Category{ID: id, Source: "system-junk", Title: fmt.Sprintf("缓存 %02d", i), Icon: "cache", Kind: cleanup.KindCache,
+		cats[i] = cleanup.Category{ID: id, Source: "system-junk", Title: msg.Raw(fmt.Sprintf("缓存 %02d", i)), Icon: "cache", Kind: cleanup.KindCache,
 			Deletion: cleanup.DeleteTrash, Selected: true, Size: int64(1000 + i), Items: []cleanup.Item{
 				{ID: fmt.Sprintf("i%02d", i), Path: fmt.Sprintf("/Users/me/Library/Caches/c%02d", i), Size: int64(1000 + i), ModTime: modTime, Selected: true}}}
 	}
@@ -678,9 +685,9 @@ func (p *page) undoToast() {
 
 // trash is the Trash as the check measured it: one item, deleted for good, unchecked.
 func trash() cleanup.Category {
-	return cleanup.Category{ID: "system-junk:trash", Source: "system-junk", Title: "废纸篓", Description: "废纸篓里的全部项目", Icon: "trash", Kind: cleanup.KindTrash,
-		Deletion: cleanup.DeletePermanent, Warning: "清空后无法恢复，默认不选", Size: 1_000_000, Items: []cleanup.Item{
-			{ID: "t", Path: "/Users/me/.Trash", Size: 1_000_000, ModTime: modTime, Dir: true, Note: "共 3 项"}}}
+	return cleanup.Category{ID: "system-junk:trash", Source: "system-junk", Title: msg.Raw("废纸篓"), Description: msg.Raw("废纸篓里的全部项目"), Icon: "trash", Kind: cleanup.KindTrash,
+		Deletion: cleanup.DeletePermanent, Warning: msg.Raw("清空后无法恢复，默认不选"), Size: 1_000_000, Items: []cleanup.Item{
+			{ID: "t", Path: "/Users/me/.Trash", Size: 1_000_000, ModTime: modTime, Dir: true, Note: msg.Raw("共 3 项")}}}
 }
 
 // Emptying the Trash waits while the toast offers 撤销, which it would destroy, and asks with the Trash measured now: the check's size is older than the moves since.
@@ -949,7 +956,7 @@ func TestRowsAndHeadsTakePresses(t *testing.T) {
 
 // A category with no items has nothing to open: its head does not look pressable.
 func TestEmptyCategoryHeadLooksInert(t *testing.T) {
-	empty := cleanup.Category{ID: "system-junk:empty", Source: "system-junk", Title: "空的分类", Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent}
+	empty := cleanup.Category{ID: "system-junk:empty", Source: "system-junk", Title: msg.Raw("空的分类"), Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent}
 	p := start(t, stateOf(append(junk(), empty)...))
 	full, none := p.Find("id:head-system-junk:caches"), p.Find("id:head-system-junk:empty")
 	if full.Style.Cursor == none.Style.Cursor {
@@ -958,5 +965,89 @@ func TestEmptyCategoryHeadLooksInert(t *testing.T) {
 	p.Press("id:head-system-junk:empty")
 	if p.Exists("id:items-system-junk:empty") {
 		t.Error("an empty category opened")
+	}
+}
+
+// In English the view, its question and its overlay speak English, whole sentences with their plurals.
+func TestDrillInEnglish(t *testing.T) {
+	p := startSized(t, stateOf(append(junk(), trash())...), nsgotest.Locale("en"))
+	p.Find(`text:"4 categories, 14.5 MB in total"`)
+	p.Find("id:clean >> text:Clean")
+	if got := p.stat("Selected"); got != "3 items" {
+		t.Errorf("Selected %q", got)
+	}
+	p.Press("role:button Expand 应用缓存")
+	p.Press("role:checkbox com.example.a")
+	p.Find("id:category-system-junk:caches >> text:1 of 2 items selected")
+	p.Find("role:button Show com.example.a in Finder")
+	p.Press("id:select-none")
+	p.Press("id:check-system-junk:logs")
+	if got := p.stat("Selected"); got != "1 item" {
+		t.Errorf("Selected %q", got)
+	}
+	p.Press("id:check-system-junk:caches")
+	p.Press("id:check-system-junk:downloads")
+	p.Press("id:check-system-junk:trash")
+	p.ov.TrashInfoValue = app.TrashInfo{Items: 42, Bytes: 5_000_000, Restorable: 3}
+	release := make(chan struct{})
+	p.ov.OnClean = func(ctx context.Context, _ cleanup.CleanRequest, _ app.CleanOrigin, _ func(cleanup.Progress)) (app.OverviewOutcome, error) {
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return app.OverviewOutcome{}, nil
+	}
+	p.Press("id:clean")
+	p.WaitFor("id:confirm", wait)
+	p.Find("id:confirm >> role:header Confirm cleanup")
+	if got := p.Find("id:plan-message").Text; got != "This will clean up 4 items, 13.5 MB in total. 3 of them will be permanently deleted and can't be recovered; the rest will be moved to the Trash." {
+		t.Errorf("message %q", got)
+	}
+	p.Find("role:region Delete permanently >> text:2 items · 3 MB")
+	p.Find("role:region Move to Trash >> text:1 item · 10 MB")
+	if got := p.Find("id:confirm-trash").Text; got != "The 42 items in the Trash (5 MB) will be permanently deleted and can't be recovered. Of these, Spruce moved 3 to the Trash; after emptying, they can no longer be put back where they were." {
+		t.Errorf("trash line %q", got)
+	}
+	p.Press("id:confirm-ok")
+	p.WaitFor("id:clean-overlay >> text:4 items, and emptying the Trash", wait)
+	p.Find("id:clean-overlay >> text:Cleaning…")
+	close(release)
+	p.WaitForGone("id:clean-overlay", wait)
+}
+
+// A change of language reaches everything shown, the open question and the running clean too, which go on: the rows stay open, the clean is not stopped.
+func TestDrillFollowsTheLanguage(t *testing.T) {
+	p := start(t, ready())
+	var stopped atomic.Bool
+	release := make(chan struct{})
+	p.ov.OnClean = func(ctx context.Context, _ cleanup.CleanRequest, _ app.CleanOrigin, _ func(cleanup.Progress)) (app.OverviewOutcome, error) {
+		select {
+		case <-release:
+		case <-ctx.Done():
+			stopped.Store(true)
+		}
+		return app.OverviewOutcome{}, nil
+	}
+	speak := func(lang string) { p.Post(func() { p.cx.SetLocale(lang) }) }
+	p.Press("role:button 展开应用缓存")
+	speak("en")
+	p.WaitFor("role:button Collapse 应用缓存", wait)
+	p.Find("id:recheck >> text:Check again")
+	p.Find("role:button Show com.example.a in Finder")
+	if p.Exists("text:全选") || p.Exists("text:重新检查") {
+		t.Error("the Chinese stays")
+	}
+	p.Press("id:clean")
+	p.WaitFor("id:confirm >> role:header Confirm cleanup", wait)
+	speak("zh-Hans")
+	p.WaitFor("id:confirm >> role:header 确认清理", wait)
+	p.Press("id:confirm-ok")
+	p.WaitFor("id:clean-overlay >> text:共 3 项", wait)
+	speak("en")
+	p.WaitFor("id:clean-overlay >> text:3 items", wait)
+	close(release)
+	p.WaitForGone("id:clean-overlay", wait)
+	if stopped.Load() || len(p.cleans()) != 1 {
+		t.Errorf("stopped %v, cleans %d", stopped.Load(), len(p.cleans()))
 	}
 }

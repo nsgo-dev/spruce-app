@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/host/instance"
@@ -53,7 +54,7 @@ func TestSpaceUninstallAndMaintenanceRunInTheGate(t *testing.T) {
 	}
 
 	ran := false
-	task := maintenance.TaskImpl{Task: maintenance.Task{ID: "t", Title: "t", Icon: maintenance.IconNetwork},
+	task := maintenance.TaskImpl{Task: maintenance.Task{ID: "t", Title: msg.Raw("t"), Icon: maintenance.IconNetwork},
 		Run: func(context.Context, maintenance.Env) taskresult.Result {
 			ran = true
 			return taskresult.Result{Outcome: taskresult.Applied}

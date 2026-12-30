@@ -17,6 +17,7 @@ import (
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
 	"spruce/apps/spruce/internal/engine/fsx"
 	"spruce/apps/spruce/internal/engine/settings"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // testDeleter deletes for real with fsx.SafeRemove (tests only ever point it at temporary folders) and records Trash calls without touching the Trash.
@@ -165,7 +166,7 @@ func TestArtifactsInProtectedPlacesGoToTrash(t *testing.T) {
 		t.Error("output that cannot be deleted for good is in the permanent category")
 	}
 	cat := categoryByID(res, "artifact-node-modules-trash")
-	if cat == nil || cat.Deletion != cleanup.DeleteTrash || !cat.Selected || !strings.Contains(cat.Title, "废纸篓") {
+	if cat == nil || cat.Deletion != cleanup.DeleteTrash || !cat.Selected || !strings.Contains(engmsg.Stored(cat.Title), "废纸篓") {
 		t.Fatalf("trash category = %+v", cat)
 	}
 	if categoryByID(res, "artifact-rust-target") != nil || categoryByID(res, "artifact-rust-target-trash") != nil {
@@ -192,7 +193,7 @@ func TestMinAgeZeroChecksEverything(t *testing.T) {
 	f.cfg.DevArtifactMinAgeDays = 0
 	res := f.scan(t)
 	cat := categoryByID(res, "artifact-rust-target")
-	if cat == nil || !cat.Selected || strings.Contains(cat.Items[0].Note, "最近") {
+	if cat == nil || !cat.Selected || strings.Contains(engmsg.Stored(cat.Items[0].Note), "最近") {
 		t.Errorf("rust target = %+v", cat)
 	}
 }
@@ -228,7 +229,7 @@ func TestScanAndCleanWindowsVariant(t *testing.T) {
 			t.Errorf("non-cache folder offered: %s", it.Path)
 		}
 	}
-	if vs := categoryByID(res, "tool-vscode"); vs == nil || vs.Selected || vs.Warning == "" {
+	if vs := categoryByID(res, "tool-vscode"); vs == nil || vs.Selected || vs.Warning.IsZero() {
 		t.Errorf("vscode while running = %+v", vs)
 	}
 	npm := categoryByID(res, "tool-npm")
@@ -242,7 +243,7 @@ func TestScanAndCleanWindowsVariant(t *testing.T) {
 	if out.Removed != 0 || len(out.Failed) != 1 || !out.Partial {
 		t.Fatalf("clean = %+v", out)
 	}
-	if r := out.Failed[0].Reason; r != "npm cache clean --force 没有成功：npm ERR! operation not permitted" {
+	if r := out.Failed[0].Reason; engmsg.Stored(r) != "npm cache clean --force 没有成功：npm ERR! operation not permitted" {
 		t.Errorf("reason = %q", r)
 	}
 	if !strings.Contains(out.Failed[0].Detail, "EPERM") {

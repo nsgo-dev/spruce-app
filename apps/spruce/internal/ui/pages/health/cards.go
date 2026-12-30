@@ -2,13 +2,14 @@ package health
 
 import (
 	"runtime"
-	"strconv"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
 )
 
 // cardState is what a VitalCard shows: 正在读取… before the first sample, 无法读取 when its metric could not be read, else the figures.
@@ -47,23 +48,23 @@ type vitalCard struct {
 
 // Render implements core.Node.
 func (c vitalCard) Render(cx *core.Scope) core.Node {
-	pal := kit.PaletteOf(cx)
+	pal, m := kit.PaletteOf(cx), locales.For(cx)
 	state := core.NewMemo(cx, c.State)
 	head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
 		kit.IconTile{Tone: c.Tone, Size: 36, GlyphSize: 18, Glyph: c.Glyph, Radius: kit.RadiusCardIcon},
-		core.Text{Content: c.Title, Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold),
+		core.Text{Content: c.Title, Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Semibold,
 			FontSize: kit.FontCardTitle, Color: pal.Text}},
 	}}
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		switch state.Get() {
 		case cardPending:
-			return pendingValue(pal, "正在读取…")
+			return pendingValue(pal, m.Reading())
 		case cardUnreadable:
-			return pendingValue(pal, "无法读取")
+			return pendingValue(pal, m.Unreadable())
 		}
 		return core.Func(func(cx *core.Scope) core.Node {
-			nodes := []core.Node{kit.Tabular(core.Text{ContentFunc: c.Value, Style: core.Style{FontFamily: kit.FontFace(kit.Bold),
-				FontWeight: kit.FaceWeight(kit.Bold), FontSize: kit.FontStat, LetterSpacingEm: kit.LetterSpacingStat, Color: pal.Text}})}
+			nodes := []core.Node{kit.Tabular(core.Text{ContentFunc: c.Value, Style: core.Style{FontFamily: kit.FontSans(),
+				FontWeight: kit.Bold, FontSize: kit.FontStat, LetterSpacingEm: kit.LetterSpacingStat, Color: pal.Text}})}
 			if c.Caption != nil {
 				nodes = append(nodes, core.Show{When: func() bool { return c.Caption() != "" }, Then: func(*core.Scope) core.Node {
 					return core.View{Style: core.Style{Margin: core.Edges{Top: -6}}, Children: []core.Node{
@@ -108,11 +109,11 @@ func (r detailRow) Render(cx *core.Scope) core.Node {
 		if r.Color != nil {
 			c = r.Color()
 		}
-		return core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: c, TextAlign: core.TextAlignRight,
+		return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: c, TextAlign: core.TextAlignRight,
 			FontVariant: core.FontTabularNums, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}
 	}}
 	return core.View{Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, Gap: 12}, Children: []core.Node{
-		core.Text{Content: r.Label, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextMuted, FlexShrink: core.NoShrink}},
+		core.Text{Content: r.Label, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.TextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
 		value,
 	}}
 }
@@ -157,7 +158,7 @@ func meter(label string, percent func() float64, level func() Level, testID stri
 }
 
 // coreBars are the CPU card's bars, one per logical CPU, filled to its use.
-func coreBars(pal kit.Palette, perCore func() []float64) core.Node {
+func coreBars(pal kit.Palette, m locales.Messages, perCore func() []float64) core.Node {
 	indices := func() []int {
 		out := make([]int, len(perCore()))
 		for i := range out {
@@ -165,7 +166,7 @@ func coreBars(pal kit.Palette, perCore func() []float64) core.Node {
 		}
 		return out
 	}
-	return core.View{Role: core.RoleImage, LabelFunc: func() string { return CoresLabel(perCore()) }, TestID: "core-bars",
+	return core.View{Role: core.RoleImage, LabelFunc: func() string { return CoresLabel(m, perCore()) }, TestID: "core-bars",
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignEnd, Gap: 3, Height: core.Pt(28)},
 		Children: []core.Node{core.Each(indices, func(i int) int { return i }, func(_ *core.Scope, index func() int, _ func() int) core.Node {
 			fill := core.View{StyleFunc: func() core.Style {
@@ -188,9 +189,11 @@ func coreBars(pal kit.Palette, perCore func() []float64) core.Node {
 		})}}
 }
 
-// cards are the page's overview cards.
+// cards are the page's overview cards, their texts in the language of the scope they were made in.
 type cards struct {
 	s      *State
+	m      locales.Messages
+	f      format.Format
 	cpu    *core.Memo[Chart]
 	memory *core.Memo[Chart]
 	disk   *core.Memo[Chart]
@@ -201,7 +204,7 @@ func newCards(cx *core.Scope, s *State) cards {
 	chart := func(pickers ...Picker) *core.Memo[Chart] {
 		return core.NewMemoFunc(cx, func() Chart { return ChartData(s.Samples.Get(), pickers...) }, nil)
 	}
-	return cards{s: s,
+	return cards{s: s, m: locales.For(cx), f: format.For(cx),
 		cpu: chart(func(v sysinfo.Vitals) (float64, bool) {
 			if v.CPU == nil {
 				return 0, false
@@ -295,14 +298,14 @@ func (c cards) CPU() core.Node {
 		Value: func() string { return FormatPercent(c.cpuStats().Percent) },
 		Caption: func() string {
 			if load := c.cpuStats().Load; load != nil {
-				return "负载 " + FormatLoad(*load)
+				return c.m.Load(FormatLoad(*load))
 			}
 			return ""
 		},
 		Body: func(cx *core.Scope) []core.Node {
 			pal := kit.PaletteOf(cx)
 			return []core.Node{
-				coreBars(pal, func() []float64 { return c.cpuStats().PerCore }),
+				coreBars(pal, c.m, func() []float64 { return c.cpuStats().PerCore }),
 				Sparkline{Chart: c.cpu.Get, Series: cpuSeries(pal), Max: 100, TestID: "chart-cpu"},
 				core.Show{
 					When: func() bool {
@@ -311,36 +314,36 @@ func (c cards) CPU() core.Node {
 					},
 					Then: func(*core.Scope) core.Node {
 						return legend(pal,
-							legendItem{pal.ChartCPU, func() string { return "用户 " + FormatPercent(c.cpuStats().UserPercent) }},
-							legendItem{pal.Danger, func() string { return "系统 " + FormatPercent(c.cpuStats().SystemPercent) }},
+							legendItem{pal.ChartCPU, func() string { return c.m.CpuUser(FormatPercent(c.cpuStats().UserPercent)) }},
+							legendItem{pal.Danger, func() string { return c.m.CpuSystem(FormatPercent(c.cpuStats().SystemPercent)) }},
 						)
 					},
 				},
-				core.Show{When: func() bool { return CPUFoot(c.info()) != "" }, Then: func(*core.Scope) core.Node {
-					return foot(pal, func() string { return CPUFoot(c.info()) })
+				core.Show{When: func() bool { return CPUFoot(c.m, c.info()) != "" }, Then: func(*core.Scope) core.Node {
+					return foot(pal, func() string { return CPUFoot(c.m, c.info()) })
 				}},
 			}
 		}}
 }
 
 func (c cards) Memory() core.Node {
-	return vitalCard{Title: "内存", Tone: kit.ToneViolet, Glyph: "memory", Order: 1, TestID: "card-memory",
+	return vitalCard{Title: c.m.CardMemory(), Tone: kit.ToneViolet, Glyph: "memory", Order: 1, TestID: "card-memory",
 		State: func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Memory != nil) },
 		Value: func() string { return FormatPercent(c.memoryStats().Percent) },
 		Caption: func() string {
-			m := c.memoryStats()
-			return "已用 " + FormatBytes(float64(m.Used)) + "，共 " + FormatBytes(float64(m.Total))
+			mem := c.memoryStats()
+			return c.m.UsedOfTotal(FormatBytes(float64(mem.Used)), FormatBytes(float64(mem.Total)))
 		},
 		Body: func(cx *core.Scope) []core.Node {
 			pal := kit.PaletteOf(cx)
-			swap := detailRow{Label: SwapLabel(runtime.GOOS), Value: func() string {
+			swap := detailRow{Label: SwapLabel(c.m, runtime.GOOS), Value: func() string {
 				if sw := c.memoryStats().Swap; sw != nil {
-					return "已用 " + FormatBytes(float64(sw.Used))
+					return c.m.UsedSize(FormatBytes(float64(sw.Used)))
 				}
-				return "无法读取"
+				return c.m.Unreadable()
 			}}
 			pressure := core.Show{When: func() bool { return c.memoryStats().Pressure != "" }, Then: func(*core.Scope) core.Node {
-				return detailRow{Label: "内存压力", Value: func() string { return PressureText(c.memoryStats().Pressure) }, Color: func() core.Color {
+				return detailRow{Label: c.m.MemoryPressure(), Value: func() string { return PressureText(c.m, c.memoryStats().Pressure) }, Color: func() core.Color {
 					switch PressureLevel(c.memoryStats().Pressure) {
 					case LevelCritical:
 						return pal.Danger
@@ -351,27 +354,27 @@ func (c cards) Memory() core.Node {
 				}}
 			}}
 			return []core.Node{
-				meter("内存已用", func() float64 { return c.memoryStats().Percent }, func() Level { return PressureLevel(c.memoryStats().Pressure) }, "meter-memory"),
+				meter(c.m.MemoryUsed(), func() float64 { return c.memoryStats().Percent }, func() Level { return PressureLevel(c.memoryStats().Pressure) }, "meter-memory"),
 				Sparkline{Chart: c.memory.Get, Series: memorySeries(pal), Max: 100, TestID: "chart-memory"},
-				memoryBreakdownRow(pal, c.memoryStats),
+				memoryBreakdownRow(pal, c.m, c.memoryStats),
 				detailList(swap, pressure),
 			}
 		}}
 }
 
 func (c cards) Disk() core.Node {
-	return vitalCard{Title: "磁盘", Tone: kit.ToneCyan, Glyph: "disk", Order: 2, TestID: "card-disk",
+	return vitalCard{Title: c.m.CardDisk(), Tone: kit.ToneCyan, Glyph: "disk", Order: 2, TestID: "card-disk",
 		State: func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Disk != nil) },
-		Value: func() string { return FormatBytes(float64(c.diskUsage().Free)) + " 可用" },
+		Value: func() string { return c.m.AvailableSize(FormatBytes(float64(c.diskUsage().Free))) },
 		Caption: func() string {
 			d := c.diskUsage()
-			return "已用 " + FormatBytes(float64(d.Used)) + "，共 " + FormatBytes(float64(d.Total))
+			return c.m.UsedOfTotal(FormatBytes(float64(d.Used)), FormatBytes(float64(d.Total)))
 		},
 		Body: func(cx *core.Scope) []core.Node {
 			pal := kit.PaletteOf(cx)
 			used := func() float64 { return DiskUsedPercent(c.diskUsage()) }
 			return []core.Node{
-				meter("系统磁盘已用", used, func() Level { return UsageLevel(used()) }, "meter-disk"),
+				meter(c.m.SystemDiskUsed(), used, func() Level { return UsageLevel(used()) }, "meter-disk"),
 				Sparkline{Chart: c.disk.Get, Series: diskSeries(pal), MinTop: minRateTop, TestID: "chart-disk"},
 				core.Show{When: func() bool { return c.diskIO() != nil },
 					Then: func(*core.Scope) core.Node {
@@ -381,19 +384,19 @@ func (c cards) Disk() core.Node {
 								return ""
 							}
 							if read {
-								return "读取 " + FormatRate(io.ReadPerSec)
+								return c.m.ReadRate(FormatRate(io.ReadPerSec))
 							}
-							return "写入 " + FormatRate(io.WritePerSec)
+							return c.m.WriteRate(FormatRate(io.WritePerSec))
 						}
 						return legend(pal, legendItem{pal.ChartDiskRead, func() string { return rate(true) }}, legendItem{pal.ChartDiskWrite, func() string { return rate(false) }})
 					},
-					Else: func(*core.Scope) core.Node { return foot(pal, func() string { return "读写速度：无法读取" }) }},
+					Else: func(*core.Scope) core.Node { return foot(pal, c.m.RatesUnreadable) }},
 			}
 		}}
 }
 
 func (c cards) Network() core.Node {
-	return vitalCard{Title: "网络", Tone: kit.ToneBlue, Glyph: "network", Order: 3, TestID: "card-network",
+	return vitalCard{Title: c.m.CardNetwork(), Tone: kit.ToneBlue, Glyph: "network", Order: 3, TestID: "card-network",
 		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Network != nil) },
 		Value:   func() string { return "↓ " + FormatRate(c.network().DownloadPerSec) },
 		Caption: func() string { return "↑ " + FormatRate(c.network().UploadPerSec) },
@@ -401,32 +404,32 @@ func (c cards) Network() core.Node {
 			pal := kit.PaletteOf(cx)
 			return []core.Node{
 				Sparkline{Chart: c.net.Get, Series: networkSeries(pal), MinTop: minRateTop, TestID: "chart-network"},
-				legend(pal, legendItem{pal.ChartNetDown, func() string { return "下载" }}, legendItem{pal.ChartNetUp, func() string { return "上传" }}),
+				legend(pal, legendItem{pal.ChartNetDown, c.m.Download}, legendItem{pal.ChartNetUp, c.m.Upload}),
 			}
 		}}
 }
 
 // Battery is shown on a machine with a battery, and says 无法读取 when the battery could not be read.
 func (c cards) Battery() core.Node {
-	return vitalCard{Title: "电池", Tone: kit.ToneGreen, Glyph: "battery", Order: 4, TestID: "card-battery",
+	return vitalCard{Title: c.m.CardBattery(), Tone: kit.ToneGreen, Glyph: "battery", Order: 4, TestID: "card-battery",
 		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Battery != nil) },
 		Value:   func() string { return FormatPercent(c.battery().Percent) },
-		Caption: func() string { return BatteryCaption(c.battery()) },
+		Caption: func() string { return BatteryCaption(c.m, c.battery()) },
 		Body: func(*core.Scope) []core.Node {
 			return []core.Node{
-				meter("电量", func() float64 { return c.battery().Percent }, func() Level { return BatteryLevel(c.battery()) }, "meter-battery"),
+				meter(c.m.BatteryCharge(), func() float64 { return c.battery().Percent }, func() Level { return BatteryLevel(c.battery()) }, "meter-battery"),
 				detailList(
-					detailRow{Label: "循环次数", Value: func() string {
+					detailRow{Label: c.m.BatteryCycles(), Value: func() string {
 						if n := c.battery().CycleCount; n != nil {
-							return strconv.Itoa(*n) + " 次"
+							return c.m.BatteryCyclesValue(*n)
 						}
-						return "无法读取"
+						return c.m.Unreadable()
 					}},
-					detailRow{Label: "最大容量", Value: func() string {
+					detailRow{Label: c.m.BatteryCapacity(), Value: func() string {
 						if p := c.battery().HealthPercent; p != nil {
-							return FormatPercent(*p) + "（相对设计容量）"
+							return c.m.BatteryCapacityValue(FormatPercent(*p))
 						}
-						return "无法读取"
+						return c.m.Unreadable()
 					}},
 				),
 			}
@@ -436,11 +439,11 @@ func (c cards) Battery() core.Node {
 func (c cards) System() core.Node {
 	orUnknown := func(s string) string {
 		if s == "" {
-			return "无法读取"
+			return c.m.Unreadable()
 		}
 		return s
 	}
-	return vitalCard{Title: "系统", Tone: kit.ToneSlate, Glyph: "display", Order: 5, TestID: "card-system",
+	return vitalCard{Title: c.m.CardSystem(), Tone: kit.ToneSlate, Glyph: "display", Order: 5, TestID: "card-system",
 		State: func() cardState {
 			if c.s.Info.Get() == nil {
 				return cardPending
@@ -450,10 +453,10 @@ func (c cards) System() core.Node {
 		Value: func() string { return orUnknown(OSText(c.info())) },
 		Body: func(*core.Scope) []core.Node {
 			return []core.Node{detailList(
-				detailRow{Label: "版本号", Value: func() string { return orUnknown(c.info().OSBuild) }},
-				detailRow{Label: "型号", Value: func() string { return orUnknown(c.info().Model) }},
-				detailRow{Label: "已运行", Value: func() string { return UptimeText(c.info(), c.s.Latest()) }},
-				detailRow{Label: "启动于", Value: func() string { return orUnknown(FormatBootTime(c.info().BootTime)) }},
+				detailRow{Label: c.m.SystemBuild(), Value: func() string { return orUnknown(c.info().OSBuild) }},
+				detailRow{Label: c.m.SystemModel(), Value: func() string { return orUnknown(c.info().Model) }},
+				detailRow{Label: c.m.SystemUptime(), Value: func() string { return UptimeText(c.m, c.info(), c.s.Latest()) }},
+				detailRow{Label: c.m.SystemBooted(), Value: func() string { return orUnknown(FormatBootTime(c.m, c.f, c.info().BootTime)) }},
 			)}
 		}}
 }

@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/fsx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/trash"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // fakeDeleter deletes with os.RemoveAll inside a test's temporary folder and records every call.
@@ -94,9 +96,9 @@ func newFixture(t *testing.T) fixture {
 		return NewItem(p, info, int64(len(rel)*10))
 	}
 	cats := []Category{
-		{ID: "caches", Title: "缓存", Kind: KindCache, Deletion: DeletePermanent, Roots: []string{filepath.Join(dir, "caches")},
+		{ID: "caches", Title: msg.Raw("缓存"), Kind: KindCache, Deletion: DeletePermanent, Roots: []string{filepath.Join(dir, "caches")},
 			Items: []Item{mk("caches/a", false), mk("caches/b", true), mk("caches/c", false)}},
-		{ID: "installers", Title: "安装包", Kind: KindInstaller, Deletion: DeleteTrash, Roots: []string{filepath.Join(dir, "downloads")},
+		{ID: "installers", Title: msg.Raw("安装包"), Kind: KindInstaller, Deletion: DeleteTrash, Roots: []string{filepath.Join(dir, "downloads")},
 			Items: []Item{mk("downloads/x.dmg", false), mk("downloads/y.pkg", false)}},
 	}
 	fx.scan = NewResult(cats, time.Now().Add(-time.Second))
@@ -212,7 +214,7 @@ func TestCleanDeletesSelectionAndReports(t *testing.T) {
 	if _, err := os.Stat(fx.paths["c"]); err != nil {
 		t.Errorf("an unselected item was deleted: %v", err)
 	}
-	if len(res.Categories) != 2 || res.Categories[0].Removed != 2 || res.Categories[1].Removed != 1 || res.Categories[0].Title != "缓存" {
+	if len(res.Categories) != 2 || res.Categories[0].Removed != 2 || res.Categories[1].Removed != 1 || engmsg.Stored(res.Categories[0].Title) != "缓存" {
 		t.Errorf("categories %+v", res.Categories)
 	}
 	if len(events) != 4 || events[0].Phase != PhaseCleaning || events[3].Done != 3 || events[3].Total != 3 || events[3].Bytes != res.Freed+res.Trashed {
@@ -271,7 +273,7 @@ func TestCleanSkipsChangedAndGoneItems(t *testing.T) {
 	if !symlinked {
 		wantFailed = 1
 	}
-	if res.Skipped != 1 || len(res.Failed) != wantFailed || !res.Partial || res.Failed[0].Reason != "扫描后发生了变化，已跳过" {
+	if res.Skipped != 1 || len(res.Failed) != wantFailed || !res.Partial || engmsg.Stored(res.Failed[0].Reason) != "扫描后发生了变化，已跳过" {
 		t.Fatalf("result %+v", res)
 	}
 	if symlinked && len(del.removed) != 0 {
@@ -300,8 +302,8 @@ func TestCleanReportsFailures(t *testing.T) {
 	for _, f := range res.Failed {
 		reasons[filepath.Base(f.Path)] = f
 	}
-	if reasons["a"].Reason != "位于受保护的位置，已跳过" || reasons["x.dmg"].Reason != "没有权限删除" ||
-		reasons["b"].Reason != "有 1 个文件未能删除，可能正在使用" || !reasons["b"].InUse || reasons["b"].Detail == "" {
+	if engmsg.Stored(reasons["a"].Reason) != "位于受保护的位置，已跳过" || engmsg.Stored(reasons["x.dmg"].Reason) != "没有权限删除" ||
+		engmsg.Stored(reasons["b"].Reason) != "有 1 个文件未能删除，可能正在使用" || !reasons["b"].InUse || reasons["b"].Detail == "" {
 		t.Errorf("failures %+v", res.Failed)
 	}
 	if res.Removed != 2 || !res.Partial || res.Categories[0].Failed != 2 || res.Categories[1].Failed != 1 {
@@ -327,7 +329,7 @@ func TestCleanReportsWhatTheRecycleBinDidNotTake(t *testing.T) {
 	}
 	reasons := map[string]string{}
 	for _, f := range res.Failed {
-		reasons[filepath.Base(f.Path)] = f.Reason
+		reasons[filepath.Base(f.Path)] = engmsg.Stored(f.Reason)
 	}
 	if reasons["x.dmg"] != "回收站放不下，没有移动" || reasons["y.pkg"] != "没有放进回收站，被 Windows 直接删除了" {
 		t.Errorf("failures %+v", res.Failed)

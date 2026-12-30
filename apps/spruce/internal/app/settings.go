@@ -8,6 +8,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/health"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/undo"
 	"spruce/apps/spruce/internal/host/loginitem"
@@ -87,7 +88,7 @@ func (s *Settings) Get() settings.AppSettings {
 }
 
 // ErrLoginNeedsApproval is what Update fails with when macOS registered Spruce to open at login but waits for the user to allow it in System Settings; the 设置 page then offers to open Login Items.
-var ErrLoginNeedsApproval = errors.New("需要在系统设置 → 通用 → 登录项中允许 Spruce")
+var ErrLoginNeedsApproval = fail(msg.New("app.loginNeedsApproval", nil))
 
 // Update stores next after clamping it to the allowed ranges (see the settings package) and returns what was stored, which the page shows instead of what it sent. settings.Store then announces the change to its subscribers. When 登录时启动 cannot change, nothing of next is stored: ErrLoginNeedsApproval when macOS waits for the user's approval, else a sentence to show.
 func (s *Settings) Update(next settings.AppSettings) (settings.AppSettings, error) {
@@ -97,30 +98,30 @@ func (s *Settings) Update(next settings.AppSettings) (settings.AppSettings, erro
 			if errors.Is(err, loginitem.ErrNeedsApproval) {
 				return s.Get(), ErrLoginNeedsApproval
 			}
-			return s.Get(), errors.New("无法更改「登录时启动」")
+			return s.Get(), fail(msg.New("app.loginFailed", nil))
 		}
 	}
 	if _, err := s.store.Set(next); err != nil {
 		s.log.Error("save settings", "err", err)
-		return s.Get(), saveError(err, "无法保存设置，详情已记录到日志")
+		return s.Get(), saveError(err, msg.New("app.settingsSaveFailed", nil))
 	}
 	return s.Get(), nil
 }
 
 // ErrSettingsReloaded is what Update fails with when it read the user's settings again instead of storing next, which was made from the defaults: so was whatever else was changed before this answer.
-var ErrSettingsReloaded = errors.New("已重新读取原来的设置，请再改一次")
+var ErrSettingsReloaded = fail(msg.New("app.settingsReloaded", nil))
 
 // saveError is the sentence for an error of the store, fallback for one the user can do nothing about.
-func saveError(err error, fallback string) error {
+func saveError(err error, fallback msg.Msg) error {
 	switch {
 	case errors.Is(err, settings.ErrUnreadable):
-		return errors.New("无法读取原来的设置，为避免覆盖，这次更改没有保存。请检查数据文件夹的权限。")
+		return fail(msg.New("app.settingsUnreadable", nil))
 	case errors.Is(err, settings.ErrReloaded):
 		return ErrSettingsReloaded
 	case errors.Is(err, settings.ErrCorrupt):
-		return errors.New("设置文件已损坏，原文件已另存。排除的文件夹已清空，请重新添加。")
+		return fail(msg.New("app.settingsCorrupt", nil))
 	}
-	return errors.New(fallback)
+	return fail(fallback)
 }
 
 // Problem says why the stored settings could not be used at this start, zero once something is stored again.
@@ -135,7 +136,7 @@ func (s *Settings) Reset() (settings.AppSettings, error) {
 	}
 	if _, err := s.store.Reset(); err != nil {
 		s.log.Error("reset settings", "err", err)
-		return s.Get(), saveError(err, "无法恢复默认设置，详情已记录到日志")
+		return s.Get(), saveError(err, msg.New("app.settingsResetFailed", nil))
 	}
 	return s.Get(), nil
 }

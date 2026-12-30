@@ -13,6 +13,7 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/space/spacefake"
 )
@@ -192,7 +193,7 @@ func TestRowAndCellMenus(t *testing.T) {
 	}
 	p.RightClick(homeList + ` >> role:option "Movies" >> text:"` + spacefake.Size(500e6) + `"`)
 	got := p.menuLabels()
-	if len(got) != 6 || got[4] != trashItem || !p.PopupMenu[4].Disabled || got[5] != spacefake.Movies.Locked {
+	if len(got) != 6 || got[4] != trashItem || !p.PopupMenu[4].Disabled || got[5] != engmsg.Stored(spacefake.Movies.Locked) {
 		t.Errorf("locked menu %q", got)
 	}
 	p.ChoosePopup(revealItem)

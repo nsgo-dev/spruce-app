@@ -2,7 +2,6 @@ package overview
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
@@ -11,11 +10,13 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/overview/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -94,7 +95,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 	leaving := func() bool { return p.leaving(id) }
 	other := core.NewMemo(cx, func() bool { return !busy() && p.cleaning() })
 	canUndo := p.canUndo
-	title := func() string { return rec().Title }
+	title := func() string { return engmsg.Render(p.lang(), rec().Title) }
 
 	reveal := func(path string) {
 		if p.deps.Files == nil {
@@ -103,7 +104,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 		async.Do(cx, cardCtx, func(ctx context.Context) (struct{}, error) { return struct{}{}, p.deps.Files.Reveal(ctx, path) },
 			func(_ struct{}, err error) {
 				if err != nil {
-					p.stores.Toasts.ShowLater(store.Toast{Text: err.Error(), Duration: toastShort})
+					p.stores.Toasts.ShowLater(store.Toast{Text: app.ErrorText(p.lang(), err), Duration: toastShort})
 				}
 			})
 	}
@@ -130,7 +131,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 				if err == nil {
 					k.setFailed(id, len(out.Result.Failed), out.RunID)
 				}
-				cleaned(stores, a, out, err, undo)
+				cleaned(stores, p.lang(), a, out, err, undo)
 			})
 	}
 
@@ -150,20 +151,20 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 		var d kit.ConfirmDialog
 		switch a {
 		case advice.ActionDelete:
-			d = confirmDialog(DeleteConfirm(r, n, size))
+			d = confirmDialog(DeleteConfirm(p.lang(), r, n, size))
 		case advice.ActionCommand:
 			command, effect := r.Command, ""
 			for _, c := range cardCategories(scan(), r) {
 				if c.Command != "" {
-					command, effect = c.Command, c.Effect
+					command, effect = c.Command, engmsg.Render(p.lang(), c.Effect)
 					break
 				}
 			}
-			d = confirmDialog(CommandConfirm(command, effect, size))
+			d = confirmDialog(CommandConfirm(p.lang(), command, effect, size))
 		case advice.ActionMixed:
-			d = cleanflow.CleanPlanDialog(cardCategories(scan(), r), sel.Sel)
+			d = cleanflow.CleanPlanDialog(p.lang(), cardCategories(scan(), r), sel.Sel)
 		default:
-			d = confirmDialog(RecycleConfirm(r, n, size))
+			d = confirmDialog(RecycleConfirm(p.lang(), r, n, size))
 		}
 		d.TestID = "rec-confirm"
 		ask(d, func() { run(a, r, req) })
@@ -174,42 +175,45 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 	actLabel := func() string {
 		switch {
 		case busy():
-			return BusyLabel(action.Get())
+			return BusyLabel(p.lang(), action.Get())
 		case !p.actionable() && p.checking():
-			return "正在核对…"
+			return p.msgs().Verifying()
 		case !p.actionable():
-			return "重新检查"
+			return p.msgs().Recheck()
 		}
-		return ActionLabel(action.Get(), partial(), bytes.Get())
+		return ActionLabel(p.lang(), action.Get(), partial(), bytes.Get())
 	}
 	actButton := core.Dynamic(func(*core.Scope) core.Node {
 		if stale.Get() {
 			b := kit.Button{Variant: kit.ButtonGhost, TestID: "rec-" + id + "-act", TextFunc: actLabel, OnPress: p.checkNow,
 				Disabled: func() bool { return p.cleaning() || leaving() }}
 			if p.cleaning() {
-				b.Label, b.Tooltip = "正在清理，完成后再检查", "正在清理，完成后再检查"
+				b.Label = p.msgs().RecheckCleaning()
+				b.Tooltip = b.Label
 			}
 			return core.Func(func(*core.Scope) core.Node { return b })
 		}
 		b := kit.Button{Variant: kit.ButtonAccent, TestID: "rec-" + id + "-act", TextFunc: actLabel, OnPress: act, Busy: busy,
 			Disabled: func() bool { return !p.actionable() || other.Get() || len(refs()) == 0 || leaving() }}
 		if other.Get() {
-			b.Label, b.Tooltip = "正在清理另一项，完成后再试", "正在清理另一项，完成后再试"
+			b.Label = p.msgs().OtherCleaning()
+			b.Tooltip = b.Label
 		}
 		return core.Func(func(*core.Scope) core.Node { return b })
 	})
 	auto := func() bool {
 		r := rec()
-		_, known := Rules[r.Rule]
+		_, known := RuleOf(p.lang(), r.Rule)
 		return canUndo() && known && p.stores.Settings.Loaded() && !RuleOn(p.stores.Settings.Value().Automation, r.Rule)
 	}
 	autoLink := core.Show{When: auto, Then: func(cx *core.Scope) core.Node {
 		ask := p.asker(cx)
-		return kit.Button{Text: "以后自动处理", Variant: kit.ButtonLink, TestID: "rec-" + id + "-auto", Disabled: leaving, OnPress: func() {
+		return kit.Button{Text: p.msgs().RuleOffer(), Variant: kit.ButtonLink, TestID: "rec-" + id + "-auto", Disabled: leaving, OnPress: func() {
 			r := rec()
-			rule := Rules[r.Rule]
-			ask(kit.ConfirmDialog{TestID: "rule-confirm", Title: "开启「" + rule.Label + "」？", Lines: []string{rule.Description},
-				ConfirmLabel: "开启", CancelLabel: "取消"}, func() {
+			m := p.msgs()
+			rule, _ := RuleOf(p.lang(), r.Rule)
+			ask(kit.ConfirmDialog{TestID: "rule-confirm", Title: m.RuleTitle(rule.Label), Lines: []string{rule.Description},
+				ConfirmLabel: m.RuleOn(), CancelLabel: m.Cancel()}, func() {
 				next := p.stores.Settings.Value()
 				next.Automation = WithRule(next.Automation, r.Rule)
 				p.stores.Settings.Save(next, nil)
@@ -222,12 +226,12 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 	actions := core.Dynamic(func(*core.Scope) core.Node {
 		if own() && showProgress.Get() {
 			return core.Func(func(*core.Scope) core.Node {
-				return progressRow(pal, "rec-"+id, action.Get, bytes.Get, p.ov.CleanProgress, p.ov.StopClean)
+				return progressRow(p, pal, "rec-"+id, action.Get, bytes.Get, p.ov.CleanProgress, p.ov.StopClean)
 			})
 		}
 		return core.Func(func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 12, RowGap: 6}, Children: []core.Node{
-				actButton, autoLink, p.mutedLine(id, "自动清理已开启，但系统没有允许 Spruce 发送通知"),
+				actButton, autoLink, p.mutedLine(id, p.msgs().RuleMuted()),
 				core.Show{When: func() bool { return p.kept.failedOf(id).n > 0 && !busy() }, Then: func(*core.Scope) core.Node {
 					return failedLine(pal, p, id)
 				}},
@@ -236,7 +240,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 	})
 
 	badge := core.Dynamic(func(*core.Scope) core.Node {
-		b := BadgeFor(action.Get(), canUndo())
+		b := BadgeFor(p.lang(), action.Get(), canUndo())
 		level := kit.LevelNormal
 		if b.Warning {
 			level = kit.LevelWarning
@@ -256,26 +260,28 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 				return core.Func(func(*core.Scope) core.Node { return kit.CategoryTile(icon) })
 			})}},
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: []core.Node{
-				core.Text{ContentFunc: title, TestID: "rec-" + id + "-title", Style: core.Style{FontFamily: kit.FontFace(kit.Semibold),
-					FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontCardTitle, LineHeightMultiple: 1.4, Color: pal.Text}},
-				bodyText(func() string { return ReasonText(rec(), p.now.Get()) }, pal.TextSecondary, "rec-"+id+"-reason"),
-				core.Show{When: func() bool { return rec().Reason2 != "" }, Then: func(*core.Scope) core.Node {
-					return bodyText(func() string { return rec().Reason2 }, pal.TextMuted, "rec-"+id+"-held")
+				core.Text{ContentFunc: title, TestID: "rec-" + id + "-title", Style: core.Style{FontFamily: kit.FontSans(),
+					FontWeight: kit.Semibold, FontSize: kit.FontCardTitle, LineHeightMultiple: 1.4, Color: pal.Text}},
+				bodyText(func() string { return ReasonText(p.lang(), rec(), p.now.Get()) }, pal.TextSecondary, "rec-"+id+"-reason"),
+				core.Show{When: func() bool { return !rec().Reason2.IsZero() }, Then: func(*core.Scope) core.Node {
+					return bodyText(func() string { return engmsg.Render(p.lang(), rec().Reason2) }, pal.TextMuted, "rec-"+id+"-held")
 				}},
 			}},
 			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
 				kit.Tabular(core.Text{ContentFunc: func() string { return format.Bytes(rec().Bytes) }, TestID: "rec-" + id + "-size",
-					Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontWeight: kit.FaceWeight(kit.Bold), FontSize: kit.FontCardTitle, Color: pal.Text}}),
-				kit.Tabular(kit.TextFunc(func() string { return countText(len(rec().Items)) }, kit.FontSmall, kit.Regular, pal.TextMuted)),
+					Style: core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Bold, FontSize: kit.FontCardTitle, Color: pal.Text}}),
+				kit.Tabular(kit.TextFunc(func() string { return p.msgs().Items(len(rec().Items)) }, kit.FontSmall, kit.Regular, pal.TextMuted)),
 			}},
-			expandButton(pal, id, title, open, toggle),
+			expandButton(p, pal, id, title, open, toggle),
 		}}
+	follows := bodyText(func() string { return engmsg.Render(p.lang(), rec().Consequence) }, pal.TextMuted, "rec-"+id+"-consequence")
+	follows.Style.FlexShrink = core.Shrink(1)
 	consequence := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 8, RowGap: 6, Padding: indent},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: pal.TextMuted},
 				Children: []core.Node{
 					kit.Glyph{Name: "info", Size: 14, Color: core.CurrentColor},
-					bodyText(func() string { return rec().Consequence }, pal.TextMuted, "rec-"+id+"-consequence"),
+					follows,
 				}},
 			badge,
 		}}
@@ -317,17 +323,17 @@ func confirmDialog(c Confirm) kit.ConfirmDialog {
 }
 
 // progressRow is a card's action while it runs past progressAfter, and 全部清理's while it runs: the bar, how far it is (CleanProgressText of the action a and the total bytes it cleans) and 停止; its parts' TestIDs start with prefix.
-func progressRow(pal kit.Palette, prefix string, a func() advice.Action, total func() int64, progress func() cleanup.Progress, stop func()) core.Node {
-	text := kit.Tabular(kit.TextFunc(func() string { return CleanProgressText(a(), progress(), total()) }, kit.FontBody, kit.Regular, pal.TextSecondary))
+func progressRow(p *page, pal kit.Palette, prefix string, a func() advice.Action, total func() int64, progress func() cleanup.Progress, stop func()) core.Node {
+	text := kit.Tabular(kit.TextFunc(func() string { return CleanProgressText(p.lang(), a(), progress(), total()) }, kit.FontBody, kit.Regular, pal.TextSecondary))
 	text.TestID = prefix + "-progress-text"
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
 		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(80)}, Children: []core.Node{
 			// The row shows only while the clean runs, so the bar's light always sweeps: one long item or a command stands still until it ends.
-			kit.Meter{Height: 4, Label: "清理进度", TestID: prefix + "-progress", Active: func() bool { return true },
+			kit.Meter{Height: 4, Label: p.msgs().CleanProgressLabel(), TestID: prefix + "-progress", Active: func() bool { return true },
 				Value: func() float64 { return CleanProgressFraction(progress(), total()) }},
 		}},
 		text,
-		kit.Button{Text: "停止", Variant: kit.ButtonLink, TestID: prefix + "-stop", OnPress: stop},
+		kit.Button{Text: p.msgs().Stop(), Variant: kit.ButtonLink, TestID: prefix + "-stop", OnPress: stop},
 	}}
 }
 
@@ -335,21 +341,21 @@ func progressRow(pal kit.Palette, prefix string, a func() advice.Action, total f
 func failedLine(pal kit.Palette, p *page, id string) core.Node {
 	f := func() failure { return p.kept.failedOf(id) }
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter}, Children: []core.Node{
-		bodyText(func() string { return strconv.Itoa(f().n) + " 项未能处理" }, pal.Warning, "rec-"+id+"-failed"),
+		bodyText(func() string { return p.msgs().FailedItems(f().n) }, pal.Warning, "rec-"+id+"-failed"),
 		core.Show{When: func() bool { return f().run != "" }, Then: func(*core.Scope) core.Node {
-			return kit.Link{Text: fixed("查看"), TestID: "rec-" + id + "-failed-view", OnPress: func() { p.nav.GoHistory("", f().run) }}
+			return kit.Link{Text: p.text(locales.Messages.View), TestID: "rec-" + id + "-failed-view", OnPress: func() { p.nav.GoHistory("", f().run) }}
 		}},
 	}}
 }
 
 // expandButton opens and closes a card's items (.icon-button.category-expand): open reports whether they show, toggle opens or closes them.
-func expandButton(pal kit.Palette, id string, title func() string, open func() bool, toggle func()) core.Node {
+func expandButton(p *page, pal kit.Palette, id string, title func() string, open func() bool, toggle func()) core.Node {
 	return core.View{Role: core.RoleButton, TestID: "rec-" + id + "-expand", Expandable: func() bool { return true }, Expanded: open,
 		LabelFunc: func() string {
 			if open() {
-				return "收起" + title()
+				return p.msgs().Collapse(title())
 			}
-			return "展开" + title()
+			return p.msgs().Expand(title())
 		},
 		Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
 			JustifyContent: core.JustifyCenter, Color: pal.TextSecondary, Cursor: core.CursorPointer,
@@ -366,7 +372,7 @@ func cardItems(cx *core.Scope, p *page, id string, rec func() advice.Recommendat
 	cats := core.NewMemoFunc(cx, func() []cleanup.Category { return cardCategories(p.scan(), rec()) }, nil)
 	summary := func() string {
 		refs := pick.Get().Refs(rec())
-		return "已选 " + strconv.Itoa(len(refs)) + "/" + strconv.Itoa(len(rec().Items)) + " 项 · " + format.Bytes(Sum(p.scan(), refs))
+		return p.msgs().Selected(len(refs), len(rec().Items), format.Bytes(Sum(p.scan(), refs)))
 	}
 	choice := p.choice.Choice
 	set := func(sel cleanflow.Selection) {
@@ -376,12 +382,12 @@ func cardItems(cx *core.Scope, p *page, id string, rec func() advice.Recommendat
 		Children: []core.Node{
 			core.View{Style: core.Style{AutoMargin: core.SideRight}, Children: []core.Node{
 				kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, pal.TextSecondary))}},
-			kit.Button{Text: "全选", Variant: kit.ButtonLink, Disabled: disabled, TestID: "rec-" + id + "-all",
+			kit.Button{Text: p.msgs().SelectAll(), Variant: kit.ButtonLink, Disabled: disabled, TestID: "rec-" + id + "-all",
 				OnPress: func() { set(DefaultPick(core.Untracked(cx, rec)).Sel) }},
-			kit.Button{Text: "全不选", Variant: kit.ButtonLink, Disabled: disabled, TestID: "rec-" + id + "-none",
+			kit.Button{Text: p.msgs().SelectNone(), Variant: kit.ButtonLink, Disabled: disabled, TestID: "rec-" + id + "-none",
 				OnPress: func() { set(cleanflow.NothingSelected) }},
 			core.Show{When: func() bool { return pick.Get().Added > 0 }, Then: func(*core.Scope) core.Node {
-				t := bodyText(func() string { return "检查后新增 " + strconv.Itoa(pick.Get().Added) + " 项，未选中" }, pal.TextMuted, "rec-"+id+"-added")
+				t := bodyText(func() string { return p.msgs().Added(pick.Get().Added) }, pal.TextMuted, "rec-"+id+"-added")
 				t.Style.FlexBasis = core.Pct(100)
 				return t
 			}},
@@ -392,18 +398,18 @@ func cardItems(cx *core.Scope, p *page, id string, rec func() advice.Recommendat
 			var children []core.Node
 			for _, c := range groups {
 				if len(groups) > 1 {
-					children = append(children, core.Text{Content: c.Title, Style: core.Style{Padding: core.Edges{Top: 8, Bottom: 4, Left: 20, Right: 20},
-						FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontSection,
+					children = append(children, core.Text{Content: engmsg.Render(p.lang(), c.Title), Style: core.Style{Padding: core.Edges{Top: 8, Bottom: 4, Left: 20, Right: 20},
+						FontFamily: kit.FontSans(), FontWeight: kit.Semibold, FontSize: kit.FontSection,
 						LetterSpacingEm: kit.LetterSpacingSection, Color: pal.TextSection}})
 				}
 				children = append(children, categoryItems(c, pick, set, disabled, reveal))
 			}
-			return core.View{Role: core.RoleGroup, Label: core.Untracked(cx, rec).Title + "的项目", TestID: "rec-" + id + "-items", Children: children}
+			return core.View{Role: core.RoleGroup, Label: p.msgs().ItemsLabel(engmsg.Render(p.lang(), core.Untracked(cx, rec).Title)), TestID: "rec-" + id + "-items", Children: children}
 		})
 	})
 	more := core.View{Style: core.Style{Padding: core.Symmetric(10, 20), AlignItems: core.AlignStart}, Children: []core.Node{
 		kit.Link{Start: true, TestID: "rec-" + id + "-more",
-			Text: func() string { return "在" + nav.Route(rec().Source).Meta().Title + "中查看全部" },
+			Text: func() string { return p.msgs().ViewAllIn(nav.Route(rec().Source).TitleIn(p.lang())) },
 			OnPress: func() {
 				r := rec()
 				cat := ""

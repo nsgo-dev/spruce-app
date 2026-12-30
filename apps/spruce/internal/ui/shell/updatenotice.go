@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/updater"
 
+	"spruce/apps/spruce/internal/ui/shell/locales"
 	"spruce/apps/spruce/internal/ui/updates"
 )
 
@@ -40,7 +41,8 @@ func updateNotices(cx *core.Scope, keepsRunning, away func() bool) *core.Signal[
 					return
 				}
 				told = u.Version
-				_ = cx.ShowNotification(core.Notification{ID: noticeUpdate, Title: "Spruce " + u.Version + " 可以更新了", Body: "点按查看更新内容。"}, nil)
+				msgs := locales.In(language(cx))
+				_ = cx.ShowNotification(core.Notification{ID: noticeUpdate, Title: msgs.NoticeUpdateTitle(u.Version), Body: msgs.NoticeUpdate()}, nil)
 			})
 		})
 	}

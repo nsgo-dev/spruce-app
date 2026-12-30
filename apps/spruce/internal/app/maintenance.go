@@ -10,17 +10,18 @@ import (
 
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
 // TaskView is one card of the 维护 page.
 type TaskView struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
+	ID          string  `json:"id"`
+	Title       msg.Msg `json:"title"`
+	Description msg.Msg `json:"description"`
 	// Hint, when set, replaces Description in the accent colour (a prerequisite such as "需要先退出 Safari 和邮件").
-	Hint             string           `json:"hint,omitempty"`
+	Hint             msg.Msg          `json:"hint,omitzero"`
 	Icon             maintenance.Icon `json:"icon"`
 	DefaultOn        bool             `json:"defaultOn"`
 	NeedsAdmin       bool             `json:"needsAdmin"`
@@ -96,7 +97,7 @@ func (m *Maintenance) Catalog() []TaskView {
 	return out
 }
 
-// Run runs the tasks named by ids, reports progress (nil reports nothing), records the run in the history and returns its summary. It fails without running anything when ids is empty, names an unknown task, or another run is in progress; the error's text is a sentence in Simplified Chinese for the page to show, and the engine's own error goes to the log. Admin tasks run together behind one system prompt. Cancelling ctx stops the run after the current task; the summary then says it was interrupted.
+// Run runs the tasks named by ids, reports progress (nil reports nothing), records the run in the history and returns its summary. It fails without running anything when ids is empty, names an unknown task, or another run is in progress; the error is a sentence for the page to show (ErrorText), and the engine's own error goes to the log. Admin tasks run together behind one system prompt. Cancelling ctx stops the run after the current task; the summary then says it was interrupted.
 func (m *Maintenance) Run(ctx context.Context, ids []string, progress func(ProgressEvent)) (RunSummary, error) {
 	run, end, err := m.activity.BeginClean(ctx)
 	if err != nil {
@@ -107,12 +108,19 @@ func (m *Maintenance) Run(ctx context.Context, ids []string, progress func(Progr
 	started := time.Now()
 	results, err := m.svc.Run(ctx, ids, func(ev maintenance.Event) {
 		if progress != nil {
+			if ev.Result != nil {
+				r := stored(*ev.Result)
+				ev.Result = &r
+			}
 			progress(ProgressEvent{Kind: ProgressKind(ev.Kind), TaskID: ev.TaskID, Result: ev.Result, Done: ev.Done, Total: ev.Total})
 		}
 	})
 	interrupted := err != nil && ctx.Err() != nil && errors.Is(err, ctx.Err())
 	if err != nil && !interrupted {
 		return RunSummary{}, m.userError(err)
+	}
+	for i := range results {
+		results[i] = stored(results[i])
 	}
 	summary := summarize(newRunID(started), started, time.Now(), results)
 	summary.Interrupted = interrupted
@@ -128,13 +136,13 @@ func (m *Maintenance) userError(err error) error {
 	m.log.Warn("maintenance run rejected", "err", err)
 	switch {
 	case errors.Is(err, maintenance.ErrBusy):
-		return errors.New("已有维护正在进行，请等它结束后再试")
+		return fail(msg.New("app.maintenanceBusy", nil))
 	case errors.Is(err, maintenance.ErrUnknownTask):
-		return errors.New("维护项目已更新，请重新打开维护页面后再试")
+		return fail(msg.New("app.maintenanceOutdated", nil))
 	case errors.Is(err, maintenance.ErrNoTasks):
-		return errors.New("没有选择任何维护项目")
+		return fail(msg.New("app.maintenanceNoTasks", nil))
 	}
-	return errors.New("维护没能开始，详情已记录到日志")
+	return fail(msg.New("app.maintenanceFailed", nil))
 }
 
 func summarize(id string, start, end time.Time, results []taskresult.Result) RunSummary {

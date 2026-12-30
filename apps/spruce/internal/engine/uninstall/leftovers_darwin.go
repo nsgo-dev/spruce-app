@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"howett.net/plist"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // sharedNames are folder names that belong to a vendor or a framework rather than one app, so an app called that way never claims them.
@@ -22,10 +24,10 @@ var sharedNames = []string{
 const maxAgentPlist = 1 << 20
 
 // Notes on leftovers, shown under their path.
-const (
-	noteByName       = "按应用名称匹配"
-	noteAgent        = "登录时启动的后台项目，它运行的程序在应用内"
-	noteAgentOutside = "登录时启动的后台项目，按标识匹配；它运行的程序不在应用内，请确认后再勾选"
+var (
+	noteByName       = msg.New("cleaners.matchedByName", nil)
+	noteAgent        = msg.New("cleaners.agentInApp", nil)
+	noteAgentOutside = msg.New("cleaners.agentOutside", nil)
 )
 
 // macLeftovers applies the leftover rules of an app to the user's Library folder lib: exact bundle ID matches, and exact name matches where the rule allows a name. It returns the candidates and how many locations could not be read for lack of permission.
@@ -43,7 +45,7 @@ func macLeftovers(ctx context.Context, lib string, app App) ([]Candidate, int64)
 		}
 		return entries
 	}
-	add := func(kind LeftoverKind, rel, name, note string) {
+	add := func(kind LeftoverKind, rel, name string, note msg.Msg) {
 		root := filepath.Join(lib, rel)
 		out = append(out, Candidate{Path: filepath.Join(root, name), Kind: kind, Root: root, Selected: true, Note: note})
 	}
@@ -53,7 +55,7 @@ func macLeftovers(ctx context.Context, lib string, app App) ([]Candidate, int64)
 			n := ent.Name()
 			switch {
 			case byID && id != "" && n == id:
-				add(kind, rel, n, "")
+				add(kind, rel, n, msg.Msg{})
 			case byName && slices.Contains(names, n):
 				add(kind, rel, n, noteByName)
 			}
@@ -69,27 +71,27 @@ func macLeftovers(ctx context.Context, lib string, app App) ([]Candidate, int64)
 		folders(KindWebKit, "WebKit", true, false)
 		for _, ent := range list("Preferences") {
 			if n := ent.Name(); n == id+".plist" || isIDPlist(n, id) {
-				add(KindPreferences, "Preferences", n, "")
+				add(KindPreferences, "Preferences", n, msg.Msg{})
 			}
 		}
 		for _, ent := range list(filepath.Join("Preferences", "ByHost")) {
 			if n := ent.Name(); isIDPlist(n, id) {
-				add(KindPreferences, filepath.Join("Preferences", "ByHost"), n, "")
+				add(KindPreferences, filepath.Join("Preferences", "ByHost"), n, msg.Msg{})
 			}
 		}
 		for _, ent := range list("Group Containers") {
 			if n := ent.Name(); n == id || strings.HasSuffix(n, "."+id) {
-				add(KindGroupContainers, "Group Containers", n, "")
+				add(KindGroupContainers, "Group Containers", n, msg.Msg{})
 			}
 		}
 		for _, ent := range list("Saved Application State") {
 			if ent.Name() == id+".savedState" {
-				add(KindSavedState, "Saved Application State", ent.Name(), "")
+				add(KindSavedState, "Saved Application State", ent.Name(), msg.Msg{})
 			}
 		}
 		for _, ent := range list("Cookies") {
 			if ent.Name() == id+".binarycookies" {
-				add(KindCookies, "Cookies", ent.Name(), "")
+				add(KindCookies, "Cookies", ent.Name(), msg.Msg{})
 			}
 		}
 	}
@@ -155,7 +157,7 @@ func launchAgents(dir string, app App, others []Candidate, denied *int64) []Cand
 			})
 			note := noteAgentOutside
 			if inLeftover {
-				note = "登录时启动的后台项目，它运行的程序也会一起移除"
+				note = msg.New("cleaners.agentInLeftovers", nil)
 			}
 			out = append(out, Candidate{Path: p, Kind: KindLaunchAgents, Root: dir, Selected: inLeftover, Note: note})
 		}

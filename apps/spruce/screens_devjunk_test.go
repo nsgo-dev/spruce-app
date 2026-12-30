@@ -6,7 +6,9 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	engdev "spruce/apps/spruce/internal/engine/devjunk"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/devjunk"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
@@ -19,7 +21,7 @@ var devJunkRoots = []string{"/Users/me/Workspace", "/Users/me/Developer"}
 func devTools() []cleanup.Category {
 	mod := time.Now().Add(-40 * 24 * time.Hour)
 	cat := func(id, title, desc, icon string, d cleanup.DeletionMode, selected bool, paths []string, size int64) cleanup.Category {
-		c := cleanup.Category{ID: id, Title: title, Description: desc, Icon: icon, Kind: cleanup.KindDevCache, Deletion: d, Selected: selected}
+		c := cleanup.Category{ID: id, Title: msg.Raw(title), Description: msg.Raw(desc), Icon: icon, Kind: cleanup.KindDevCache, Deletion: d, Selected: selected}
 		for i, p := range paths {
 			it := cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size - int64(i)*37_000_000, ModTime: mod, Dir: true, Selected: selected}
 			c.Items = append(c.Items, it)
@@ -31,10 +33,10 @@ func devTools() []cleanup.Category {
 		[]string{"/Users/me/Library/Developer/Xcode/DerivedData/Spruce-abc", "/Users/me/Library/Developer/Xcode/DerivedData/Demo-def"}, 1_840_000_000)
 	archives := cat("tool-xcode-archives", "Xcode 归档", "Xcode 打包时留下的归档", "archive", cleanup.DeleteTrash, false,
 		[]string{"/Users/me/Library/Developer/Xcode/Archives/2026-03-02"}, 412_000_000)
-	archives.Warning = "包含已发布版本的符号文件，删除后无法再符号化这些版本的崩溃报告；会移到废纸篓"
+	archives.Warning = msg.Raw("包含已发布版本的符号文件，删除后无法再符号化这些版本的崩溃报告；会移到废纸篓")
 	support := cat("tool-xcode-device-support", "设备支持文件", "连接真机调试时复制的系统符号，再次连接时会重新复制；每个平台最新的版本默认保留", "simulator", cleanup.DeletePermanent, false,
 		[]string{"/Users/me/Library/Developer/Xcode/iOS DeviceSupport/iPhone15,2 18.2", "/Users/me/Library/Developer/Xcode/iOS DeviceSupport/iPhone15,2 17.5"}, 3_100_000_000)
-	support.Items[0].Note = "这个平台最新的版本，默认保留"
+	support.Items[0].Note = msg.Raw("这个平台最新的版本，默认保留")
 	support.Items[1].Selected = true
 	npm := cat("tool-npm", "npm 缓存", "运行 npm cache clean --force，清空 npm 下载的包", "node", cleanup.DeletePermanent, true, []string{"/Users/me/.npm/_cacache"}, 920_000_000)
 	npm.Command = "npm cache clean --force"
@@ -53,23 +55,23 @@ func devArtifacts() []cleanup.Category {
 		if recent {
 			note += " · 最近 30 天内有改动"
 		}
-		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Dir: true, Project: project, Git: git, Hold: hold, Note: note, Label: project[len(root)+1:],
+		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Dir: true, Project: project, Git: git, Hold: msg.Raw(hold), Note: msg.Raw(note), Label: project[len(root)+1:],
 			Selected: hold == "" && !recent && (git == cleanup.GitClean || git == cleanup.GitNone)}
 	}
 	ws, dev := devJunkRoots[0], devJunkRoots[1]
-	nm := cleanup.Category{ID: "artifact-node-modules", Title: "node_modules", Description: "安装的 npm 依赖，在项目里重新安装（npm install）即可恢复", Icon: "node",
+	nm := cleanup.Category{ID: "artifact-node-modules", Title: msg.Raw("node_modules"), Description: msg.Raw("安装的 npm 依赖，在项目里重新安装（npm install）即可恢复"), Icon: "node",
 		Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
 			art(ws+"/shop", ws, "node_modules", 1_640_000_000, cleanup.GitClean, "", 120*day),
 			art(ws+"/blog", ws, "node_modules", 920_000_000, cleanup.GitDirty, "项目有未提交的改动", 95*day),
 			art(dev+"/demo", dev, "node_modules", 610_000_000, cleanup.GitNone, "", 200*day),
 			art(ws+"/site/web", ws, "node_modules", 480_000_000, cleanup.GitUnknown, "", 12*day),
 		}}
-	next := cleanup.Category{ID: "artifact-next", Title: ".next", Description: "Next.js 的构建输出，下次构建时重新生成", Icon: "build",
+	next := cleanup.Category{ID: "artifact-next", Title: msg.Raw(".next"), Description: msg.Raw("Next.js 的构建输出，下次构建时重新生成"), Icon: "build",
 		Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
 			art(ws+"/shop", ws, ".next", 310_000_000, cleanup.GitClean, "", 120*day),
 			art(ws+"/blog", ws, ".next", 140_000_000, cleanup.GitDirty, "项目有未提交的改动", 95*day),
 		}}
-	rust := cleanup.Category{ID: "artifact-rust-target", Title: "Rust target", Description: "cargo 的编译输出，下次编译时重新生成", Icon: "build",
+	rust := cleanup.Category{ID: "artifact-rust-target", Title: msg.Raw("Rust target"), Description: msg.Raw("cargo 的编译输出，下次编译时重新生成"), Icon: "build",
 		Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
 			art(ws+"/engine", ws, "target", 4_200_000_000, cleanup.GitClean, "", 150*day),
 			art(dev+"/vendor-lib", dev, "target", 260_000_000, cleanup.GitClean, "构建产物文件夹里有纳入版本控制的文件", 300*day),
@@ -121,4 +123,31 @@ func TestScreensDevJunk(t *testing.T) {
 	b := screensApp(t, none, shell.Deps{DevJunk: devjunk.Deps{Files: &cleanflowfake.Files{}}}, "dev-junk")
 	b.WaitFor("id:projects-roots", wait)
 	b.Screenshot("dev-projects-roots")
+}
+
+// TestDevJunkFitsLongText shows both tabs of 开发者 and its question in English and in a language a third longer, in the smallest window: no text leaves the page or the dialog, and every project keeps room for its name.
+func TestDevJunkFitsLongText(t *testing.T) {
+	const wait = 10 * time.Second
+	for _, lang := range []string{"en", "en-XA"} {
+		fakes := storefake.New(t.TempDir())
+		fakes.Settings.Cleanup.DevProjectRoots = devJunkRoots
+		fakes.Overview = devState(append(devTools(), devArtifacts()...)...)
+		a := smallest(t, fakes, shell.Deps{DevJunk: devjunk.Deps{Files: &cleanflowfake.Files{}}}, nav.DevJunk, lang)
+		a.WaitFor("id:projects", wait)
+		inside(t, a, "id:drill-dev-junk")
+		inside(t, a, "id:drill-action-bar")
+		for _, name := range []string{"shop", "blog", "demo", "vendor-lib"} {
+			if w := a.Find("id:projects >> text:" + name).Frame.Size.Width; w < 100 {
+				t.Errorf("%s: %s is %v wide", lang, name, w)
+			}
+		}
+		a.Press("id:clean")
+		a.WaitFor("id:confirm", wait)
+		inside(t, a, "id:confirm")
+		a.Press("id:confirm-cancel")
+		a.WaitForGone("id:confirm", wait)
+		a.Press("id:tab-tools")
+		a.WaitFor("id:list-tools", wait)
+		inside(t, a, "id:drill-dev-junk")
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -35,8 +36,8 @@ func spotlightTask() TaskImpl {
 	return TaskImpl{
 		Task: Task{
 			ID:               "spotlight",
-			Title:            "校验 Spotlight 索引",
-			Description:      "搜索结果缺失或不准时修复",
+			Title:            msg.New("maintenance.spotlightTitle", nil),
+			Description:      msg.New("maintenance.spotlightDescription", nil),
 			Icon:             IconSearch,
 			DefaultOn:        false,
 			NeedsAdmin:       true,
@@ -104,11 +105,11 @@ func readSpotlightState(ctx context.Context, runner execx.Runner) (spotlightStat
 	text := strings.TrimSpace(combinedOutput(out))
 	state := parseSpotlightStatus(text)
 	if err != nil && state != spotlightBroken && state != spotlightTransient {
-		res := commandFailure("无法读取 Spotlight 索引状态", cmd, err)
+		res := commandFailure(msg.New("maintenance.spotlightUnreadable", nil), cmd, err)
 		return spotlightUnparsed, text, &res
 	}
 	if state == spotlightUnparsed {
-		return state, text, &taskresult.Result{Outcome: taskresult.Failed, Message: "无法识别 Spotlight 索引状态，未做改动", Detail: "mdutil -s /: " + text}
+		return state, text, &taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.spotlightUnknown", nil), Detail: "mdutil -s /: " + text}
 	}
 	return state, text, nil
 }
@@ -117,11 +118,11 @@ func readSpotlightState(ctx context.Context, runner execx.Runner) (spotlightStat
 func spotlightVerdict(state spotlightState, text string) *taskresult.Result {
 	switch state {
 	case spotlightEnabled:
-		return &taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "Spotlight 索引正常，无需修复", Detail: text}
+		return &taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Msg: msg.New("maintenance.spotlightHealthy", nil), Detail: text}
 	case spotlightDisabled:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "Spotlight 索引已被关闭（可能是你手动关闭的），未做改动；需要时可在「系统设置 › Spotlight」里重新开启", Detail: text}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.spotlightOff", nil), Detail: text}
 	case spotlightTransient:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "Spotlight 索引状态正在变化，未做改动；稍后再运行一次", Detail: text}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.spotlightChanging", nil), Detail: text}
 	}
 	return nil
 }
@@ -145,10 +146,9 @@ func runSpotlight(ctx context.Context, env Env, sleep func(context.Context, time
 	}
 	cmd := execx.Command{Name: pathMdutil, Args: []string{"-E", spotlightVolume}, Env: cLocale, Timeout: spotlightChangeTimeout}
 	if _, err := env.Runner.Run(ctx, cmd); err != nil {
-		return commandFailure("重建 Spotlight 索引失败", cmd, err)
+		return commandFailure(msg.New("maintenance.spotlightRebuildFailed", nil), cmd, err)
 	}
 
-	const started = "已开始重建 Spotlight 索引，会在后台进行，可能需要一段时间"
 	after, afterText := spotlightUnparsed, ""
 	for waited := time.Duration(0); ; waited += spotlightSettlePoll {
 		var res *taskresult.Result
@@ -164,14 +164,14 @@ func runSpotlight(ctx context.Context, env Env, sleep func(context.Context, time
 	detail := joinDetail("before: "+before, "after: "+afterText)
 	switch after {
 	case spotlightEnabled:
-		return taskresult.Result{Outcome: taskresult.Applied, Message: started, Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.spotlightRebuilding", nil), Detail: detail}
 	case spotlightTransient:
-		return taskresult.Result{Outcome: taskresult.Applied, Message: started + "；系统正在后台切换索引状态", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.spotlightRebuildingChanging", nil), Detail: detail}
 	case spotlightDisabled:
-		return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Message: "已清除 Spotlight 索引，但索引目前处于关闭状态，未重新开启", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Msg: msg.New("maintenance.spotlightClearedOff", nil), Detail: detail}
 	}
 	// mdutil -E exited 0, so the rebuild was requested even though the state cannot be read back.
-	return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Message: started + "；暂时无法确认索引状态", Detail: detail}
+	return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Msg: msg.New("maintenance.spotlightRebuildingUnconfirmed", nil), Detail: detail}
 }
 
 // sleepCtx waits for d or until ctx ends, and returns ctx's error in that case.

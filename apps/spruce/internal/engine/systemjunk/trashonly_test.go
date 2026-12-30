@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // TestCleanTrashOnlyNeverEmptiesTheTrash: an automatic clean that names the Trash gets one failure for it, the Trash is not emptied, and the caches it names go to the Trash instead of being deleted.
@@ -25,7 +26,7 @@ func TestCleanTrashOnlyNeverEmptiesTheTrash(t *testing.T) {
 	if len(out.Moved) != len(caches.Items) || out.Removed != len(caches.Items) {
 		t.Errorf("moved %+v, want every app cache", out.Moved)
 	}
-	if len(out.Failed) != 1 || out.Failed[0].CategoryID != catTrash || out.Failed[0].Reason != cleanup.ReasonNoEmptyTrash() || !out.Partial {
+	if len(out.Failed) != 1 || out.Failed[0].CategoryID != catTrash || engmsg.Stored(out.Failed[0].Reason) != engmsg.Stored(cleanup.ReasonNoEmptyTrash()) || !out.Partial {
 		t.Errorf("failures %+v", out.Failed)
 	}
 	if last := out.Categories[len(out.Categories)-1]; last.CategoryID != catTrash || last.Failed != 1 {

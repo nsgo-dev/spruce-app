@@ -67,7 +67,7 @@ func DefaultSelection(categories []cleanup.Category) Selection {
 func defaults(c cleanup.Category) []string {
 	var picked []string
 	for _, it := range c.Items {
-		if (c.Selected || it.Selected) && it.Hold == "" {
+		if (c.Selected || it.Selected) && it.Hold.IsZero() {
 			picked = append(picked, it.ID)
 		}
 	}
@@ -90,7 +90,7 @@ func CategoryState(c cleanup.Category, sel Selection) CheckState {
 func Selectable(c cleanup.Category) int {
 	n := 0
 	for _, it := range c.Items {
-		if it.Hold == "" {
+		if it.Hold.IsZero() {
 			n++
 		}
 	}
@@ -101,7 +101,7 @@ func Selectable(c cleanup.Category) int {
 func itemIDs(c cleanup.Category) []string {
 	ids := make([]string, 0, len(c.Items))
 	for _, it := range c.Items {
-		if it.Hold == "" {
+		if it.Hold.IsZero() {
 			ids = append(ids, it.ID)
 		}
 	}
@@ -123,7 +123,7 @@ func SetCategory(sel Selection, c cleanup.Category, on bool) Selection {
 func SetItem(sel Selection, c cleanup.Category, itemID string, on bool) Selection {
 	if on {
 		for _, it := range c.Items {
-			if it.ID == itemID && it.Hold != "" {
+			if it.ID == itemID && !it.Hold.IsZero() {
 				return sel
 			}
 		}
@@ -193,7 +193,7 @@ func Reconcile(sel Selection, categories []cleanup.Category) Selection {
 		}
 		var kept []string
 		for _, it := range c.Items {
-			if _, ok := ids[it.ID]; ok && it.Hold == "" {
+			if _, ok := ids[it.ID]; ok && it.Hold.IsZero() {
 				kept = append(kept, it.ID)
 			}
 		}

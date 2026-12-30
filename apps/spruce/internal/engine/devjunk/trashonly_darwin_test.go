@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // TestCleanTrashOnlyRefusesCommands: an automatic clean never runs a tool's command (one failure for its category) and moves file items to the Trash instead of deleting them.
@@ -38,7 +39,7 @@ func TestCleanTrashOnlyRefusesCommands(t *testing.T) {
 	if _, ok := f.del.trashed[derived.Items[0].Path]; !ok {
 		t.Errorf("derived data not moved to the Trash: %v", f.del.trashed)
 	}
-	if len(out.Failed) != 1 || out.Failed[0].CategoryID != "tool-npm" || out.Failed[0].Reason != cleanup.ReasonNoCommand || !out.Partial {
+	if len(out.Failed) != 1 || out.Failed[0].CategoryID != "tool-npm" || engmsg.Stored(out.Failed[0].Reason) != engmsg.Stored(cleanup.ReasonNoCommand) || !out.Partial {
 		t.Errorf("failures %+v", out.Failed)
 	}
 	if len(out.Moved) != 1 || out.Moved[0].CategoryID != "tool-xcode-derived-data" || out.Moved[0].Root != filepath.Join(f.home, "Library", "Developer", "Xcode", "DerivedData") {

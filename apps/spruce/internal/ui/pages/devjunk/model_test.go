@@ -8,6 +8,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	engdev "spruce/apps/spruce/internal/engine/devjunk"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/pages/devjunk"
@@ -15,7 +16,7 @@ import (
 
 // modelCategory is devJunk.test.ts's category: one item of 100 B per name.
 func modelCategory(id string, kind cleanup.CategoryKind, deletion cleanup.DeletionMode, items ...string) cleanup.Category {
-	c := cleanup.Category{ID: id, Title: id, Icon: "cache", Kind: kind, Deletion: deletion, Size: int64(len(items)) * 100}
+	c := cleanup.Category{ID: id, Title: msg.Raw(id), Icon: "cache", Kind: kind, Deletion: deletion, Size: int64(len(items)) * 100}
 	for _, i := range items {
 		c.Items = append(c.Items, cleanup.Item{ID: i, Path: "/x/" + i, Size: 100})
 	}
@@ -108,11 +109,11 @@ func TestCleanPlanAndConfirmationLines(t *testing.T) {
 	if !reflect.DeepEqual(plan, want) {
 		t.Errorf("plan %+v", plan)
 	}
-	text := devjunk.ConfirmationLines(plan)
+	text := devjunk.ConfirmationLines("zh-Hans", plan)
 	if text.Summary != "将清理 6 项，共 600 B。" {
 		t.Errorf("summary %q", text.Summary)
 	}
-	lines := []string{"运行 1 个清理命令：npm cache clean --force", "永久删除 3 项，无法恢复", "2 项移到" + format.TrashName() + "，可以放回"}
+	lines := []string{"运行 1 个清理命令：npm cache clean --force", "永久删除 3 项，无法恢复", "2 项移到" + format.In("zh-Hans").Trash() + "，可以放回"}
 	if !reflect.DeepEqual(text.Lines, lines) {
 		t.Errorf("lines %q", text.Lines)
 	}
@@ -124,8 +125,8 @@ func TestCleanPlanAndConfirmationLines(t *testing.T) {
 // Ported from devJunk.test.ts: is no danger when everything goes to the Trash.
 func TestConfirmationAllToTheTrash(t *testing.T) {
 	cats := modelCategories()
-	text := devjunk.ConfirmationLines(devjunk.CleanPlan(cats, selectionFromIDs(cats, "arch")))
-	if want := []string{"1 项移到" + format.TrashName() + "，可以放回"}; !reflect.DeepEqual(text.Lines, want) {
+	text := devjunk.ConfirmationLines("zh-Hans", devjunk.CleanPlan(cats, selectionFromIDs(cats, "arch")))
+	if want := []string{"1 项移到" + format.In("zh-Hans").Trash() + "，可以放回"}; !reflect.DeepEqual(text.Lines, want) {
 		t.Errorf("lines %q", text.Lines)
 	}
 	if text.Danger {
@@ -140,16 +141,16 @@ func TestCommandIsNotADeletion(t *testing.T) {
 	if plan.Permanent != 0 || plan.Trashed != 0 || len(plan.Commands) != 1 {
 		t.Errorf("plan %+v", plan)
 	}
-	if !devjunk.ConfirmationLines(plan).Danger {
+	if !devjunk.ConfirmationLines("zh-Hans", plan).Danger {
 		t.Error("a command is not danger")
 	}
 }
 
 func TestOverlaySub(t *testing.T) {
-	if got := devjunk.OverlaySub(devjunk.Plan{Count: 3, Commands: []string{"npm cache clean --force"}}); got != "共 3 项；停止后，正在运行的命令会先完成" {
+	if got := devjunk.OverlaySub("zh-Hans", devjunk.Plan{Count: 3, Commands: []string{"npm cache clean --force"}}); got != "共 3 项；停止后，正在运行的命令会先完成" {
 		t.Errorf("with a command %q", got)
 	}
-	if got := devjunk.OverlaySub(devjunk.Plan{Count: 2}); got != "共 2 项" {
+	if got := devjunk.OverlaySub("zh-Hans", devjunk.Plan{Count: 2}); got != "共 2 项" {
 		t.Errorf("without %q", got)
 	}
 }
@@ -164,17 +165,17 @@ func TestRootsNotice(t *testing.T) {
 		{nil, false, "项目文件夹里没有找到构建产物。"},
 		{[]string{"/p"}, true, "项目文件夹里没有找到构建产物。"},
 	} {
-		if got := devjunk.RootsNotice(tc.roots, tc.loaded); got != tc.want {
+		if got := devjunk.RootsNotice("zh-Hans", tc.roots, tc.loaded); got != tc.want {
 			t.Errorf("%v %v: %q", tc.roots, tc.loaded, got)
 		}
 	}
 }
 
 func TestDeniedNotice(t *testing.T) {
-	if got := devjunk.DeniedNotice(0); got != "" {
+	if got := devjunk.DeniedNotice("zh-Hans", 0); got != "" {
 		t.Errorf("none denied: %q", got)
 	}
-	if got := devjunk.DeniedNotice(2); got != "有 2 个位置没有权限读取，结果可能不完整。" {
+	if got := devjunk.DeniedNotice("zh-Hans", 2); got != "有 2 个位置没有权限读取，结果可能不完整。" {
 		t.Errorf("two denied: %q", got)
 	}
 }
@@ -183,17 +184,17 @@ func TestDeniedNotice(t *testing.T) {
 func projectScan(now time.Time) cleanup.ScanResult {
 	art := func(project, name string, size int64, git cleanup.GitState, hold string, idle time.Duration) cleanup.Item {
 		p := project + "/" + name
-		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Project: project, Git: git, Hold: hold, Selected: hold == "" && git != cleanup.GitUnknown,
-			Note: projectNote(project), Label: projectNote(project)}
+		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Project: project, Git: git, Hold: msg.Raw(hold), Selected: hold == "" && git != cleanup.GitUnknown,
+			Note: msg.Raw(projectNote(project)), Label: projectNote(project)}
 	}
 	day := 24 * time.Hour
-	nm := cleanup.Category{ID: "dev-junk:artifact-node-modules", Source: "dev-junk", Title: "node_modules", Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
+	nm := cleanup.Category{ID: "dev-junk:artifact-node-modules", Source: "dev-junk", Title: msg.Raw("node_modules"), Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
 		art("/w/shop", "node_modules", 500, cleanup.GitClean, "", 100*day),
 		art("/w/blog", "node_modules", 400, cleanup.GitDirty, "项目有未提交的改动", 100*day),
 		art("/w/tool", "node_modules", 300, cleanup.GitUnknown, "", 5*day),
 		art("/w/lib", "node_modules", 50, cleanup.GitClean, "构建产物文件夹里有纳入版本控制的文件", 200*day),
 	}}
-	next := cleanup.Category{ID: "dev-junk:artifact-next", Source: "dev-junk", Title: ".next", Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
+	next := cleanup.Category{ID: "dev-junk:artifact-next", Source: "dev-junk", Title: msg.Raw(".next"), Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
 		art("/w/shop", ".next", 200, cleanup.GitClean, "", 100*day),
 		art("/w/blog", ".next", 100, cleanup.GitDirty, "项目有未提交的改动", 100*day),
 	}}
@@ -232,21 +233,21 @@ func TestProjects(t *testing.T) {
 	if got := names(devjunk.FilterProjects(ps, devjunk.FilterDirty, 30, now)); !reflect.DeepEqual(got, []string{"/w/blog"}) {
 		t.Errorf("dirty %v", got)
 	}
-	if devjunk.IdleLabel(30) != "闲置超过 30 天" || devjunk.Idle(engdev.Project{}, 0, now) {
+	if devjunk.IdleLabel("zh-Hans", 30) != "闲置超过 30 天" || devjunk.Idle(engdev.Project{}, 0, now) {
 		t.Error("idle label or a project without activity")
 	}
 	for path, want := range map[string]devjunk.GitLabel{
 		"/w/shop": {}, "/w/blog": {Text: "有未提交的改动", Badge: true}, "/w/tool": {Text: "无法确定 Git 状态"}, "/w/lib": {Text: "构建产物里有纳入版本控制的文件"},
 	} {
-		if got := devjunk.GitLabelOf(byPath[path]); got != want {
+		if got := devjunk.GitLabelOf("zh-Hans", byPath[path]); got != want {
 			t.Errorf("%s git %+v", path, got)
 		}
 	}
-	if got := devjunk.GitLabelOf(engdev.Project{Git: cleanup.GitNone}); got.Text != "不是 Git 仓库" {
+	if got := devjunk.GitLabelOf("zh-Hans", engdev.Project{Git: cleanup.GitNone}); got.Text != "不是 Git 仓库" {
 		t.Errorf("none %+v", got)
 	}
-	if devjunk.HoldTip(byPath["/w/blog"]) != "有未提交的改动。提交或丢弃改动后才能清理。" ||
-		devjunk.HoldTip(byPath["/w/lib"]) != "构建产物文件夹里有纳入版本控制的文件，删除后仓库会出现改动。" || devjunk.HoldTip(byPath["/w/tool"]) != "" {
+	if devjunk.HoldTip("zh-Hans", byPath["/w/blog"]) != "有未提交的改动。提交或丢弃改动后才能清理。" ||
+		devjunk.HoldTip("zh-Hans", byPath["/w/lib"]) != "构建产物文件夹里有纳入版本控制的文件，删除后仓库会出现改动。" || devjunk.HoldTip("zh-Hans", byPath["/w/tool"]) != "" {
 		t.Error("hold tips")
 	}
 	arts := devjunk.ArtifactsByProject(ps, res.Categories)
@@ -308,10 +309,10 @@ func TestArtifactsOfAndProjectNames(t *testing.T) {
 		t.Errorf("artifacts of a and b %+v", got)
 	}
 	sel := cleanflow.Selection{"nm": {"b": {}}, "next": {"d": {}}}
-	if got := devjunk.ProjectNames([]engdev.Project{a, b}, sel); got != "项目：a、b" {
+	if got := devjunk.ProjectNames("zh-Hans", []engdev.Project{a, b}, sel); got != "项目：a、b" {
 		t.Errorf("names %q", got)
 	}
-	if got := devjunk.ProjectNames([]engdev.Project{a, b}, cleanflow.NothingSelected); got != "" {
+	if got := devjunk.ProjectNames("zh-Hans", []engdev.Project{a, b}, cleanflow.NothingSelected); got != "" {
 		t.Errorf("no names %q", got)
 	}
 	var many []engdev.Project
@@ -320,7 +321,7 @@ func TestArtifactsOfAndProjectNames(t *testing.T) {
 		many = append(many, project("/w/"+n, engdev.ProjectItem{CategoryID: "nm", ItemID: n}))
 		all["nm"][n] = struct{}{}
 	}
-	if got := devjunk.ProjectNames(many, all); got != "项目：p1、p2、p3、p4、p5 等 7 个" {
+	if got := devjunk.ProjectNames("zh-Hans", many, all); got != "项目：p1、p2、p3、p4、p5 等 7 个" {
 		t.Errorf("many %q", got)
 	}
 }

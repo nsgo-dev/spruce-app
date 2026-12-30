@@ -342,17 +342,24 @@ func HoverEntryOf(p Palette) *core.Style {
 
 // SectionTitleOf is SectionTitle rendered with palette p.
 func SectionTitleOf(p Palette, s string) core.Text {
-	return core.Text{Content: s, Role: core.RoleHeader, Style: core.Style{FontFamily: FontFace(Semibold), FontSize: FontSection,
-		FontWeight: FaceWeight(Semibold), LetterSpacingEm: LetterSpacingSection, Color: p.TextSection}}
+	return core.Text{Content: s, Role: core.RoleHeader, Style: core.Style{FontFamily: FontSans(), FontSize: FontSection,
+		FontWeight: Semibold, LetterSpacingEm: LetterSpacingSection, Color: p.TextSection}}
 }
 
 // TooltipOf is Tooltip rendered with palette p.
-func TooltipOf(p Palette, s string) core.Node {
-	return TooltipFunc(p, func() string { return s })
-}
+func TooltipOf(p Palette, s string) core.Node { return tooltipOf(p, core.Text{Content: s}) }
 
 // TooltipFunc is TooltipOf for a text that changes.
 func TooltipFunc(p Palette, s func() string) core.Node {
-	return core.View{Style: core.Style{Padding: core.Symmetric(4, 8), CornerRadius: 6, Background: p.SurfaceTooltip},
-		Children: []core.Node{TextFunc(s, FontSmall, Regular, p.TextTooltip)}}
+	return tooltipOf(p, core.Text{ContentFunc: s})
+}
+
+// tooltipWidth is where a tooltip's text wraps, so that a sentence stays inside the smallest window.
+const tooltipWidth core.Points = 420
+
+// tooltipOf is Tooltip around t, whose style it sets, with palette p.
+func tooltipOf(p Palette, t core.Text) core.Node {
+	t.Style = textStyle(FontSmall, Regular, p.TextTooltip)
+	return core.View{Style: core.Style{MaxWidth: core.Pt(tooltipWidth), Padding: core.Symmetric(4, 8), CornerRadius: 6, Background: p.SurfaceTooltip},
+		Children: []core.Node{t}}
 }

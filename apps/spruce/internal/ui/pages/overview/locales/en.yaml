@@ -1,0 +1,372 @@
+scopeSystemJunk:
+  message: "App and browser caches, logs, crash reports and unfinished downloads"
+  description: "What the system junk source of a check looks at, under its name while the check runs."
+scopeDevJunk:
+  message: "Caches of developer tools and build output in projects"
+  description: "As scopeSystemJunk, for the developer source."
+scopeInstallers:
+  message: "Downloaded installers and disk images"
+  description: "As scopeSystemJunk, for the installers source."
+rowWaiting: "Waiting to start…"
+rowScanning: "Checking… Found {size} so far"
+rowFound: "Done. Found {count, plural, one {# item} other {# items}}, {size}"
+rowNothing: "Done. Nothing to clean up"
+checkIncomplete:
+  message: "The check couldn't finish"
+  description: "Why a source of the check has no result, where nothing else is known."
+checking:
+  message: "Checking…"
+  description: "The state of the check, on a button, on a card and read out."
+checkingLabel:
+  message: "Checking"
+  description: "Names the spinner and the progress of a check for a screen reader."
+progressLabel:
+  message: "Check progress"
+  description: "Names the progress ring and the list of sources for a screen reader."
+progressTitle: "Checking what's safe to free up…"
+progressText: "This only reads and doesn't delete anything. It usually takes less than a minute."
+sourceProgress:
+  message: "{source}: check progress"
+  description: "Names a source's progress bar for a screen reader; source is a page's name, such as System junk."
+stop:
+  message: "Stop"
+  description: "The button that ends a running check or cleanup."
+safeToFree:
+  message: "Safe to free up"
+  description: "The line over the size a check found."
+safeToFreeLow:
+  message: "Space is running low. Safe to free up"
+  description: "As safeToFree, on a disk with little space left."
+suggestions:
+  message: "{count, plural, one {# suggestion} other {# suggestions}}"
+  description: "How many cards there are, under the size."
+suggestionsTrash:
+  message: "{count, plural, one {# suggestion} other {# suggestions}}. {size} of this goes to the {trash} first"
+  description: "As suggestions, with how much of the size is only moved to the Trash or Recycle Bin."
+checkedAt:
+  message: "Last checked: {when}"
+  description: "when is a relative time or a date, such as 5 minutes ago."
+checkedAtStale: "Last checked: {when}. The results may have changed"
+checkedAtUpdating: "Last checked: {when} · Updating…"
+checkedAtUpdatingPercent: "Last checked: {when} · Updating… {percent, number}%"
+actDelete:
+  message: "Delete…"
+  description: "A card's button. It asks before deleting for good."
+actCommand:
+  message: "Run cleanup…"
+  description: "A card's button. It asks before running a tool's own cleanup command."
+actMixed:
+  message: "Clean up…"
+  description: "A card's button, for items that are partly deleted for good and partly moved to the Trash. It asks first."
+actTrash:
+  message: "Move to {trash}"
+  description: "A card's button."
+actPartial:
+  message: "{action} · {size}"
+  description: "A card's button when only some of its items are selected; action is one of the texts above."
+busyDelete: "Deleting…"
+busyCommand: "Running…"
+busyMixed: "Cleaning up…"
+busyTrash: "Moving to {trash}…"
+cleanedItems:
+  message: "Processed {done, number} of {total, number}"
+  description: "A cleanup's progress in items."
+cleaningDelete: "Deleting {size}"
+cleaningCommand: "Running the cleanup command"
+cleaningMixed: "Cleaning up {size}"
+cleaningTrash: "Moving {size} to the {trash}"
+cleanedFreed:
+  message: "Freed {done} of {total}"
+  description: "A cleanup's progress in sizes."
+cleanedTrash:
+  message: "Moved {done} of {total} to the {trash}"
+  description: "A cleanup's progress in sizes."
+badgeDelete:
+  message: "Can't be undone"
+  description: "Badge of a card whose items are deleted for good."
+badgeCommand:
+  message: "Runs a command"
+  description: "Badge of a card that runs a tool's own cleanup command."
+badgeMixed:
+  message: "Partly can't be undone"
+  description: "Badge of a card some of whose items are deleted for good."
+badgeUndo:
+  message: "Can be undone"
+  description: "Badge of a card whose items go to the Trash and can be put back."
+badgeRecycle:
+  message: "Moves to Recycle Bin"
+  description: "Badge of a card on Windows whose items go to the Recycle Bin."
+confirmDeleteTitle:
+  message: "Delete “{title}”?"
+  description: "title is what a card is about, such as App caches."
+confirmDelete: "{size} ({count, plural, one {# item} other {# items}}) will be deleted immediately, without going to the {trash}. This can't be undone."
+confirmDeleteEffect:
+  message: "{size} ({count, plural, one {# item} other {# items}}) will be deleted immediately, without going to the {trash}. This can't be undone. {effect}."
+  description: "As confirmDelete; effect is a sentence without its full stop that says what follows from the deletion."
+confirmDeleteConsequence:
+  message: "{size} ({count, plural, one {# item} other {# items}}) will be deleted immediately, without going to the {trash}. This can't be undone. {consequence}"
+  description: "As confirmDelete; consequence is what the card says cleaning does, as it stands on the card: whole sentences with their full stops in a language that ends such a text with one."
+confirmDeleteAction:
+  message: "Delete"
+  description: "Confirms confirmDelete."
+confirmCommandTitle:
+  message: "Run {command}?"
+  description: "command is the name of a command line tool, such as brew cleanup."
+confirmCommand:
+  message: "This will run {command}. {effect} (about {size}). This can't be undone. If you stop it, the command that is running finishes first."
+  description: "command is a whole command line, drawn in a monospaced font; it can stand anywhere, once. effect is a sentence without its full stop that says what the command does."
+confirmCommandAction:
+  message: "Run"
+  description: "Confirms confirmCommand."
+confirmRecycleTitle:
+  message: "Move “{title}” to the Recycle Bin?"
+  description: "Windows only; title is what a card is about."
+confirmRecycle:
+  message: "{size} ({count, plural, one {# item} other {# items}}) will be moved to the Recycle Bin. You can restore {count, plural, one {it} other {them}} from the Recycle Bin if needed."
+  description: "Windows only."
+confirmRecycleAction:
+  message: "Move to Recycle Bin"
+  description: "Confirms confirmRecycle."
+toastTrashed:
+  message: "Moved {size} to the Trash"
+  description: "macOS only."
+toastTrashedPartly:
+  message: "Moved {size} to the Trash, including {count, plural, one {# item} other {# items}} that can't be undone"
+  description: "macOS only."
+toastRecycled:
+  message: "Moved {size} to the Recycle Bin. You can restore it from there if needed"
+  description: "Windows only."
+toastFreed: "Freed {size}"
+toastFreedTrashed: "Freed {freed} and moved {trashed} to the {trash}"
+toastFreedTrashedPartly: "Freed {freed} and moved {trashed} to the {trash}, including {count, plural, one {# item} other {# items}} that can't be undone"
+toastFailed:
+  message: "{done}. Couldn't process {count, plural, one {# item} other {# items}}"
+  description: "done is one of the toast texts above, what the cleanup did."
+toastInUse:
+  message: "{done}. Skipped {count, plural, one {# item that is} other {# items that are}} in use"
+  description: "done is what the cleanup did, with toastFailed when some items failed."
+toastNotRecorded:
+  message: "{done}. This action wasn't written to the history."
+  description: "done is what the cleanup did, with toastFailed and toastInUse when they apply."
+review: "{count, plural, one {# more item isn't} other {# more items aren't}} selected by default ({size}), such as caches of running apps, recently downloaded installers and projects with uncommitted changes. You may still need {count, plural, one {it} other {them}}"
+reviewTitle:
+  message: "For you to decide"
+  description: "Heads the items a check found but did not select."
+reviewLink:
+  message: "View in {page}"
+  description: "A link; page is a page's name, such as System junk."
+viewAllIn:
+  message: "View all in {page}"
+  description: "A link; page is a page's name, such as System junk."
+browseTitle: "Browse by category"
+browseNothing: "Nothing to clean up"
+browseNote: "{items, plural, one {# item} other {# items}}, {suggested, number} suggested for cleanup ({size})"
+items:
+  message: "{count, plural, one {# item} other {# items}}"
+  description: "How many items a card holds."
+placeDownloads:
+  message: "Downloads"
+  description: "The Downloads folder, as Finder names it."
+placeDesktop:
+  message: "Desktop"
+  description: "The Desktop folder, as Finder names it."
+placeDocuments:
+  message: "Documents"
+  description: "The Documents folder, as Finder names it."
+placeICloud: "iCloud Drive"
+placeExternal:
+  message: "external disks"
+  description: "Listed after folder names in skipped."
+skipped:
+  message: "The background check didn't read {places}. These locations can only be checked while you are using Spruce."
+  description: "places is a list of folder names."
+skippedCheck: "Check these locations"
+disk:
+  message: "{volume} · {free} available of {total}"
+  description: "volume is the disk's name."
+diskLabel:
+  message: "Disk space"
+  description: "Names the disk's row for a screen reader."
+diskUsedLabel:
+  message: "Used space"
+  description: "Names the disk's meter for a screen reader."
+diskLow: "Space is running low"
+diskLowLink:
+  message: "See what's taking up space"
+  description: "A link to the page that shows it."
+diskAlertOffer: "Have Spruce alert you when space runs low"
+diskAlertOn: "Turn on alerts"
+diskAlertMuted: "Alerts are on, but the system doesn't allow Spruce to send notifications"
+growthHours: "Grew by {size} in the last {hours, plural, one {hour} other {# hours}}"
+growthHoursAtLeast: "Grew by at least {size} in the last {hours, plural, one {hour} other {# hours}}"
+growthWeekday:
+  message: "Grew by {size} since {day, date, ::EEEE}"
+  description: "Within the last week."
+growthWeekdayAtLeast:
+  message: "Grew by at least {size} since {day, date, ::EEEE}"
+  description: "Within the last week."
+growthDate:
+  message: "Grew by {size} since {date}"
+  description: "More than a week ago."
+growthDateAtLeast:
+  message: "Grew by at least {size} since {date}"
+  description: "More than a week ago."
+growthTitle: "Space changes"
+growthPeriod:
+  message: "Last 7 days"
+  description: "Beside growthTitle."
+growthNoHistory: "Spruce records the size of the main locations from time to time. In a day or two, the ones that are growing will show here."
+growthError: "Couldn't read the record of space changes"
+growthNone: "No location has grown noticeably in the last 7 days."
+growthAll:
+  message: "View all"
+  description: "A link to every location that grew."
+growthClean:
+  message: "Clean up"
+  description: "A link to the card that cleans the location."
+reveal:
+  message: "Show {name} in {fileManager}"
+  description: "Tooltip of a button; fileManager is Finder or File Explorer."
+ruleAppCachesText: "Every week, moves to the Trash the app caches that haven't changed for 30 days. Caches of running apps are left alone."
+ruleInstallersText: "Every day, moves to the Trash the installers and disk images (.dmg, .pkg) that have been in Downloads for more than 7 days and whose app is already installed. Archives, system images and anything in other folders are left alone, and so are images that are mounted or whose mount state can't be confirmed."
+ruleBuildOutputText: "Every week, moves to the Trash the build output, such as node_modules and target, of projects that haven't changed for 90 days. Projects are left alone if they have uncommitted changes, if their Git status can't be determined, or if their build output folders contain files under version control. Projects that aren't Git repositories are judged by when they last changed."
+ruleDownloadsText: "Every day, moves to the Trash the unfinished downloads that haven't changed for more than 7 days."
+ruleOffer:
+  message: "Handle automatically from now on"
+  description: "A button that offers to turn an automatic rule on."
+ruleTitle:
+  message: "Turn on “{rule}”?"
+  description: "rule is an automatic rule's name."
+ruleOn:
+  message: "Turn on"
+  description: "Confirms ruleTitle."
+ruleMuted: "Automatic cleanup is on, but the system doesn't allow Spruce to send notifications"
+cancel: "Cancel"
+autoRan:
+  message: " · Automatic cleanup just moved out {size}"
+  description: "Follows suggestions on the same line."
+autoOn:
+  message: "Automatic cleanup is on"
+  description: "A link to the settings."
+view:
+  message: "View"
+  description: "A link to what the text before it is about, in the history."
+recheck: "Check again"
+recheckStop: "Stop checking"
+recheckCleaning:
+  message: "Cleaning up. Check again when it's done"
+  description: "Why the button is off."
+otherCleaning:
+  message: "Another item is being cleaned up. Try again when it's done"
+  description: "Why the button is off."
+verifying:
+  message: "Verifying…"
+  description: "A card's button while a check updates what it shows."
+resultLabel:
+  message: "Check result"
+  description: "Names the part of the page for a screen reader."
+liveUnfinished:
+  message: "The check didn't finish"
+  description: "Read out."
+liveDone:
+  message: "Check complete. {size} is safe to free up"
+  description: "Read out."
+checkFailed: "This check didn't finish: {reason}"
+retry: "Try again"
+stoppedTitle: "Check stopped"
+stoppedText: "You can start again at any time. A check only reads and doesn't delete anything."
+start: "Start check"
+emptyTitle: "Nothing to clean up"
+emptyText: "System junk, developer junk and installers are all clean. Spruce will look again from time to time."
+cleanAll:
+  message: "Clean up all {size}…"
+  description: "A button. It asks first."
+cleanProgressLabel:
+  message: "Cleanup progress"
+  description: "Names a progress bar for a screen reader."
+sourceFailed:
+  message: "{source} couldn't be fully checked: {reason}"
+  description: "source is a page's name, such as System junk."
+sourceFailedUnknown: "{source} couldn't be fully checked"
+denied: "{count, plural, one {# location} other {# locations}} can't be read because Spruce doesn't have permission. The results may be incomplete"
+suggestionsTitle:
+  message: "Suggestions"
+  description: "Heads the cards."
+suggestionsMore: "Show {count, plural, one {# more suggestion} other {# more suggestions}}"
+failedItems:
+  message: "Couldn't process {count, plural, one {# item} other {# items}}"
+  description: "Under a card after its cleanup."
+collapse:
+  message: "Hide items of {title}"
+  description: "Names a button for a screen reader; title is what a card is about."
+expand:
+  message: "Show items of {title}"
+  description: "Names a button for a screen reader; title is what a card is about."
+selected: "{selected, number} of {total, plural, one {# item} other {# items}} selected · {size}"
+selectAll: "Select all"
+selectNone: "Deselect all"
+added: "{count, plural, one {# item} other {# items}} added since the check, not selected"
+itemsLabel:
+  message: "Items of {title}"
+  description: "Names a card's list for a screen reader; title is what the card is about."
+trashHolds: "The {trash} holds {size}. Files moved to the {trash} only free up space once you empty it."
+trashEmpty:
+  message: "Empty {trash}…"
+  description: "A button. It asks first."
+trashReading:
+  message: "Reading…"
+  description: "The button while it counts what is in the Trash."
+trashUndoFirst:
+  message: "Wait until the undo message is gone before emptying it"
+  description: "Why the button that empties the Trash is off."
+emptyTrashTitle: "Empty the {trash}?"
+emptyTrashAction:
+  message: "Empty"
+  description: "A verb: confirms emptyTrashTitle."
+emptyTrashAll:
+  message: "Everything in the {trash} will be permanently deleted and can't be recovered."
+  description: "When what is in it could not be counted."
+emptyTrash: "{count, plural, one {# item} other {# items}} in the {trash} ({size}) will be permanently deleted and can't be recovered."
+emptyTrashRestorable: "{count, plural, one {# item} other {# items}} in the {trash} ({size}) will be permanently deleted and can't be recovered. Spruce moved {restorable, number} of them to the {trash}; once it is emptied, {restorable, plural, one {that item} other {those items}} can't be put back."
+statusTitle: "Other checks"
+cpuTitle: "CPU usage"
+cpuOff: "High CPU alerts are off"
+cpuNone: "No process has kept the CPU busy for long"
+cpuOffNote: "You can turn them back on in Settings"
+cpuOthers: "{count, plural, one {# other process is} other {# other processes are}} also using a lot of CPU"
+cpuOne: "If you aren't using it yourself, see what is running"
+cpuNoneNote: "High CPU alerts never end a process on their own"
+cpuSettings: "Go to Settings"
+accessTitle:
+  message: "Full Disk Access"
+  description: "The macOS permission, as System Settings names it."
+accessOn:
+  message: "On"
+  description: "The state of Full Disk Access."
+accessOff:
+  message: "Off"
+  description: "The state of Full Disk Access."
+accessUnknown:
+  message: "Can't be determined"
+  description: "The state of Full Disk Access."
+accessOnNote: "The Trash, Safari caches and protected folders can all be read"
+accessOffNote:
+  message: "Turn this on to read and empty the {trash}, clear Safari caches and optimize the Safari and Mail databases. {space} can then count protected folders too"
+  description: "space is the name of the page that shows what takes up space."
+accessWaiting:
+  message: "Waiting for access…"
+  description: "The button while System Settings is open."
+accessGrant: "Grant access"
+accessError: "Couldn't open System Settings"
+maintenanceNever: "Maintenance hasn't been run yet"
+maintenanceLast:
+  message: "Last maintenance: {when}"
+  description: "when is a relative time or a date."
+maintenanceNeverNote: "Give the system some light upkeep. Your documents and photos aren't touched"
+maintenanceDueNote: "It has been more than {days, plural, one {# day} other {# days}} since the last maintenance. You can run it again"
+maintenanceRecentNote: "Maintenance was run recently"
+maintenanceError: "Couldn't read the history"
+maintenanceReading:
+  message: "Reading…"
+  description: "Until the history says when maintenance last ran."
+maintenanceLink: "Go to Maintenance"

@@ -4,6 +4,8 @@ id: ai.yldm.spruce
 version: 0.4.0
 # The holder LICENSE names, for the macOS About panel and the details of the Windows files.
 copyright: © 2026 Spruce contributors
+# The languages of the interface: a file per language in locales/, here and beside the packages that have their own.
+i18n: { dir: locales, source: en }
 build:
   output: build
   targets: [macos_arm64, macos_x64, windows_x64, windows_arm64, linux_x64, linux_arm64]
@@ -18,11 +20,11 @@ updates:
 sign: { identity: "-" }
 apple:
   info:
-    # The reasons macOS shows when it asks for access to a folder.
-    NSDownloadsFolderUsageDescription: 查找可以清理的安装包和未完成的下载。
-    NSDesktopFolderUsageDescription: 查找桌面上装完就没再用的安装包。
-    NSDocumentsFolderUsageDescription: 计算你选择的文件夹占用了多少空间。
-    NSRemovableVolumesUsageDescription: 计算你选择的文件夹占用了多少空间。
-    NSNetworkVolumesUsageDescription: 计算你选择的文件夹占用了多少空间。
+    # The reasons macOS shows when it asks for access to a folder, in English; locales/ has them in the other languages.
+    NSDownloadsFolderUsageDescription: Finds installers and unfinished downloads you can clean up.
+    NSDesktopFolderUsageDescription: Finds installers on your desktop that you no longer need.
+    NSDocumentsFolderUsageDescription: Measures how much space the folders you choose take up.
+    NSRemovableVolumesUsageDescription: Measures how much space the folders you choose take up.
+    NSNetworkVolumesUsageDescription: Measures how much space the folders you choose take up.
 # Spruce.com, a console program beside Spruce.exe that runs it with the console's arguments and streams, as a shell does not wait for a GUI program.
 windows: { command_line: true }

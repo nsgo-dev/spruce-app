@@ -1,9 +1,8 @@
 package cleanflow
 
 import (
-	"fmt"
-
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/ui/cleanflow/locales"
 	"spruce/apps/spruce/internal/ui/format"
 )
 
@@ -14,8 +13,8 @@ type Confirmation struct {
 	Danger bool
 }
 
-// CleanConfirmation is the question asked before a clean: how much goes, and whether it can be undone.
-func CleanConfirmation(categories []cleanup.Category, sel Selection) Confirmation {
+// CleanConfirmation is the question asked before a clean in lang, a BCP 47 tag: how much goes, and whether it can be undone.
+func CleanConfirmation(lang string, categories []cleanup.Category, sel Selection) Confirmation {
 	t := SelectedTotals(categories, sel)
 	permanent := 0
 	for _, c := range categories {
@@ -29,15 +28,15 @@ func CleanConfirmation(categories []cleanup.Category, sel Selection) Confirmatio
 			}
 		}
 	}
-	bin := format.TrashName()
-	var tail string
+	m, bin, size := locales.In(lang), format.In(lang).Trash(), format.Bytes(t.Bytes)
+	c := Confirmation{Danger: permanent > 0}
 	switch permanent {
 	case 0:
-		tail = "它们会移到" + bin + "，可以随时放回。"
+		c.Message = m.ConfirmTrash(t.Count, size, bin)
 	case t.Count:
-		tail = "删除后无法恢复。"
+		c.Message = m.ConfirmPermanent(t.Count, size)
 	default:
-		tail = fmt.Sprintf("其中 %d 项会永久删除，无法恢复；其余移到%s。", permanent, bin)
+		c.Message = m.ConfirmMixed(t.Count, size, permanent, bin)
 	}
-	return Confirmation{Message: fmt.Sprintf("将清理 %d 项，共 %s。%s", t.Count, format.Bytes(t.Bytes), tail), Danger: permanent > 0}
+	return c
 }

@@ -1,29 +1,27 @@
 package installers
 
-// ScanDescription is what the check looks for, as the engine (internal/engine/installers) classifies files on each system.
-func ScanDescription(windows bool) string {
+import "spruce/apps/spruce/internal/ui/pages/installers/locales"
+
+// ScanDescription is what the check looks for, in the language of m, as the engine (internal/engine/installers) classifies files on each system.
+func ScanDescription(m locales.Messages, windows bool) string {
 	if windows {
-		return "在下面的文件夹和它们的下一层子文件夹里查找 .exe、.msi、.msix、.appx 安装程序和 .iso 映像。"
+		return m.ScanWindows()
 	}
-	return "在下面的文件夹和它们的下一层子文件夹里查找 .dmg、.pkg、.iso、.xip 和像安装包的 .zip 文件。"
+	return m.ScanMac()
 }
 
 // TrashLine says where cleaned installers go: the Trash on macOS, the Recycle Bin on Windows.
-func TrashLine(windows bool) string {
-	trash := "废纸篓"
+func TrashLine(m locales.Messages, windows bool) string {
 	if windows {
-		trash = "回收站"
+		return m.TrashLineWindows()
 	}
-	return "清理的安装包会移到" + trash + "，可以随时放回。"
+	return m.TrashLineMac()
 }
 
 // Notice is the line above the results: where the installers go and which ones are left unchecked.
-func Notice(windows bool) string {
+func Notice(m locales.Messages, windows bool) string {
 	if windows {
-		return TrashLine(true) + "最近 7 天内下载的默认不选。"
+		return m.NoticeWindows(TrashLine(m, true))
 	}
-	return TrashLine(false) + "最近 7 天内下载的和仍在挂载的默认不选。"
+	return m.NoticeMac(TrashLine(m, false))
 }
-
-// NoFolders is the empty view's line when 设置 lists no folders to search.
-const NoFolders = "还没有要查找的文件夹，可以在「设置」里添加。"

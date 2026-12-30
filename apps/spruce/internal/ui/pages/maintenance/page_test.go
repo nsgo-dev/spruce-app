@@ -15,16 +15,19 @@ import (
 	"spruce/apps/spruce/internal/engine/health"
 	enginemaint "spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/pages/maintenance"
 	"spruce/apps/spruce/internal/ui/pages/maintenance/maintenancefake"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const wait = 5 * time.Second
 
 type page struct {
 	*nsgotest.App
+	cx     *core.Scope
 	svc    *maintenancefake.Service
 	fakes  *storefake.Services
 	stores *store.Stores
@@ -33,14 +36,21 @@ type page struct {
 
 func start(t *testing.T, svc *maintenancefake.Service, fakes *storefake.Services) *page {
 	t.Helper()
+	return startIn(t, "zh-Hans", svc, fakes)
+}
+
+// startIn is start in lang.
+func startIn(t *testing.T, lang string, svc *maintenancefake.Service, fakes *storefake.Services) *page {
+	t.Helper()
 	p := &page{svc: svc, fakes: fakes}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
+		p.cx = cx
 		p.stores = storefake.Provide(cx, fakes.Deps())
 		maintenance.DepsKey.Provide(cx, maintenance.Deps{Maintenance: svc})
 		// The page sits behind a switch (shown), so a test can leave it and open it again.
 		p.shown = core.NewSignal(cx, true)
 		return core.Show{When: p.shown.Get, Then: maintenance.Page}
-	}, nsgotest.Size(1052, 820))
+	}, nsgotest.Size(1052, 820), nsgotest.Locale(lang))
 	p.WaitUntil(wait, func() bool { return len(p.Query("role:switch")) > 0 })
 	return p
 }
@@ -49,7 +59,7 @@ func start(t *testing.T, svc *maintenancefake.Service, fakes *storefake.Services
 func startKept(t *testing.T, svc *maintenancefake.Service, fakes *storefake.Services) *page {
 	t.Helper()
 	p := &page{svc: svc, fakes: fakes}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, fakes.Deps())
 		maintenance.Provide(cx, maintenance.Deps{Maintenance: svc})
 		p.shown = core.NewSignal(cx, true)
@@ -250,7 +260,7 @@ func TestStopEndsTheRun(t *testing.T) {
 			progress(app.ProgressEvent{Kind: app.ProgressStarted, TaskID: "dns", Done: 0, Total: len(ids)})
 			<-ctx.Done()
 			<-stopped
-			dns := maintenancefake.Result("dns", taskresult.Skipped, enginemaint.StoppedUncertain)
+			dns := maintenancefake.Result("dns", taskresult.Skipped, engmsg.Stored(enginemaint.StoppedUncertain))
 			dns.Reason = taskresult.ReasonUncertain
 			sum := maintenancefake.Summary(
 				dns,

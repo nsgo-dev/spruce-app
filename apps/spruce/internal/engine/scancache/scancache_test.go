@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/scancache"
 	"spruce/apps/spruce/internal/engine/settings"
 )
@@ -30,7 +31,7 @@ func open(t *testing.T) (*scancache.Store, string) {
 
 func sample() scancache.File {
 	cats := []cleanup.Category{{
-		ID: "system-junk:app-caches", Title: "应用缓存", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Selected: true,
+		ID: "system-junk:app-caches", Title: msg.Raw("应用缓存"), Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Selected: true,
 		Roots: []string{"/Users/x/Library/Caches"},
 		Items: []cleanup.Item{{ID: "a", Path: "/Users/x/Library/Caches/a", Size: 300, Dir: true, Selected: true}, {ID: "b", Path: "/Users/x/Library/Caches/b", Size: 100}},
 	}}
@@ -99,12 +100,12 @@ func TestRoundTrip(t *testing.T) {
 func TestSavesEffectAndLabel(t *testing.T) {
 	s, _ := open(t)
 	f := sample()
-	f.Scan.Categories[0].Effect, f.Scan.Categories[0].Items[0].Label = "安装依赖时会重新下载", "Google Chrome"
+	f.Scan.Categories[0].Effect, f.Scan.Categories[0].Items[0].Label = msg.Raw("安装依赖时会重新下载"), "Google Chrome"
 	if err := s.Save(f); err != nil {
 		t.Fatal(err)
 	}
 	got, ok, err := s.Load()
-	if !ok || err != nil || got.Scan.Categories[0].Effect != "安装依赖时会重新下载" || got.Scan.Categories[0].Items[0].Label != "Google Chrome" {
+	if !ok || err != nil || got.Scan.Categories[0].Effect.Text != "安装依赖时会重新下载" || got.Scan.Categories[0].Items[0].Label != "Google Chrome" {
 		t.Errorf("ok %v, %v, loaded %+v", ok, err, got.Scan.Categories)
 	}
 }
@@ -114,7 +115,7 @@ func TestLoadRejects(t *testing.T) {
 		"corrupt": func(p string) error { return os.WriteFile(p, []byte("{"), 0o600) },
 		"other version": func(p string) error {
 			f := sample()
-			f.Version = 2
+			f.Version = scancache.Version + 1
 			b, _ := json.Marshal(f)
 			return os.WriteFile(p, b, 0o600)
 		},
@@ -156,7 +157,7 @@ func TestSaveTruncatesLargeResults(t *testing.T) {
 	// Two categories of 30000 items with long paths make a file well over 8 MB.
 	var cats []cleanup.Category
 	for c := range 2 {
-		cat := cleanup.Category{ID: fmt.Sprintf("system-junk:c%d", c), Title: "x"}
+		cat := cleanup.Category{ID: fmt.Sprintf("system-junk:c%d", c), Title: msg.Raw("x")}
 		for i := range 30000 {
 			p := fmt.Sprintf("/Users/someone/Library/Caches/%s/item-%06d", strings.Repeat("deep/", 20), i)
 			cat.Items = append(cat.Items, cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: int64(i + 1)})

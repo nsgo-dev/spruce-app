@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
 
 	"spruce/apps/spruce/internal/engine/elevate"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // fakeElevator records the batches it is asked to run and answers with results or an error.
@@ -42,7 +45,7 @@ type recorder struct {
 
 func (r *recorder) task(id string, admin bool, outcome taskresult.Outcome) TaskImpl {
 	return TaskImpl{
-		Task: Task{ID: id, Title: id, Icon: IconNetwork, NeedsAdmin: admin},
+		Task: Task{ID: id, Title: msg.Raw(id), Icon: IconNetwork, NeedsAdmin: admin},
 		Run: func(context.Context, Env) taskresult.Result {
 			r.mu.Lock()
 			r.ran = append(r.ran, id)
@@ -63,14 +66,14 @@ func newTestService(t *testing.T, tasks []TaskImpl, el elevate.Elevator) *Servic
 
 func TestNewServiceValidatesCatalog(t *testing.T) {
 	run := func(context.Context, Env) taskresult.Result { return taskresult.Result{} }
-	ok := Task{ID: "dns", Title: "DNS", Icon: IconNetwork}
+	ok := Task{ID: "dns", Title: msg.Raw("DNS"), Icon: IconNetwork}
 	cases := map[string][]TaskImpl{
-		"bad id":                 {{Task: Task{ID: "DNS", Title: "x", Icon: IconNetwork}, Run: run}},
+		"bad id":                 {{Task: Task{ID: "DNS", Title: msg.Raw("x"), Icon: IconNetwork}, Run: run}},
 		"duplicate":              {{Task: ok, Run: run}, {Task: ok, Run: run}},
 		"no title":               {{Task: Task{ID: "dns", Icon: IconNetwork}, Run: run}},
-		"no icon":                {{Task: Task{ID: "dns", Title: "x"}, Run: run}},
+		"no icon":                {{Task: Task{ID: "dns", Title: msg.Raw("x")}, Run: run}},
 		"no run":                 {{Task: ok}},
-		"admin without elevator": {{Task: Task{ID: "dns", Title: "x", Icon: IconNetwork, NeedsAdmin: true}, Run: run}},
+		"admin without elevator": {{Task: Task{ID: "dns", Title: msg.Raw("x"), Icon: IconNetwork, NeedsAdmin: true}, Run: run}},
 	}
 	for name, tasks := range cases {
 		if _, err := NewService(tasks, Env{}, nil); err == nil {
@@ -200,7 +203,7 @@ func TestRunInvalidOutcomeBecomesFailed(t *testing.T) {
 
 func TestRunCancelledContextSkipsRemaining(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	first := TaskImpl{Task: Task{ID: "a", Title: "a", Icon: IconNetwork}, Run: func(context.Context, Env) taskresult.Result {
+	first := TaskImpl{Task: Task{ID: "a", Title: msg.Raw("a"), Icon: IconNetwork}, Run: func(context.Context, Env) taskresult.Result {
 		cancel()
 		return taskresult.Result{Outcome: taskresult.Applied}
 	}}
@@ -218,7 +221,7 @@ func TestRunCancelledContextSkipsRemaining(t *testing.T) {
 func TestRunBusy(t *testing.T) {
 	release := make(chan struct{})
 	entered := make(chan struct{})
-	slow := TaskImpl{Task: Task{ID: "slow", Title: "slow", Icon: IconNetwork}, Run: func(context.Context, Env) taskresult.Result {
+	slow := TaskImpl{Task: Task{ID: "slow", Title: msg.Raw("slow"), Icon: IconNetwork}, Run: func(context.Context, Env) taskresult.Result {
 		close(entered)
 		<-release
 		return taskresult.Result{Outcome: taskresult.Applied}
@@ -241,7 +244,7 @@ func TestRunBusy(t *testing.T) {
 
 func TestElevatedHandlerRunsOnlyAdminTasks(t *testing.T) {
 	var gotEnv Env
-	admin := TaskImpl{Task: Task{ID: "dns", Title: "dns", Icon: IconNetwork, NeedsAdmin: true}, Run: func(_ context.Context, env Env) taskresult.Result {
+	admin := TaskImpl{Task: Task{ID: "dns", Title: msg.Raw("dns"), Icon: IconNetwork, NeedsAdmin: true}, Run: func(_ context.Context, env Env) taskresult.Result {
 		gotEnv = env
 		return taskresult.Result{Outcome: taskresult.Applied}
 	}}
@@ -302,7 +305,7 @@ func TestStoppingEndsTheElevatedBatch(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v", err)
 	}
-	if got[0].Outcome != taskresult.Skipped || got[0].Reason != taskresult.ReasonUncertain || got[0].Message != StoppedUncertain || !MayStillRun(got[0]) {
+	if got[0].Outcome != taskresult.Skipped || got[0].Reason != taskresult.ReasonUncertain || !got[0].Msg.Equal(StoppedUncertain) || engmsg.Stored(got[0].Msg) != "已停止，无法确认是否执行" || !MayStillRun(got[0]) {
 		t.Errorf("admin result %+v", got[0])
 	}
 	if got[1].Outcome != taskresult.Skipped || len(r.ran) != 0 {
@@ -332,7 +335,9 @@ func TestRunCancelledPrecheckIsInterrupted(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	for _, res := range got {
-		if res != (taskresult.Result{TaskID: res.TaskID, Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断，未执行", Detail: context.Canceled.Error()}) {
+		said := engmsg.Stored(res.Msg)
+		res.Msg = msg.Msg{}
+		if said != "维护已中断，未执行" || !reflect.DeepEqual(res, taskresult.Result{TaskID: res.TaskID, Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Detail: context.Canceled.Error()}) {
 			t.Errorf("result %+v, want interrupted", res)
 		}
 	}

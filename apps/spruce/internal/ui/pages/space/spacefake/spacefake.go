@@ -11,13 +11,14 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/format"
 )
 
 // Trash and FileManager are what the page calls the Trash and the file manager on this system (format.TrashName, format.FileManagerName): 废纸篓 and 访达 on macOS, 回收站 and 资源管理器 on Windows. Tests build the texts they expect from them rather than from the macOS words.
 var (
-	Trash       = format.TrashName()
-	FileManager = format.FileManagerName()
+	Trash       = format.In("zh-Hans").Trash()
+	FileManager = format.In("zh-Hans").FileManager()
 )
 
 // Size is the text the page shows for n bytes on this system (format.Bytes): 1000-based on macOS, so 500e6 is "500 MB", and 1024-based on Windows, where it is "476.8 MB".
@@ -233,7 +234,7 @@ var (
 		e.ModTime = time.Date(2026, 11, 10, 8, 0, 0, 0, time.UTC)
 	})
 	Movies = with(Entry(5, app.SpaceDir, "Movies", 0.5e9), func(e *app.SpaceEntry) {
-		e.Locked = "个人文件夹和磁盘最上一层的项目请在访达中处理"
+		e.Locked = msg.New("app.lockedTopLevel", nil)
 	})
 	Other = with(Entry(3, app.SpaceOther, "", 0.3e9), func(e *app.SpaceEntry) { e.Count = 4 })
 	Small = with(Entry(4, app.SpaceFiles, "", 0.2e9), func(e *app.SpaceEntry) { e.Count = 30 })

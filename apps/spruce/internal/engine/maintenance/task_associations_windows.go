@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -80,8 +81,8 @@ func winAssociationsTask(sys *winSystem) TaskImpl {
 	return TaskImpl{
 		Task: Task{
 			ID:               "associations",
-			Title:            "清理失效的「打开方式」",
-			Description:      "只移除指向已卸载程序的「打开方式」记录，不改默认应用",
+			Title:            msg.New("maintenance.associationsTitle", nil),
+			Description:      msg.New("maintenance.associationsDescription", nil),
 			Icon:             IconOpenWith,
 			DefaultOn:        true,
 			EstimatedSeconds: 3,
@@ -89,10 +90,10 @@ func winAssociationsTask(sys *winSystem) TaskImpl {
 		Run: func(_ context.Context, env Env) taskresult.Result {
 			exts, err := sys.registry.SubKeyNames(winHKCU, winFileExtsPath)
 			if errors.Is(err, fs.ErrNotExist) {
-				return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "没有发现失效的「打开方式」记录", Detail: `HKCU\` + winFileExtsPath + " does not exist"}
+				return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Msg: msg.New("maintenance.associationsNone", nil), Detail: `HKCU\` + winFileExtsPath + " does not exist"}
 			}
 			if err != nil {
-				return taskresult.Result{Outcome: taskresult.Failed, Message: "无法读取「打开方式」记录", Detail: err.Error()}
+				return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.associationsUnreadable", nil), Detail: err.Error()}
 			}
 			var stale []winStaleEntry
 			var mruUpdates []winStaleEntry
@@ -106,7 +107,7 @@ func winAssociationsTask(sys *winSystem) TaskImpl {
 				mruUpdates = append(mruUpdates, list...)
 			}
 			if len(stale) == 0 {
-				return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "没有发现失效的「打开方式」记录", Detail: fmt.Sprintf("checked %d extensions", len(exts))}
+				return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Msg: msg.New("maintenance.associationsNone", nil), Detail: fmt.Sprintf("checked %d extensions", len(exts))}
 			}
 			return winRemoveStale(sys, env, stale, mruUpdates)
 		},
@@ -295,11 +296,11 @@ func winRemoveStale(sys *winSystem, env Env, stale, listEntries []winStaleEntry)
 	detail := winListDetail("removed", removed) + winListDetail("; failed", failed)
 	switch {
 	case len(removed) == 0:
-		return taskresult.Result{Outcome: taskresult.Failed, Message: "未能移除失效的「打开方式」记录", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Failed, Msg: msg.New("maintenance.associationsFailed", nil), Detail: detail}
 	case len(failed) == 0:
-		return taskresult.Result{Outcome: taskresult.Applied, Message: fmt.Sprintf("已移除 %d 条指向已卸载程序的「打开方式」记录，默认应用未改动", len(removed)), Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.associationsDone", msg.Args{"n": len(removed)}), Detail: detail}
 	}
-	return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Message: fmt.Sprintf("已移除 %d 条失效的「打开方式」记录，另有 %d 处未能修改，默认应用未改动", len(removed), len(failed)), Detail: detail}
+	return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Msg: msg.New("maintenance.associationsPartly", msg.Args{"n": len(removed), "failed": len(failed)}), Detail: detail}
 }
 
 // winListDetail renders up to 30 items for Result.Detail.

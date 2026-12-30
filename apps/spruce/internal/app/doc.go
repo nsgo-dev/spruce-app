@@ -1,6 +1,6 @@
 // Package app is the control layer the UI calls: Maintenance, Health, History, Permissions, Settings, Files, Cleanup, Uninstall, Space and Sysinfo, each over engine interfaces. It imports no UI framework, so its tests run without one.
 //
-// Every error a method returns is a sentence in Simplified Chinese for the page to show; the technical cause goes to the log. Long work takes a context, which the page cancels when it goes away, and reports progress through a callback (nil reports nothing) on the work's own goroutine; the UI moves it onto its own goroutine (internal/ui/async). The DTOs keep their json tags from the time a web page read them; they serve as view models.
+// Every error a method returns is a sentence for the page to show (Error), which ErrorText writes in a language; the technical cause goes to the log. What a result or a history line says is a msg.Msg, written where it is shown; the messages are internal/engmsg/app. Long work takes a context, which the page cancels when it goes away, and reports progress through a callback (nil reports nothing) on the work's own goroutine; the UI moves it onto its own goroutine (internal/ui/async). The DTOs keep their json tags from the time a web page read them; they serve as view models.
 //
 // # Pages
 //

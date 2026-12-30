@@ -4,15 +4,16 @@ package cleanflow
 import (
 	"context"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/cleanflow/locales"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
@@ -25,8 +26,8 @@ const progressEvery = 80 * time.Millisecond
 // errorToast is how long a toast with a clean's refusal stays.
 const errorToast = 6 * time.Second
 
-// Toaster words the toast after a clean of a drill-down view from the action of what it cleaned (advice.ActionOf), what the clean did and whether moves to the Trash can be undone: overview.CleanToast, which 概览's cards use too.
-type Toaster func(a advice.Action, out app.OverviewOutcome, canUndo bool) store.Toast
+// Toaster words, in lang, the toast after a clean of a drill-down view from the action of what it cleaned (advice.ActionOf), what the clean did and whether moves to the Trash can be undone: overview.CleanToast, which 概览's cards use too.
+type Toaster func(lang string, a advice.Action, out app.OverviewOutcome, canUndo bool) store.Toast
 
 // NeedsConfirm reports whether a clean of plan asks first: anything deleted for good or cleaned by a command, or a move to the Trash that cannot be undone (Windows). A move to the Trash that can be undone runs at once and offers 撤销 in its toast.
 func NeedsConfirm(plan Plan, canUndo bool) bool {
@@ -39,13 +40,13 @@ type Drill struct {
 	Source string
 	// Selection is what is checked, by merged category ID: the app's Choice (Kept), which 概览's cards share and which follows newer checks. Change changes it for the source.
 	Selection *core.Memo[Selection]
-	// Progress is the latest event of the view's clean; Sub the line under the cleaning overlay's title.
+	// Progress is the latest event of the view's clean; Sub writes the line under the cleaning overlay's title in a language, nil for none.
 	Progress *core.Signal[cleanup.Progress]
-	Sub      *core.Signal[string]
-	// Dialog is the confirmation open, nil for none.
-	Dialog *core.Signal[*kit.ConfirmDialog]
-	// CheckErr is why the last 重新检查 was refused.
-	CheckErr *core.Signal[string]
+	Sub      *core.Signal[func(lang string) string]
+	// Dialog writes the confirmation open in a language, nil for none.
+	Dialog *core.Signal[func(lang string) kit.ConfirmDialog]
+	// CheckErr is why the last 重新检查 was refused, nil when it was not.
+	CheckErr *core.Signal[error]
 	// Page names the view's scrolling page, which scrolls to the category it was opened on.
 	Page *core.Ref
 	// Reveal is the category the view was opened on (nav.Navigator.GoDrill), "" for none.
@@ -76,9 +77,9 @@ func NewDrill(cx *core.Scope, source string, toast Toaster) *Drill {
 	d := &Drill{Source: source, cx: cx, ctx: cx.Context(), stores: stores, ov: stores.Overview, kept: kept, toast: toast,
 		Selection: core.NewMemoFunc(cx, func() Selection { return kept.Choice.Get().Sel }, nil),
 		Progress:  core.NewSignalFunc(cx, cleanup.Progress{}, nil),
-		Sub:       core.NewSignal(cx, ""),
-		Dialog:    core.NewSignal[*kit.ConfirmDialog](cx, nil),
-		CheckErr:  core.NewSignal(cx, ""),
+		Sub:       core.NewSignalFunc[func(string) string](cx, nil, nil),
+		Dialog:    core.NewSignalFunc[func(string) kit.ConfirmDialog](cx, nil, nil),
+		CheckErr:  core.NewSignalFunc[error](cx, nil, nil),
 		Page:      new(core.Ref),
 		cleaning:  core.NewSignal(cx, false),
 		settling:  core.NewSignal(cx, false),
@@ -124,7 +125,7 @@ func shouldCheck(st app.OverviewState) bool {
 		return false
 	}
 	if st.Result == nil {
-		return st.Error == ""
+		return st.Error.IsZero()
 	}
 	return st.Result.FromCache || st.Result.Stale || !st.Result.Actionable
 }
@@ -179,11 +180,8 @@ func (d *Drill) Busy() bool {
 	return d.cleaning.Get() || d.ov.Busy() || d.State().Phase == app.OverviewCleaning
 }
 
-// BusyElsewhere reports whether a clean or an 撤销 runs that is not the view's own: 清理 waits for it (BusyText).
+// BusyElsewhere reports whether a clean or an 撤销 runs that is not the view's own: 清理 waits for it.
 func (d *Drill) BusyElsewhere() bool { return d.Busy() && !d.Cleaning() && !d.settling.Get() }
-
-// BusyText is why 清理 waits while BusyElsewhere.
-const BusyText = "正在清理其他项目…"
 
 // CanClean reports whether 清理 may act on a selection of count items: a result to act on, no check and no clean running, the Trash not being measured, and no Trash checked while the toast offers 撤销 (TrashWait).
 func (d *Drill) CanClean(count int) bool {
@@ -216,36 +214,35 @@ func withoutTrash(categories []cleanup.Category) []cleanup.Category {
 	return slices.DeleteFunc(slices.Clone(categories), func(c cleanup.Category) bool { return c.Kind == cleanup.KindTrash })
 }
 
-// CleanSub is the line under the cleaning overlay for the checked items of categories: as many as the confirmation counts, which leaves the Trash to its own line, and whether the Trash is emptied too.
-func CleanSub(categories []cleanup.Category, sel Selection) string {
-	bin := format.TrashName()
+// CleanSub is the line under the cleaning overlay in lang for the checked items of categories: as many as the confirmation counts, which leaves the Trash to its own line, and whether the Trash is emptied too.
+func CleanSub(lang string, categories []cleanup.Category, sel Selection) string {
+	m, bin := locales.In(lang), format.In(lang).Trash()
 	n := SelectedTotals(withoutTrash(categories), sel).Count
 	switch {
 	case !TrashChecked(categories, sel):
-		return "共 " + strconv.Itoa(n) + " 项"
+		return m.OverlayItems(n)
 	case n == 0:
-		return "清空" + bin
+		return m.OverlayTrash(bin)
 	}
-	return "共 " + strconv.Itoa(n) + " 项，并清空" + bin
+	return m.OverlayItemsAndTrash(n, bin)
 }
 
-// EmptyTrashConfirm is the question when the Trash is all that is checked, as 概览's 清空废纸篓… asks it: line is TrashLine.
-func EmptyTrashConfirm(line string) kit.ConfirmDialog {
-	bin := format.TrashName()
-	return kit.ConfirmDialog{TestID: "confirm", Title: "清空" + bin + "？", Message: core.Text{Content: line, TestID: "confirm-trash"}, ConfirmLabel: "清空", Danger: true}
+// EmptyTrashConfirm is the question in lang when the Trash is all that is checked, as 概览's 清空废纸篓… asks it: line is TrashLine.
+func EmptyTrashConfirm(lang, line string) kit.ConfirmDialog {
+	m := locales.In(lang)
+	return kit.ConfirmDialog{TestID: "confirm", Title: m.EmptyTrashTitle(format.In(lang).Trash()), Message: core.Text{Content: line, TestID: "confirm-trash"}, ConfirmLabel: m.EmptyTrash(), Danger: true}
 }
 
-// TrashLine is the confirmation's line about emptying the Trash, from the live Trash (Overview.TrashInfo) as 概览's 清空废纸篓 dialog words it: what is deleted for good and what Spruce moved there that could no longer be put back.
-func TrashLine(info app.TrashInfo, err error) string {
-	bin := format.TrashName()
+// TrashLine is the confirmation's line in lang about emptying the Trash, from the live Trash (Overview.TrashInfo) as 概览's 清空废纸篓 dialog words it: what is deleted for good and what Spruce moved there that could no longer be put back.
+func TrashLine(lang string, info app.TrashInfo, err error) string {
+	m, bin := locales.In(lang), format.In(lang).Trash()
 	if err != nil {
-		return bin + "里的全部项目会永久删除，无法恢复。"
+		return m.TrashLineUnmeasured(bin)
 	}
-	text := bin + "里的 " + strconv.Itoa(info.Items) + " 项（" + format.Bytes(info.Bytes) + "）会永久删除，无法恢复。"
 	if info.Restorable > 0 {
-		text += "其中 " + strconv.Itoa(info.Restorable) + " 项是 Spruce 移到" + bin + "的，清空后不能再放回原处。"
+		return m.TrashLineRestorable(info.Items, bin, format.Bytes(info.Bytes), info.Restorable)
 	}
-	return text
+	return m.TrashLine(info.Items, bin, format.Bytes(info.Bytes))
 }
 
 // withTrashLine adds line, the Trash line (TrashLine), under the question's message. Emptying the Trash deletes for good whatever the rest does, so the question is the danger kind, focusing 取消 first.
@@ -277,10 +274,10 @@ func (d *Drill) SetOpen(key string, on bool) { d.kept.SetOpen(key, on) }
 
 // CheckNow starts a foreground check; a refusal shows in the status row.
 func (d *Drill) CheckNow() {
-	d.CheckErr.Set("")
+	d.CheckErr.Set(nil)
 	d.ov.CheckNow(func(err error) {
 		if err != nil {
-			d.CheckErr.Set(err.Error())
+			d.CheckErr.Set(err)
 		}
 	})
 }
@@ -295,8 +292,8 @@ func (d *Drill) ScrollTo(card *core.Ref) {
 	})
 }
 
-// RequestClean cleans the checked items of cats (the part of the source the asking list shows), asking first with confirm's question when NeedsConfirm says so; sub is the line under the cleaning overlay. It names every checked item, so the clean acts on what the user saw when asking. It does nothing while CanClean is false. A clean that empties the Trash measures it first (Overview.TrashInfo) and asks with the live figures, because the Trash emptied is the one there when the user confirms: the Trash alone asks 清空废纸篓？ as 概览 does; with other items the summary and the plan cover those, and the Trash line under them the Trash, in a question of the danger kind however the rest goes.
-func (d *Drill) RequestClean(cats []cleanup.Category, confirm func(cats []cleanup.Category, sel Selection) kit.ConfirmDialog, sub string, returnFocus *core.Ref) {
+// RequestClean cleans the checked items of cats (the part of the source the asking list shows), asking first with confirm's question when NeedsConfirm says so; sub writes the line under the cleaning overlay. Both take the language, which may change while they show. It names every checked item, so the clean acts on what the user saw when asking. It does nothing while CanClean is false. A clean that empties the Trash measures it first (Overview.TrashInfo) and asks with the live figures, because the Trash emptied is the one there when the user confirms: the Trash alone asks 清空废纸篓？ as 概览 does; with other items the summary and the plan cover those, and the Trash line under them the Trash, in a question of the danger kind however the rest goes.
+func (d *Drill) RequestClean(cats []cleanup.Category, confirm func(lang string, cats []cleanup.Category, sel Selection) kit.ConfirmDialog, sub func(lang string) string, returnFocus *core.Ref) {
 	sel := d.Selection.GetUntracked()
 	req := ItemsRequest(cats, sel)
 	if !core.Untracked(d.cx, func() bool { return d.CanClean(len(req.ItemIDs)) }) {
@@ -311,20 +308,22 @@ func (d *Drill) RequestClean(cats []cleanup.Category, confirm func(cats []cleanu
 		d.reading.Set(true)
 		d.ov.TrashInfo(d.cx, d.ctx, func(info app.TrashInfo, err error) {
 			d.reading.Set(false)
-			line, rest := TrashLine(info, err), withoutTrash(cats)
+			rest := withoutTrash(cats)
 			if !slices.ContainsFunc(rest, func(c cleanup.Category) bool { return sel.Count(c.ID) > 0 }) {
-				d.ask(EmptyTrashConfirm(line), req, action, sub, returnFocus)
+				d.ask(func(lang string) kit.ConfirmDialog { return EmptyTrashConfirm(lang, TrashLine(lang, info, err)) }, req, action, sub, returnFocus)
 				return
 			}
-			d.ask(withTrashLine(confirm(rest, sel), line), req, action, sub, returnFocus)
+			d.ask(func(lang string) kit.ConfirmDialog {
+				return withTrashLine(confirm(lang, rest, sel), TrashLine(lang, info, err))
+			}, req, action, sub, returnFocus)
 		})
 		return
 	}
-	d.ask(confirm(cats, sel), req, action, sub, returnFocus)
+	d.ask(func(lang string) kit.ConfirmDialog { return confirm(lang, cats, sel) }, req, action, sub, returnFocus)
 }
 
-// ask opens q, which cleans req when confirmed.
-func (d *Drill) ask(q kit.ConfirmDialog, req cleanup.CleanRequest, action advice.Action, sub string, returnFocus *core.Ref) {
+// ask opens the question q writes, which cleans req when confirmed.
+func (d *Drill) ask(q func(lang string) kit.ConfirmDialog, req cleanup.CleanRequest, action advice.Action, sub func(lang string) string, returnFocus *core.Ref) {
 	// The question goes with Dialog, before it could hand the focus back itself.
 	// Defer past the commit that removes the modal so the button behind it can take focus.
 	done := func() {
@@ -333,16 +332,19 @@ func (d *Drill) ask(q kit.ConfirmDialog, req cleanup.CleanRequest, action advice
 			d.cx.Post(func() { d.cx.Post(returnFocus.Focus) })
 		}
 	}
-	q.OnConfirm = func() {
-		done()
-		d.run(req, action, sub)
-	}
-	q.OnCancel = done
-	d.Dialog.Set(&q)
+	d.Dialog.Set(func(lang string) kit.ConfirmDialog {
+		c := q(lang)
+		c.OnConfirm = func() {
+			done()
+			d.run(req, action, sub)
+		}
+		c.OnCancel = done
+		return c
+	})
 }
 
 // run cleans req through store.Overview for the source, then shows the toast and refreshes the disks and the Trash.
-func (d *Drill) run(req cleanup.CleanRequest, action advice.Action, sub string) {
+func (d *Drill) run(req cleanup.CleanRequest, action advice.Action, sub func(lang string) string) {
 	if core.Untracked(d.cx, func() bool { return !d.CanClean(len(req.ItemIDs)) }) {
 		return
 	}
@@ -375,11 +377,11 @@ func (d *Drill) run(req cleanup.CleanRequest, action advice.Action, sub string) 
 		stores.Locations.Bump()
 		stores.Trash.Bump()
 		if err != nil {
-			stores.Toasts.Show(store.Toast{Text: err.Error(), Duration: errorToast})
+			stores.Toasts.Show(store.Toast{Text: app.ErrorText(i18n.Language(d.cx), err), Duration: errorToast})
 			return
 		}
 		if toast != nil {
-			stores.Toasts.Show(toast(action, out, undo))
+			stores.Toasts.Show(toast(i18n.Language(d.cx), action, out, undo))
 		}
 	})
 	d.cancel = stop

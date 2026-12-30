@@ -18,6 +18,7 @@ import (
 	"spruce/apps/spruce/internal/engine/fsx"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/trash"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // recorder logs, in order, what the fake Trash and the fake deleter were asked to do.
@@ -236,7 +237,7 @@ func rels(t *testing.T, base string, c cleanup.Category) []string {
 func notes(c cleanup.Category) map[string]string {
 	out := map[string]string{}
 	for _, it := range c.Items {
-		out[filepath.Base(it.Path)] = it.Note
+		out[filepath.Base(it.Path)] = engmsg.Stored(it.Note)
 	}
 	return out
 }
@@ -264,7 +265,7 @@ func TestDarwinScan(t *testing.T) {
 		if got := rels(t, fx.home, cat); !slices.Equal(got, wantRels) {
 			t.Errorf("%s items %v, want %v", id, got, wantRels)
 		}
-		if cat.Selected != selected || cat.Deletion != deletion || cat.Title == "" || cat.Description == "" || cat.Icon == "" {
+		if cat.Selected != selected || cat.Deletion != deletion || cat.Title.IsZero() || cat.Description.IsZero() || cat.Icon == "" {
 			t.Errorf("%s %+v", id, cat)
 		}
 		for _, it := range cat.Items {
@@ -276,7 +277,7 @@ func TestDarwinScan(t *testing.T) {
 	}
 	check(catAppCaches, []string{"Library/Caches/com.example.app"}, true, cleanup.DeletePermanent)
 	busy := check(catAppCachesRunning, []string{"Library/Caches/com.running.app", "Library/Caches/com.running.app.ShipIt"}, false, cleanup.DeletePermanent)
-	if busy.Warning == "" || notes(busy)["com.running.app"] != "应用正在运行" {
+	if busy.Warning.IsZero() || notes(busy)["com.running.app"] != "应用正在运行" {
 		t.Errorf("running app caches %+v", busy)
 	}
 	browsers := check(catBrowserCaches, []string{
@@ -287,7 +288,7 @@ func TestDarwinScan(t *testing.T) {
 		"Library/Caches/com.apple.Safari/WebKitCache",
 	}, true, cleanup.DeletePermanent)
 	for _, it := range slices.Concat(browsers.Items, category(t, res, catBrowserRunning).Items) {
-		if name, _, _ := strings.Cut(it.Note, " · "); it.Label != name || name == "" {
+		if name, _, _ := strings.Cut(engmsg.Stored(it.Note), " · "); it.Label != name || name == "" {
 			t.Errorf("label of %s is %q, note %q", it.Path, it.Label, it.Note)
 		}
 	}
@@ -300,14 +301,14 @@ func TestDarwinScan(t *testing.T) {
 		t.Errorf("browser notes %v", n)
 	}
 	ff := check(catBrowserRunning, []string{"Library/Caches/Firefox/Profiles/abc.default/cache2"}, false, cleanup.DeletePermanent)
-	if ff.Warning == "" || notes(ff)["cache2"] != "Firefox · abc.default 正在运行，请先退出" {
+	if ff.Warning.IsZero() || notes(ff)["cache2"] != "Firefox · abc.default 正在运行，请先退出" {
 		t.Errorf("running browser %+v", ff)
 	}
 	check(catLogs, []string{"Library/Logs/App"}, true, cleanup.DeletePermanent)
 	check(catCrashReports, []string{"Library/Logs/DiagnosticReports/a.crash"}, true, cleanup.DeletePermanent)
 	check(catIncompleteDownload, []string{"Downloads/a.crdownload", "Downloads/d.download"}, true, cleanup.DeleteTrash)
 	tr := check(catTrash, []string{".Trash"}, false, cleanup.DeletePermanent)
-	if tr.Items[0].Size != 5000 || tr.Items[0].Note != "共 3 项" || tr.Warning == "" || tr.Kind != cleanup.KindTrash {
+	if tr.Items[0].Size != 5000 || engmsg.Stored(tr.Items[0].Note) != "共 3 项" || tr.Warning.IsZero() || tr.Kind != cleanup.KindTrash {
 		t.Errorf("trash %+v", tr)
 	}
 	if res.Size == 0 || res.Items != 14 || res.Denied != 0 {
@@ -375,7 +376,7 @@ func TestTrashCategoryStates(t *testing.T) {
 			}
 			if listed {
 				cat := category(t, res, catTrash)
-				if len(cat.Items) != 0 || !strings.Contains(cat.Warning, tc.warning) {
+				if len(cat.Items) != 0 || !strings.Contains(engmsg.Stored(cat.Warning), tc.warning) {
 					t.Errorf("trash %+v", cat)
 				}
 			}
@@ -571,7 +572,7 @@ func TestCleanTrashFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Removed != 0 || out.Freed != 100 || !out.Partial || len(out.Failed) != 1 || !strings.Contains(out.Failed[0].Reason, "完全磁盘访问权限") || out.Categories[0].Failed != 1 {
+	if out.Removed != 0 || out.Freed != 100 || !out.Partial || len(out.Failed) != 1 || !strings.Contains(engmsg.Stored(out.Failed[0].Reason), "完全磁盘访问权限") || out.Categories[0].Failed != 1 {
 		t.Errorf("result %+v", out)
 	}
 }

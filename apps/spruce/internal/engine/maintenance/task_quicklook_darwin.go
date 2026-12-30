@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -15,8 +16,8 @@ func quickLookTask() TaskImpl {
 	return TaskImpl{
 		Task: Task{
 			ID:               "quicklook",
-			Title:            "刷新 QuickLook 预览",
-			Description:      "空格预览一直显示旧内容时有用",
+			Title:            msg.New("maintenance.quickLookTitle", nil),
+			Description:      msg.New("maintenance.quickLookDescription", nil),
 			Icon:             IconPreview,
 			DefaultOn:        true,
 			NeedsAdmin:       false,
@@ -30,8 +31,8 @@ func runQuickLook(ctx context.Context, env Env) taskresult.Result {
 	for _, args := range [][]string{{"-r"}, {"-r", "cache"}} {
 		cmd := execx.Command{Name: pathQlmanage, Args: args, Timeout: quickLookTimeout}
 		if _, err := env.Runner.Run(ctx, cmd); err != nil {
-			return commandFailure("刷新 QuickLook 预览失败", cmd, err)
+			return commandFailure(msg.New("maintenance.quickLookFailed", nil), cmd, err)
 		}
 	}
-	return taskresult.Result{Outcome: taskresult.Applied, Message: "已刷新 QuickLook 预览，下次按空格会重新生成"}
+	return taskresult.Result{Outcome: taskresult.Applied, Msg: msg.New("maintenance.quickLookDone", nil)}
 }

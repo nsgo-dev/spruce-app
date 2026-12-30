@@ -1,12 +1,12 @@
 package advice
 
 import (
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Card IDs that are not "tool-<id>".
@@ -85,27 +85,28 @@ func templateFor(categoryID string) (string, *template) {
 	return "", nil
 }
 
-// trashSentence is the consequence of moving to the Trash: undone with 放回原处 on macOS, restored from the Recycle Bin by hand on Windows.
-func trashSentence(in Inputs) string {
+// movesToTrash is the consequence of moving to the Trash: undone with 放回原处 on macOS, restored from the Recycle Bin by hand on Windows.
+func movesToTrash(in Inputs) msg.Msg {
 	if in.Windows {
-		return "移到回收站，需要时可以在回收站里还原"
+		return msg.New("advice.movesToTrashWindows", nil)
 	}
-	return "移到废纸篓，需要时可以放回原处"
+	return msg.New("advice.movesToTrashMac", nil)
 }
 
-// deletes words a card whose items are deleted for good: effect is what that does.
-func (c *card) deletes(effect string) {
-	c.rec.Consequence, c.rec.Effect = "直接删除", effect
-	if effect != "" {
-		c.rec.Consequence += "，" + effect
+// deletes words a card whose items are deleted for good: effect is what that does, no text for nothing to say.
+func (c *card) deletes(effect msg.Msg) {
+	c.rec.Consequence, c.rec.Effect = msg.New("advice.deletes", nil), effect
+	if !effect.IsZero() {
+		c.rec.Consequence = msg.New("advice.deletesEffect", msg.Args{"effect": effect})
 	}
 }
 
-func binName(in Inputs) string {
+// trash is the "trash" argument of a message: the Trash of in's platform, which engmsg would otherwise fill in for the one it runs on.
+func trash(in Inputs) msg.Msg {
 	if in.Windows {
-		return "回收站"
+		return msg.New("advice.trashWindows", nil)
 	}
-	return "废纸篓"
+	return msg.New("advice.trashMac", nil)
 }
 
 func buildInstallers(c *card, in Inputs) {
@@ -118,24 +119,30 @@ func buildInstallers(c *card, in Inputs) {
 		inDownloads = inDownloads && within(p.item.Path, downloads)
 		matched = matched && MatchInstalled(filepath.Base(p.item.Path), in.InstalledApps)
 	}
-	c.rec.Title = "旧安装包"
+	c.rec.Title = msg.New("advice.installersTitle", nil)
 	if inDownloads {
-		c.rec.Title = "下载里的安装包"
+		c.rec.Title = msg.New("advice.installersInDownloadsTitle", nil)
 	}
-	n := len(c.items)
-	if matched {
-		c.rec.Reason = fmt.Sprintf("%d 个安装包，对应的应用都已装好", n)
-	} else {
-		c.rec.Reason = fmt.Sprintf("%d 个安装包，都下载超过 7 天了", n)
+	args := msg.Args{"n": len(c.items)}
+	folders := installerFolders(c, in, downloads)
+	if len(folders) > 0 {
+		args["folders"] = folders
 	}
-	if folders := installerFolders(c, in, downloads); len(folders) > 0 {
-		c.rec.Reason += "，在" + strings.Join(folders, "、") + "里"
+	switch {
+	case matched && len(folders) > 0:
+		c.rec.Reason = msg.New("advice.installersInstalledIn", args)
+	case matched:
+		c.rec.Reason = msg.New("advice.installersInstalled", args)
+	case len(folders) > 0:
+		c.rec.Reason = msg.New("advice.installersOldIn", args)
+	default:
+		c.rec.Reason = msg.New("advice.installersOld", args)
 	}
-	c.rec.Consequence = trashSentence(in)
+	c.rec.Consequence = movesToTrash(in)
 }
 
-// installerFolders names the folders the card's items are in: the installer root holding each (the innermost), else its own folder; 下载, 桌面 and 文稿 by those names, others by their folder name; in the order of the roots.
-func installerFolders(c *card, in Inputs, downloads string) []string {
+// installerFolders names the folders the card's items are in: the installer root holding each (the innermost), else its own folder; 下载, 桌面 and 文稿 by those names in the reader's language, others by their folder name; in the order of the roots.
+func installerFolders(c *card, in Inputs, downloads string) []msg.Msg {
 	var roots []string
 	for _, p := range c.items {
 		root := ""
@@ -161,22 +168,22 @@ func installerFolders(c *card, in Inputs, downloads string) []string {
 		return len(in.InstallerRoots)
 	}
 	slices.SortStableFunc(roots, func(a, b string) int { return rank(a) - rank(b) })
-	documents := "文稿"
+	documents := msg.New("advice.folderDocumentsMac", nil)
 	if in.Windows {
-		documents = "文档"
+		documents = msg.New("advice.folderDocumentsWindows", nil)
 	}
-	var names []string
+	var names []msg.Msg
 	for _, r := range roots {
-		name := filepath.Base(r)
+		name := msg.Raw(filepath.Base(r))
 		switch {
 		case downloads != "" && r == filepath.Clean(downloads):
-			name = "下载"
+			name = msg.New("advice.folderDownloads", nil)
 		case in.Home != "" && r == filepath.Join(in.Home, "Desktop"):
-			name = "桌面"
+			name = msg.New("advice.folderDesktop", nil)
 		case in.Home != "" && r == filepath.Join(in.Home, "Documents"):
 			name = documents
 		}
-		if !slices.Contains(names, name) {
+		if !slices.ContainsFunc(names, name.Equal) {
 			names = append(names, name)
 		}
 	}
@@ -184,37 +191,36 @@ func installerFolders(c *card, in Inputs, downloads string) []string {
 }
 
 func buildIncomplete(c *card, in Inputs) {
-	c.rec.Title = "未完成的下载"
-	c.rec.Reason = fmt.Sprintf("%d 个下载中断后留下的临时文件，超过 1 天没有变化", len(c.items))
-	c.rec.Consequence = "这些下载已经无法继续，移到" + binName(in)
+	c.rec.Title = msg.New("advice.incompleteTitle", nil)
+	c.rec.Reason = msg.New("advice.incompleteReason", msg.Args{"n": len(c.items)})
+	c.rec.Consequence = msg.New("advice.incompleteConsequence", msg.Args{"trash": trash(in)})
 }
 
 func buildAppCaches(c *card, _ Inputs) {
-	c.rec.Title = "应用缓存"
-	c.rec.Reason = fmt.Sprintf("%d 个应用的缓存，最大的是 %s", len(c.items), filepath.Base(c.largest().Path))
-	c.deletes("应用下次打开时会重新生成，第一次可能稍慢")
+	c.rec.Title = msg.New("advice.appCachesTitle", nil)
+	c.rec.Reason = msg.New("advice.appCachesReason", msg.Args{"n": len(c.items), "largest": filepath.Base(c.largest().Path)})
+	c.deletes(msg.New("advice.appCachesEffect", nil))
 }
 
 func buildBrowserCaches(c *card, _ Inputs) {
-	var names []string
+	var names []msg.Msg
 	for _, p := range c.items {
-		if name := p.item.Label; name != "" && !slices.Contains(names, name) {
+		if name := msg.Raw(p.item.Label); !name.IsZero() && !slices.ContainsFunc(names, name.Equal) {
 			names = append(names, name)
 		}
 	}
-	who := "浏览器"
+	c.rec.Title = msg.New("advice.browserCachesTitle", nil)
+	c.rec.Reason = msg.New("advice.browserCachesReasonAny", nil)
 	if len(names) > 0 {
-		who = strings.Join(names, "、")
+		c.rec.Reason = msg.New("advice.browserCachesReason", msg.Args{"browsers": names})
 	}
-	c.rec.Title = "浏览器缓存"
-	c.rec.Reason = who + "的网页、脚本和图形缓存"
-	c.deletes("不会动 Cookie、历史记录和登录信息；网页第一次打开会慢一点")
+	c.deletes(msg.New("advice.browserCachesEffect", nil))
 }
 
 func buildLogs(c *card, in Inputs) {
-	c.rec.Title = "日志和崩溃报告"
+	c.rec.Title = msg.New("advice.logsTitleMac", nil)
 	if in.Windows {
-		c.rec.Title = "日志和错误报告"
+		c.rec.Title = msg.New("advice.logsTitleWindows", nil)
 	}
 	var oldest cleanup.Item
 	for _, p := range c.items {
@@ -223,44 +229,45 @@ func buildLogs(c *card, in Inputs) {
 		}
 	}
 	if oldest.ModTime.IsZero() {
-		c.rec.Reason = fmt.Sprintf("%d 个文件", len(c.items))
+		c.rec.Reason = msg.New("advice.logsReasonNoTime", msg.Args{"n": len(c.items)})
 	} else {
-		c.rec.Reason = fmt.Sprintf("%d 个文件，最早的来自 %s", len(c.items), timeToken)
+		c.rec.Reason = msg.New("advice.logsReason", msg.Args{"n": len(c.items), "time": timeToken})
 		c.rec.ReasonTime, c.rec.ReasonTimeKind = oldest.ModTime, TimeDate
 	}
-	c.deletes("只在排查问题时用得到")
+	c.deletes(msg.New("advice.logsEffect", nil))
 }
 
 func buildTempFiles(c *card, _ Inputs) {
-	c.rec.Title = "临时文件"
-	c.rec.Reason = fmt.Sprintf("%d 项，都超过 24 小时没有改动", len(c.items))
-	c.deletes("正在使用的文件会自动跳过")
+	c.rec.Title = msg.New("advice.tempFilesTitle", nil)
+	c.rec.Reason = msg.New("advice.tempFilesReason", msg.Args{"n": len(c.items)})
+	c.deletes(msg.New("advice.tempFilesEffect", nil))
 }
 
 func buildDerivedData(c *card, in Inputs) {
-	c.rec.Title = "Xcode 编译缓存"
+	c.rec.Title = msg.New("advice.derivedDataTitle", nil)
 	if d := days(in.Now, c.rec.Newest); d < 1 {
-		c.rec.Reason = "今天编译过"
+		c.rec.Reason = msg.New("advice.derivedDataReasonToday", nil)
 	} else {
-		c.rec.Reason = fmt.Sprintf("%d 天没编译过", d)
+		c.rec.Reason = msg.New("advice.derivedDataReason", msg.Args{"days": d})
 	}
-	c.deletes("下次编译会慢一些，Xcode 会重新建立索引")
+	c.deletes(msg.New("advice.derivedDataEffect", nil))
 }
 
 func buildDeviceSupport(c *card, _ Inputs) {
-	c.rec.Title = "设备支持文件"
-	c.rec.Reason = fmt.Sprintf("%d 个旧系统版本，每个平台最新的版本会保留", len(c.items))
-	c.deletes("再次连接这些系统版本的真机时会重新复制")
+	c.rec.Title = msg.New("advice.deviceSupportTitle", nil)
+	c.rec.Reason = msg.New("advice.deviceSupportReason", msg.Args{"n": len(c.items)})
+	c.deletes(msg.New("advice.deviceSupportEffect", nil))
 }
 
 func buildSimulators(c *card, _ Inputs) {
-	c.rec.Title = "不可用的模拟器"
-	note := strings.TrimSpace(c.items[0].item.Note)
-	if note == "" {
-		note = "不可用的模拟器"
+	c.rec.Title = msg.New("advice.simulatorsTitle", nil)
+	note := c.items[0].item.Note
+	note.Text = strings.TrimSpace(note.Text)
+	if note.IsZero() {
+		note = c.rec.Title
 	}
-	c.rec.Reason = note + "，系统运行时已不存在，无法再启动"
-	c.rec.Consequence = "运行 xcrun simctl delete unavailable，删除后无法恢复"
+	c.rec.Reason = msg.New("advice.simulatorsReason", msg.Args{"note": note})
+	c.rec.Consequence = msg.New("advice.simulatorsConsequence", msg.Args{"command": "xcrun simctl delete unavailable"})
 }
 
 // buildTool words a tool cache: one cleaned by its command, or one whose entries are deleted.
@@ -269,24 +276,31 @@ func buildTool(c *card, in Inputs) {
 	c.rec.Title = cat.Title
 	if cat.Command != "" {
 		if c.rec.ID == "tool-homebrew" {
-			c.rec.Reason = "下载的安装包和已升级软件的旧版本"
+			c.rec.Reason = msg.New("advice.homebrewReason", nil)
 		} else {
-			c.rec.Reason = "最近一次使用在 " + timeToken
+			c.rec.Reason = msg.New("advice.toolCommandReason", msg.Args{"time": timeToken})
 			c.rec.ReasonTime, c.rec.ReasonTimeKind = c.rec.Newest, TimeRelative
 		}
-		c.rec.Consequence = "运行 " + cat.Command
-		if cat.Effect != "" {
-			c.rec.Consequence += "，" + cat.Effect
+		args := msg.Args{"command": cat.Command}
+		if !cat.Effect.IsZero() {
+			args["effect"] = cat.Effect
 		}
-		if c.rec.ID == "tool-go-build" {
-			c.rec.Consequence += "，下次编译会慢一些"
+		switch slower := c.rec.ID == "tool-go-build"; {
+		case slower && !cat.Effect.IsZero():
+			c.rec.Consequence = msg.New("advice.runsEffectSlowerBuild", args)
+		case slower:
+			c.rec.Consequence = msg.New("advice.runsSlowerBuild", args)
+		case !cat.Effect.IsZero():
+			c.rec.Consequence = msg.New("advice.runsEffect", args)
+		default:
+			c.rec.Consequence = msg.New("advice.runs", args)
 		}
 		return
 	}
-	c.rec.Reason = fmt.Sprintf("%d 项，最近一次使用在 %s", len(c.items), timeToken)
+	c.rec.Reason = msg.New("advice.toolReason", msg.Args{"n": len(c.items), "time": timeToken})
 	c.rec.ReasonTime, c.rec.ReasonTimeKind = c.rec.Newest, TimeRelative
 	if cat.Deletion == cleanup.DeleteTrash {
-		c.rec.Consequence = trashSentence(in)
+		c.rec.Consequence = movesToTrash(in)
 		return
 	}
 	c.deletes(cat.Effect)
@@ -318,22 +332,22 @@ func buildProjects(c *card, in Inputs) {
 			largest = p
 		}
 	}
-	c.rec.Title = "闲置项目的构建产物"
+	c.rec.Title = msg.New("advice.projectsTitle", nil)
 	if idle >= 1 {
-		c.rec.Reason = fmt.Sprintf("%d 个项目超过 %d 天没有改动，最大的是 %s", len(order), idle, filepath.Base(largest))
+		c.rec.Reason = msg.New("advice.projectsReasonIdle", msg.Args{"n": len(order), "days": idle, "largest": filepath.Base(largest)})
 	} else {
-		c.rec.Reason = fmt.Sprintf("%d 个项目的构建产物，最大的是 %s", len(order), filepath.Base(largest))
+		c.rec.Reason = msg.New("advice.projectsReason", msg.Args{"n": len(order), "largest": filepath.Base(largest)})
 	}
 	if n := c.dirtyProjects; n > 0 {
-		c.rec.Reason2 = fmt.Sprintf("%d 个有未提交改动的项目没有选入", n)
+		c.rec.Reason2 = msg.New("advice.projectsDirty", msg.Args{"n": n})
 	}
-	c.rec.Consequence = "直接删除 node_modules、target 等文件夹，下次安装依赖或构建时会重新生成"
-	if trashed > 0 {
-		places := "文稿或桌面"
-		if in.Windows {
-			places = "文档或桌面"
-		}
-		c.rec.Consequence += fmt.Sprintf("，其中 %d 个在%s里的会移到%s", trashed, places, binName(in))
+	switch {
+	case trashed == 0:
+		c.rec.Consequence = msg.New("advice.projectsConsequence", nil)
+	case in.Windows:
+		c.rec.Consequence = msg.New("advice.projectsConsequencePartlyWindows", msg.Args{"n": trashed})
+	default:
+		c.rec.Consequence = msg.New("advice.projectsConsequencePartlyMac", msg.Args{"n": trashed})
 	}
 }
 
@@ -346,24 +360,24 @@ func projectOf(it cleanup.Item) string {
 }
 
 func buildSmall(c *card, in Inputs) {
-	c.rec.Title = "其他小项"
-	c.rec.Reason = fmt.Sprintf("%d 类缓存和日志，每类都不到 100 MB", len(c.cats))
+	c.rec.Title = msg.New("advice.smallTitle", nil)
+	c.rec.Reason = msg.New("advice.smallReason", msg.Args{"n": len(c.cats)})
 	// Caches come back on demand; logs and crash reports do not.
 	isLog := func(cat *cleanup.Category) bool { return cat.Kind == cleanup.KindLog }
 	logs := slices.ContainsFunc(c.cats, isLog)
 	onlyLogs := logs && !slices.ContainsFunc(c.cats, func(cat *cleanup.Category) bool { return !isLog(cat) })
 	switch {
 	case c.rec.Action == ActionTrash:
-		c.rec.Consequence = trashSentence(in)
+		c.rec.Consequence = movesToTrash(in)
 	case c.rec.Action == ActionDelete && onlyLogs:
-		c.deletes("只在排查问题时用得到")
+		c.deletes(msg.New("advice.logsEffect", nil))
 	case c.rec.Action == ActionDelete && logs:
-		c.deletes("缓存会在需要时重新生成，日志不会")
+		c.deletes(msg.New("advice.smallLogsEffect", nil))
 	case c.rec.Action == ActionDelete:
-		c.deletes("都会在需要时重新生成")
+		c.deletes(msg.New("advice.smallCachesEffect", nil))
 	case logs:
-		c.rec.Consequence = "缓存和日志直接删除，缓存会在需要时重新生成；其余移到" + binName(in)
+		c.rec.Consequence = msg.New("advice.smallMixedLogs", msg.Args{"trash": trash(in)})
 	default:
-		c.rec.Consequence = "缓存直接删除，会在需要时重新生成；其余移到" + binName(in)
+		c.rec.Consequence = msg.New("advice.smallMixed", msg.Args{"trash": trash(in)})
 	}
 }

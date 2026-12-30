@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -53,15 +54,15 @@ func toolMissing(err error) bool {
 	return errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist)
 }
 
-// commandFailure turns the error of a command into the task's Result: Skipped when the run was cancelled, Unavailable when the program is missing, Failed otherwise with msg as the user-facing text.
-func commandFailure(msg string, cmd execx.Command, err error) taskresult.Result {
+// commandFailure turns the error of a command into the task's Result: Skipped when the run was cancelled, Unavailable when the program is missing, Failed otherwise with failed as the user-facing text.
+func commandFailure(failed msg.Msg, cmd execx.Command, err error) taskresult.Result {
 	switch {
 	case errors.Is(err, context.Canceled):
-		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断，未执行", Detail: err.Error()}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Msg: msg.New("maintenance.stoppedNotRun", nil), Detail: err.Error()}
 	case toolMissing(err):
-		return taskresult.Result{Outcome: taskresult.Unavailable, Message: "这台 Mac 缺少所需的系统工具，无法执行", Detail: fmt.Sprintf("%s: %v", cmd.Name, err)}
+		return taskresult.Result{Outcome: taskresult.Unavailable, Msg: msg.New("maintenance.toolMissingMac", nil), Detail: fmt.Sprintf("%s: %v", cmd.Name, err)}
 	}
-	return taskresult.Result{Outcome: taskresult.Failed, Message: msg, Detail: err.Error()}
+	return taskresult.Result{Outcome: taskresult.Failed, Msg: failed, Detail: err.Error()}
 }
 
 // combinedOutput joins a command's stdout and stderr for matching messages that a program may print on either stream.

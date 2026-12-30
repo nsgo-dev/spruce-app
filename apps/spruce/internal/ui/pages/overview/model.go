@@ -2,10 +2,8 @@ package overview
 
 import (
 	"cmp"
-	"fmt"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,20 +12,32 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
+	"spruce/apps/spruce/internal/engine/rules"
 	"spruce/apps/spruce/internal/engine/settings"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/overview/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
 // Sources are the cleaners a check combines, in the order the Go side scans them (internal/engine/smartscan via wire.go). Each one is also a drill-down view.
 var Sources = []app.CleanerID{app.CleanerSystemJunk, app.CleanerDevJunk, app.CleanerInstallers}
 
-// SourceScope is what each source looks at, in a few words, for the progress rows.
-var SourceScope = map[app.CleanerID]string{
-	app.CleanerSystemJunk: "应用和浏览器缓存、日志、崩溃报告、未完成的下载",
-	app.CleanerDevJunk:    "开发工具的缓存和项目里的构建产物",
-	app.CleanerInstallers: "下载过的安装包和磁盘映像",
+// SourceScope is what a source looks at, in a few words, for the progress rows.
+func SourceScope(lang string, id app.CleanerID) string {
+	m := locales.In(lang)
+	switch id {
+	case app.CleanerSystemJunk:
+		return m.ScopeSystemJunk()
+	case app.CleanerDevJunk:
+		return m.ScopeDevJunk()
+	case app.CleanerInstallers:
+		return m.ScopeInstallers()
+	}
+	return ""
 }
 
 // trashCategory is the merged ID of the Trash in a check: the 废纸篓 row, never a card.
@@ -54,7 +64,7 @@ type SourceRow struct {
 	Known    bool
 	Bytes    int64
 	Items    int
-	Error    string
+	Error    msg.Msg
 }
 
 // SourceRows turns the latest progress event into one row per source; before the first event (the zero Progress) every source is waiting.
@@ -88,116 +98,120 @@ func OverallFraction(p cleanup.Progress) (float64, bool) {
 	return min(1, float64(p.Done)/float64(p.Total)), true
 }
 
-// RowStatusText is a progress row's state in words.
-func RowStatusText(row SourceRow) string {
+// RowStatusText is a progress row's state in words of lang.
+func RowStatusText(lang string, row SourceRow) string {
+	m := locales.In(lang)
 	switch row.Status {
 	case StatusWaiting:
-		return "等待开始…"
+		return m.RowWaiting()
 	case RowStatus(cleanup.SourceScanning):
-		return "正在检查… 已找到 " + format.Bytes(row.Bytes)
+		return m.RowScanning(format.Bytes(row.Bytes))
 	case RowStatus(cleanup.SourceDone):
 		if row.Items > 0 {
-			return "完成，找到 " + strconv.Itoa(row.Items) + " 项，共 " + format.Bytes(row.Bytes)
+			return m.RowFound(row.Items, format.Bytes(row.Bytes))
 		}
-		return "完成，没有找到可以清理的内容"
+		return m.RowNothing()
 	}
-	if row.Error != "" {
-		return row.Error
-	}
-	return "没能检查完成"
+	return failureText(lang, row.Error)
+}
+
+// failureText is why a source's check failed, or that it did where the scanner gave no reason.
+func failureText(lang string, reason msg.Msg) string {
+	return cmp.Or(engmsg.Render(lang, reason), locales.In(lang).CheckIncomplete())
 }
 
 // ConclusionLabel is the line over the figure.
-func ConclusionLabel(low bool) string {
+func ConclusionLabel(lang string, low bool) string {
 	if low {
-		return "空间不多了，可以放心释放"
+		return locales.In(lang).SafeToFreeLow()
 	}
-	return "可以放心释放"
+	return locales.In(lang).SafeToFree()
 }
 
 // ConclusionSub is the line under the figure: how many cards, and how much of them goes to the Trash first.
-func ConclusionSub(recs []advice.Recommendation) string {
+func ConclusionSub(lang string, recs []advice.Recommendation) string {
 	var trashed int64
 	for _, r := range recs {
 		if r.Action == advice.ActionTrash {
 			trashed += r.Bytes
 		}
 	}
-	s := strconv.Itoa(len(recs)) + " 条建议"
 	if trashed > 0 {
-		s += "，其中 " + format.Bytes(trashed) + " 会先移到" + format.TrashName()
+		return locales.In(lang).SuggestionsTrash(len(recs), format.Bytes(trashed), format.In(lang).Trash())
 	}
-	return s
+	return locales.In(lang).Suggestions(len(recs))
 }
 
 // CheckedAtText is the time line: when the result was checked at, that it may be outdated (stale: Stale, or the last check failed) and that a check is updating it, with how far it is (progress) once it knows. The page's clock moves once a minute, so a result that has just arrived can be later than now; it reads 「刚刚」 rather than a date.
-func CheckedAtText(at time.Time, stale, checking bool, progress cleanup.Progress, now time.Time) string {
+func CheckedAtText(lang string, at time.Time, stale, checking bool, progress cleanup.Progress, now time.Time) string {
 	if now.Before(at) {
 		now = at
 	}
-	s := "上次检查：" + format.RelativeTime(at, now)
-	if stale && !checking {
-		s += "，结果可能已经变化"
-	}
+	m, when := locales.In(lang), format.In(lang).Relative(at, now)
 	if checking {
-		s += " · 正在更新…"
 		if v, ok := OverallFraction(progress); ok {
-			s += " " + strconv.Itoa(int(v*100+0.5)) + "%"
+			return m.CheckedAtUpdatingPercent(when, int(v*100+0.5))
 		}
+		return m.CheckedAtUpdating(when)
 	}
-	return s
+	if stale {
+		return m.CheckedAtStale(when)
+	}
+	return m.CheckedAt(when)
 }
 
 // ReasonText is a card's reason with its time written for the page.
-func ReasonText(r advice.Recommendation, now time.Time) string {
-	return r.ReasonWith(func(t time.Time, kind advice.TimeKind) string {
+func ReasonText(lang string, r advice.Recommendation, now time.Time) string {
+	f := format.In(lang)
+	return engmsg.Render(lang, r.ReasonWith(func(t time.Time, kind advice.TimeKind) string {
 		if kind == advice.TimeDate {
-			return format.MonthDay(t, now)
+			return f.MonthDay(t, now)
 		}
-		return format.RelativeTime(t, now)
-	})
+		return f.Relative(t, now)
+	}))
 }
 
 // ActionLabel is a card's button for the action of its selection; partial adds the selection's size.
-func ActionLabel(a advice.Action, partial bool, bytes int64) string {
+func ActionLabel(lang string, a advice.Action, partial bool, bytes int64) string {
+	m := locales.In(lang)
 	var s string
 	switch a {
 	case advice.ActionDelete:
-		s = "删除…"
+		s = m.ActDelete()
 	case advice.ActionCommand:
-		s = "运行清理…"
+		s = m.ActCommand()
 	case advice.ActionMixed:
-		s = "清理…"
+		s = m.ActMixed()
 	default:
-		s = "移到" + format.TrashName()
+		s = m.ActTrash(format.In(lang).Trash())
 	}
 	if partial {
-		s += " · " + format.Bytes(bytes)
+		return m.ActPartial(s, format.Bytes(bytes))
 	}
 	return s
 }
 
 // CleanProgressText is a card's progress line while its clean of total bytes runs: 已处理 {done}/{total} over several items. One item (or a command) reports nothing until it ends, so until then it says what is being handled (正在删除 17.2 GB, 正在运行清理命令) rather than a 0 B freed that reads as stuck, and once bytes come how much is freed (or moved to the Trash, for a move) of total.
-func CleanProgressText(a advice.Action, pr cleanup.Progress, total int64) string {
+func CleanProgressText(lang string, a advice.Action, pr cleanup.Progress, total int64) string {
+	m, trash := locales.In(lang), format.In(lang).Trash()
 	if pr.Total > 1 {
-		return "已处理 " + strconv.Itoa(pr.Done) + "/" + strconv.Itoa(pr.Total)
+		return m.CleanedItems(pr.Done, pr.Total)
 	}
 	if pr.Bytes == 0 {
 		switch a {
 		case advice.ActionDelete:
-			return "正在删除 " + format.Bytes(total)
+			return m.CleaningDelete(format.Bytes(total))
 		case advice.ActionCommand:
-			return "正在运行清理命令"
+			return m.CleaningCommand()
 		case advice.ActionMixed:
-			return "正在清理 " + format.Bytes(total)
+			return m.CleaningMixed(format.Bytes(total))
 		}
-		return "正在移到" + format.TrashName() + " " + format.Bytes(total)
+		return m.CleaningTrash(format.Bytes(total), trash)
 	}
-	verb := "已释放 "
 	if a == advice.ActionTrash {
-		verb = "已移到" + format.TrashName() + " "
+		return m.CleanedTrash(format.Bytes(pr.Bytes), format.Bytes(total), trash)
 	}
-	return verb + format.Bytes(pr.Bytes) + " / " + format.Bytes(total)
+	return m.CleanedFreed(format.Bytes(pr.Bytes), format.Bytes(total))
 }
 
 // CleanProgressFraction is how far a card's clean of total bytes is, as CleanProgressText counts it: by items over several, by bytes for one.
@@ -212,16 +226,17 @@ func CleanProgressFraction(pr cleanup.Progress, total int64) float64 {
 }
 
 // BusyLabel is a card's button while its action runs.
-func BusyLabel(a advice.Action) string {
+func BusyLabel(lang string, a advice.Action) string {
+	m := locales.In(lang)
 	switch a {
 	case advice.ActionDelete:
-		return "正在删除…"
+		return m.BusyDelete()
 	case advice.ActionCommand:
-		return "正在运行…"
+		return m.BusyCommand()
 	case advice.ActionMixed:
-		return "正在清理…"
+		return m.BusyMixed()
 	}
-	return "正在移到" + format.TrashName() + "…"
+	return m.BusyTrash(format.In(lang).Trash())
 }
 
 // Badge is the badge of an action.
@@ -231,20 +246,21 @@ type Badge struct {
 }
 
 // BadgeFor is a card's badge for the action of its selection; canUndo is whether moves to the Trash can be undone (macOS).
-func BadgeFor(a advice.Action, canUndo bool) Badge {
+func BadgeFor(lang string, a advice.Action, canUndo bool) Badge {
+	m := locales.In(lang)
 	switch a {
 	case advice.ActionDelete:
 		// Not every deletion comes back (logs, crash reports, temporary files); what every one shares is that it cannot be undone.
-		return Badge{Text: "无法撤销", Glyph: "alert"}
+		return Badge{Text: m.BadgeDelete(), Glyph: "alert"}
 	case advice.ActionCommand:
-		return Badge{Text: "运行命令", Glyph: "alert", Warning: true}
+		return Badge{Text: m.BadgeCommand(), Glyph: "alert", Warning: true}
 	case advice.ActionMixed:
-		return Badge{Text: "部分无法撤销", Glyph: "alert"}
+		return Badge{Text: m.BadgeMixed(), Glyph: "alert"}
 	}
 	if canUndo {
-		return Badge{Text: "可撤销", Glyph: "check"}
+		return Badge{Text: m.BadgeUndo(), Glyph: "check"}
 	}
-	return Badge{Text: "移到回收站", Glyph: "trash"}
+	return Badge{Text: m.BadgeRecycle(), Glyph: "trash"}
 }
 
 // NeedsConfirm reports whether acting on a selection of action a asks first: everything but a move to the Trash that can be undone.
@@ -264,61 +280,68 @@ type Confirm struct {
 }
 
 // DeleteConfirm asks before deleting n items of bytes for good.
-func DeleteConfirm(r advice.Recommendation, n int, bytes int64) Confirm {
-	rest := cmp.Or(r.Effect, r.Consequence)
-	if rest != "" {
-		rest += "。"
+func DeleteConfirm(lang string, r advice.Recommendation, n int, bytes int64) Confirm {
+	m, trash := locales.In(lang), format.In(lang).Trash()
+	text := m.ConfirmDelete(format.Bytes(bytes), n, trash)
+	if effect := engmsg.Render(lang, r.Effect); effect != "" {
+		text = m.ConfirmDeleteEffect(format.Bytes(bytes), n, trash, effect)
+	} else if consequence := engmsg.Render(lang, r.Consequence); consequence != "" {
+		text = m.ConfirmDeleteConsequence(format.Bytes(bytes), n, trash, consequence)
 	}
-	return Confirm{Title: "删除" + r.Title + "？", ConfirmLabel: "删除", Danger: true,
-		Message: format.Bytes(bytes) + "（" + strconv.Itoa(n) + " 项）会直接删除，不经过" + format.TrashName() + "，无法撤销。" + rest}
+	return Confirm{Title: m.ConfirmDeleteTitle(engmsg.Render(lang, r.Title)), Message: text, ConfirmLabel: m.ConfirmDeleteAction(), Danger: true}
 }
 
+// commandMark stands for the command in the message of CommandConfirm, which is split where it is: a language puts the command where its sentence needs it. No text has this character.
+const commandMark = "\x00"
+
 // CommandConfirm asks before running command, which does effect (its category's Effect: the description names the command too, which would say it twice) to about bytes.
-func CommandConfirm(command, effect string, bytes int64) Confirm {
+func CommandConfirm(lang, command, effect string, bytes int64) Confirm {
 	words := strings.Fields(command)
 	if len(words) > 2 {
 		words = words[:2]
 	}
-	return Confirm{Title: "运行 " + strings.Join(words, " ") + "？", ConfirmLabel: "运行", Danger: true, Command: command,
-		Message: "将运行 ", After: "，" + effect + "（约 " + format.Bytes(bytes) + "），无法撤销。停止后，正在运行的命令会先完成。"}
+	m := locales.In(lang)
+	before, after, _ := strings.Cut(m.ConfirmCommand(commandMark, effect, format.Bytes(bytes)), commandMark)
+	return Confirm{Title: m.ConfirmCommandTitle(strings.Join(words, " ")), ConfirmLabel: m.ConfirmCommandAction(), Danger: true, Command: command, Message: before, After: after}
 }
 
 // RecycleConfirm asks before moving n items of bytes to the Recycle Bin, where nothing can be undone from Spruce (Windows).
-func RecycleConfirm(r advice.Recommendation, n int, bytes int64) Confirm {
-	return Confirm{Title: "把" + r.Title + "移到回收站？", ConfirmLabel: "移到回收站",
-		Message: format.Bytes(bytes) + "（" + strconv.Itoa(n) + " 项）会移到回收站，需要时可以在回收站里还原。"}
+func RecycleConfirm(lang string, r advice.Recommendation, n int, bytes int64) Confirm {
+	m := locales.In(lang)
+	return Confirm{Title: m.ConfirmRecycleTitle(engmsg.Render(lang, r.Title)), Message: m.ConfirmRecycle(format.Bytes(bytes), n), ConfirmLabel: m.ConfirmRecycleAction()}
 }
 
-// CleanToast is the toast after acting on a card or emptying the Trash, from what the action was and what it did; canUndo is whether moves to the Trash can be undone (macOS). The items another program held open are told apart (cleanflow.SetInUseAside).
-func CleanToast(a advice.Action, out app.OverviewOutcome, canUndo bool) store.Toast {
+// CleanToast is the toast after acting on a card or emptying the Trash, from what the action was and what it did, in lang; canUndo is whether moves to the Trash can be undone (macOS). The items another program held open are told apart (cleanflow.SetInUseAside).
+func CleanToast(lang string, a advice.Action, out app.OverviewOutcome, canUndo bool) store.Toast {
 	res, inUse := cleanflow.SetInUseAside(out.Result)
-	failed := len(res.Failed)
+	m, trash := locales.In(lang), format.In(lang).Trash()
+	freed, trashed := format.Bytes(res.Freed), format.Bytes(res.Trashed)
 	var t store.Toast
 	switch {
 	case a == advice.ActionTrash && canUndo:
-		t.Text = "已移到废纸篓 " + format.Bytes(res.Trashed)
+		t.Text = m.ToastTrashed(trashed)
 		if out.NotUndoable > 0 {
-			t.Text += "，其中 " + strconv.Itoa(out.NotUndoable) + " 项不能撤销"
+			t.Text = m.ToastTrashedPartly(trashed, out.NotUndoable)
 		}
 	case a == advice.ActionTrash:
-		t.Text = "已移到回收站 " + format.Bytes(res.Trashed) + "，需要时可以在回收站里还原"
+		t.Text = m.ToastRecycled(trashed)
+	case res.Trashed == 0:
+		t.Text = m.ToastFreed(freed)
+	case canUndo && out.NotUndoable > 0:
+		t.Text = m.ToastFreedTrashedPartly(freed, trashed, trash, out.NotUndoable)
 	default:
-		t.Text = "已释放 " + format.Bytes(res.Freed)
-		if res.Trashed > 0 {
-			t.Text += "，移到" + format.TrashName() + " " + format.Bytes(res.Trashed)
-		}
-		if res.Trashed > 0 && canUndo && out.NotUndoable > 0 {
-			t.Text += "，其中 " + strconv.Itoa(out.NotUndoable) + " 项不能撤销"
-		}
+		t.Text = m.ToastFreedTrashed(freed, trashed, trash)
 	}
-	if failed > 0 {
-		t.Text += "，" + strconv.Itoa(failed) + " 项未能处理"
+	if failed := len(res.Failed); failed > 0 {
+		t.Text = m.ToastFailed(t.Text, failed)
 		t.ViewRun = out.RunID
 	}
 	if inUse > 0 {
-		t.Text += "，" + strconv.Itoa(inUse) + " 项正在使用，已跳过"
+		t.Text = m.ToastInUse(t.Text, inUse)
 	}
-	t.Text = store.ToastText(t.Text, out.NotRecorded)
+	if out.NotRecorded {
+		t.Text = m.ToastNotRecorded(t.Text)
+	}
 	if canUndo && out.Undoable {
 		t.UndoRun = out.RunID
 	}
@@ -525,7 +548,7 @@ func ReviewOf(scan cleanup.ScanResult) Review {
 			continue
 		}
 		for _, it := range c.Items {
-			if (c.Selected || it.Selected) && it.Hold == "" {
+			if (c.Selected || it.Selected) && it.Hold.IsZero() {
 				continue
 			}
 			r.Count++
@@ -542,8 +565,8 @@ func ReviewOf(scan cleanup.ScanResult) Review {
 }
 
 // ReviewText is 需要你判断's sentence.
-func ReviewText(r Review) string {
-	return "还有 " + strconv.Itoa(r.Count) + " 项默认不选（" + format.Bytes(r.Bytes) + "），比如正在运行的应用的缓存、最近下载的安装包、有未提交改动的项目，可能还要用"
+func ReviewText(lang string, r Review) string {
+	return locales.In(lang).Review(r.Count, format.Bytes(r.Bytes))
 }
 
 // sourceOf is the source of a merged category: Category.Source, else the prefix of its ID.
@@ -564,8 +587,9 @@ type Browse struct {
 	// RecItems and RecBytes are the source's share of the cards.
 	RecItems int
 	RecBytes int64
-	// Error is set when the source's check failed.
-	Error string
+	// Failed is set when the source's check failed, and Error is why, zero when it gave no reason.
+	Failed bool
+	Error  msg.Msg
 }
 
 // BrowseOf splits a result by source, in Sources order.
@@ -584,10 +608,7 @@ func BrowseOf(r app.OverviewResult) []Browse {
 		}
 		for _, s := range r.Scan.Sources {
 			if s.ID == b.Source && s.Status == cleanup.SourceFailed {
-				b.Error = s.Error
-				if b.Error == "" {
-					b.Error = "没能检查完成"
-				}
+				b.Failed, b.Error = true, s.Error
 			}
 		}
 		out[i] = b
@@ -612,18 +633,19 @@ func BrowseOf(r app.OverviewResult) []Browse {
 }
 
 // BrowseNote is a browse card's line under its size.
-func BrowseNote(b Browse) string {
-	if b.Error != "" {
-		return b.Error
+func BrowseNote(lang string, b Browse) string {
+	if b.Failed {
+		return failureText(lang, b.Error)
 	}
 	if b.Items == 0 {
-		return "没有找到可以清理的内容"
+		return locales.In(lang).BrowseNothing()
 	}
-	return strconv.Itoa(b.Items) + " 项，建议清理 " + strconv.Itoa(b.RecItems) + " 项（" + format.Bytes(b.RecBytes) + "）"
+	return locales.In(lang).BrowseNote(b.Items, b.RecItems, format.Bytes(b.RecBytes))
 }
 
 // SkippedNames names the prompting folders a background check did not read, in order and once each: 下载, 桌面, 文稿, iCloud 云盘, a cloud storage provider by its name, 外接磁盘.
-func SkippedNames(home string, paths []string) []string {
+func SkippedNames(lang, home string, paths []string) []string {
+	m := locales.In(lang)
 	var out []string
 	add := func(s string) {
 		if !slices.Contains(out, s) {
@@ -634,18 +656,18 @@ func SkippedNames(home string, paths []string) []string {
 		p = filepath.Clean(p)
 		switch {
 		case p == filepath.Join(home, "Downloads"):
-			add("下载")
+			add(m.PlaceDownloads())
 		case p == filepath.Join(home, "Desktop"):
-			add("桌面")
+			add(m.PlaceDesktop())
 		case p == filepath.Join(home, "Documents"):
-			add("文稿")
+			add(m.PlaceDocuments())
 		case p == filepath.Join(home, "Library", "Mobile Documents"):
-			add("iCloud 云盘")
+			add(m.PlaceICloud())
 		case filepath.Dir(p) == filepath.Join(home, "Library", "CloudStorage"):
 			name, _, _ := strings.Cut(filepath.Base(p), "-")
 			add(name)
 		case strings.HasPrefix(p, "/Volumes/"):
-			add("外接磁盘")
+			add(m.PlaceExternal())
 		default:
 			add(filepath.Base(p))
 		}
@@ -653,9 +675,13 @@ func SkippedNames(home string, paths []string) []string {
 	return out
 }
 
-// SkippedText is the notice about them.
-func SkippedText(names []string) string {
-	return "后台检查没有读取" + strings.Join(names, "、") + "，这些位置要在你使用 Spruce 时才能检查。"
+// SkippedText is the notice about them. Chinese sets the names apart with 、 alone, as engmsg does.
+func SkippedText(lang string, names []string) string {
+	places := strings.Join(names, "、")
+	if !strings.HasPrefix(lang, "zh") {
+		places = format.In(lang).List(names)
+	}
+	return locales.In(lang).Skipped(places)
 }
 
 // UsedFraction is the share of a volume in use, 0 for a volume without a size.
@@ -667,38 +693,38 @@ func UsedFraction(d app.DiskState) float64 {
 }
 
 // DiskText is the disk row: 「Macintosh HD · 可用 120 GB，共 1 TB」.
-func DiskText(d app.DiskState) string {
-	return d.Volume + " · 可用 " + format.Bytes(d.Free) + "，共 " + format.Bytes(d.Total)
+func DiskText(lang string, d app.DiskState) string {
+	return locales.In(lang).Disk(engmsg.Named(lang, d.VolumeLabel, d.Volume), format.Bytes(d.Free), format.Bytes(d.Total))
 }
 
-// weekdays are 星期 by time.Weekday.
-var weekdays = [...]string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}
-
-// GrowthWhen is when a growth started: hours within a day, the weekday within a week, else the date.
-func GrowthWhen(since, now time.Time) string {
-	d := now.Sub(since)
+// GrowthSentence is a growth row's sentence, 「从周二到现在涨了 6 GB」: the growth's start is so many hours ago within a day, the weekday within a week, else the date.
+func GrowthSentence(lang string, g growth.Growth, now time.Time) string {
+	m, size, age := locales.In(lang), format.Bytes(g.After-g.Before), now.Sub(g.Since)
 	switch {
-	case d < 24*time.Hour:
-		return strconv.Itoa(max(1, int(d/time.Hour))) + " 小时前"
-	case d < 7*24*time.Hour:
-		return weekdays[since.In(now.Location()).Weekday()]
+	case age < 24*time.Hour:
+		hours := max(1, int(age/time.Hour))
+		if g.AtLeast {
+			return m.GrowthHoursAtLeast(size, hours)
+		}
+		return m.GrowthHours(size, hours)
+	case age < 7*24*time.Hour:
+		day := g.Since.In(now.Location())
+		if g.AtLeast {
+			return m.GrowthWeekdayAtLeast(size, day)
+		}
+		return m.GrowthWeekday(size, day)
 	}
-	return format.MonthDay(since, now)
-}
-
-// GrowthSentence is a growth row's sentence: 「从周二到现在涨了 6 GB」.
-func GrowthSentence(g growth.Growth, now time.Time) string {
-	verb := "涨了 "
+	date := format.In(lang).MonthDay(g.Since, now)
 	if g.AtLeast {
-		verb = "至少涨了 "
+		return m.GrowthDateAtLeast(size, date)
 	}
-	return "从" + GrowthWhen(g.Since, now) + "到现在" + verb + format.Bytes(g.After-g.Before)
+	return m.GrowthDate(size, date)
 }
 
-// GrowthName is a growth row's name: its label, else its path with the home folder written ~, shortened in the middle.
-func GrowthName(g growth.Growth, home string) string {
-	if g.Label != "" {
-		return g.Label
+// GrowthName is a growth row's name in lang: its label, else its path with the home folder written ~, shortened in the middle.
+func GrowthName(lang string, g growth.Growth, home string) string {
+	if !g.Label.IsZero() {
+		return engmsg.Render(lang, g.Label)
 	}
 	p := g.Path
 	if home != "" {
@@ -717,12 +743,23 @@ type Rule struct {
 	Label, Description string
 }
 
-// Rules are the automatic rules by rules.ID.
-var Rules = map[string]Rule{
-	"app-caches":           {Label: "旧的应用缓存", Description: "每周把 30 天没有改动的应用缓存移到废纸篓。正在运行的应用的缓存不会处理。"},
-	"installers":           {Label: "旧安装包", Description: "每天把「下载」里超过 7 天、对应的应用已经装好的安装包和磁盘映像（.dmg、.pkg）移到废纸篓。压缩包、系统映像和其他文件夹里的不会处理，正在挂载或无法确认是否挂载的也不会处理。"},
-	"build-output":         {Label: "闲置项目的构建产物", Description: "每周把 90 天没有改动的项目里的 node_modules、target 等构建产物移到废纸篓。有未提交改动、无法确定 Git 状态，或构建产物文件夹里有纳入版本控制的文件的项目不会处理；不是 Git 仓库的项目按最后改动时间判断。"},
-	"incomplete-downloads": {Label: "未完成的下载", Description: "每天把超过 7 天没有变化的未完成下载移到废纸篓。"},
+// RuleOf is the automatic rule id, a rules.ID, in lang; false for one 概览 does not offer.
+func RuleOf(lang, id string) (Rule, bool) {
+	m, title := locales.In(lang), ""
+	if s, ok := rules.Lookup(rules.ID(id)); ok {
+		title = engmsg.Render(lang, s.Title)
+	}
+	switch id {
+	case "app-caches":
+		return Rule{Label: title, Description: m.RuleAppCachesText()}, true
+	case "installers":
+		return Rule{Label: title, Description: m.RuleInstallersText()}, true
+	case "build-output":
+		return Rule{Label: title, Description: m.RuleBuildOutputText()}, true
+	case "incomplete-downloads":
+		return Rule{Label: title, Description: m.RuleDownloadsText()}, true
+	}
+	return Rule{}, false
 }
 
 // RuleOn reports whether the automatic rule id is on in a.
@@ -761,8 +798,8 @@ func AnyRuleOn(a settings.AutomationSettings) bool {
 }
 
 // AutoJustRanText is the conclusion's note about the last automatic run.
-func AutoJustRanText(trashed int64) string {
-	return " · 自动清理刚刚移走了 " + format.Bytes(trashed)
+func AutoJustRanText(lang string, trashed int64) string {
+	return locales.In(lang).AutoRan(format.Bytes(trashed))
 }
 
 // autoRecent is how long after an automatic run 概览 still mentions it.
@@ -791,32 +828,27 @@ func MaintenanceDue(run *history.Run, now time.Time) bool {
 }
 
 // MaintenanceValue is the 维护 card's state: when it last ran, or that it never did.
-func MaintenanceValue(run *history.Run, now time.Time) string {
+func MaintenanceValue(lang string, run *history.Run, now time.Time) string {
+	m, f := locales.In(lang), format.In(lang)
 	if run == nil {
-		return "还没有做过维护"
+		return m.MaintenanceNever()
 	}
-	when := format.RelativeTime(run.EndedAt, now)
-	if when == "" {
-		when = format.RelativeTime(run.StartedAt, now)
-	}
-	return "上次维护：" + when
+	return m.MaintenanceLast(cmp.Or(f.Relative(run.EndedAt, now), f.Relative(run.StartedAt, now)))
 }
 
 // MaintenanceNote is the 维护 card's line under its state.
-func MaintenanceNote(run *history.Run, due bool) string {
+func MaintenanceNote(lang string, run *history.Run, due bool) string {
+	m := locales.In(lang)
 	switch {
 	case run == nil:
-		return "做一次轻量保养，不会动你的文档和照片"
+		return m.MaintenanceNeverNote()
 	case due:
-		return "已经超过 " + strconv.Itoa(MaintenanceDueDays) + " 天没有维护了，可以再做一次"
+		return m.MaintenanceDueNote(MaintenanceDueDays)
 	}
-	return "最近做过维护"
+	return m.MaintenanceRecentNote()
 }
 
 // FullDiskAccessNote is what Full Disk Access unlocks in Spruce, as the engines use it (systemjunk's Trash and Safari caches, the 维护 database task, 空间透视's protected folders).
-func FullDiskAccessNote() string {
-	return "开启后才能读取和清空" + format.TrashName() + "、清理 Safari 缓存、优化 Safari 和邮件的数据库，空间透视也能算进受保护的文件夹"
+func FullDiskAccessNote(lang string) string {
+	return locales.In(lang).AccessOffNote(format.In(lang).Trash(), nav.Space.TitleIn(lang))
 }
-
-// countText is 「{n} 项」.
-func countText(n int) string { return fmt.Sprintf("%d 项", n) }

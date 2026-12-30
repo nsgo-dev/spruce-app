@@ -11,6 +11,7 @@ Spruce is a Go desktop disk cleaner and system maintenance application for macOS
 | `apps/spruce/internal/app/` | Application controllers coordinating engine operations, activity locking, read gates and history recording |
 | `apps/spruce/internal/cli/` | Command-line interface, JSON output and exit codes over the shared engine |
 | `apps/spruce/internal/host/` | OS integration: data directory, single-instance lock/socket, login item, Full Disk Access check, folder read gate and log file |
+| `apps/spruce/internal/engmsg/` | Words of the messages the engine and the controllers return, in every language |
 | `apps/spruce/internal/ui/` | NSGo window shell, menus, menu bar and notification area, notifications, update checks, pages, shared design system (`kit`) and app stores |
 | `apps/spruce/scripts/` | Local acceptance check (`check.sh`) |
 | `apps/site/` | Product website source and build configuration |
@@ -22,6 +23,8 @@ Spruce is a Go desktop disk cleaner and system maintenance application for macOS
 ## Boundaries
 
 - **Engine stays UI-free.** `internal/engine/` never imports `internal/ui/` or NSGo view packages, so both the CLI and headless tests run directly against it.
+- **Engine and controllers return messages, not sentences.** They name a message and its arguments (`internal/engine/msg`); the window and the CLI write it in the language in use, so text already shown follows a language change. `--json` stays in Simplified Chinese because scripts read it. History keeps each message with its Simplified Chinese text, so older versions and later changes of wording can still read it.
+- **Each package owns its words.** A `locales/` folder beside the package holds one file per language, and `nsgo i18n` generates typed functions from it; a test fails when a language lacks a message, which would otherwise show in English. Text about permanent deletion must never read weaker in one language than in another; the confirmations of every card are kept per language in `ui/pages/overview/testdata/`.
 - **Single binary, three launch modes.** `main.go` routes `os.Args[1:]` in strict order: elevated maintenance child first, CLI subcommands (or command-like typos) second, GUI app last.
 - **Separate scanner instances per consumer.** Each cleaner scanner caches its last scan for a subsequent clean, so foreground Overview, background Overview and individual pages each hold their own scanner instance.
 - **Read-only background checks with a read gate.** Background scans never delete, run external cleanup commands or trigger macOS folder permission prompts; they only enter prompting folders after a user-initiated scan has entered them or Full Disk Access is granted.

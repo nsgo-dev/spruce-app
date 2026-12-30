@@ -1,0 +1,96 @@
+selected:
+  message: "Selected"
+  description: "Label over how many items are checked, beside the Clean button."
+selectedSize:
+  message: "Selected size"
+  description: "Label over the size of the checked items, beside the Clean button."
+items: "{count, plural, one {# item} other {# items}}"
+itemsSelected:
+  message: "{selected, number} of {total, plural, one {# item} other {# items}} selected"
+  description: "Under a category's size when only part of it is checked."
+listSummary: "{count, plural, one {# category} other {# categories}}, {size} in total"
+selectAll: "Select all"
+selectNone: "Select none"
+select:
+  message: "Select"
+  description: "Menu item: check this row."
+deselect:
+  message: "Deselect"
+  description: "Menu item: uncheck this row."
+expand:
+  message: "Expand {name}"
+  description: "Accessibility label of the button that opens a row."
+collapse:
+  message: "Collapse {name}"
+  description: "Accessibility label of the button that closes a row."
+showItem:
+  message: "Show {name} in {fileManager}"
+  description: "Label and tooltip of a button; fileManager is Finder or File Explorer."
+clean:
+  message: "Clean"
+  description: "Verb, on a button: remove the checked items."
+cleaning: "Cleaning…"
+preparing: "Preparing…"
+progress:
+  message: "{done, number} of {total, number} processed · {size} freed"
+  description: "While a clean runs."
+overlayItems:
+  message: "{count, plural, one {# item} other {# items}}"
+  description: "Under Cleaning…: how many items the clean covers."
+overlayItemsAndTrash:
+  message: "{count, plural, one {# item} other {# items}}, and emptying the {trash}"
+  description: "Under Cleaning…: the items besides the Trash or Recycle Bin, which is emptied too."
+overlayTrash:
+  message: "Emptying the {trash}"
+  description: "Under Cleaning…, when the Trash or Recycle Bin is all that is cleaned."
+confirmTitle: "Confirm cleanup"
+confirmTrash:
+  message: "This will clean up {count, plural, one {# item} other {# items}}, {size} in total. {count, plural, one {It} other {They}} will be moved to the {trash} and can be put back at any time."
+  description: "Safety text: everything goes to the Trash or Recycle Bin."
+confirmPermanent:
+  message: "This will clean up {count, plural, one {# item} other {# items}}, {size} in total. Once deleted, {count, plural, one {it} other {they}} can't be recovered."
+  description: "Safety text: everything is deleted for good."
+confirmMixed:
+  message: "This will clean up {count, plural, one {# item} other {# items}}, {size} in total. {permanent, number} of them will be permanently deleted and can't be recovered; the rest will be moved to the {trash}."
+  description: "Safety text: part is deleted for good, the rest goes to the Trash or Recycle Bin."
+planCommands:
+  message: "Run cleanup commands"
+  description: "Heading over what the developer tools' own commands clean."
+planPermanent:
+  message: "Delete permanently"
+  description: "Heading over what is deleted for good."
+planTrash:
+  message: "Move to {trash}"
+  description: "Heading over what goes to the Trash or Recycle Bin."
+planLine: "{count, plural, one {# item} other {# items}} · {size}"
+emptyTrashTitle: "Empty the {trash}?"
+emptyTrash:
+  message: "Empty"
+  description: "Verb, on the button that empties the Trash or Recycle Bin for good."
+trashLine:
+  message: "The {count, plural, one {# item} other {# items}} in the {trash} ({size}) will be permanently deleted and can't be recovered."
+  description: "Safety text before emptying the Trash or Recycle Bin."
+trashLineRestorable:
+  message: "The {count, plural, one {# item} other {# items}} in the {trash} ({size}) will be permanently deleted and can't be recovered. Of these, Spruce moved {restorable, number} to the {trash}; after emptying, {restorable, plural, one {it can no longer be put back where it was} other {they can no longer be put back where they were}}."
+  description: "Safety text before emptying the Trash or Recycle Bin, when Spruce could still have put some of it back."
+trashLineUnmeasured:
+  message: "Everything in the {trash} will be permanently deleted and can't be recovered."
+  description: "Safety text before emptying the Trash or Recycle Bin, when what it holds could not be measured."
+trashWait: "Wait for the Undo message to disappear before emptying the {trash}"
+busyElsewhere: "Cleaning other items…"
+denied: "Spruce doesn't have permission to read {count, plural, one {# location} other {# locations}}, so the results may be incomplete"
+checking: "Checking…"
+checkingLabel:
+  message: "Checking"
+  description: "Accessibility label of the spinner."
+checkAgain:
+  message: "Check again"
+  description: "Verb, on a button: look for what can be cleaned once more."
+checkAgainBusy: "Cleaning in progress. Check again when it finishes"
+failedTitle: "No results for now"
+failedDescription: "Check again to see the results here."
+staleFailed: "This check didn't finish: {reason}"
+staleNoResult: "No check results yet"
+staleOutdated: "Check again before you clean"
+sourceFailed: "{page} couldn't be checked: {reason}"
+sourceFailedUnknown: "{page} couldn't be checked"

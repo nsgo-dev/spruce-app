@@ -8,8 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/devcaches"
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
+	"spruce/apps/spruce/internal/engine/msg"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // lookPathOf finds exactly the names and paths in found.
@@ -169,6 +172,35 @@ func TestCatalogClaimsTheDevCaches(t *testing.T) {
 	for _, name := range devcaches.MacOS() {
 		if !reached[strings.ToLower(name)] {
 			t.Errorf("devcaches names %s but no tool offers it: neither page would", name)
+		}
+	}
+}
+
+// Every text a category of tool caches or build output names has a message, in both languages, with and without the tool's command.
+func TestCategoryTexts(t *testing.T) {
+	var cats []cleanup.Category
+	for _, goos := range []string{"darwin", "windows"} {
+		c := &Cleaner{env: env{goos: goos, home: string(filepath.Separator), getenv: envOf(nil)}}
+		for _, tl := range catalog(c.env, located{bins: map[string]string{}, vscodeRunning: true}) {
+			if !tl.commandOnly {
+				cats = append(cats, c.toolCategory(tl, "", tl.deletion()))
+			}
+			if slices.Contains([]string{"xcode-simulators", "homebrew", "npm", "pnpm", "go-build", "go-mod", "pip"}, tl.id) {
+				cats = append(cats, c.toolCategory(tl, "Command", cleanup.DeletePermanent))
+			}
+		}
+		for _, k := range artifactKinds {
+			cats = append(cats, *c.artifactCategory(k.id, false), *c.artifactCategory(k.id, true))
+		}
+	}
+	unknown := msg.New("nowhere.nothing", nil)
+	for _, c := range cats {
+		for _, m := range []msg.Msg{c.Title, c.Description, c.Effect, c.Warning} {
+			for _, lang := range []string{"en", "zh-Hans"} {
+				if !m.IsZero() && engmsg.Render(lang, m) == engmsg.Render(lang, unknown) {
+					t.Errorf("%s: %s has no message in %s", c.ID, m, lang)
+				}
+			}
 		}
 	}
 }

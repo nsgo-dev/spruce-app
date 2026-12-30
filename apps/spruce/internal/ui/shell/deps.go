@@ -37,6 +37,8 @@ type Deps struct {
 	History     history.Deps
 	Settings    settings.Deps
 
+	// ShowsLanguage, when set, is told the language the app shows, a tag of its catalogs, at the start and after every change.
+	ShowsLanguage func(lang string)
 	// Background is the work that runs while the app is up (the health monitor, FollowSettings): each starts on its own goroutine as the app opens, with a context that ends as it quits.
 	Background []func(ctx context.Context)
 	// Instance, when set, is the single-instance lock: a later copy started by the user brings the window to the front.

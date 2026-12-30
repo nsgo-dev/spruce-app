@@ -16,21 +16,46 @@ import (
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
 )
 
+// pollStatus is how the last query of a poll went.
+type pollStatus uint8
+
+const (
+	pollReading pollStatus = iota
+	pollFailed
+	// pollNone is a page without the means to ask, as in tests.
+	pollNone
+	pollDone
+)
+
+// text is the line shown in place of what the poll reads, "" once it was read.
+func (s pollStatus) text(m locales.Messages) string {
+	switch s {
+	case pollReading:
+		return m.Reading()
+	case pollFailed:
+		return m.PollFailed()
+	case pollNone:
+		return m.NoData()
+	}
+	return ""
+}
+
 // Poll only while this page is mounted. Slow OS queries never overlap.
-func poll[T any](cx *core.Scope, every time.Duration, read func(context.Context) (T, error)) func() (T, string) {
+func poll[T any](cx *core.Scope, every time.Duration, read func(context.Context) (T, error)) func() (T, pollStatus) {
 	var zero T
 	value := core.NewSignalFunc(cx, zero, nil)
-	status := core.NewSignal(cx, "正在读取…")
+	status := core.NewSignal(cx, pollReading)
 	ctx := cx.Context()
 	var run func()
 	run = func() {
 		async.Do(cx, ctx, read, func(v T, err error) {
 			if err != nil {
-				status.Set("系统未提供数据或权限不足")
+				status.Set(pollFailed)
 			} else {
-				status.Set("")
+				status.Set(pollDone)
 			}
 			value.Set(v)
 			cx.AfterFunc(every, run)
@@ -39,18 +64,18 @@ func poll[T any](cx *core.Scope, every time.Duration, read func(context.Context)
 	if DepsKey.Use(cx).Runner != nil {
 		run()
 	} else {
-		status.Set("暂无数据")
+		status.Set(pollNone)
 	}
-	return func() (T, string) { return value.Get(), status.Get() }
+	return func() (T, pollStatus) { return value.Get(), status.Get() }
 }
 
-func section(p kit.Palette, title string, body func() []core.Node) core.Node {
+func section(p kit.Palette, m locales.Messages, title string, body func() []core.Node) core.Node {
 	return kit.Card{Padding: core.Symmetric(16, 20), Gap: 10, Children: []core.Node{
 		kit.Text(title, kit.FontCardTitle, kit.Semibold, p.Text),
 		core.Dynamic(func(*core.Scope) core.Node {
 			nodes := body()
 			if len(nodes) == 0 {
-				return kit.Text("暂无数据", kit.FontBody, kit.Regular, p.TextMuted)
+				return kit.Text(m.NoData(), kit.FontBody, kit.Regular, p.TextMuted)
 			}
 			return core.View{Style: core.Style{Gap: 8}, Children: nodes}
 		}),
@@ -64,25 +89,25 @@ func metricLine(p kit.Palette, name, value string) core.Node {
 }
 
 func volumes(cx *core.Scope) core.Node {
-	p := kit.PaletteOf(cx)
+	p, m := kit.PaletteOf(cx), locales.For(cx)
 	get := poll(cx, 10*time.Second, func(ctx context.Context) ([]sysinfo.Volume, error) { return sysinfo.Volumes(ctx), nil })
-	return section(p, "挂载卷", func() []core.Node {
+	return section(p, m, m.Volumes(), func() []core.Node {
 		list, status := get()
-		if status != "" {
-			return []core.Node{kit.Text(status, kit.FontBody, kit.Regular, p.TextMuted)}
+		if status != pollDone {
+			return []core.Node{kit.Text(status.text(m), kit.FontBody, kit.Regular, p.TextMuted)}
 		}
 		var nodes []core.Node
 		for _, v := range list {
 			used := DiskUsedPercent(v.DiskUsage)
-			nodes = append(nodes, metricLine(p, v.Mount+"  ·  "+v.Type, FormatBytes(float64(v.Free))+" 可用  /  "+FormatBytes(float64(v.Total))), meter(v.Mount, func() float64 { return used }, func() Level { return UsageLevel(used) }, "volume-"+v.Mount))
+			nodes = append(nodes, metricLine(p, v.Mount+"  ·  "+v.Type, m.VolumeSpace(FormatBytes(float64(v.Free)), FormatBytes(float64(v.Total)))), meter(v.Mount, func() float64 { return used }, func() Level { return UsageLevel(used) }, "volume-"+v.Mount))
 		}
 		return nodes
 	})
 }
 
 func interfaces(cx *core.Scope, s *State) core.Node {
-	p := kit.PaletteOf(cx)
-	return section(p, "网络接口", func() []core.Node {
+	p, m := kit.PaletteOf(cx), locales.For(cx)
+	return section(p, m, m.Interfaces(), func() []core.Node {
 		var nodes []core.Node
 		if l := s.Latest(); l != nil {
 			for _, i := range l.Interfaces {
@@ -90,16 +115,17 @@ func interfaces(cx *core.Scope, s *State) core.Node {
 				if i.Rate != nil {
 					rate = "↓ " + FormatRate(i.Rate.DownloadPerSec) + "     ↑ " + FormatRate(i.Rate.UploadPerSec)
 				}
-				nodes = append(nodes, metricLine(p, i.Name+"  ·  已接收 "+FormatBytes(float64(i.Received))+"  ·  已发送 "+FormatBytes(float64(i.Sent)), rate))
+				nodes = append(nodes, metricLine(p, m.InterfaceTotals(i.Name, FormatBytes(float64(i.Received)), FormatBytes(float64(i.Sent))), rate))
 			}
 		}
 		return nodes
 	})
 }
 
-func topApps(cx *core.Scope, s *State, col string) core.Node {
-	p := kit.PaletteOf(cx)
-	return section(p, "按应用 · "+col, func() []core.Node {
+// topApps are the apps with the most of what col shows, titled title.
+func topApps(cx *core.Scope, s *State, title string, col column) core.Node {
+	p, m := kit.PaletteOf(cx), locales.For(cx)
+	return section(p, m, title, func() []core.Node {
 		var nodes []core.Node
 		for _, r := range processRows(allProcesses(s.Latest()), "", true, order{column: col}) {
 			v := rowValue(r, col)
@@ -108,11 +134,11 @@ func topApps(cx *core.Scope, s *State, col string) core.Node {
 			}
 			text := FormatRate(v)
 			switch col {
-			case "能耗":
+			case colEnergy:
 				text = fmt.Sprintf("%.3f W", v)
-			case "CPU":
+			case colCPU:
 				text = ProcessCPU(r.ProcessUsage)
-			case "内存":
+			case colMemory:
 				text = ProcessMemory(r.ProcessUsage)
 			}
 			nodes = append(nodes, metricLine(p, r.Name, text))
@@ -122,18 +148,18 @@ func topApps(cx *core.Scope, s *State, col string) core.Node {
 }
 
 func energyDetails(cx *core.Scope, s *State) core.Node {
-	p := kit.PaletteOf(cx)
+	p, m := kit.PaletteOf(cx), locales.For(cx)
 	runner := DepsKey.Use(cx).Runner
 	get := poll(cx, 10*time.Second, func(ctx context.Context) ([]string, error) { return sysinfo.Awake(ctx, runner) })
-	power := section(p, "功率与温度", func() []core.Node {
+	power := section(p, m, m.Power(), func() []core.Node {
 		var rows []core.Node
 		if v := s.Latest(); v != nil {
 			if b := v.Battery; b != nil {
 				if b.SystemWatts != nil {
-					rows = append(rows, metricLine(p, "系统输入", fmt.Sprintf("%.2f W", *b.SystemWatts)))
+					rows = append(rows, metricLine(p, m.PowerInput(), fmt.Sprintf("%.2f W", *b.SystemWatts)))
 				}
 				if b.PowerWatts != nil {
-					rows = append(rows, metricLine(p, "电池充放电", fmt.Sprintf("%.2f W", *b.PowerWatts)))
+					rows = append(rows, metricLine(p, m.PowerBattery(), fmt.Sprintf("%.2f W", *b.PowerWatts)))
 				}
 			}
 			for _, t := range v.Sensors {
@@ -142,23 +168,23 @@ func energyDetails(cx *core.Scope, s *State) core.Node {
 		}
 		return rows
 	})
-	awake := section(p, "阻止睡眠", func() []core.Node {
+	awake := section(p, m, m.Awake(), func() []core.Node {
 		list, status := get()
-		if status != "" {
-			return []core.Node{kit.Text(status, kit.FontBody, kit.Regular, p.TextMuted)}
+		if status != pollDone {
+			return []core.Node{kit.Text(status.text(m), kit.FontBody, kit.Regular, p.TextMuted)}
 		}
 		if len(list) == 0 {
-			return []core.Node{kit.Text("未检测到阻止睡眠的请求", kit.FontBody, kit.Regular, p.TextMuted)}
+			return []core.Node{kit.Text(m.AwakeNone(), kit.FontBody, kit.Regular, p.TextMuted)}
 		}
 		var nodes []core.Node
-		for _, msg := range list {
-			nodes = append(nodes, kit.Text(msg, kit.FontBody, kit.Regular, p.TextSecondary))
+		for _, request := range list {
+			nodes = append(nodes, kit.Text(request, kit.FontBody, kit.Regular, p.TextSecondary))
 		}
 		return nodes
 	})
 	nodes := []core.Node{power, awake}
 	if runtime.GOOS == "darwin" {
-		nodes = append([]core.Node{topApps(cx, s, "能耗")}, nodes...)
+		nodes = append([]core.Node{topApps(cx, s, m.AppsByEnergy(), colEnergy)}, nodes...)
 	}
 	return core.View{Style: core.Style{Gap: 14}, Children: nodes}
 }
@@ -167,7 +193,7 @@ func appTraffic(cx *core.Scope, s *State) core.Node {
 	if runtime.GOOS != "darwin" {
 		return core.Group{}
 	}
-	p := kit.PaletteOf(cx)
+	p, m := kit.PaletteOf(cx), locales.For(cx)
 	runner := DepsKey.Use(cx).Runner
 	var prev sysinfo.TrafficSnapshot
 	get := poll(cx, 2*time.Second, func(ctx context.Context) (map[int32]sysinfo.NetworkIO, error) {
@@ -176,10 +202,10 @@ func appTraffic(cx *core.Scope, s *State) core.Node {
 		prev = sysinfo.TrafficSnapshot{At: snap.At, Totals: snap.Totals}
 		return rates, err
 	})
-	return section(p, "按应用 · 网络流量", func() []core.Node {
+	return section(p, m, m.AppsByTraffic(), func() []core.Node {
 		rates, status := get()
-		if status != "" {
-			return []core.Node{kit.Text(status, kit.FontBody, kit.Regular, p.TextMuted)}
+		if status != pollDone {
+			return []core.Node{kit.Text(status.text(m), kit.FontBody, kit.Regular, p.TextMuted)}
 		}
 		type item struct {
 			name string
@@ -209,16 +235,48 @@ func appTraffic(cx *core.Scope, s *State) core.Node {
 	})
 }
 
+// hostName is the name of a connection's remote address, once the user asked for it.
+type hostName struct {
+	name   string
+	status hostStatus
+}
+
+// hostStatus is how far the lookup of a hostName is.
+type hostStatus uint8
+
+const (
+	hostUnasked hostStatus = iota
+	hostAsking
+	hostNone
+	hostFound
+)
+
+// text is what the connection shows of h, "" while nobody asked.
+func (h hostName) text(m locales.Messages) string {
+	switch h.status {
+	case hostAsking:
+		return m.ConnectionLookingUp()
+	case hostNone:
+		return m.ConnectionNoHost()
+	}
+	return h.name
+}
+
+// ConnectionsPage is the 连接 page.
 func ConnectionsPage(cx *core.Scope) core.Node {
-	deps := DepsKey.Use(cx)
-	s := NewState(cx, deps.Sysinfo)
-	p := kit.PaletteOf(cx)
+	s := NewState(cx, DepsKey.Use(cx).Sysinfo)
 	q := core.NewSignal(cx, "")
+	return translated(func(cx *core.Scope) core.Node { return connectionsPage(cx, s, q) })
+}
+
+func connectionsPage(cx *core.Scope, s *State, q *core.Signal[string]) core.Node {
+	deps := DepsKey.Use(cx)
+	p, m := kit.PaletteOf(cx), locales.For(cx)
 	page := core.NewSignal(cx, 0)
 	get := poll(cx, 3*time.Second, func(ctx context.Context) (sysinfo.TrafficSnapshot, error) {
 		return sysinfo.Connections(ctx, deps.Runner)
 	})
-	hosts := core.NewSignalFunc(cx, map[string]string{}, nil)
+	hosts := core.NewSignalFunc(cx, map[string]hostName{}, nil)
 	rows := core.NewMemoFunc(cx, func() []sysinfo.Connection {
 		snap, _ := get()
 		names := map[int32]string{}
@@ -228,9 +286,9 @@ func ConnectionsPage(cx *core.Scope) core.Node {
 		var out []sysinfo.Connection
 		query := strings.ToLower(strings.TrimSpace(q.Get()))
 		for _, c := range snap.Rows {
-			c.App = cmp.Or(names[c.PID], c.App, "未知")
+			c.App = cmp.Or(names[c.PID], c.App, m.ConnectionUnknownApp())
 			host, _, _ := net.SplitHostPort(c.Remote)
-			search := fmt.Sprint(c.App, " ", c.PID, " ", c.Local, " ", c.Remote, " ", c.State, " ", c.Service, " ", c.Protocol, " ", hosts.Get()[host])
+			search := fmt.Sprint(c.App, " ", c.PID, " ", c.Local, " ", c.Remote, " ", c.State, " ", c.Service, " ", c.Protocol, " ", hosts.Get()[host].text(m))
 			if query == "" || strings.Contains(strings.ToLower(search), query) {
 				out = append(out, c)
 			}
@@ -241,25 +299,25 @@ func ConnectionsPage(cx *core.Scope) core.Node {
 		return out
 	}, nil)
 	lookup := func(host string) {
-		set := func(name string) {
-			m := hosts.GetUntracked()
-			if len(m) >= 512 {
-				m = map[string]string{}
+		set := func(h hostName) {
+			known := hosts.GetUntracked()
+			if len(known) >= 512 {
+				known = map[string]hostName{}
 			}
-			m[host] = name
-			hosts.Set(m)
+			known[host] = h
+			hosts.Set(known)
 		}
-		set("查询中…")
+		set(hostName{status: hostAsking})
 		async.Do(cx, cx.Context(), func(ctx context.Context) ([]string, error) {
 			ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 			defer cancel()
 			return net.DefaultResolver.LookupAddr(ctx, host)
 		}, func(names []string, err error) {
 			if err != nil || len(names) == 0 {
-				set("无主机名")
+				set(hostName{status: hostNone})
 				return
 			}
-			set(strings.TrimSuffix(names[0], "."))
+			set(hostName{name: strings.TrimSuffix(names[0], "."), status: hostFound})
 		})
 	}
 	shown := func() []sysinfo.Connection {
@@ -267,25 +325,25 @@ func ConnectionsPage(cx *core.Scope) core.Node {
 		a, b := pageBounds(len(items), page.Get())
 		return items[a:b]
 	}
-	status := func() string { _, status := get(); return status }
-	list := core.Show{When: func() bool { return status() != "" },
-		Then: func(*core.Scope) core.Node { return kit.TextFunc(status, kit.FontBody, kit.Regular, p.TextSecondary) },
+	status := func() pollStatus { _, status := get(); return status }
+	list := core.Show{When: func() bool { return status() != pollDone },
+		Then: func(*core.Scope) core.Node {
+			return kit.TextFunc(func() string { return status().text(m) }, kit.FontBody, kit.Regular, p.TextSecondary)
+		},
 		Else: func(*core.Scope) core.Node {
-			return connectionList(p, shown, func(host string) string { return hosts.Get()[host] }, lookup)
+			return connectionList(p, m, shown, func(host string) string { return hosts.Get()[host].text(m) }, lookup)
 		}}
 	return kit.Page{TestID: "connections-page", Header: kit.PageHeader{Route: nav.Connections}, Children: []core.Node{
-		line(kit.Field{Value: q.Get, Label: "搜索连接", Placeholder: "搜索应用、PID、地址、协议或服务", TestID: "connection-search", OnChange: func(v string) { q.Set(v); page.Set(0) }}),
+		line(kit.Field{Value: q.Get, Label: m.ConnectionSearch(), Placeholder: m.ConnectionSearchHint(), TestID: "connection-search", OnChange: func(v string) { q.Set(v); page.Set(0) }}),
 		kit.Card{Padding: core.Symmetric(14, 20), Gap: 10, Children: []core.Node{
-			pager(p, page, func() int { return len(rows.Get()) }), list,
-			foot(p, func() string {
-				return "服务按端口推测。点击「查主机名」会向系统 DNS 查询该地址。"
-			}),
+			pager(p, m, page, func() int { return len(rows.Get()) }), list,
+			foot(p, m.ConnectionNote),
 		}},
 	}}
 }
 
 // connectionList is a row for each connection, with the name found for its address or the button that looks it up. A row stays with its connection: in a list built anew, a press on that button would go to the connection that took its place.
-func connectionList(p kit.Palette, shown func() []sysinfo.Connection, hostName func(host string) string, lookup func(host string)) core.Node {
+func connectionList(p kit.Palette, m locales.Messages, shown func() []sysinfo.Connection, nameOf func(host string) string, lookup func(host string)) core.Node {
 	key := func(c sysinfo.Connection) string {
 		return fmt.Sprintf("%s %d %s %s %s", c.App, c.PID, c.Protocol, c.Local, c.Remote)
 	}
@@ -295,7 +353,7 @@ func connectionList(p kit.Palette, shown func() []sysinfo.Connection, hostName f
 		remote := cmp.Or(c.Remote, "*")
 		host, _, _ := net.SplitHostPort(remote)
 		caption := func() string {
-			c, name := row(), hostName(host)
+			c, name := row(), nameOf(host)
 			text := strings.TrimSpace(c.Protocol + "  " + c.State + "  " + c.Interface + "  " + c.Service + "  " + c.Latency)
 			if c.Traffic != nil {
 				text += "   ↓ " + FormatBytes(float64(c.Traffic.Received)) + "   ↑ " + FormatBytes(float64(c.Traffic.Sent))
@@ -309,8 +367,8 @@ func connectionList(p kit.Palette, shown func() []sysinfo.Connection, hostName f
 		endpoints := c.Local + "   →   " + remote
 		top := line(flexible(clipped(app, p.Text)), flexible(clipped(endpoints, p.TextSecondary)))
 		if ip := net.ParseIP(host); ip != nil && !ip.IsUnspecified() {
-			top.Children = append(top.Children, core.Show{When: func() bool { return hostName(host) == "" }, Then: func(*core.Scope) core.Node {
-				return kit.Button{Text: "查主机名", Variant: kit.ButtonLink, Tooltip: "使用系统 DNS 反查此地址", OnPress: func() { lookup(host) }}
+			top.Children = append(top.Children, core.Show{When: func() bool { return nameOf(host) == "" }, Then: func(*core.Scope) core.Node {
+				return kit.Button{Text: m.ConnectionLookup(), Variant: kit.ButtonLink, Tooltip: m.ConnectionLookupHint(), OnPress: func() { lookup(host) }}
 			}})
 		}
 		return core.View{Tooltip: kit.TooltipFunc(p, func() string { return app + "\n" + endpoints + "\n" + caption() }),
@@ -320,22 +378,22 @@ func connectionList(p kit.Palette, shown func() []sysinfo.Connection, hostName f
 }
 
 func coreDetails(cx *core.Scope, c cards) core.Node {
-	p := kit.PaletteOf(cx)
-	return section(p, "逻辑核心", func() []core.Node {
+	p, m := kit.PaletteOf(cx), locales.For(cx)
+	return section(p, m, m.CpuCores(), func() []core.Node {
 		info := c.info()
 		cores := c.cpuStats().PerCore
 		var nodes []core.Node
 		for i, v := range cores {
-			kind := "核心"
+			name := m.CoreName
 			if info.EfficiencyCores > 0 && info.PerformanceCores > 0 && info.EfficiencyCores+info.PerformanceCores == len(cores) {
-				kind = "性能核"
+				name = m.CorePerformance
 				if i < info.EfficiencyCores {
-					kind = "能效核"
+					name = m.CoreEfficiency
 				}
 			}
-			name := fmt.Sprintf("%s %02d", kind, i+1)
+			label := name(fmt.Sprintf("%02d", i+1))
 			nodes = append(nodes, core.View{Style: core.Style{Gap: 6}, Children: []core.Node{
-				metricLine(p, name, FormatPercent(v)), meter(name, func() float64 { return v }, func() Level { return UsageLevel(v) }, fmt.Sprintf("core-%d", i)),
+				metricLine(p, label, FormatPercent(v)), meter(label, func() float64 { return v }, func() Level { return UsageLevel(v) }, fmt.Sprintf("core-%d", i)),
 			}})
 		}
 		return []core.Node{core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", Gap: 16}, Children: nodes}}

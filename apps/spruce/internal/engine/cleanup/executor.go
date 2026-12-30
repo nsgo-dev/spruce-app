@@ -7,13 +7,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"spruce/apps/spruce/internal/engine/fsx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/trash"
 )
 
@@ -34,27 +34,22 @@ var (
 )
 
 // ReasonNoCommand is what a clean in ModeTrashOnly says about a category cleaned by a command, which it never runs.
-const ReasonNoCommand = "自动清理不会运行命令"
+var ReasonNoCommand = msg.New("cleaners.noCommand", nil)
 
 // The reasons for an item an exclusion added after the scan covers and for one that changed since the scan.
-const (
-	reasonExcluded = "已在设置中排除，已跳过"
-	reasonChanged  = "扫描后发生了变化，已跳过"
+var (
+	reasonExcluded = msg.New("cleaners.excludedSkipped", nil)
+	reasonChanged  = msg.New("cleaners.changedSkipped", nil)
 )
 
 // The reasons for an item that did not reach the Recycle Bin: ReasonDoesNotFit for one left in place (trash.ErrDoesNotFit), ReasonDeleted for one Windows deleted all the same (trash.ErrDeleted).
-const (
-	ReasonDoesNotFit = "回收站放不下，没有移动"
-	ReasonDeleted    = "没有放进回收站，被 Windows 直接删除了"
+var (
+	ReasonDoesNotFit = msg.New("cleaners.doesNotFit", nil)
+	ReasonDeleted    = msg.New("cleaners.deletedByWindows", nil)
 )
 
 // ReasonNoEmptyTrash is what a clean in ModeTrashOnly says about the Trash category, which it never empties.
-func ReasonNoEmptyTrash() string {
-	if runtime.GOOS == "windows" {
-		return "自动清理不会清空回收站"
-	}
-	return "自动清理不会清空废纸篓"
-}
+func ReasonNoEmptyTrash() msg.Msg { return msg.New("cleaners.noEmptyTrash", nil) }
 
 // Deleter performs the deletions; SystemDeleter is the real one, tests pass a fake.
 type Deleter interface {
@@ -260,7 +255,7 @@ func (e *Executor) Clean(ctx context.Context, req CleanRequest, progress func(Pr
 		}
 		progress(Progress{Phase: PhaseCleaning, CategoryID: j.cat.ID, Path: j.item.Path, Done: i, Total: len(jobs), Bytes: res.Freed + res.Trashed})
 		out := outcomes[j.cat.ID]
-		fail := func(reason string, detail error, inUse bool) {
+		fail := func(reason msg.Msg, detail error, inUse bool) {
 			f := Failure{ItemID: j.item.ID, CategoryID: j.cat.ID, Path: j.item.Path, Reason: reason, InUse: inUse}
 			if detail != nil {
 				f.Detail = detail.Error()
@@ -276,7 +271,7 @@ func (e *Executor) Clean(ctx context.Context, req CleanRequest, progress func(Pr
 		case trashOnly && j.cat.Kind == KindTrash:
 			fail(ReasonNoEmptyTrash(), nil, false)
 			continue
-		case j.item.Hold != "":
+		case !j.item.Hold.IsZero():
 			fail(j.item.Hold, nil, false)
 			continue
 		case len(exclusions) > 0 && fsx.Excluded(j.item.Path, exclusions):
@@ -318,16 +313,16 @@ func (e *Executor) Clean(ctx context.Context, req CleanRequest, progress func(Pr
 				gone = append(gone, j.item.ID)
 			case err != nil && ctx.Err() != nil:
 				res.Interrupted = true
-				fail("清理被中断，部分内容未删除", err, false)
+				fail(msg.New("cleaners.partlyDeleted", nil), err, false)
 			case err != nil:
 				fail(reasonFor(err), err, false)
 			case len(rm.Failures) > 0:
 				inUse := slices.ContainsFunc(rm.Failures, func(f fsx.Failure) bool { return f.InUse })
-				reason := fmt.Sprintf("有 %d 个文件未能删除", len(rm.Failures))
+				key := "cleaners.filesLeft"
 				if inUse {
-					reason += "，可能正在使用"
+					key = "cleaners.filesLeftInUse"
 				}
-				fail(reason, rm.Failures[0], inUse)
+				fail(msg.New(key, msg.Args{"count": len(rm.Failures)}), rm.Failures[0], inUse)
 			default:
 				res.Removed++
 				out.Removed++
@@ -417,22 +412,22 @@ func (e *Executor) drop(ids []string) {
 }
 
 // reasonFor turns a deletion error into the sentence the page shows.
-func reasonFor(err error) string {
+func reasonFor(err error) msg.Msg {
 	var ue *UserError
 	if errors.As(err, &ue) {
 		return ue.Message
 	}
 	switch {
 	case errors.Is(err, fsx.ErrProtected), errors.Is(err, fsx.ErrOutsideRoots), errors.Is(err, fsx.ErrNotAbsolute):
-		return "位于受保护的位置，已跳过"
+		return msg.New("cleaners.protectedSkipped", nil)
 	case errors.Is(err, trash.ErrDoesNotFit):
 		return ReasonDoesNotFit
 	case errors.Is(err, trash.ErrDeleted):
 		return ReasonDeleted
 	case errors.Is(err, fs.ErrPermission):
-		return "没有权限删除"
+		return msg.New("cleaners.noPermission", nil)
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-		return "清理被中断"
+		return msg.New("cleaners.interrupted", nil)
 	}
-	return "删除失败"
+	return msg.New("cleaners.deleteFailed", nil)
 }

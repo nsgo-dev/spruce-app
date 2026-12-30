@@ -10,8 +10,10 @@ import (
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/rules"
 	"spruce/apps/spruce/internal/engine/settings"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 const (
@@ -43,10 +45,10 @@ func TestCatalog(t *testing.T) {
 	for _, s := range cat {
 		order = append(order, s.ID)
 		w := want[s.ID]
-		if s.Title != w.title || !slices.Equal(s.Categories, w.cats) || s.MinAge != w.minAge || s.Every != w.every || s.NeedGit != w.git || s.InDownloads != w.dl || s.NeedInstalled != w.apps {
+		if engmsg.Stored(s.Title) != w.title || !slices.Equal(s.Categories, w.cats) || s.MinAge != w.minAge || s.Every != w.every || s.NeedGit != w.git || s.InDownloads != w.dl || s.NeedInstalled != w.apps {
 			t.Errorf("%s: %+v", s.ID, s)
 		}
-		if got, ok := rules.Lookup(s.ID); !ok || got.Title != s.Title {
+		if got, ok := rules.Lookup(s.ID); !ok || !got.Title.Equal(s.Title) {
 			t.Errorf("Lookup %s: %+v %v", s.ID, got, ok)
 		}
 	}
@@ -211,7 +213,7 @@ func TestPlanAppCaches(t *testing.T) {
 	unselected := item(filepath.Join(caches, "unselected"), 2*mb, 90*day)
 	unselected.Selected = false
 	held := item(filepath.Join(caches, "held"), 2*mb, 90*day)
-	held.Hold = "不能清理"
+	held.Hold = msg.Raw("不能清理")
 	restored := item(filepath.Join(caches, "restored"), 2*mb, 90*day)
 	running := item(filepath.Join(caches, "running"), 9*mb, 90*day)
 	res := cleanup.ScanResult{Categories: []cleanup.Category{
@@ -231,7 +233,7 @@ func TestPlanAppCaches(t *testing.T) {
 	}
 
 	// A category the scanner was not sure about is skipped whole.
-	res.Categories[0].Warning = "无法确认哪些应用正在运行"
+	res.Categories[0].Warning = msg.Raw("无法确认哪些应用正在运行")
 	if p, ok := planned(t, res, rules.AppCaches, in); ok {
 		t.Errorf("warned category planned: %+v", p)
 	}
@@ -250,7 +252,7 @@ func TestPlanBuildOutput(t *testing.T) {
 	unknown := proj("unknown", 7*mb, 200*day, cleanup.GitUnknown)
 	unset := proj("unset", 7*mb, 200*day, "")
 	tracked := proj("tracked", 8*mb, 200*day, cleanup.GitClean)
-	tracked.Hold = "构建产物文件夹里有纳入版本控制的文件"
+	tracked.Hold = msg.Raw("构建产物文件夹里有纳入版本控制的文件")
 	// Newest 100 days ago but last activity 40 days ago: the project is active.
 	active := proj("active", 9*mb, 40*day, cleanup.GitClean)
 	active.Newest = now.Add(-100 * day)
@@ -325,7 +327,7 @@ func TestPlanInstallers(t *testing.T) {
 		t.Errorf("planned with no apps: %+v", p)
 	}
 	// Attached images that could not be listed keep the disk images out.
-	res.Categories[0].Warning = "无法确认哪些磁盘映像正在使用"
+	res.Categories[0].Warning = msg.Raw("无法确认哪些磁盘映像正在使用")
 	p, _ = planned(t, res, rules.Installers, in)
 	if got := paths(res, p); !slices.Equal(got, []string{"Slack-4.41.pkg"}) {
 		t.Errorf("with a warning %v", got)

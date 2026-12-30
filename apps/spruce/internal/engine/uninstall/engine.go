@@ -18,6 +18,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/fsx"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Errors of the Engine's methods; the services layer turns them into sentences.
@@ -141,8 +142,8 @@ type Candidate struct {
 	Root string
 	// Selected is whether it starts checked.
 	Selected bool
-	// Note is an optional short line in Simplified Chinese.
-	Note string
+	// Note is an optional short line.
+	Note msg.Msg
 }
 
 // Leftover is one file or folder the page offers with the app.
@@ -153,7 +154,7 @@ type Leftover struct {
 	Size     int64
 	Dir      bool
 	Selected bool
-	Note     string
+	Note     msg.Msg
 }
 
 // Plan is what removing an app would move to the Trash.
@@ -184,7 +185,7 @@ type Result struct {
 	// BundleRemoved is set when the bundle is in the Trash (or was already gone).
 	BundleRemoved bool
 	// BundleFailure is the sentence explaining why the bundle stayed; the leftovers are then left alone.
-	BundleFailure string
+	BundleFailure msg.Msg
 	// Clean covers the bundle and the leftovers.
 	Clean cleanup.CleanResult
 }
@@ -359,7 +360,7 @@ func (e *Engine) Plan(ctx context.Context, appID string) (Plan, error) {
 		if !ok {
 			i = len(cats)
 			catIndex[id] = i
-			cats = append(cats, cleanup.Category{ID: id, Title: id, Kind: cleanup.KindLeftover, Deletion: cleanup.DeleteTrash})
+			cats = append(cats, cleanup.Category{ID: id, Title: msg.Raw(id), Kind: cleanup.KindLeftover, Deletion: cleanup.DeleteTrash})
 		}
 		cats[i].Items = append(cats[i].Items, item)
 		if !slices.Contains(cats[i].Roots, c.Root) {
@@ -377,7 +378,7 @@ func (e *Engine) Plan(ctx context.Context, appID string) (Plan, error) {
 		if len(excl) > 0 || !sized {
 			measured, holds := e.measure(ctx, c.Path, excl, &plan.Denied)
 			if holds {
-				return Plan{}, cleanup.NewUserError(fmt.Sprintf("「%s」里有你在设置中排除的项目，Spruce 不会移动它", app.Name), nil)
+				return Plan{}, cleanup.NewUserError(msg.New("cleaners.appHoldsExcluded", msg.Args{"app": app.Name}), nil)
 			}
 			size = measured
 		}
@@ -489,9 +490,9 @@ func (e *Engine) Remove(ctx context.Context, req Request, progress func(cleanup.
 		exes, err := e.cfg.Processes(ctx)
 		switch {
 		case err != nil:
-			return Result{}, cleanup.NewUserError(fmt.Sprintf("无法确认「%s」是否正在运行，请稍后再试", st.app.Name), err)
+			return Result{}, cleanup.NewUserError(msg.New("cleaners.appRunningUnknown", msg.Args{"app": st.app.Name}), err)
 		case runningIn(exes, st.app.Path):
-			return Result{}, cleanup.NewUserError(fmt.Sprintf("请先退出「%s」再卸载", st.app.Name), nil)
+			return Result{}, cleanup.NewUserError(msg.New("cleaners.quitApp", msg.Args{"app": st.app.Name}), nil)
 		}
 	}
 
@@ -631,28 +632,19 @@ func mergeClean(a, b cleanup.CleanResult) cleanup.CleanResult {
 	return a
 }
 
-// trashName is what the system calls its Trash.
-func trashName() string {
-	if runtime.GOOS == "windows" {
-		return "回收站"
-	}
-	return "废纸篓"
-}
-
 // bundleFailure is the sentence the page shows when the bundle could not be moved: an app installed by an administrator (most App Store apps and those from .pkg installers) needs one, which this page does not ask for, so it sends the user to Finder, which does.
-func bundleFailure(name string, err error, r cleanup.CleanResult) string {
-	bin := trashName()
+func bundleFailure(name string, err error, r cleanup.CleanResult) msg.Msg {
 	if errors.Is(err, fs.ErrPermission) {
-		return fmt.Sprintf("需要管理员权限才能把「%s」移到%s。请在访达中把它拖到%s，系统会请你输入管理员密码。", name, bin, bin)
+		return msg.New("cleaners.appNeedsAdmin", msg.Args{"app": name})
 	}
-	reason := "移动失败"
+	reason := msg.New("cleaners.moveFailed", nil)
 	if len(r.Failed) > 0 {
 		reason = r.Failed[0].Reason
 	}
 	if r.Interrupted && len(r.Failed) == 0 {
-		return fmt.Sprintf("卸载在开始前停止了，「%s」没有改动。", name)
+		return msg.New("cleaners.appNotStarted", msg.Args{"app": name})
 	}
-	return fmt.Sprintf("没能把「%s」移到%s（%s）。可以在访达中把它拖到%s。", name, bin, reason, bin)
+	return msg.New("cleaners.appNotMoved", msg.Args{"app": name, "reason": reason})
 }
 
 // recordingDeleter remembers the last Trash error of each path, so Remove can tell a permission problem from others.

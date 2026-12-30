@@ -4,12 +4,12 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/trash"
 	"spruce/apps/spruce/internal/engine/undo"
@@ -83,11 +83,11 @@ func (u *undoRun) finish(at time.Time, moves []cleanup.Moved) *history.UndoInfo 
 }
 
 // undoLine is the history line of a clean that can be put back but also deleted items for good: k of them cannot come back.
-func undoLine(info *history.UndoInfo, removed, moved int) string {
+func undoLine(info *history.UndoInfo, removed, moved int) msg.Msg {
 	if info == nil || removed-moved <= 0 {
-		return ""
+		return msg.Msg{}
 	}
-	return fmt.Sprintf("这次清理里直接删除的 %d 项无法放回", removed-moved)
+	return msg.New("app.deletedNotRestorable", msg.Args{"count": removed - moved})
 }
 
 // Restore puts back what a run moved to the Trash: inside the activity gate, through the undo ledger, and recorded as a KindRestore run that names it. 概览's Undo uses it, the history page through that, and the command line.
@@ -107,10 +107,10 @@ func NewRestore(l *undo.Ledger, r trash.Restorer, h history.Store, a *schedule.A
 	return &Restore{ledger: l, restorer: r, history: h, activity: a, home: home, log: log, canRestore: trash.CanRestore()}
 }
 
-// Run puts back every unrestored item of the run runID, one at a time, records a KindRestore run with what could not come back and why, and returns what it did. Nothing is overwritten and nothing is retried. Cancelling ctx stops after the current item. Errors are sentences in Simplified Chinese.
+// Run puts back every unrestored item of the run runID, one at a time, records a KindRestore run with what could not come back and why, and returns what it did. Nothing is overwritten and nothing is retried. Cancelling ctx stops after the current item. Errors are sentences to show (ErrorText).
 func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error) {
 	if r.ledger == nil || !r.canRestore {
-		return RestoreOutcome{}, errors.New("这台电脑上不能放回原处")
+		return RestoreOutcome{}, fail(msg.New("app.restoreUnavailable", nil))
 	}
 	clean, end, err := r.activity.BeginClean(ctx)
 	if err != nil {
@@ -121,9 +121,9 @@ func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error)
 	outs, err := r.ledger.Restore(clean, runID, r.restorer)
 	switch {
 	case errors.Is(err, undo.ErrNoEntry), errors.Is(err, undo.ErrBadRunID):
-		return RestoreOutcome{}, errors.New("这条记录已经不能放回原处了")
+		return RestoreOutcome{}, fail(msg.New("app.restoreExpired", nil))
 	case errors.Is(err, undo.ErrRestoring):
-		return RestoreOutcome{}, errors.New("正在放回这条记录里的项目，请稍候")
+		return RestoreOutcome{}, fail(msg.New("app.restoreRunning", nil))
 	case errors.Is(err, undo.ErrNotSaved):
 		r.log.Error("record what was put back", "run", runID, "err", err)
 	}
@@ -148,21 +148,21 @@ func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error)
 		}
 		out.Failed++
 		r.log.Info("could not put back", "run", runID, "path", o.Move.Path, "err", o.Err)
-		reason := shortPath(r.home, o.Move.Path) + "：" + o.Reason
+		reason := itemReason(shortPath(r.home, o.Move.Path), o.Reason)
 		out.Reasons = append(out.Reasons, reason)
-		lines = append(lines, history.Line{Text: reason, Path: o.Move.Path})
+		lines = append(lines, pathLine(reason, o.Move.Path))
 	}
 	if tried == 0 {
 		if interrupted {
-			return RestoreOutcome{}, errors.New("已取消")
+			return RestoreOutcome{}, fail(msg.New("app.canceled", nil))
 		}
-		return RestoreOutcome{}, errors.New("这条记录里的项目都已放回原处")
+		return RestoreOutcome{}, fail(msg.New("app.restoreDone", nil))
 	}
 	if len(lines) > maxDetailFailures {
-		lines = append(lines[:maxDetailFailures], history.Line{Text: fmt.Sprintf("另有 %d 项没能放回", out.Failed-maxDetailFailures)})
+		lines = append(lines[:maxDetailFailures], lineOf(msg.New("app.moreNotRestored", msg.Args{"count": out.Failed - maxDetailFailures})))
 	}
 	if interrupted {
-		lines = append(lines, history.Line{Text: "放回在中途停止，其余项目还在" + binName() + "里"})
+		lines = append(lines, lineOf(msg.New("app.restoreStopped", nil)))
 	}
 	run := history.Run{
 		ID:        newRunID(started),
@@ -215,12 +215,12 @@ func RecoverInterrupted(ctx context.Context, l *undo.Ledger, h history.Store, a 
 		}
 		var details []history.Line
 		if len(rec.Moves) > 0 {
-			details = append(details, history.Line{Text: fmt.Sprintf("已移到%s %d 项", binName(), len(rec.Moves))})
+			details = append(details, lineOf(msg.New("app.recoveredTrashed", msg.Args{"count": len(rec.Moves)})))
 		}
 		if len(rec.Removed) > 0 {
-			details = append(details, history.Line{Text: fmt.Sprintf("已删除 %d 项", len(rec.Removed))})
+			details = append(details, lineOf(msg.New("app.recoveredDeleted", msg.Args{"count": len(rec.Removed)})))
 		}
-		details = append(details, history.Line{Text: "清理在中途停止，其余项目没有改动"}, history.Line{Text: "Spruce 在清理时退出，这条记录是下次打开时补上的"})
+		details = append(details, lineOf(msg.New("app.cleanStopped", nil)), lineOf(msg.New("app.recovered", nil)))
 		run := history.Run{
 			ID:        rec.Meta.RunID,
 			Kind:      cmp.Or(rec.Meta.Kind, history.KindSmartScan),

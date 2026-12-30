@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	// Version is the version of the file this build writes.
-	Version = 1
+	// Version is the version of the file this build writes. Version 1 held its texts in one language.
+	Version = 2
 	// MaxFileBytes is the largest file Save writes.
 	MaxFileBytes = 8 << 20
 	// MaxItemsPerCat is how many items of each category an oversized result keeps.

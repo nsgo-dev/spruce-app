@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // TestSearchFieldKeys: ↑ and ↓ in the field move through the list and Escape clears what was typed; Escape in the empty field is the page's.
@@ -19,7 +20,7 @@ func TestSearchFieldKeys(t *testing.T) {
 	var query *core.Signal[string]
 	var moves []int
 	submits, backs := 0, 0
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		query = core.NewSignal(cx, "")
 		cx.OnBackPress(func() bool { backs++; return true })
 		return kit.SearchField{Label: "搜索", TestID: "search", Value: query.Get, OnChange: query.Set,
@@ -56,10 +57,12 @@ func TestSearchTexts(t *testing.T) {
 	if got := kit.SearchText("  Big ISO "); got != "big iso" {
 		t.Errorf("SearchText %q", got)
 	}
-	if got := kit.ShownText(12, 300); got != "显示 12 / 300 项" {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
+		return core.Group{core.Text{Content: kit.ShownText(cx, 12, 300), TestID: "shown"}, kit.NoMatches{TestID: "none"}}
+	})
+	if got := a.Find("id:shown").Text; got != "显示 12 / 300 项" {
 		t.Errorf("ShownText %q", got)
 	}
-	a := nsgotest.Start(t, func(*core.Scope) core.Node { return kit.NoMatches{TestID: "none"} })
 	if got := a.Find("id:none").Text; got != "没有匹配的项目" {
 		t.Errorf("NoMatches %q", got)
 	}
@@ -78,7 +81,7 @@ func fileURL(path string) string {
 func TestFileDropLightsUpAndDrops(t *testing.T) {
 	can := true
 	var dropped [][]string
-	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		return kit.FileDrop{Can: func() bool { return can }, OnDrop: func(uris []string) { dropped = append(dropped, uris) }}.On(cx,
 			core.View{TestID: "box", Style: core.Style{Width: core.Pt(100), Height: core.Pt(100)}, Children: []core.Node{core.Text{Content: "inside"}}})
 	})

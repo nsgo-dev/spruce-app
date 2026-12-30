@@ -1,12 +1,12 @@
 package shell
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"log/slog"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -16,6 +16,7 @@ import (
 	"spruce/apps/spruce/internal/ui/links"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/settings"
+	"spruce/apps/spruce/internal/ui/shell/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -53,7 +54,7 @@ type startupNotices struct {
 
 	begun   bool
 	showing *core.Signal[startupNotice]
-	// reports are the pending crash reports, oldest first; text is the newest one's.
+	// reports are the pending crash reports, oldest first; text is the newest one's, "" when it could not be read.
 	reports []crashReport
 	text    *core.Signal[string]
 }
@@ -107,7 +108,7 @@ func (s *startupNotices) crashed() {
 func (s *startupNotices) settled() {
 	s.stores.Settings.Save(core.Untracked(s.app, s.stores.Settings.Value), func(_ enginesettings.AppSettings, err error) {
 		if err != nil {
-			s.stores.Toasts.ShowLater(store.Toast{Text: err.Error(), Duration: 6 * time.Second})
+			s.stores.Toasts.ShowLater(store.ErrorToast(err))
 		}
 	})
 	s.crashed()
@@ -120,7 +121,7 @@ func (s *startupNotices) revealData() {
 			return struct{}{}, s.files.Reveal(ctx, s.stores.Settings.About().DataDir)
 		}, func(_ struct{}, err error) {
 			if err != nil {
-				s.stores.Toasts.ShowLater(store.Toast{Text: err.Error(), Duration: 6 * time.Second})
+				s.stores.Toasts.ShowLater(store.ErrorToast(err))
 			}
 		})
 	}
@@ -133,15 +134,16 @@ func (s *startupNotices) showReport() {
 	s.showing.Set(noticeReport)
 }
 
+// readReport returns what r says, "" when it cannot be read.
 func readReport(r crashReport) string {
 	f, err := r.Open()
 	if err != nil {
-		return "无法读取报告"
+		return ""
 	}
 	defer f.Close()
 	b, err := io.ReadAll(io.LimitReader(f, maxReport))
 	if err != nil && len(b) == 0 {
-		return "无法读取报告"
+		return ""
 	}
 	return strings.ToValidUTF8(string(b), "")
 }
@@ -163,8 +165,8 @@ func (s *startupNotices) report() {
 	s.showing.Set(noticeNone)
 }
 
-// dialogs are the notices over the pages.
-func (s *startupNotices) dialogs() core.Node {
+// dialogs are the notices over the pages, in the language of msgs.
+func (s *startupNotices) dialogs(msgs locales.Messages) core.Node {
 	on := func(n startupNotice) func() bool { return func() bool { return s.showing.Get() == n } }
 	text := func(t string) []core.Node {
 		return []core.Node{core.Func(func(cx *core.Scope) core.Node {
@@ -173,37 +175,37 @@ func (s *startupNotices) dialogs() core.Node {
 	}
 	back := func() { s.showing.Set(noticeCrashed) }
 	return core.Group{
-		kit.Dialog{Title: "设置已恢复默认", Open: on(noticeCorrupt), OnClose: s.settled, TestID: "settings-corrupt",
-			Children: text("设置文件已损坏，原文件已另存。排除的文件夹已清空，请重新添加，再进行清理。"),
+		kit.Dialog{Title: msgs.CorruptTitle(), Open: on(noticeCorrupt), OnClose: s.settled, TestID: "settings-corrupt",
+			Children: text(msgs.CorruptText()),
 			Actions: []kit.DialogAction{
-				{Text: "知道了", Variant: kit.ButtonGhost, OnPress: s.settled, TestID: "settings-corrupt-ok"},
-				{Text: "查看排除的文件夹", Variant: kit.ButtonLight, Initial: true, TestID: "settings-corrupt-exclusions", OnPress: func() {
+				{Text: msgs.NoticeOK(), Variant: kit.ButtonGhost, OnPress: s.settled, TestID: "settings-corrupt-ok"},
+				{Text: msgs.CorruptExclusions(), Variant: kit.ButtonLight, Initial: true, TestID: "settings-corrupt-exclusions", OnPress: func() {
 					s.nav.GoSettings(nav.SettingsCleanup)
 					s.settled()
 				}},
 			}},
-		kit.Dialog{Title: "无法读取设置", Open: on(noticeUnreadable), OnClose: s.crashed, TestID: "settings-unreadable",
-			Children: text("暂时使用默认设置，排除的文件夹没有生效。请检查数据文件夹的权限。"),
+		kit.Dialog{Title: msgs.UnreadableTitle(), Open: on(noticeUnreadable), OnClose: s.crashed, TestID: "settings-unreadable",
+			Children: text(msgs.UnreadableText()),
 			Actions: []kit.DialogAction{
-				{Text: "知道了", Variant: kit.ButtonGhost, OnPress: s.crashed, TestID: "settings-unreadable-ok"},
-				{Text: "打开数据文件夹", Variant: kit.ButtonLight, Initial: true, OnPress: s.revealData, TestID: "settings-unreadable-open"},
+				{Text: msgs.NoticeOK(), Variant: kit.ButtonGhost, OnPress: s.crashed, TestID: "settings-unreadable-ok"},
+				{Text: msgs.UnreadableOpen(), Variant: kit.ButtonLight, Initial: true, OnPress: s.revealData, TestID: "settings-unreadable-open"},
 			}},
-		kit.Dialog{Title: "Spruce 上次意外退出", Open: on(noticeCrashed), OnClose: s.acknowledge, TestID: "crashed",
-			Children: text("可以查看报告，或告诉我们发生了什么。不会自动发送任何内容。"),
+		kit.Dialog{Title: msgs.CrashedTitle(), Open: on(noticeCrashed), OnClose: s.acknowledge, TestID: "crashed",
+			Children: text(msgs.CrashedText()),
 			Actions: []kit.DialogAction{
-				{Text: "忽略", Variant: kit.ButtonGhost, OnPress: s.acknowledge, TestID: "crashed-ignore"},
-				{Text: "查看报告", Variant: kit.ButtonGhost, OnPress: s.showReport, TestID: "crashed-view"},
-				{Text: "报告问题", Variant: kit.ButtonLight, Initial: true, OnPress: s.report, TestID: "crashed-report"},
+				{Text: msgs.CrashedIgnore(), Variant: kit.ButtonGhost, OnPress: s.acknowledge, TestID: "crashed-ignore"},
+				{Text: msgs.CrashedView(), Variant: kit.ButtonGhost, OnPress: s.showReport, TestID: "crashed-view"},
+				{Text: msgs.CrashedReport(), Variant: kit.ButtonLight, Initial: true, OnPress: s.report, TestID: "crashed-report"},
 			}},
-		kit.Dialog{Title: "崩溃报告", Open: on(noticeReport), OnClose: back, TestID: "crash-report",
+		kit.Dialog{Title: msgs.CrashReportTitle(), Open: on(noticeReport), OnClose: back, TestID: "crash-report",
 			Children: []core.Node{core.Func(func(cx *core.Scope) core.Node {
 				p := kit.PaletteOf(cx)
 				return core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), AlignSelf: core.AlignStretch, MaxHeight: core.Pt(360),
 					Padding: core.All(12), CornerRadius: 8, Background: p.SurfaceList},
-					Children: []core.Node{core.Text{ContentFunc: s.text.Get, Selectable: core.SelectableOn, TestID: "crash-report-text",
+					Children: []core.Node{core.Text{ContentFunc: func() string { return cmp.Or(s.text.Get(), msgs.CrashReportUnreadable()) }, Selectable: core.SelectableOn, TestID: "crash-report-text",
 						Style: core.Style{FontFamily: core.FontMonospace, FontSize: kit.FontSmall, TextAlign: core.TextAlignLeft, Color: p.TextSecondary}}}}
 			})},
-			Actions: []kit.DialogAction{{Text: "返回", Variant: kit.ButtonLight, Initial: true, OnPress: back, TestID: "crash-report-back"}}},
+			Actions: []kit.DialogAction{{Text: msgs.CrashReportBack(), Variant: kit.ButtonLight, Initial: true, OnPress: back, TestID: "crash-report-back"}}},
 	}
 }
 
@@ -212,7 +214,7 @@ func opener(app *core.Scope, toasts *store.Toasts) func(url string) {
 	return func(url string) {
 		app.OpenURL(url, func(opened bool) {
 			if !opened {
-				toasts.ShowLater(store.Toast{Text: "无法打开浏览器", Duration: 6 * time.Second})
+				toasts.ShowLater(store.BrowserFailedToast())
 			}
 		})
 	}

@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -48,6 +49,9 @@ var (
 	//go:embed assets/tray-alert.png
 	trayAlertIcon []byte
 )
+
+// fonts are the app's own, under resources; package kit names them.
+var fonts = []string{"fonts/Inter-Regular.ttf", "fonts/Inter-Medium.ttf", "fonts/Inter-SemiBold.ttf", "fonts/Inter-Bold.ttf"}
 
 // backgroundGrace is how long main waits for the background work to stop after the app quits; cleanGrace is how long it gives a running clean to finish its current item and record what it did. handoffWait is how long a copy started meanwhile waits for the one that is ending: all of that and a little for the rest.
 const (
@@ -132,7 +136,7 @@ func runApp(runner execx.Runner, tasks []maintenance.TaskImpl) {
 
 	s := &session{log: logger}
 	base := []nsgo.Option{
-		nsgo.Fonts("fonts/Inter-Regular.ttf", "fonts/Inter-Medium.ttf", "fonts/Inter-SemiBold.ttf", "fonts/Inter-Bold.ttf"),
+		nsgo.Fonts(fonts...),
 		nsgo.OnError(s.uiFailed),
 	}
 	// fail shows a start that failed before nsgo.Run, in place of the app.
@@ -336,7 +340,7 @@ func interruptContext() (context.Context, context.CancelFunc) {
 func runCLI(args []string, log *slog.Logger, runner execx.Runner) int {
 	slog.SetDefault(log)
 	if asRoot() {
-		return cli.RefuseRoot(args, os.Stdout, os.Stderr)
+		return cli.RefuseRoot(cli.Language("", os.Getenv), args, os.Stdout, os.Stderr)
 	}
 	if runtime.GOOS != "windows" {
 		signal.Ignore(syscall.SIGPIPE)
@@ -348,7 +352,7 @@ func runCLI(args []string, log *slog.Logger, runner execx.Runner) int {
 		log.Error("home folder", "err", err)
 		return cli.ExitFailed
 	}
-	d := cli.Deps{Version: appVersion(), Home: home, GOOS: runtime.GOOS, CanRestore: trash.CanRestore()}
+	d := cli.Deps{Version: appVersion(), Home: home, Language: cli.Language(settingsLanguage(), os.Getenv), GOOS: runtime.GOOS, CanRestore: trash.CanRestore()}
 	d.Engine = func(sources []string) (cli.Engine, error) {
 		exe, err := os.Executable()
 		if err != nil {
@@ -368,6 +372,28 @@ func runCLI(args []string, log *slog.Logger, runner execx.Runner) int {
 		return cliEngine{eng}, nil
 	}
 	return cli.Main(ctx, args, d, os.Stdout, os.Stderr)
+}
+
+// settingsLanguage is the language chosen in the settings, "" when they leave it to the system or cannot be read. It only reads the file, as help and a usage error need the language without building the engine, which makes the data folder and keeps a copy of a corrupt file.
+func settingsLanguage() string {
+	dataDir, err := datadir.Path()
+	if err != nil {
+		return ""
+	}
+	return languageIn(filepath.Join(dataDir, settingsFile))
+}
+
+// languageIn is settingsLanguage of the settings file at path.
+func languageIn(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var s settings.AppSettings
+	if err := json.Unmarshal(data, &s); err != nil {
+		return ""
+	}
+	return settings.Normalize(s, "").General.Language
 }
 
 // asRoot reports whether the command line runs as root (sudo) on macOS.

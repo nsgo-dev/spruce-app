@@ -9,6 +9,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/devcaches"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // appBundleID is Spruce's own bundle identifier (the id in nsgo.yaml); its caches are in use while the scan runs.
@@ -111,13 +112,13 @@ func browserCaches(browsers []browser) func(context.Context, *scanCtx) []candida
 				return out
 			}
 			busy := sc.running.anyOf(b.running)
-			add := func(path, note string) {
+			add := func(path string, note msg.Msg) {
 				info, ok := lstatDir(path)
 				if !ok {
 					return
 				}
 				if busy {
-					note += " 正在运行，请先退出"
+					note = browserRunning(note)
 				}
 				out = append(out, candidate{path: path, info: info, note: note, label: b.name, busy: busy})
 			}
@@ -126,7 +127,7 @@ func browserCaches(browsers []browser) func(context.Context, *scanCtx) []candida
 					continue
 				}
 				for _, name := range chromiumSharedCaches {
-					add(filepath.Join(base, name), b.name)
+					add(filepath.Join(base, name), msg.Raw(b.name))
 				}
 				profiles := []entry{{path: base}}
 				for _, e := range sc.entries(base, false) {
@@ -140,14 +141,14 @@ func browserCaches(browsers []browser) func(context.Context, *scanCtx) []candida
 						note += " · " + p.name
 					}
 					for _, name := range chromiumProfileCaches {
-						add(filepath.Join(p.path, name), note)
+						add(filepath.Join(p.path, name), msg.Raw(note))
 					}
 				}
 			}
 			for _, dir := range b.firefox {
 				for _, e := range sc.entries(dir, false) {
 					if e.info.IsDir() {
-						add(filepath.Join(e.path, "cache2"), b.name+" · "+e.name)
+						add(filepath.Join(e.path, "cache2"), msg.Raw(b.name+" · "+e.name))
 					}
 				}
 			}
@@ -157,9 +158,9 @@ func browserCaches(browsers []browser) func(context.Context, *scanCtx) []candida
 					if strings.HasPrefix(e.name, ".") {
 						continue
 					}
-					note := b.name
+					note := msg.Raw(b.name)
 					if busy {
-						note += " 正在运行，请先退出"
+						note = browserRunning(note)
 					}
 					out = append(out, candidate{path: e.path, info: e.info, note: note, label: b.name, busy: busy})
 				}
@@ -169,28 +170,33 @@ func browserCaches(browsers []browser) func(context.Context, *scanCtx) []candida
 	}
 }
 
+// browserRunning is note, a browser's name or its name and a profile's, saying that the browser has to quit first.
+func browserRunning(note msg.Msg) msg.Msg {
+	return msg.New("cleaners.browserRunning", msg.Args{"browser": note})
+}
+
 // Category templates shared by both platforms.
-func appCachesCategory(desc string, roots []string) cleanup.Category {
+func appCachesCategory(desc msg.Msg, roots []string) cleanup.Category {
 	return cleanup.Category{
-		ID: catAppCaches, Title: "应用缓存", Description: desc,
+		ID: catAppCaches, Title: cleanup.CategoryText(catAppCaches, "Title"), Description: desc,
 		Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Selected: true, Roots: roots,
 	}
 }
 
 func browserCategories(roots []string) (cleanup.Category, *cleanup.Category) {
 	main := cleanup.Category{
-		ID: catBrowserCaches, Title: "浏览器缓存", Description: "浏览器保存的网页、脚本和图形缓存，不包括 Cookie、历史记录和登录信息",
+		ID: catBrowserCaches, Title: cleanup.CategoryText(catBrowserCaches, "Title"), Description: cleanup.CategoryText(catBrowserCaches, "Description"),
 		Icon: "browser", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Selected: true, Roots: roots,
 	}
 	busy := main
-	busy.ID, busy.Title, busy.Selected = catBrowserRunning, "正在运行的浏览器的缓存", false
-	busy.Warning = "浏览器正在运行，请先退出再清理"
+	busy.ID, busy.Title, busy.Selected = catBrowserRunning, cleanup.CategoryText(catBrowserRunning, "Title"), false
+	busy.Warning = cleanup.CategoryText(catBrowserRunning, "Warning")
 	return main, &busy
 }
 
 func incompleteCategory(downloads string) cleanup.Category {
 	return cleanup.Category{
-		ID: catIncompleteDownload, Title: "未完成的下载", Description: "下载中断后留在「下载」文件夹里的临时文件，超过 1 天没有变化",
+		ID: catIncompleteDownload, Title: cleanup.CategoryText(catIncompleteDownload, "Title"), Description: cleanup.CategoryText(catIncompleteDownload, "Description"),
 		Icon: "file", Kind: cleanup.KindCache, Deletion: cleanup.DeleteTrash, Selected: true, Roots: []string{downloads},
 	}
 }
@@ -227,10 +233,10 @@ func darwinSpecs(env Env) []spec {
 		}
 	}
 
-	apps := appCachesCategory("应用为了加快加载保存的临时数据，删除后会在需要时重新生成", []string{caches})
+	apps := appCachesCategory(cleanup.CategoryText(catAppCaches, "Description"), []string{caches})
 	appsBusy := apps
-	appsBusy.ID, appsBusy.Title, appsBusy.Selected = catAppCachesRunning, "正在运行的应用的缓存", false
-	appsBusy.Warning = "这些应用正在运行，建议先退出再清理"
+	appsBusy.ID, appsBusy.Title, appsBusy.Selected = catAppCachesRunning, cleanup.CategoryText(catAppCachesRunning, "Title"), false
+	appsBusy.Warning = cleanup.CategoryText(catAppCachesRunning, "Warning")
 	browserMain, browserBusy := browserCategories(browserRoots)
 
 	return []spec{
@@ -243,7 +249,7 @@ func darwinSpecs(env Env) []spec {
 				}
 				c := candidate{path: e.path, info: e.info}
 				if sc.running.owns(e.name) {
-					c.busy, c.note = true, "应用正在运行"
+					c.busy, c.note = true, msg.New("cleaners.appRunning", nil)
 				}
 				out = append(out, c)
 			}
@@ -251,15 +257,15 @@ func darwinSpecs(env Env) []spec {
 		}},
 		{cat: browserMain, busy: browserBusy, collect: browserCaches(browsers)},
 		{cat: cleanup.Category{
-			ID: catLogs, Title: "日志", Description: "应用记录的运行日志，通常只在排查问题时用得到",
+			ID: catLogs, Title: cleanup.CategoryText(catLogs, "Title"), Description: cleanup.CategoryText(catLogs, "Description"),
 			Icon: "log", Kind: cleanup.KindLog, Deletion: cleanup.DeletePermanent, Selected: true, Roots: []string{logs},
-		}, collect: children([]string{logs}, "", func(sc *scanCtx, e entry) bool {
+		}, collect: children([]string{logs}, msg.Msg{}, func(sc *scanCtx, e entry) bool {
 			return notHidden(sc, e) && !strings.EqualFold(e.name, "DiagnosticReports") && !ownCache(strings.ToLower(e.name))
 		})},
 		{cat: cleanup.Category{
-			ID: catCrashReports, Title: "崩溃报告", Description: "应用崩溃或卡住时生成的诊断报告",
+			ID: catCrashReports, Title: cleanup.CategoryText(catCrashReports, "Title"), Description: cleanup.CategoryText(catCrashReports, "Description"),
 			Icon: "crash", Kind: cleanup.KindLog, Deletion: cleanup.DeletePermanent, Selected: true, Roots: []string{reports},
-		}, collect: children([]string{reports}, "", notHidden)},
+		}, collect: children([]string{reports}, msg.Msg{}, notHidden)},
 		{cat: incompleteCategory(env.Downloads), collect: incomplete(env.Downloads, incompleteExts, downloadMinAge)},
 	}
 }
@@ -267,19 +273,24 @@ func darwinSpecs(env Env) []spec {
 // appCacheWindows is one cache folder under %LOCALAPPDATA% whose children 应用缓存 offers.
 type appCacheWindows struct {
 	rel  string
-	note string
+	note msg.Msg
+}
+
+// shaderCache is the note on a shader cache of the graphics driver or library maker.
+func shaderCache(maker string) msg.Msg {
+	return msg.New("cleaners.shaderCache", msg.Args{"maker": maker})
 }
 
 // appCachesWindows are the caches 应用缓存 offers on Windows, all rebuilt on demand and the ones Disk Cleanup itself clears: Internet temporary files of WinINet (INetCache) and the GPU shader caches of DirectX, NVIDIA and AMD. Left out on purpose: Microsoft\Windows\Explorer (thumbnail and icon caches, which the 维护 page rebuilds safely), Microsoft\Windows\WebCache (an ESE database that dllhost and taskhostw keep open; deleting files under it corrupts it), INetCookies (cookies), Package Cache (installers that repair and uninstall need), and Packages (Store app data, not only caches). CrashDumps are crash reports and belong to 错误报告.
 var appCachesWindows = []appCacheWindows{
-	{`Microsoft\Windows\INetCache`, "Internet 临时文件"},
-	{`D3DSCache`, "DirectX 着色器缓存"},
-	{`NVIDIA\DXCache`, "NVIDIA 着色器缓存"},
-	{`NVIDIA\GLCache`, "NVIDIA 着色器缓存"},
-	{`AMD\DxCache`, "AMD 着色器缓存"},
-	{`AMD\DxcCache`, "AMD 着色器缓存"},
-	{`AMD\GLCache`, "AMD 着色器缓存"},
-	{`AMD\VkCache`, "AMD 着色器缓存"},
+	{`Microsoft\Windows\INetCache`, msg.New("cleaners.internetTemporaryFiles", nil)},
+	{`D3DSCache`, shaderCache("DirectX")},
+	{`NVIDIA\DXCache`, shaderCache("NVIDIA")},
+	{`NVIDIA\GLCache`, shaderCache("NVIDIA")},
+	{`AMD\DxCache`, shaderCache("AMD")},
+	{`AMD\DxcCache`, shaderCache("AMD")},
+	{`AMD\GLCache`, shaderCache("AMD")},
+	{`AMD\VkCache`, shaderCache("AMD")},
 }
 
 // winPath joins a Windows-style relative path (with backslashes) onto base with the platform's separator, so the plan builds the same paths on Windows and in tests on macOS.
@@ -320,9 +331,9 @@ func windowsSpecs(env Env) []spec {
 		temps := tempDirsWindows(env, local)
 		oldTemp := olderThan(tempMinAge)
 		specs = append(specs, spec{cat: cleanup.Category{
-			ID: catTempFiles, Title: "临时文件", Description: "应用留下的临时文件，只列出 24 小时内没有改动的，正在使用的文件会自动跳过",
+			ID: catTempFiles, Title: cleanup.CategoryText(catTempFiles, "Title"), Description: cleanup.CategoryText(catTempFiles, "Description"),
 			Icon: "temp", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Selected: true, Roots: temps,
-		}, collect: children(temps, "", func(sc *scanCtx, e entry) bool {
+		}, collect: children(temps, msg.Msg{}, func(sc *scanCtx, e entry) bool {
 			// %LOCALAPPDATA%\ai.yldm.spruce holds Spruce's logs, and TEMP can be set to %LOCALAPPDATA% itself.
 			return oldTemp(sc, e) && !ownCache(strings.ToLower(e.name))
 		})})
@@ -335,7 +346,7 @@ func windowsSpecs(env Env) []spec {
 			collectors = append(collectors, children([]string{dir}, ac.note, nil))
 		}
 		specs = append(specs, spec{
-			cat:     appCachesCategory("Internet 临时文件和显卡的着色器缓存，删除后会在需要时重新生成", cacheRoots),
+			cat:     appCachesCategory(cleanup.CategoryText(catAppCaches, "DescriptionWindows"), cacheRoots),
 			collect: concat(collectors...),
 		})
 
@@ -360,11 +371,11 @@ func windowsSpecs(env Env) []spec {
 		queue := winPath(local, `Microsoft\Windows\WER\ReportQueue`)
 		dumps := winPath(local, "CrashDumps")
 		specs = append(specs, spec{cat: cleanup.Category{
-			ID: catErrorReports, Title: "错误报告", Description: "Windows 错误报告和应用崩溃时留下的转储文件",
+			ID: catErrorReports, Title: cleanup.CategoryText(catErrorReports, "Title"), Description: cleanup.CategoryText(catErrorReports, "Description"),
 			Icon: "crash", Kind: cleanup.KindLog, Deletion: cleanup.DeletePermanent, Selected: true, Roots: []string{archive, queue, dumps},
 		}, collect: concat(
-			children([]string{archive, queue}, "Windows 错误报告", nil),
-			children([]string{dumps}, "崩溃转储", nil),
+			children([]string{archive, queue}, msg.New("cleaners.windowsErrorReport", nil), nil),
+			children([]string{dumps}, msg.New("cleaners.crashDump", nil), nil),
 		)})
 	}
 	specs = append(specs, spec{cat: incompleteCategory(env.Downloads), collect: incomplete(env.Downloads, incompleteExts, downloadMinAge)})

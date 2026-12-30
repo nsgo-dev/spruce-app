@@ -7,6 +7,7 @@ import (
 
 	"github.com/shirou/gopsutil/v4/cpu"
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // Power is what the machine says about its power.
@@ -33,19 +34,19 @@ const MaxThermal = 1
 // Verdict says whether background work may start now.
 type Verdict struct {
 	OK bool
-	// Reason is a sentence in Simplified Chinese for the page when OK is false.
-	Reason string
+	// Reason is a sentence for the page when OK is false.
+	Reason msg.Msg
 }
 
-// Reasons a scheduled check waits, in Simplified Chinese.
-const (
-	ReasonBattery  = "正在使用电池，接通电源后再检查"
-	ReasonSaver    = "低电量模式已开启，稍后再检查"
-	ReasonHot      = "电脑有点热，稍后再检查"
-	ReasonBusy     = "电脑正忙，稍后再检查"
-	ReasonCleaning = "正在清理，完成后再检查"
-	ReasonLock     = "无法确认是否有另一个 Spruce 正在清理，稍后再检查"
-	ReasonPower    = "无法确认电源状态，稍后再检查"
+// Reasons a scheduled check waits.
+var (
+	ReasonBattery  = msg.New("advice.waitBattery", nil)
+	ReasonSaver    = msg.New("advice.waitSaver", nil)
+	ReasonHot      = msg.New("advice.waitHot", nil)
+	ReasonBusy     = msg.New("advice.waitBusy", nil)
+	ReasonCleaning = msg.New("advice.waitCleaning", nil)
+	ReasonLock     = msg.New("advice.waitLock", nil)
+	ReasonPower    = msg.New("advice.waitPower", nil)
 )
 
 // Check decides whether a scheduled check may start: no clean in this process (cleaning), on AC power, not in a power saving mode, not hot, and the machine's load over p.CPUWindow at most p.MaxCPUPercent. A probe error blocks, as does a load that cannot be read: the check waits rather than guesses. The load is read last, since measuring it takes p.CPUWindow. Pure apart from c.

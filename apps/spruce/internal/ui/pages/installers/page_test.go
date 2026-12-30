@@ -13,12 +13,15 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/installers"
+	"spruce/apps/spruce/internal/ui/pages/installers/locales"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // wait is real time; the race detector on a loaded machine slows every frame.
@@ -29,13 +32,13 @@ var modTime = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 var roots = []string{"/Users/me/Downloads", "/Users/me/Desktop"}
 
 func item(path string, size int64, selected bool, note string) cleanup.Item {
-	return cleanup.Item{ID: cleanup.ItemID(path), Path: path, Size: size, ModTime: modTime, Selected: selected, Note: note}
+	return cleanup.Item{ID: cleanup.ItemID(path), Path: path, Size: size, ModTime: modTime, Selected: selected, Note: msg.Raw(note)}
 }
 
 // check is 概览's check of 安装包: a disk image and a package checked, recent and attached ones unchecked.
 func check() app.OverviewState {
 	cat := func(id, title string, selected bool, items ...cleanup.Item) cleanup.Category {
-		c := cleanup.Category{ID: "installers:" + id, Source: "installers", Title: title, Description: title + "的说明", Icon: "installer", Kind: cleanup.KindInstaller,
+		c := cleanup.Category{ID: "installers:" + id, Source: "installers", Title: msg.Raw(title), Description: msg.Raw(title + "的说明"), Icon: "installer", Kind: cleanup.KindInstaller,
 			Deletion: cleanup.DeleteTrash, Selected: selected, Items: items}
 		for _, it := range items {
 			c.Size += it.Size
@@ -66,7 +69,7 @@ type page struct {
 	nav    *nav.Navigator
 }
 
-func start(t *testing.T, st app.OverviewState, folders []string) *page {
+func start(t *testing.T, st app.OverviewState, folders []string, opts ...nsgotest.Option) *page {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("expectations use the macOS wording and SI sizes")
@@ -75,7 +78,7 @@ func start(t *testing.T, st app.OverviewState, folders []string) *page {
 	fakes.Settings.Cleanup.InstallerRoots = folders
 	p := &page{ov: storefake.NewOverview(st)}
 	fakes.Overview = p.ov
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, fakes.Deps())
 		p.nav = nav.NewNavigator(cx, nav.Installers)
 		nav.Key.Provide(cx, p.nav)
@@ -87,7 +90,7 @@ func start(t *testing.T, st app.OverviewState, folders []string) *page {
 			}
 			return core.Func(installers.Page)
 		})
-	}, nsgotest.Size(1052, 1000))
+	}, append(opts, nsgotest.Size(1052, 1000))...)
 	p.WaitUntil(wait, func() bool {
 		return p.stores.Settings.Loaded() && reflect.DeepEqual(p.stores.Overview.State(), p.ov.State())
 	})
@@ -144,7 +147,7 @@ func TestShowsAndMovesToTheTrash(t *testing.T) {
 // Without a folder to search, the empty view says so and leads to 设置 → 清理.
 func TestNoFolders(t *testing.T) {
 	p := start(t, empty(), nil)
-	p.Find("id:drill-empty >> text:" + installers.NoFolders)
+	p.Find("id:drill-empty >> text:还没有要查找的文件夹，可以在「设置」里添加。")
 	p.Press("id:drill-settings-link")
 	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Settings })
 }
@@ -161,13 +164,31 @@ func TestNothingFound(t *testing.T) {
 
 // The Windows wording: the Recycle Bin, and no attached disk images.
 func TestWindowsWording(t *testing.T) {
-	if got := installers.TrashLine(true); got != "清理的安装包会移到回收站，可以随时放回。" {
+	m := locales.In("zh-Hans")
+	if got := installers.TrashLine(m, true); got != "清理的安装包会移到回收站，可以随时放回。" {
 		t.Errorf("trash line %q", got)
 	}
-	if got := installers.Notice(true); got != "清理的安装包会移到回收站，可以随时放回。最近 7 天内下载的默认不选。" {
+	if got := installers.Notice(m, true); got != "清理的安装包会移到回收站，可以随时放回。最近 7 天内下载的默认不选。" {
 		t.Errorf("notice %q", got)
 	}
-	if got := installers.ScanDescription(true); !strings.Contains(got, ".exe、.msi、.msix、.appx") {
+	if got := installers.ScanDescription(m, true); !strings.Contains(got, ".exe、.msi、.msix、.appx") {
 		t.Errorf("description %q", got)
 	}
+}
+
+// In English the line above the list says where the installers go and which stay unchecked, on each system.
+func TestInEnglish(t *testing.T) {
+	m := locales.In("en")
+	if got := installers.Notice(m, true); got != "Installers you clean are moved to the Recycle Bin and can be put back at any time. Installers downloaded in the last 7 days aren't selected by default." {
+		t.Errorf("Windows %q", got)
+	}
+	p := start(t, check(), roots, nsgotest.Locale("en"))
+	p.Find("role:region Installers found")
+	p.Find("text:Installers you clean are moved to the Trash and can be put back at any time. Installers downloaded in the last 7 days and ones still mounted aren't selected by default.")
+	if got := p.stat("Selected"); got != "2 items" {
+		t.Errorf("Selected %q", got)
+	}
+	q := start(t, empty(), nil, nsgotest.Locale("en"))
+	q.Find("id:drill-empty >> text:There are no folders to search yet. You can add some in Settings.")
+	q.Find("id:drill-settings-link >> text:Go to Settings")
 }

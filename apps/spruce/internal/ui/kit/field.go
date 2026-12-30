@@ -9,7 +9,7 @@ type Field struct {
 	OnBlur      func()
 	OnSubmit    func(string)
 	Placeholder string
-	Suffix      string
+	Suffix      func() string
 	Label       string
 	Invalid     func() bool
 	Disabled    func() bool
@@ -21,7 +21,7 @@ type Field struct {
 // Render implements core.Node.
 func (f Field) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
-	if f.Suffix != "" {
+	if f.Suffix != nil {
 		input := core.Input{Value: f.Value, OnChange: f.OnChange, OnBlur: f.OnBlur, OnSubmit: f.OnSubmit, Placeholder: f.Placeholder,
 			Label: f.Label, Invalid: f.Invalid, Disabled: f.Disabled, Ref: f.Ref, TestID: f.TestID, KeyboardType: core.KeyboardNumber,
 			StyleFunc: func() core.Style {
@@ -30,17 +30,17 @@ func (f Field) Render(cx *core.Scope) core.Node {
 					border = p.Warning
 				}
 				return core.Style{Width: core.Pt(96), MinHeight: core.Pt(34), Padding: core.Symmetric(0, 12), BorderWidth: 1, BorderColor: border,
-					CornerRadius: 10, Background: p.SurfaceList, Color: p.Text, FontFamily: FontSans, FontSize: FontSubheading,
+					CornerRadius: 10, Background: p.SurfaceList, Color: p.Text, FontFamily: FontSans(), FontSize: FontSubheading,
 					FontVariant: core.FontTabularNums, TextAlign: core.TextAlignEnd, PlaceholderColor: p.InputPlaceholder,
 					FocusVisible: FocusRingOf(p, 2, 1)}
 			}}
 		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8},
-			Children: []core.Node{input, core.Text{Content: f.Suffix, Style: core.Style{MinWidth: core.Pt(24), FontFamily: FontSans,
+			Children: []core.Node{input, core.Text{ContentFunc: f.Suffix, Style: core.Style{MinWidth: core.Pt(24), FontFamily: FontSans(),
 				FontSize: FontBody, Color: p.TextSecondary}}}}
 	}
 	input := core.Input{Value: f.Value, OnChange: f.OnChange, OnBlur: f.OnBlur, OnSubmit: f.OnSubmit, Placeholder: f.Placeholder,
 		Label: f.Label, Invalid: f.Invalid, Disabled: f.Disabled, Ref: f.Ref, TestID: f.TestID,
-		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(34), Color: p.Text, FontFamily: FontSans, FontSize: FontBody,
+		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Height: core.Pt(34), Color: p.Text, FontFamily: FontSans(), FontSize: FontBody,
 			PlaceholderColor: p.InputPlaceholder}}
 	children := []core.Node{input}
 	if f.Glyph != "" {

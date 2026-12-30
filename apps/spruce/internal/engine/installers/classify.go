@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // kind is the type of installer, one category each.
@@ -19,18 +21,18 @@ const (
 )
 
 // label is the type's name, used as the item note in the recent category.
-func (k kind) label() string {
+func (k kind) label() msg.Msg {
 	switch k {
 	case kindDiskImage:
-		return "磁盘映像"
+		return msg.New("cleaners.diskImage", nil)
 	case kindPackage:
-		return "安装器"
+		return msg.New("cleaners.installerPackage", nil)
 	case kindArchive:
-		return "压缩包"
+		return msg.New("cleaners.archive", nil)
 	case kindSystemImage:
-		return "系统映像"
+		return msg.New("cleaners.systemImage", nil)
 	}
-	return ""
+	return msg.Msg{}
 }
 
 // minArchiveSize is the size from which a .zip that looks like an installer is offered: smaller ones are more likely documents or exports than apps.

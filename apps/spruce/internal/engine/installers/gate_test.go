@@ -7,6 +7,8 @@ import (
 	"slices"
 	"sync"
 	"testing"
+
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 // TestMayReadSkipsRoots: a root or sub-folder the read gate refuses is neither listed nor counted as denied, and the scan goes on without an error.
@@ -50,16 +52,16 @@ func TestMountedUnknownWarns(t *testing.T) {
 	write(t, fx.home, "Downloads/b.pkg", 0, 30*day)
 	_, res := fx.scan(t)
 	for _, c := range res.Categories {
-		if c.Warning != "" {
+		if !c.Warning.IsZero() {
 			t.Errorf("%s: warning %q with a working list", c.ID, c.Warning)
 		}
 	}
 	fx.env.Mounted = func(context.Context) ([]string, error) { return nil, errors.New("hdiutil failed") }
 	_, res = fx.scan(t)
-	if c := category(t, res, catDiskImages); c.Warning != "无法确认哪些磁盘映像正在使用" || !c.Selected {
+	if c := category(t, res, catDiskImages); engmsg.Stored(c.Warning) != "无法确认哪些磁盘映像正在使用" || !c.Selected {
 		t.Errorf("disk images: warning %q, selected %v", c.Warning, c.Selected)
 	}
-	if c := category(t, res, catPackages); c.Warning != "" {
+	if c := category(t, res, catPackages); !c.Warning.IsZero() {
 		t.Errorf("packages warned: %q", c.Warning)
 	}
 }

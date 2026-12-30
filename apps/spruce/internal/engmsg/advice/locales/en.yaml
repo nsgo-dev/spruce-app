@@ -1,0 +1,204 @@
+trashMac:
+  message: "Trash"
+  description: "What macOS calls the folder deleted files go to. The {trash} of other messages."
+trashWindows:
+  message: "Recycle Bin"
+  description: "What Windows calls the folder deleted files go to. The {trash} of other messages."
+folderDownloads:
+  message: "Downloads"
+  description: "The user's Downloads folder, one of the {folders} of the installers' reason."
+folderDesktop:
+  message: "Desktop"
+  description: "The user's Desktop folder, one of the {folders} of the installers' reason."
+folderDocumentsMac:
+  message: "Documents"
+  description: "The user's Documents folder as macOS names it, one of the {folders} of the installers' reason."
+folderDocumentsWindows:
+  message: "Documents"
+  description: "The user's Documents folder as Windows names it, one of the {folders} of the installers' reason."
+movesToTrashMac:
+  message: "Moves the items to the Trash. You can put them back if you need them."
+  description: "What acting on a card does on macOS, where Spruce can undo it (Put Back)."
+movesToTrashWindows:
+  message: "Moves the items to the Recycle Bin. You can restore them there if you need them."
+  description: "What acting on a card does on Windows, where only the Recycle Bin restores."
+deletes:
+  message: "Deletes the items immediately."
+  description: "What acting on a card does: its items are deleted for good, without going to the Trash."
+deletesEffect:
+  message: "Deletes the items immediately. {effect}."
+  description: "What acting on a card does: its items are deleted for good, without going to the Trash. effect is a sentence without its period: appCachesEffect, a tool cache's effect."
+runs:
+  message: "Runs {command}."
+  description: "What acting on a card does: it runs a command, such as npm cache clean --force."
+runsEffect:
+  message: "Runs {command}. {effect}."
+  description: "What acting on a card does: it runs a command. effect is a sentence without its period."
+runsSlowerBuild:
+  message: "Runs {command}. The next build is slower."
+  description: "What acting on the card of Go's build cache does."
+runsEffectSlowerBuild:
+  message: "Runs {command}. {effect}. The next build is slower."
+  description: "What acting on the card of Go's build cache does. effect is a sentence without its period."
+installersTitle:
+  message: "Old installers"
+  description: "A card's title, and the label of the automatic rule that covers it."
+installersInDownloadsTitle:
+  message: "Installers in Downloads"
+  description: "A card's title when all of its installers are in the Downloads folder."
+installersInstalled:
+  message: "{n, plural, one {# installer of an app you already have} other {# installers of apps you already have}}"
+  description: "Why the card is offered: the app of every installer is installed."
+installersInstalledIn:
+  message: "{n, plural, one {# installer of an app you already have} other {# installers of apps you already have}}, in {folders}"
+  description: "Why the card is offered: the app of every installer is installed. folders lists where the installers are."
+installersOld:
+  message: "{n, plural, one {# installer, downloaded more than 7 days ago} other {# installers, all downloaded more than 7 days ago}}"
+  description: "Why the card is offered."
+installersOldIn:
+  message: "{n, plural, one {# installer, downloaded more than 7 days ago} other {# installers, all downloaded more than 7 days ago}}, in {folders}"
+  description: "Why the card is offered. folders lists where the installers are."
+incompleteTitle:
+  message: "Unfinished downloads"
+  description: "A card's title, and the label of the automatic rule that covers it."
+incompleteReason:
+  message: "{n, plural, one {# temporary file left by an interrupted download, unchanged for more than 1 day} other {# temporary files left by interrupted downloads, unchanged for more than 1 day}}"
+  description: "Why the card is offered."
+incompleteConsequence:
+  message: "Moves these downloads, which can no longer be resumed, to the {trash}."
+  description: "What acting on the card does."
+appCachesTitle: "App caches"
+appCachesReason:
+  message: "{n, plural, one {Cache of # app} other {Caches of # apps}}; the largest is {largest}"
+  description: "Why the card is offered. largest is the name of a cache folder, such as com.spotify.client."
+appCachesEffect:
+  message: "Apps create them again the next time they open, which may be a little slower the first time"
+  description: "What deleting app caches does: a sentence without its period, shown after what is deleted."
+browserCachesTitle: "Browser caches"
+browserCachesReason:
+  message: "Page, script, and graphics caches of {browsers}"
+  description: "What the card holds. browsers lists browsers by name."
+browserCachesReasonAny:
+  message: "Page, script, and graphics caches of your browsers"
+  description: "What the card holds when the browsers have no names."
+browserCachesEffect:
+  message: "Cookies, history, and sign-ins aren't touched. Pages open a little slower the first time"
+  description: "What deleting browser caches does: ends without a period, shown after what is deleted."
+logsTitleMac: "Logs and crash reports"
+logsTitleWindows: "Logs and error reports"
+logsReason:
+  message: "{n, plural, one {# file, from {time}} other {# files; the oldest is from {time}}}"
+  description: "What the card holds. time is a date, such as Nov 2."
+logsReasonNoTime:
+  message: "{n, plural, one {# file} other {# files}}"
+  description: "What the card holds when no file has a time."
+logsEffect:
+  message: "They are only useful for troubleshooting"
+  description: "What deleting logs and crash reports means: a sentence without its period, shown after what is deleted."
+tempFilesTitle: "Temporary files"
+tempFilesReason:
+  message: "{n, plural, one {# item, unchanged for more than 24 hours} other {# items, all unchanged for more than 24 hours}}"
+  description: "Why the card is offered."
+tempFilesEffect:
+  message: "Files in use are skipped automatically"
+  description: "What deleting temporary files does: a sentence without its period, shown after what is deleted."
+derivedDataTitle: "Xcode build cache"
+derivedDataReasonToday:
+  message: "Built today"
+  description: "When Xcode last built something."
+derivedDataReason:
+  message: "Nothing built for {days, plural, one {# day} other {# days}}"
+  description: "Why the card is offered: how long ago Xcode last built something."
+derivedDataEffect:
+  message: "The next build is slower, and Xcode indexes the project again"
+  description: "What deleting Xcode's derived data does: a sentence without its period, shown after what is deleted."
+deviceSupportTitle:
+  message: "Device support files"
+  description: "A card's title: files Xcode copies from each iPhone, iPad or watch it is connected to."
+deviceSupportReason:
+  message: "{n, plural, one {# older system version} other {# older system versions}}; the latest of each platform is kept"
+  description: "What the card holds: device support files by the system version they are for."
+deviceSupportEffect:
+  message: "They are copied again when you connect a device that runs one of these versions"
+  description: "What deleting device support files does: a sentence without its period, shown after what is deleted."
+simulatorsTitle:
+  message: "Unavailable simulators"
+  description: "A card's title: simulators of Xcode that can no longer start."
+simulatorsReason:
+  message: "{note}; their system runtime no longer exists, so they can't start"
+  description: "Why the card is offered. note says how many simulators there are, such as 2 unavailable simulators."
+simulatorsConsequence:
+  message: "Runs {command}. What it deletes can't be recovered."
+  description: "What acting on the card does: it runs xcrun simctl delete unavailable."
+homebrewReason:
+  message: "Downloaded packages and old versions of upgraded software"
+  description: "What the card of Homebrew's cache holds."
+toolReason:
+  message: "{n, plural, one {# item} other {# items}}; last used: {time}"
+  description: "What the card of a tool's cache holds. time is how long ago, such as 3 hours ago or just now, or a date."
+toolCommandReason:
+  message: "Last used: {time}"
+  description: "Why the card of a tool's cache is offered. time is how long ago, such as 3 hours ago or just now, or a date."
+projectsTitle:
+  message: "Build output of idle projects"
+  description: "A card's title, and the label of the automatic rule that covers it."
+projectsReasonIdle:
+  message: "{n, plural, one {# project} other {# projects}} unchanged for more than {days, plural, one {# day} other {# days}}; the largest is {largest}"
+  description: "Why the card is offered. largest is a project's folder name."
+projectsReason:
+  message: "Build output of {n, plural, one {# project} other {# projects}}; the largest is {largest}"
+  description: "What the card holds. largest is a project's folder name."
+projectsDirty:
+  message: "{n, plural, one {# project with uncommitted changes isn't included} other {# projects with uncommitted changes aren't included}}"
+  description: "What the card leaves out."
+projectsConsequence:
+  message: "Deletes folders such as node_modules and target immediately. They are created again the next time you install dependencies or build."
+  description: "What acting on the card does."
+projectsConsequencePartlyMac:
+  message: "Deletes folders such as node_modules and target immediately. They are created again the next time you install dependencies or build. {n, plural, one {# of them, in Documents or Desktop, moves to the Trash instead} other {# of them, in Documents or Desktop, move to the Trash instead}}."
+  description: "What acting on the card does on macOS when n of its folders are in Documents or on the Desktop."
+projectsConsequencePartlyWindows:
+  message: "Deletes folders such as node_modules and target immediately. They are created again the next time you install dependencies or build. {n, plural, one {# of them, in Documents or Desktop, moves to the Recycle Bin instead} other {# of them, in Documents or Desktop, move to the Recycle Bin instead}}."
+  description: "What acting on the card does on Windows when n of its folders are in Documents or on the Desktop."
+smallTitle:
+  message: "Other small items"
+  description: "The title of the card that gathers what is too small for a card of its own."
+smallReason:
+  message: "{n, plural, one {# kind of cache or log, under 100 MB} other {# kinds of caches and logs, each under 100 MB}}"
+  description: "What the card holds."
+smallCachesEffect:
+  message: "Everything is created again when needed"
+  description: "What deleting caches does: a sentence without its period, shown after what is deleted."
+smallLogsEffect:
+  message: "Caches are created again when needed, but logs aren't"
+  description: "What deleting caches and logs does: a sentence without its period, shown after what is deleted."
+smallMixed:
+  message: "Deletes caches immediately; they are created again when needed. Moves the rest to the {trash}."
+  description: "What acting on the card does when it holds caches and items that go to the Trash."
+smallMixedLogs:
+  message: "Deletes caches and logs immediately; caches are created again when needed. Moves the rest to the {trash}."
+  description: "What acting on the card does when it holds caches, logs and items that go to the Trash."
+ruleAppCachesTitle:
+  message: "Old app caches"
+  description: "The label of an automatic rule."
+waitBattery:
+  message: "On battery power. Will check once plugged in"
+  description: "Why a scheduled check waits, on the line that says when the last one was. No period."
+waitSaver:
+  message: "Low power mode is on. Will check later"
+  description: "Why a scheduled check waits: macOS Low Power Mode or Windows battery saver. No period."
+waitHot:
+  message: "The computer is a little hot. Will check later"
+  description: "Why a scheduled check waits. No period."
+waitBusy:
+  message: "The computer is busy. Will check later"
+  description: "Why a scheduled check waits. No period."
+waitCleaning:
+  message: "Cleaning in progress. Will check when it finishes"
+  description: "Why a scheduled check waits. No period."
+waitLock:
+  message: "Can't tell whether another Spruce is cleaning. Will check later"
+  description: "Why a scheduled check waits: another copy of Spruce, or its command line, may be cleaning. No period."
+waitPower:
+  message: "Can't tell the power status. Will check later"
+  description: "Why a scheduled check waits. No period."

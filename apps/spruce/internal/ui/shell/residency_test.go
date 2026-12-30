@@ -12,6 +12,7 @@ import (
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // residency is a start of the shell on goos with change made to the default settings.
@@ -26,7 +27,7 @@ func residency(t *testing.T, goos string, atLogin bool, change func(*enginesetti
 	if goos == "windows" {
 		desktop = onWindows
 	}
-	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), desktop)
+	a := testlang.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), desktop)
 	a.Advance(2 * time.Second)
 	return a, fakes
 }

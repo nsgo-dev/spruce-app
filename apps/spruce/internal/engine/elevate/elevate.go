@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
@@ -194,7 +195,7 @@ func decodeResponse(data []byte) (Response, error) {
 	return resp, nil
 }
 
-// matchResults returns the results in the order of ids, rejecting results for IDs that were not requested, invalid outcomes and missing results.
+// matchResults returns the results in the order of ids, rejecting results for IDs that were not requested, invalid outcomes, malformed messages and missing results.
 func matchResults(ids []string, results []taskresult.Result) ([]taskresult.Result, error) {
 	byID := make(map[string]taskresult.Result, len(results))
 	for _, r := range results {
@@ -210,6 +211,9 @@ func matchResults(ids []string, results []taskresult.Result) ([]taskresult.Resul
 		if !r.Reason.Valid() {
 			return nil, fmt.Errorf("elevate: response has reason %q for %q", r.Reason, r.TaskID)
 		}
+		if !validMsg(r.Msg) {
+			return nil, fmt.Errorf("elevate: response has message %q for %q", r.Msg, r.TaskID)
+		}
 		if _, dup := byID[r.TaskID]; dup {
 			return nil, fmt.Errorf("elevate: response has two results for %q", r.TaskID)
 		}
@@ -224,6 +228,29 @@ func matchResults(ids []string, results []taskresult.Result) ([]taskresult.Resul
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// msgKeyPattern is the syntax of a message's key (package msg): the area and the message.
+var msgKeyPattern = regexp.MustCompile(`^[a-z]+\.[a-z][a-zA-Z0-9]*$`)
+
+// validMsg reports whether m, and every message among its arguments, is text or has a well-formed key. A key no catalog has is for internal/engmsg, which writes a general sentence for it.
+func validMsg(m msg.Msg) bool {
+	if m.Key != "" && !msgKeyPattern.MatchString(m.Key) {
+		return false
+	}
+	for _, v := range m.Args {
+		switch v := v.(type) {
+		case msg.Msg:
+			if !validMsg(v) {
+				return false
+			}
+		case []msg.Msg:
+			if slices.ContainsFunc(v, func(m msg.Msg) bool { return !validMsg(m) }) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func validateIDs(ids []string) error {

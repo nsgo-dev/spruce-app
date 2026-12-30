@@ -12,6 +12,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 const simctlJSON = `{"devices": {
@@ -82,14 +83,14 @@ func TestScanAndCleanDarwin(t *testing.T) {
 		t.Errorf("yarn = %+v, want nothing: its only entry holds an excluded file", yarn.Items)
 	}
 	npm := categoryByID(res, "tool-npm")
-	if npm == nil || len(npm.Items) != 1 || npm.Items[0].Path != npmCache || npm.Description == "" || !strings.Contains(npm.Description, "npm cache clean") {
+	if npm == nil || len(npm.Items) != 1 || npm.Items[0].Path != npmCache || npm.Description.IsZero() || !strings.Contains(engmsg.Stored(npm.Description), "npm cache clean") {
 		t.Fatalf("npm = %+v, want one command item", npm)
 	}
-	if npm.Effect != "清空 npm 下载的包" || derived.Effect != "下次编译时会重新生成" {
+	if engmsg.Stored(npm.Effect) != "清空 npm 下载的包" || engmsg.Stored(derived.Effect) != "下次编译时会重新生成" {
 		t.Errorf("effects = %q, %q", npm.Effect, derived.Effect)
 	}
 	sims := categoryByID(res, "tool-xcode-simulators")
-	if sims == nil || len(sims.Items) != 1 || sims.Items[0].Path != devices || sims.Items[0].Note != "1 台不可用的模拟器" || sims.Size < 7000 || sims.Size >= 14000 {
+	if sims == nil || len(sims.Items) != 1 || sims.Items[0].Path != devices || engmsg.Stored(sims.Items[0].Note) != "1 台不可用的模拟器" || sims.Size < 7000 || sims.Size >= 14000 {
 		t.Fatalf("simulators = %+v, want the one unavailable device", sims)
 	}
 	nm := categoryByID(res, "artifact-node-modules")
@@ -100,7 +101,7 @@ func TestScanAndCleanDarwin(t *testing.T) {
 	if oldItem == nil || newItem == nil {
 		t.Fatalf("node_modules items = %+v", nm.Items)
 	}
-	if oldItem.Note != "old" || !strings.HasPrefix(newItem.Note, "new · 最近 30 天内有改动") {
+	if engmsg.Stored(oldItem.Note) != "old" || !strings.HasPrefix(engmsg.Stored(newItem.Note), "new · 最近 30 天内有改动") {
 		t.Errorf("notes = %q, %q", oldItem.Note, newItem.Note)
 	}
 	if oldItem.Label != "old" || newItem.Label != "new" {

@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/ui/shell"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 func TestStartupFailureSaysWhyAndQuits(t *testing.T) {
@@ -17,7 +18,7 @@ func TestStartupFailureSaysWhyAndQuits(t *testing.T) {
 		{"anything else", "", "启动时出错：no home。"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			a := nsgotest.Start(t, shell.StartupFailure(errors.New("no home"), c.dir), nsgotest.Size(shell.FailureWidth, shell.FailureHeight))
+			a := testlang.Start(t, shell.StartupFailure(errors.New("no home"), c.dir), nsgotest.Size(shell.FailureWidth, shell.FailureHeight))
 			a.WaitFor("id:startup-failure >> text:Spruce 无法启动", wait)
 			a.Find("id:startup-failure >> text:" + c.want)
 			if got := len(a.Query("role:button")); got != 1 {

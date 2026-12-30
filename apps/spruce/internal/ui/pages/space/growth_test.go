@@ -13,6 +13,7 @@ import (
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/growth"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/space/spacefake"
 	"spruce/apps/spruce/internal/ui/store/storefake"
@@ -248,7 +249,7 @@ func TestMoveConfirmsWhereItCannotBeUndone(t *testing.T) {
 
 func TestOneClickMoveThatMovedNothingSaysWhy(t *testing.T) {
 	svc := spacefake.New(time.Now())
-	svc.TrashResult = app.SpaceTrashResult{Failed: []app.SpaceFailure{{Path: spacefake.ISO.Path, Reason: "没有权限移动这个项目"}}, Root: spacefake.Root, RunID: "run-2"}
+	svc.TrashResult = app.SpaceTrashResult{Failed: []app.SpaceFailure{{Path: spacefake.ISO.Path, Reason: msg.Raw("没有权限移动这个项目")}}, Root: spacefake.Root, RunID: "run-2"}
 	p := start(t, svc, undoable(t))
 	p.WaitFor(homeList, wait)
 	p.Press(moveButton(homeList, "big.iso"))
@@ -286,10 +287,10 @@ func growthFakes(t *testing.T, now time.Time) *storefake.Services {
 	spotify := filepath.Join(spacefake.Home, "Library", "Caches", "com.spotify.client")
 	res := cleanup.ScanResult{Categories: []cleanup.Category{{ID: "system-junk:app-caches", Items: []cleanup.Item{{ID: "i1", Path: spotify, Size: 6e9, Selected: true}}, Size: 6e9}}, Items: 1, Size: 6e9}
 	fakes.Overview = storefake.NewOverview(app.OverviewState{Phase: app.OverviewIdle, CanUndo: true, Result: &app.OverviewResult{Scan: res,
-		Recommendations: []advice.Recommendation{{ID: "app-caches", Title: "应用缓存", Items: []advice.ItemRef{{CategoryID: "system-junk:app-caches", ItemID: "i1"}}}}}})
+		Recommendations: []advice.Recommendation{{ID: "app-caches", Title: msg.Raw("应用缓存"), Items: []advice.ItemRef{{CategoryID: "system-junk:app-caches", ItemID: "i1"}}}}}})
 	fakes.Overview.GrowthList = []growth.Growth{
 		{Path: spotify, Icon: "cache", Before: 1e9, After: 7e9, Since: now.Add(-3 * 24 * time.Hour)},
-		{Path: filepath.Join(spacefake.Home, "Movies"), Label: "影片", Icon: "video", Before: 10e9, After: 12e9, Since: now.Add(-6 * time.Hour), AtLeast: true},
+		{Path: filepath.Join(spacefake.Home, "Movies"), Label: msg.Raw("影片"), Icon: "video", Before: 10e9, After: 12e9, Since: now.Add(-6 * time.Hour), AtLeast: true},
 	}
 	return fakes
 }

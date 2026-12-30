@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"flag"
-	"fmt"
 	"io"
 	"slices"
 	"strconv"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/cli/locales"
 )
 
 // Sources a merged scan can be limited to, in scan order: the IDs wireEngine builds the merged scans' sources with.
@@ -47,18 +47,22 @@ func (a *age) Set(v string) error {
 // parseAge reads a whole positive number followed by h, d or w.
 func parseAge(v string) (time.Duration, error) {
 	if len(v) < 2 {
-		return 0, fmt.Errorf("无法识别的时长 %q，写成 12h、30d 或 2w", v)
+		return 0, badAge(v)
 	}
 	unit := map[byte]time.Duration{'h': time.Hour, 'd': 24 * time.Hour, 'w': 7 * 24 * time.Hour}[v[len(v)-1]]
 	n, err := strconv.Atoi(v[:len(v)-1])
 	if unit == 0 || err != nil || n <= 0 || strings.ContainsAny(v[:len(v)-1], "+-") {
-		return 0, fmt.Errorf("无法识别的时长 %q，写成 12h、30d 或 2w", v)
+		return 0, badAge(v)
 	}
 	const maxDays = 100 * 365
 	if time.Duration(n) > maxDays*24*time.Hour/unit {
-		return 0, fmt.Errorf("时长 %q 太长", v)
+		return 0, failure(func(m locales.Messages) string { return m.AgeTooLong(strconv.Quote(v)) })
 	}
 	return time.Duration(n) * unit, nil
+}
+
+func badAge(v string) error {
+	return failure(func(m locales.Messages) string { return m.BadAge(strconv.Quote(v)) })
 }
 
 // newFlags returns a command's flag set, which reports nothing itself: parse turns its errors into sentences.
@@ -91,23 +95,36 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 	}
 }
 
-// flagError words an error of the flag package in Chinese.
+// flagError words an error of the flag package.
 func flagError(err error) error {
 	msg := err.Error()
 	switch {
 	case strings.HasPrefix(msg, "flag provided but not defined: "):
-		return fmt.Errorf("未知的选项 %s", strings.TrimPrefix(msg, "flag provided but not defined: "))
+		return failure(func(m locales.Messages) string {
+			return m.UnknownFlag(strings.TrimPrefix(msg, "flag provided but not defined: "))
+		})
 	case strings.HasPrefix(msg, "flag needs an argument: "):
-		return fmt.Errorf("选项 %s 需要一个值", strings.TrimPrefix(msg, "flag needs an argument: "))
+		return failure(func(m locales.Messages) string {
+			return m.FlagNeedsValue(strings.TrimPrefix(msg, "flag needs an argument: "))
+		})
 	case strings.HasPrefix(msg, "invalid value "):
-		// invalid value "x" for flag -older-than: <the Set error>
+		// invalid value "x" for flag -older-than: <the Set error>. The flag package keeps only the text of that error, so the age is read again for the error itself.
+		if quoted, qerr := strconv.QuotedPrefix(strings.TrimPrefix(msg, "invalid value ")); qerr == nil && strings.HasPrefix(msg, "invalid value "+quoted+" for flag -older-than: ") {
+			if v, uerr := strconv.Unquote(quoted); uerr == nil {
+				if _, aerr := parseAge(v); aerr != nil {
+					return aerr
+				}
+			}
+		}
 		if _, after, ok := strings.Cut(msg, " for flag "); ok {
 			if _, cause, ok := strings.Cut(after, ": "); ok {
 				return errors.New(cause)
 			}
 		}
 	case strings.HasPrefix(msg, "invalid boolean value "):
-		return fmt.Errorf("选项的值无效：%s", strings.TrimPrefix(msg, "invalid boolean value "))
+		return failure(func(m locales.Messages) string {
+			return m.BadFlagValue(strings.TrimPrefix(msg, "invalid boolean value "))
+		})
 	}
 	return err
 }
@@ -129,7 +146,9 @@ func wantsJSON(args []string) bool {
 func checkSources(sources []string) error {
 	for _, s := range sources {
 		if !slices.Contains(sourceIDs, s) {
-			return fmt.Errorf("未知的来源 %q，可以是 %s", s, strings.Join(sourceIDs, "、"))
+			return failure(func(m locales.Messages) string {
+				return m.UnknownSource(strconv.Quote(s), strings.Join(sourceIDs, m.IdSeparator()))
+			})
 		}
 	}
 	return nil

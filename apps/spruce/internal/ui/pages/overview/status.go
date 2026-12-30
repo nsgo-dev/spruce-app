@@ -2,14 +2,15 @@ package overview
 
 import (
 	"runtime"
-	"strconv"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/overview/locales"
 	"spruce/apps/spruce/internal/ui/shared"
 	"spruce/apps/spruce/internal/ui/store"
 )
@@ -28,9 +29,9 @@ func (statusCards) Render(cx *core.Scope) core.Node {
 		cards = append(cards, fullDiskAccessCard(cx, st))
 	}
 	cards = append(cards, maintenanceCard(cx, st))
-	return core.View{Role: core.RoleRegion, Label: "其他检查", TestID: "status", Style: core.Style{Gap: 12}, Children: []core.Node{
-		kit.SectionTitleOf(kit.PaletteOf(cx), "其他检查"),
-		cardGrid("其他检查", "", cards...),
+	return core.View{Role: core.RoleRegion, Label: locales.StatusTitle(cx), TestID: "status", Style: core.Style{Gap: 12}, Children: []core.Node{
+		kit.SectionTitleOf(kit.PaletteOf(cx), locales.StatusTitle(cx)),
+		cardGrid(locales.StatusTitle(cx), "", cards...),
 	}}
 }
 
@@ -55,7 +56,7 @@ func (c statusCard) Render(cx *core.Scope) core.Node {
 		if c.Warning != nil && c.Warning() {
 			color = pal.Warning
 		}
-		return core.Style{FontFamily: kit.FontFace(kit.Semibold), FontWeight: kit.FaceWeight(kit.Semibold), FontSize: kit.FontCardTitle,
+		return core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Semibold, FontSize: kit.FontCardTitle,
 			LineHeightMultiple: 1.4, Color: color}
 	}}
 	children := []core.Node{cardHead(pal, c.Tone, c.Glyph, 32, 17, c.Title), value}
@@ -81,36 +82,36 @@ func (c statusCard) Render(cx *core.Scope) core.Node {
 func cpuCard(cx *core.Scope, st *store.Stores) core.Node {
 	enabled := func() bool { return !st.Settings.Loaded() || st.Settings.Value().Health.Enabled }
 	meta := nav.Health.Meta()
-	return statusCard{Title: "CPU 占用", Tone: meta.Tone, Glyph: meta.Glyph, TestID: "status-cpu",
+	return statusCard{Title: locales.CpuTitle(cx), Tone: meta.Tone, Glyph: meta.Glyph, TestID: "status-cpu",
 		Warning: func() bool { return enabled() && len(st.Alerts.List()) > 0 },
 		Value: func() string {
 			alerts := st.Alerts.List()
 			switch {
 			case !enabled():
-				return "高 CPU 提醒已关闭"
+				return locales.CpuOff(cx)
 			case len(alerts) > 0:
-				return shared.AlertTitle(alerts[0])
+				return shared.AlertTitle(i18n.Language(cx), alerts[0])
 			}
-			return "没有长时间高占用的进程"
+			return locales.CpuNone(cx)
 		},
 		Note: func() string {
 			alerts := st.Alerts.List()
 			switch {
 			case !enabled():
-				return "可以在「设置」里重新打开"
+				return locales.CpuOffNote(cx)
 			case len(alerts) > 1:
-				return "另有 " + strconv.Itoa(len(alerts)-1) + " 个进程也在高占用"
+				return locales.CpuOthers(cx, len(alerts)-1)
 			case len(alerts) == 1:
-				return "如果不是你正在用它，可以看看是什么在运行"
+				return locales.CpuOne(cx)
 			}
-			return "高占用提醒不会自动结束进程"
+			return locales.CpuNoneNote(cx)
 		},
 		Actions: []core.Node{kit.Link{Start: true, TestID: "cpu-link",
 			Text: func() string {
 				if enabled() {
-					return "健康监测"
+					return nav.Health.Title(cx)
 				}
-				return "去设置"
+				return locales.CpuSettings(cx)
 			},
 			OnPress: func() {
 				if enabled() {
@@ -128,34 +129,34 @@ func fullDiskAccessCard(cx *core.Scope, st *store.Stores) core.Node {
 	perm.Recheck()
 	failed := core.NewSignal(cx, false)
 	granted := func() bool { return perm.FullDiskAccess() == maintenance.PermissionGranted }
-	card := statusCard{Title: "完全磁盘访问权限", Tone: kit.ToneAmber, Glyph: "lock", TestID: "status-fda",
+	card := statusCard{Title: locales.AccessTitle(cx), Tone: kit.ToneAmber, Glyph: "lock", TestID: "status-fda",
 		Warning: func() bool { return perm.FullDiskAccess() == maintenance.PermissionDenied },
 		Value: func() string {
 			if !perm.Checked() {
-				return "正在检查…"
+				return locales.Checking(cx)
 			}
 			switch perm.FullDiskAccess() {
 			case maintenance.PermissionGranted:
-				return "已开启"
+				return locales.AccessOn(cx)
 			case maintenance.PermissionDenied:
-				return "未开启"
+				return locales.AccessOff(cx)
 			}
-			return "无法确定"
+			return locales.AccessUnknown(cx)
 		},
 		Note: func() string {
 			if granted() {
-				return "废纸篓、Safari 缓存和受保护的文件夹都能读取"
+				return locales.AccessOnNote(cx)
 			}
-			return FullDiskAccessNote()
+			return FullDiskAccessNote(i18n.Language(cx))
 		},
 		Actions: []core.Node{
 			core.Show{When: func() bool { return perm.Checked() && !granted() }, Then: func(*core.Scope) core.Node {
 				return kit.Button{Variant: kit.ButtonGhost, TestID: "grant", Disabled: perm.Guiding,
 					TextFunc: func() string {
 						if perm.Guiding() {
-							return "等待授权…"
+							return locales.AccessWaiting(cx)
 						}
-						return "去授权"
+						return locales.AccessGrant(cx)
 					},
 					OnPress: func() {
 						failed.Set(false)
@@ -164,7 +165,7 @@ func fullDiskAccessCard(cx *core.Scope, st *store.Stores) core.Node {
 			}},
 			kit.ErrorLine{TestID: "grant-error", Text: func() string {
 				if failed.Get() {
-					return "无法打开系统设置"
+					return locales.AccessError(cx)
 				}
 				return ""
 			}},
@@ -198,24 +199,24 @@ func maintenanceCard(cx *core.Scope, st *store.Stores) core.Node {
 	})
 	due := func() bool { v := s.Get(); return v.loaded && MaintenanceDue(v.run, cx.WallTime()) }
 	meta := nav.Maintenance.Meta()
-	return statusCard{Title: "维护", Tone: meta.Tone, Glyph: meta.Glyph, TestID: "status-maintenance", Warning: due,
+	return statusCard{Title: nav.Maintenance.Title(cx), Tone: meta.Tone, Glyph: meta.Glyph, TestID: "status-maintenance", Warning: due,
 		Value: func() string {
 			switch v := s.Get(); {
 			case v.loaded:
-				return MaintenanceValue(v.run, cx.WallTime())
+				return MaintenanceValue(i18n.Language(cx), v.run, cx.WallTime())
 			case v.failed:
-				return "无法读取操作历史"
+				return locales.MaintenanceError(cx)
 			}
-			return "正在读取…"
+			return locales.MaintenanceReading(cx)
 		},
 		Note: func() string {
 			v := s.Get()
 			if !v.loaded {
 				return ""
 			}
-			return MaintenanceNote(v.run, due())
+			return MaintenanceNote(i18n.Language(cx), v.run, due())
 		},
-		Actions:    []core.Node{kit.Link{Start: true, Text: fixed("去维护"), To: to(nav.Maintenance), TestID: "maintenance-link"}},
+		Actions:    []core.Node{kit.Link{Start: true, Text: func() string { return locales.MaintenanceLink(cx) }, To: to(nav.Maintenance), TestID: "maintenance-link"}},
 		HasActions: due,
 	}
 }

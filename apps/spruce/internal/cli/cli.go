@@ -2,9 +2,9 @@
 //
 // Every command is read-only by default. clean deletes only with --yes, through app.Cleanup like a card of 概览, so every check of the engine applies: the scanned roots, the exclusions, the check of each item right before it is moved, Item.Hold and the second git check of build output. restore (macOS) puts back only with --yes, through app.Restore.
 //
-// Output is aligned text in Simplified Chinese on stdout, or with --json one JSON object ({"version":1,"command":…}; an error is {"version":1,"error":…}). Progress and notes go to stderr. Exit codes are the Exit constants.
+// Output is aligned text on stdout, or with --json one JSON object ({"version":1,"command":…}; an error is {"version":1,"error":…}). Progress and notes go to stderr. Exit codes are the Exit constants. Text is in Deps.Language, which main chooses with Language, from the catalog in locales; --json is in Simplified Chinese whatever the language.
 //
-// The package does not import NSGo; it may import internal/ui/format, which depends only on the standard library.
+// The package needs no running app: of NSGo it uses only i18n, through the catalogs and internal/ui/format.
 package cli
 
 import (
@@ -12,9 +12,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/cli/locales"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/schedule"
@@ -70,6 +72,8 @@ type Deps struct {
 	Version string
 	// Home is the user's home folder: paths under it print as "~/…".
 	Home string
+	// Language is the language of the text on the terminal (Language).
+	Language string
 	// GOOS is runtime.GOOS (tests pass the other platform).
 	GOOS string
 	// CanRestore is trash.CanRestore(): whether restore works on this platform.
@@ -109,7 +113,7 @@ func Main(ctx context.Context, args []string, d Deps, stdout, stderr io.Writer) 
 	}
 	r := &run{ctx: ctx, d: d, stdout: stdout, stderr: stderr, json: wantsJSON(args)}
 	if len(args) == 0 {
-		return r.usage(errors.New("缺少命令"), "")
+		return r.usage(failure(locales.Messages.MissingCommand), "")
 	}
 	name, ok := commands[args[0]]
 	if !ok {
@@ -149,61 +153,61 @@ type run struct {
 // usage reports a usage error and returns ExitUsage; command names the help to point at ("" for the general one).
 func (r *run) usage(err error, command string) int {
 	if r.json {
-		r.writeError(err.Error())
+		r.writeError(errorText(jsonLang, err))
 		return ExitUsage
 	}
 	hint := "spruce help"
 	if command != "" {
 		hint += " " + command
 	}
-	fmt.Fprintf(r.stderr, "spruce：%v\n运行 %s 查看用法。\n", err, hint)
+	fmt.Fprintf(r.stderr, "%s\n%s\n", r.say().ErrorLine(errorText(r.d.Language, err)), r.say().UsageHint(hint))
 	return ExitUsage
 }
 
 // unknown reports a command that does not exist, with the general help, and returns ExitUsage.
 func (r *run) unknown(name string) int {
-	msg := fmt.Sprintf("未知的命令 %q", name)
+	name = strconv.Quote(name)
 	if r.json {
-		r.writeError(msg)
+		r.writeError(locales.In(jsonLang).UnknownCommand(name))
 		return ExitUsage
 	}
-	fmt.Fprintf(r.stderr, "spruce：%s\n\n%s", msg, r.generalHelp())
+	fmt.Fprintf(r.stderr, "%s\n\n%s", r.say().ErrorLine(r.say().UnknownCommand(name)), r.generalHelp())
 	return ExitUsage
 }
 
-// RefuseRoot is what the command line does when it runs as root (sudo): it reports, as JSON when args ask for it, that it only cleans the current user's files, and returns ExitUsage without opening the data folder. Root's files there would lock the user's own Spruce out of its lock, history and ledger, and its moves would miss the user's Trash.
-func RefuseRoot(args []string, stdout, stderr io.Writer) int {
-	r := &run{stdout: stdout, stderr: stderr, json: wantsJSON(args)}
-	const msg = "请不要用 sudo 运行 spruce：它只清理当前用户的文件"
-	if r.json {
-		r.writeError(msg)
-	} else {
-		fmt.Fprintf(stderr, "spruce：%s\n", msg)
-	}
+// RefuseRoot is what the command line does when it runs as root (sudo): it reports, as JSON when args ask for it, that it only cleans the current user's files, and returns ExitUsage without opening the data folder. Root's files there would lock the user's own Spruce out of its lock, history and ledger, and its moves would miss the user's Trash. lang is Deps.Language.
+func RefuseRoot(lang string, args []string, stdout, stderr io.Writer) int {
+	r := &run{d: Deps{Language: lang}, stdout: stdout, stderr: stderr, json: wantsJSON(args)}
+	r.report(failure(locales.Messages.NoRoot))
 	return ExitUsage
 }
 
 // fail reports err and returns the exit code it stands for: ExitInterrupted once ctx ended, ExitBusy for another clean, ExitFailed otherwise.
 func (r *run) fail(err error) int {
-	code, msg := ExitFailed, err.Error()
+	code := ExitFailed
 	switch {
 	case r.ctx.Err() != nil:
-		code, msg = ExitInterrupted, "已中断"
+		code, err = ExitInterrupted, failure(locales.Messages.Interrupted)
 	case errors.Is(err, schedule.ErrBusyElsewhere), errors.Is(err, schedule.ErrBusy), errors.Is(err, cleanup.ErrBusy):
-		code, msg = ExitBusy, "Spruce 正在清理，请稍后再试"
+		code, err = ExitBusy, failure(locales.Messages.Busy)
 	}
-	if r.json {
-		r.writeError(msg)
-	} else {
-		fmt.Fprintf(r.stderr, "spruce：%s\n", msg)
-	}
+	r.report(err)
 	return code
+}
+
+// report writes err: to stderr, or as the JSON output.
+func (r *run) report(err error) {
+	if r.json {
+		r.writeError(errorText(jsonLang, err))
+	} else {
+		fmt.Fprintln(r.stderr, r.say().ErrorLine(errorText(r.d.Language, err)))
+	}
 }
 
 // engine builds the engine over sources.
 func (r *run) engine(sources []string) (Engine, error) {
 	if r.d.Engine == nil {
-		return nil, errors.New("命令行没有接入引擎")
+		return nil, failure(locales.Messages.NoEngine)
 	}
 	eng, err := r.d.Engine(sources)
 	if err != nil {
@@ -211,14 +215,12 @@ func (r *run) engine(sources []string) (Engine, error) {
 	}
 	switch p := eng.SettingsProblem(); p.Kind {
 	case settings.LoadCorrupt:
-		r.note("设置文件已损坏，已改用默认设置，排除的文件夹没有生效。原文件已另存为 %s", p.Copy)
+		r.note(r.say().SettingsCorrupt(p.Copy))
 	case settings.LoadUnreadable:
-		r.note("无法读取设置文件，已改用默认设置，排除的文件夹没有生效。")
+		r.note(r.say().SettingsUnreadable())
 	}
 	return eng, nil
 }
 
 // note writes a line for the user to stderr, in text and JSON mode alike.
-func (r *run) note(format string, a ...any) {
-	fmt.Fprintf(r.stderr, format+"\n", a...)
-}
+func (r *run) note(line string) { fmt.Fprintln(r.stderr, line) }

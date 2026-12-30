@@ -14,12 +14,14 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	engdev "spruce/apps/spruce/internal/engine/devjunk"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/devjunk"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // wait is real time; the race detector on a loaded machine slows every frame.
@@ -32,11 +34,11 @@ func tools() []cleanup.Category {
 	item := func(path string, size int64, selected bool) cleanup.Item {
 		return cleanup.Item{ID: cleanup.ItemID(path), Path: path, Size: size, ModTime: now.Add(-3 * 24 * time.Hour), Selected: selected, Dir: true}
 	}
-	npm := cleanup.Category{ID: "dev-junk:tool-npm", Source: "dev-junk", Title: "npm 缓存", Description: "运行 npm cache clean --force，清空 npm 下载的包", Icon: "node",
+	npm := cleanup.Category{ID: "dev-junk:tool-npm", Source: "dev-junk", Title: msg.Raw("npm 缓存"), Description: msg.Raw("运行 npm cache clean --force，清空 npm 下载的包"), Icon: "node",
 		Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Command: "npm cache clean --force", Items: []cleanup.Item{item("/Users/me/.npm/_cacache", 1000, true)}}
-	archives := cleanup.Category{ID: "dev-junk:tool-xcode-archives", Source: "dev-junk", Title: "Xcode 归档", Description: "Xcode 打包时留下的归档", Icon: "archive",
-		Kind: cleanup.KindDevCache, Deletion: cleanup.DeleteTrash, Warning: "包含已发布版本的符号文件", Items: []cleanup.Item{item("/Users/me/Library/Developer/Xcode/Archives/a", 500, false)}}
-	support := cleanup.Category{ID: "dev-junk:tool-xcode-device-support", Source: "dev-junk", Title: "设备支持文件", Description: "连接真机调试时复制的系统符号", Icon: "simulator",
+	archives := cleanup.Category{ID: "dev-junk:tool-xcode-archives", Source: "dev-junk", Title: msg.Raw("Xcode 归档"), Description: msg.Raw("Xcode 打包时留下的归档"), Icon: "archive",
+		Kind: cleanup.KindDevCache, Deletion: cleanup.DeleteTrash, Warning: msg.Raw("包含已发布版本的符号文件"), Items: []cleanup.Item{item("/Users/me/Library/Developer/Xcode/Archives/a", 500, false)}}
+	support := cleanup.Category{ID: "dev-junk:tool-xcode-device-support", Source: "dev-junk", Title: msg.Raw("设备支持文件"), Description: msg.Raw("连接真机调试时复制的系统符号"), Icon: "simulator",
 		Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
 			item("/Users/me/Library/Developer/Xcode/iOS DeviceSupport/18.2", 3000, false), item("/Users/me/Library/Developer/Xcode/iOS DeviceSupport/17.5", 2000, true)}}
 	return []cleanup.Category{npm, archives, support}
@@ -47,17 +49,17 @@ func artifacts() []cleanup.Category {
 	day := 24 * time.Hour
 	art := func(project, name string, size int64, git cleanup.GitState, hold string, idle time.Duration, selected bool) cleanup.Item {
 		p := project + "/" + name
-		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Project: project, Git: git, Hold: hold, Selected: selected, Dir: true,
-			Note: strings.TrimPrefix(project, "/Users/me/Workspace/"), Label: strings.TrimPrefix(project, "/Users/me/Workspace/")}
+		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Project: project, Git: git, Hold: msg.Raw(hold), Selected: selected, Dir: true,
+			Note: msg.Raw(strings.TrimPrefix(project, "/Users/me/Workspace/")), Label: strings.TrimPrefix(project, "/Users/me/Workspace/")}
 	}
-	nm := cleanup.Category{ID: "dev-junk:artifact-node-modules", Source: "dev-junk", Title: "node_modules", Description: "安装的 npm 依赖", Icon: "node",
+	nm := cleanup.Category{ID: "dev-junk:artifact-node-modules", Source: "dev-junk", Title: msg.Raw("node_modules"), Description: msg.Raw("安装的 npm 依赖"), Icon: "node",
 		Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
 			art("/Users/me/Workspace/shop", "node_modules", 5000, cleanup.GitClean, "", 100*day, true),
 			art("/Users/me/Workspace/blog", "node_modules", 4000, cleanup.GitDirty, "项目有未提交的改动", 100*day, false),
 			art("/Users/me/Workspace/tool", "node_modules", 3000, cleanup.GitUnknown, "", 5*day, false),
 			art("/Users/me/Workspace/lib", "node_modules", 800, cleanup.GitClean, "构建产物文件夹里有纳入版本控制的文件", 200*day, false),
 		}}
-	next := cleanup.Category{ID: "dev-junk:artifact-next", Source: "dev-junk", Title: ".next", Description: "Next.js 的构建输出", Icon: "build",
+	next := cleanup.Category{ID: "dev-junk:artifact-next", Source: "dev-junk", Title: msg.Raw(".next"), Description: msg.Raw("Next.js 的构建输出"), Icon: "build",
 		Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
 			art("/Users/me/Workspace/shop", ".next", 2000, cleanup.GitClean, "", 100*day, true),
 		}}
@@ -104,7 +106,7 @@ func startSized(t *testing.T, st app.OverviewState, roots []string, size nsgotes
 	ov := storefake.NewOverview(st)
 	fakes.Overview = ov
 	p := &page{ov: ov, files: &cleanflowfake.Files{}, tb: t}
-	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, fakes.Deps())
 		p.nav = nav.NewNavigator(cx, nav.Overview)
 		nav.Key.Provide(cx, p.nav)
@@ -332,7 +334,7 @@ func TestOpenedOnAToolScrollsToIt(t *testing.T) {
 	cats := make([]cleanup.Category, 16)
 	for i := range cats {
 		path := fmt.Sprintf("/Users/me/.cache/tool-%02d", i)
-		cats[i] = cleanup.Category{ID: fmt.Sprintf("dev-junk:tool-t%02d", i), Source: "dev-junk", Title: fmt.Sprintf("工具 %02d", i), Icon: "build",
+		cats[i] = cleanup.Category{ID: fmt.Sprintf("dev-junk:tool-t%02d", i), Source: "dev-junk", Title: msg.Raw(fmt.Sprintf("工具 %02d", i)), Icon: "build",
 			Kind: cleanup.KindDevCache, Deletion: cleanup.DeleteTrash, Items: []cleanup.Item{{ID: id(path), Path: path, Size: int64(100 + i), ModTime: now, Dir: true}}}
 	}
 	const last = "dev-junk:tool-t15"
@@ -352,7 +354,7 @@ func TestOpenedOnAToolScrollsToIt(t *testing.T) {
 // A failed check of the source found nothing because it read nothing: neither tab says it is clean, and 重新检查 checks again.
 func TestFailedSource(t *testing.T) {
 	st := stateOf()
-	st.Result.Scan.Sources = []cleanup.SourceState{{ID: "dev-junk", Status: cleanup.SourceFailed, Error: "读取超时"}}
+	st.Result.Scan.Sources = []cleanup.SourceState{{ID: "dev-junk", Status: cleanup.SourceFailed, Error: msg.Raw("读取超时")}}
 	p := start(t, st, roots, func(n *nav.Navigator) { n.Go(nav.DevJunk) })
 	if got := p.Find("id:source-failed-dev-junk").Text; got != "开发者没能检查完成：读取超时" {
 		t.Errorf("failed %q", got)
@@ -570,9 +572,9 @@ func TestManyProjectsMountOnlyNearView(t *testing.T) {
 		project := fmt.Sprintf("/Users/me/Workspace/p%03d", i)
 		p := project + "/node_modules"
 		items = append(items, cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: int64(10000 - i), ModTime: now.Add(-100 * 24 * time.Hour), Project: project,
-			Git: cleanup.GitClean, Selected: true, Dir: true, Note: fmt.Sprintf("p%03d", i), Label: fmt.Sprintf("p%03d", i)})
+			Git: cleanup.GitClean, Selected: true, Dir: true, Note: msg.Raw(fmt.Sprintf("p%03d", i)), Label: fmt.Sprintf("p%03d", i)})
 	}
-	nm := cleanup.Category{ID: "dev-junk:artifact-node-modules", Source: "dev-junk", Title: "node_modules", Icon: "node", Kind: cleanup.KindProjectArtifact,
+	nm := cleanup.Category{ID: "dev-junk:artifact-node-modules", Source: "dev-junk", Title: msg.Raw("node_modules"), Icon: "node", Kind: cleanup.KindProjectArtifact,
 		Deletion: cleanup.DeletePermanent, Items: items}
 	p := start(t, stateOf(nm), roots, func(n *nav.Navigator) { n.Go(nav.DevJunk) })
 	p.WaitFor("id:projects", wait)

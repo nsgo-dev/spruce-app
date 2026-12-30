@@ -17,6 +17,7 @@ import (
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // shellScreensApp starts the shell on fakes on start, with 概览 stopped and 系统垃圾 idle, and activity as the clean gate (nil for none), and returns the stores, so a test can show a toast.
@@ -29,7 +30,7 @@ func shellScreensApp(t *testing.T, start nav.Route, activity *schedule.Activity,
 		Overview:   overview.Deps{Files: &cleanflowfake.Files{}},
 		SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}}}
 	stores := &showing{}
-	a := nsgotest.StartApp(t, func(cx *core.Scope) {
+	a := testlang.StartApp(t, func(cx *core.Scope) {
 		shell.App(d)(cx)
 		stores.Stores, stores.app = store.Use(cx), cx
 	}, append([]nsgotest.Option{nsgotest.Size(1280, 820), wallNow}, opts...)...)
@@ -68,6 +69,27 @@ func TestScreensShell(t *testing.T) {
 	q.Press("id:confirm-ok")
 	q.WaitForGone("id:confirm-ok", 10*time.Second)
 	q.Screenshot("quit-stopping")
+}
+
+// TestScreensShellEnglish shows the sidebar, the undo toast and the question before quitting during a clean in English.
+func TestScreensShellEnglish(t *testing.T) {
+	activity := schedule.NewActivity(nil)
+	_, end, err := activity.BeginClean(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer end()
+	a, stores := shellScreensApp(t, "", activity, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}), nsgotest.Locale("en"))
+	a.WaitFor("id:sidebar >> text:Uninstall apps", 10*time.Second)
+	toast := store.UndoneToast(app.RestoreOutcome{RunID: "run-1", Restored: 12, Failed: 1}, nil)
+	toast.Duration = time.Hour
+	stores.show(toast)
+	a.WaitFor("id:toast >> text:Put back 12 items, 1 item couldn't be put back", 10*time.Second)
+	a.Screenshot("sidebar-english")
+	a.ChooseMenu("Spruce", "Quit Spruce")
+	a.WaitFor("id:quit-confirm >> text:Stop and quit", 10*time.Second)
+	a.Advance(time.Second)
+	a.Screenshot("quit-confirm-english")
 }
 
 // TestScreensAppearance captures the app in both light and dark appearances via the Settings appearance control.

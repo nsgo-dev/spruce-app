@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 	"spruce/apps/spruce/internal/engine/devjunk"
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/rules"
 	"spruce/apps/spruce/internal/engine/scancache"
 	"spruce/apps/spruce/internal/engine/schedule"
@@ -132,9 +132,9 @@ type Overview struct {
 	progress     *cleanup.Progress
 	cleaning     bool
 	autoCleaning bool
-	waiting      string
+	waiting      msg.Msg
 	retryAt      time.Time
-	errText      string
+	failed       msg.Msg
 	disk         *DiskState
 	diskAt       time.Time
 	diskDue      bool
@@ -305,7 +305,7 @@ func (o *Overview) step(ctx context.Context) {
 }
 
 // busyError is CheckNow's and Clean's refusal while a clean runs.
-var busyError = &appError{msg: "正在清理，完成后再检查", err: cleanup.ErrBusy}
+var busyError = &Error{Msg: msg.New("app.checkWhileCleaning", nil), Err: cleanup.ErrBusy}
 
 // CheckNow asks for a foreground check: one the user started, not held back by power or load. It stops a scheduled check that runs, and is refused (cleanup.ErrBusy) while a clean runs; it returns at once and the check runs in the loop.
 func (o *Overview) CheckNow() error {
@@ -380,7 +380,7 @@ func (o *Overview) check(ctx context.Context, mode CheckMode, cleaner CleanerID)
 	key := scancache.Key(o.cfg.Settings.Get())
 	o.cfg.Gate.begin(mode)
 	o.mu.Lock()
-	o.scanning, o.progress, o.errText = cleaner, nil, ""
+	o.scanning, o.progress, o.failed = cleaner, nil, msg.Msg{}
 	o.mu.Unlock()
 	o.publish()
 	res, err := o.cfg.Cleanup.Scan(ctx, cleaner, func(p cleanup.Progress) {
@@ -406,7 +406,7 @@ func (o *Overview) check(ctx context.Context, mode CheckMode, cleaner CleanerID)
 		o.publish()
 		return false
 	case err != nil:
-		o.errText = err.Error()
+		o.failed = msgOf(err)
 		o.mu.Unlock()
 		o.publish()
 		return false
@@ -486,7 +486,7 @@ func (o *Overview) background(ctx context.Context, s settings.AppSettings) {
 	o.mu.Unlock()
 	switch {
 	case !due:
-		o.setWaiting("", time.Time{})
+		o.setWaiting(msg.Msg{}, time.Time{})
 		return
 	case busy || o.cfg.Activity.Cleaning():
 		o.setWaiting(schedule.ReasonCleaning, time.Time{})
@@ -523,7 +523,7 @@ func (o *Overview) background(ctx context.Context, s settings.AppSettings) {
 		return
 	}
 	defer end()
-	o.setWaiting("", time.Time{})
+	o.setWaiting(msg.Msg{}, time.Time{})
 	var watch sync.WaitGroup
 	defer watch.Wait()
 	watched, stopWatch := context.WithCancel(run)
@@ -537,7 +537,7 @@ func (o *Overview) background(ctx context.Context, s settings.AppSettings) {
 	if !o.check(run, CheckBackground, o.cfg.Background) {
 		// A failed check (not one stopped or made way for a clean) waits Retry instead of running again on the next tick.
 		if run.Err() == nil {
-			o.setWaiting("", o.now().Add(o.cfg.Policy.Retry))
+			o.setWaiting(msg.Msg{}, o.now().Add(o.cfg.Policy.Retry))
 		}
 		return
 	}
@@ -545,8 +545,8 @@ func (o *Overview) background(ctx context.Context, s settings.AppSettings) {
 	o.snapshot(run, s)
 }
 
-// setWaiting records why a due scheduled check waits ("" for nothing) and, when retryAt is set, when the conditions are looked at again.
-func (o *Overview) setWaiting(reason string, retryAt time.Time) {
+// setWaiting records why a due scheduled check waits (the zero Msg for nothing) and, when retryAt is set, when the conditions are looked at again.
+func (o *Overview) setWaiting(reason msg.Msg, retryAt time.Time) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.waiting = reason
@@ -659,7 +659,7 @@ func (o *Overview) autoClean(run context.Context, spec rules.Spec, p rules.Plann
 		o.autoCleaning = false
 		o.mu.Unlock()
 	}()
-	detail := fmt.Sprintf("%s：%d 项（%s）", spec.Title, p.Items, format.BytesIn(p.Bytes, o.cfg.GOOS == "windows"))
+	detail := msg.New("app.ruleTook", msg.Args{"rule": spec.Title, "count": p.Items, "size": format.BytesIn(p.Bytes, o.cfg.GOOS == "windows")})
 	return o.cfg.Cleanup.CleanWith(ctx, o.cfg.Background, p.Req, CleanOptions{Kind: history.KindAuto, Rule: string(spec.ID), Detail: detail}, nil)
 }
 
@@ -817,7 +817,7 @@ func (o *Overview) readDisk(ctx context.Context, s settings.AppSettings) {
 	o.state.LowDisk = next
 	st := o.state
 	if notify {
-		n := Notice{Kind: NoticeLowDisk, ID: string(NoticeLowDisk), Volume: d.Volume, Free: d.Free, Total: d.Total}
+		n := Notice{Kind: NoticeLowDisk, ID: string(NoticeLowDisk), Volume: d.Volume, VolumeLabel: d.VolumeLabel, Free: d.Free, Total: d.Total}
 		if o.result != nil {
 			n.Recommended = o.result.Headline
 		}
@@ -827,20 +827,20 @@ func (o *Overview) readDisk(ctx context.Context, s settings.AppSettings) {
 	o.saveState(st)
 }
 
-// Clean cleans req from the current result for origin, through the smartscan instance that produced it, and returns what it did; the result loses what was handled and is cached again. Only a result of this process's own check may be cleaned, while it is Actionable, and one clean at a time; a card's clean is recorded as 清理建议 with the card's line first, a drill-down view's with its source's kind. Errors are sentences in Simplified Chinese.
+// Clean cleans req from the current result for origin, through the smartscan instance that produced it, and returns what it did; the result loses what was handled and is cached again. Only a result of this process's own check may be cleaned, while it is Actionable, and one clean at a time; a card's clean is recorded as 清理建议 with the card's line first, a drill-down view's with its source's kind. Errors are sentences to show (ErrorText).
 func (o *Overview) Clean(ctx context.Context, req cleanup.CleanRequest, origin CleanOrigin, progress func(cleanup.Progress)) (OverviewOutcome, error) {
 	o.mu.Lock()
 	r := o.result
 	switch {
 	case o.cleaning || o.autoCleaning:
 		o.mu.Unlock()
-		return OverviewOutcome{}, &appError{msg: "正在清理另一项，完成后再试", err: cleanup.ErrBusy}
+		return OverviewOutcome{}, &Error{Msg: msg.New("app.cleaningOther", nil), Err: cleanup.ErrBusy}
 	case r == nil:
 		o.mu.Unlock()
-		return OverviewOutcome{}, errors.New("还没有检查结果，请先检查")
+		return OverviewOutcome{}, fail(msg.New("app.noResults", nil))
 	case !o.actionableLocked(r, o.cfg.Settings.Get(), o.now()):
 		o.mu.Unlock()
-		return OverviewOutcome{}, errors.New("检查结果可能已经变化，请重新检查后再清理")
+		return OverviewOutcome{}, fail(msg.New("app.resultsChanged", nil))
 	}
 	cleaner := o.from
 	o.cleaning = true
@@ -875,7 +875,7 @@ func (o *Overview) Clean(ctx context.Context, req cleanup.CleanRequest, origin C
 // cleanOptions are how a clean for origin is recorded: a card's as 清理建议 with 「{Title}：已清理 {n} 项，释放 {size}」 first, counted from what the clean did, and 全部清理's the same with 全部清理 as its title; a drill-down view's with its source's kind.
 func (o *Overview) cleanOptions(r OverviewResult, origin CleanOrigin) CleanOptions {
 	if origin.All {
-		return CleanOptions{Kind: history.KindSmartScan, DetailOf: o.cardDetail("全部清理")}
+		return CleanOptions{Kind: history.KindSmartScan, DetailOf: o.cardDetail(msg.New("app.cleanAll", nil))}
 	}
 	if origin.Source != "" {
 		if kind, ok := cleanerKinds[CleanerID(origin.Source)]; ok && origin.Recommendation == "" {
@@ -896,10 +896,10 @@ func (o *Overview) cleanOptions(r OverviewResult, origin CleanOrigin) CleanOptio
 }
 
 // cardDetail is the first Details line of a clean of 概览 titled title: 「{title}：已清理 {n} 项，释放 {size}」, counted from what the clean did.
-func (o *Overview) cardDetail(title string) func(cleanup.CleanResult) string {
+func (o *Overview) cardDetail(title msg.Msg) func(cleanup.CleanResult) msg.Msg {
 	windows := o.cfg.GOOS == "windows"
-	return func(res cleanup.CleanResult) string {
-		return fmt.Sprintf("%s：已清理 %d 项，释放 %s", title, res.Removed, format.BytesIn(res.Freed+res.Trashed, windows))
+	return func(res cleanup.CleanResult) msg.Msg {
+		return msg.New("app.cardCleaned", msg.Args{"title": title, "count": res.Removed, "size": format.BytesIn(res.Freed+res.Trashed, windows)})
 	}
 }
 
@@ -951,7 +951,7 @@ func (o *Overview) staleLocked(r *OverviewResult, s settings.AppSettings, now ti
 // Undo puts back what the run runID moved to the Trash, then checks again in the foreground (the cards are not pieced back together). A foreground check that runs meanwhile may have passed the restored items already, so it is stopped and run again.
 func (o *Overview) Undo(ctx context.Context, runID string) (RestoreOutcome, error) {
 	if o.cfg.Restore == nil {
-		return RestoreOutcome{}, errors.New("这台电脑上不能放回原处")
+		return RestoreOutcome{}, fail(msg.New("app.restoreUnavailable", nil))
 	}
 	out, err := o.cfg.Restore.Run(ctx, runID)
 	if err == nil && out.Restored > 0 {
@@ -980,7 +980,7 @@ func (o *Overview) Growth(_ context.Context, window time.Duration) ([]growth.Gro
 // TrashInfo measures the Trash now, with how many of its items Spruce could still put back.
 func (o *Overview) TrashInfo(ctx context.Context) (TrashInfo, error) {
 	if o.cfg.TrashSize == nil {
-		return TrashInfo{}, errors.New("无法读取" + binName())
+		return TrashInfo{}, fail(msg.New("app.trashUnreadable", nil))
 	}
 	u, err := o.cfg.TrashSize(ctx)
 	if err != nil {
@@ -1074,7 +1074,7 @@ func (o *Overview) publish() {
 func (o *Overview) stateLocked() OverviewState {
 	s := o.cfg.Settings.Get()
 	now := o.now()
-	st := OverviewState{Phase: OverviewIdle, Progress: o.progress, Waiting: o.waiting, Error: o.errText, Disk: o.disk, LastAuto: o.lastAuto, CanUndo: o.canUndo, Loaded: o.loaded}
+	st := OverviewState{Phase: OverviewIdle, Progress: o.progress, Waiting: o.waiting, Error: o.failed, Disk: o.disk, LastAuto: o.lastAuto, CanUndo: o.canUndo, Loaded: o.loaded}
 	switch {
 	case o.cleaning || o.autoCleaning:
 		st.Phase = OverviewCleaning

@@ -4,13 +4,15 @@ import (
 	"slices"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
+	"spruce/apps/spruce/internal/engine/msg"
 )
 
 // PlanLine is one category's share of a clean: how many of its items are checked and their size.
 type PlanLine struct {
-	ID, Title string
-	Count     int
-	Bytes     int64
+	ID    string
+	Title msg.Msg
+	Count int
+	Bytes int64
 	// Command is the tool command that cleans the category (Category.Command), for the commands group.
 	Command string
 }

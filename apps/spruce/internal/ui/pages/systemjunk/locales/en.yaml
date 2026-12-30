@@ -1,0 +1,10 @@
+listLabel:
+  message: "System junk you can clean"
+  description: "Accessibility label of the list."
+emptyTitle: "No system junk found"
+scanMac:
+  message: "Checks app caches, browser caches, logs, crash reports, unfinished downloads, and the Trash. It only looks in your own user folder and doesn't need administrator rights."
+  description: "What the check looks at on macOS, shown when it found nothing."
+scanWindows:
+  message: "Checks temporary files, app caches, browser caches, error reports, unfinished downloads, and the Recycle Bin. It only looks in your own user folder and doesn't need administrator rights."
+  description: "What the check looks at on Windows, shown when it found nothing."

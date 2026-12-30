@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"spruce/apps/spruce/internal/engmsg"
 )
 
 const gb = 1 << 30
@@ -110,7 +112,7 @@ func TestDiffThresholds(t *testing.T) {
 		t.Fatalf("rows %+v", got)
 	}
 	g := got[0]
-	if g.Path != "/u/Downloads" || g.Label != "下载" || g.Icon != "installer" || g.Before != 10*gb || g.After != 12*gb || !g.Since.Equal(t0) || g.AtLeast {
+	if g.Path != "/u/Downloads" || engmsg.Stored(g.Label) != "下载" || g.Icon != "installer" || g.Before != 10*gb || g.After != 12*gb || !g.Since.Equal(t0) || g.AtLeast {
 		t.Errorf("row %+v", g)
 	}
 }
@@ -124,7 +126,7 @@ func TestDiffChildReplacesItsLocation(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("rows %+v", got)
 	}
-	if g := got[0]; g.Path != filepath.Join("/u/Library/Caches", "com.apple.Safari") || g.Before != 2*gb || g.After != 8*gb || g.Icon != "cache" || g.Label != "" {
+	if g := got[0]; g.Path != filepath.Join("/u/Library/Caches", "com.apple.Safari") || g.Before != 2*gb || g.After != 8*gb || g.Icon != "cache" || engmsg.Stored(g.Label) != "" {
 		t.Errorf("row %+v", g)
 	}
 
@@ -222,7 +224,7 @@ func TestDiffNestedAndOrder(t *testing.T) {
 	if want := []string{dd, "/u/Downloads", "/u/.npm"}; !slices.Equal(paths, want) {
 		t.Fatalf("paths %v, want %v", paths, want)
 	}
-	if got[0].Label != "Xcode 编译缓存" || got[0].Icon != "xcode" {
+	if engmsg.Stored(got[0].Label) != "Xcode 编译缓存" || got[0].Icon != "xcode" {
 		t.Errorf("derived data %+v", got[0])
 	}
 	if got := Diff(old, cur, 2); len(got) != 2 {
@@ -237,7 +239,7 @@ func TestDiffPathListsOnce(t *testing.T) {
 	old := snap(t0, Location{ID: "local-appdata", Path: local, Bytes: 10 * gb, Children: []Entry{{"Temp", 2 * gb}}}, Location{ID: "temp", Path: temp, Bytes: 2 * gb})
 	cur := snap(t0.Add(time.Hour), Location{ID: "local-appdata", Path: local, Bytes: 14 * gb, Children: []Entry{{"Temp", 6 * gb}}}, Location{ID: "temp", Path: temp, Bytes: 6 * gb})
 	got := Diff(old, cur, 0)
-	if len(got) != 1 || got[0].Path != temp || got[0].Label != "临时文件" {
+	if len(got) != 1 || got[0].Path != temp || engmsg.Stored(got[0].Label) != "临时文件" {
 		t.Errorf("rows %+v", got)
 	}
 }
