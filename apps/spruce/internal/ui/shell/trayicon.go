@@ -14,7 +14,7 @@ import (
 )
 
 // trayIcon keeps the Spruce icon in the menu bar or, on Windows, in the notification area mounted according to Tray.App settings: its tooltip follows the free space and says when a check runs, its icon and title follow Tray.App.Style and low-space state, and its menu (TrayMenu) is made each time it opens; its 立即检查 tells how the check ended while the window is hidden (trayCheck). On Windows a click opens the window, the menu is the secondary click's, and there is no title. shown holds the icon while there is one; without the icons (tests) or a platform that has none there is none.
-func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows bool, shown *core.Signal[*desktop.Tray], update func() string) {
+func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows bool, shown *core.Signal[*desktop.Tray], update func() string, dashboard *desktop.Window) {
 	if len(d.TrayIcon) == 0 {
 		return
 	}
@@ -42,6 +42,7 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows
 
 	var (
 		tray    *desktop.Tray
+		layout  enginesettings.TraySettings
 		tip     string
 		iconKey string
 		title   string
@@ -77,7 +78,7 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows
 				Template: true,
 				Title:    wantTitle,
 				Tooltip:  wantTip,
-				Menu:     menu,
+				Menu:     menu, Panel: dashboard,
 			})
 			if tray == nil {
 				return
@@ -105,9 +106,20 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows
 		if !stores.Settings.Loaded() {
 			return
 		}
-		cfg := stores.Settings.Value().Tray.App
+		cfg := stores.Settings.Value().Tray
 		st, lang := stores.Overview.State(), i18n.Language(app)
-		app.Untrack(func() { sync(lang, cfg, st) })
+		app.Untrack(func() {
+			if !windows && layout != cfg && tray != nil {
+				if dashboard != nil && dashboard.Visible() {
+					dashboard.Hide()
+				}
+				tray.Remove()
+				tray = nil
+				shown.Set(nil)
+			}
+			layout = cfg
+			sync(lang, cfg.App, st)
+		})
 	})
 
 	app.Cleanup(func() {

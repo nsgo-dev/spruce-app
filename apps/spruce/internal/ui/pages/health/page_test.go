@@ -352,3 +352,28 @@ func TestSaysWhenTheAlertIsOff(t *testing.T) {
 		t.Errorf("设置 opens on %q", got)
 	}
 }
+
+func TestProcessRanksWaitForDemand(t *testing.T) {
+	p := start(t, newService(), newFakes(t))
+	p.send(sample(0, func(v *sysinfo.Vitals) {
+		v.Skipped = sysinfo.WithProcesses
+		v.Processes = nil
+		v.CPU.Percent = 11
+	}))
+	for _, id := range []string{"top-cpu", "top-memory"} {
+		p.has(id, "正在采集进程…")
+	}
+	p.send(sample(1, func(v *sysinfo.Vitals) {
+		v.CPU.Percent = 12
+		v.Processes.TopCPU = nil
+		v.MeasuringRates = true
+	}))
+	p.has("top-cpu", "正在测量…")
+	p.send(sample(2, func(v *sysinfo.Vitals) {
+		v.CPU.Percent = 13
+		v.Processes.TopCPU = nil
+	}))
+	p.has("top-cpu", "暂无可用进程")
+	p.send(sample(3, nil))
+	p.Find("id:top-cpu-812")
+}

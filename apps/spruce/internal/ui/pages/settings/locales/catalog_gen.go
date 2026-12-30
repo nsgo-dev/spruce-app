@@ -81,6 +81,8 @@ var Parameters = map[string][]string{
 	"FontName":                           {"name"},
 	"DiagnosticsSaved":                   {"path"},
 	"DiagnosticsFailed":                  {"reason"},
+	"TrayMoveLeft":                       {"item"},
+	"TrayMoveRight":                      {"item"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -115,6 +117,8 @@ type Translation struct {
 	FontName                           func(name string) string
 	DiagnosticsSaved                   func(path string) string
 	DiagnosticsFailed                  func(reason string) string
+	TrayMoveLeft                       func(item string) string
+	TrayMoveRight                      func(item string) string
 }
 
 var supplyMu sync.Mutex
@@ -272,6 +276,20 @@ const (
 	textDiagnosticsExport
 	textDiagnosticsTitle
 	textDiagnosticsMessage
+	textTrayTrend
+	textTraySize
+	textTraySpacing
+	textTraySmall
+	textTrayStandard
+	textTrayLarge
+	textTrayCompact
+	textTrayWide
+	textTrayMain
+	textTrayIndicators
+	textTrayHottest
+	textTrayBattery
+	textTrayGPULabel
+	textTrayBatteryLabel
 	numTexts
 )
 
@@ -427,6 +445,20 @@ var keyOfText = [numTexts]string{
 	"diagnosticsExport",
 	"diagnosticsTitle",
 	"diagnosticsMessage",
+	"trayTrend",
+	"traySize",
+	"traySpacing",
+	"traySmall",
+	"trayStandard",
+	"trayLarge",
+	"trayCompact",
+	"trayWide",
+	"trayMain",
+	"trayIndicators",
+	"trayHottest",
+	"trayBattery",
+	"trayGPULabel",
+	"trayBatteryLabel",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -580,6 +612,20 @@ You can attach them when you report a problem.
 Export…
 Export diagnostics?
 This saves the Spruce version, system information, your settings, and recent logs and crash reports. They may contain file paths and app names. The file is saved only to the location you choose and isn't uploaded.
+Trend + value
+Size
+Spacing
+Small
+Default
+Large
+Tight
+Loose
+Spruce icon
+Indicators
+Peak temp
+Battery
+Show GPU indicator
+Show battery indicator
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -733,6 +779,20 @@ Windows 版暂不提供自动清理。Windows 在回收站放不下某个项目�
 导出…
 导出诊断信息？
 会保存 Spruce 的版本、系统信息、设置、最近的日志和崩溃报告。其中可能包含文件路径和应用名称。文件只保存到你选择的位置，不会上传。
+趋势 + 值
+图文字号
+间距
+小
+标准
+大
+紧凑
+宽松
+Spruce 主图标
+独立指示器
+最高温
+电池
+显示 GPU 指示器
+显示电池指示器
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -831,6 +891,8 @@ func init() {
 		i18n.MessageSpec{Key: "fontName", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "diagnosticsSaved", Params: []i18n.Param{{Name: "path", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "diagnosticsFailed", Params: []i18n.Param{{Name: "reason", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "trayMoveLeft", Params: []i18n.Param{{Name: "item", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "trayMoveRight", Params: []i18n.Param{{Name: "item", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -941,6 +1003,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DiagnosticsFailed != nil {
 		s.DiagnosticsFailed = t.DiagnosticsFailed
+	}
+	if t.TrayMoveLeft != nil {
+		s.TrayMoveLeft = t.TrayMoveLeft
+	}
+	if t.TrayMoveRight != nil {
+		s.TrayMoveRight = t.TrayMoveRight
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -3336,6 +3404,190 @@ func (msgs Messages) DiagnosticsFailed(reason string) string {
 			return "Couldn’t save the diagnostics: " + msgs.arg(reason)
 		case "zh-Hans":
 			return "没能保存诊断信息：" + reason
+		}
+	}
+}
+
+// TrayTrend says "Trend + value"
+// in the language the app shows under cx.
+func TrayTrend(cx *core.Scope) string { return textFor(cx, textTrayTrend) }
+
+// TrayTrend is the package's TrayTrend in the language of msgs.
+func (msgs Messages) TrayTrend() string { return msgs.text(textTrayTrend) }
+
+// TraySize says "Size"
+// in the language the app shows under cx.
+func TraySize(cx *core.Scope) string { return textFor(cx, textTraySize) }
+
+// TraySize is the package's TraySize in the language of msgs.
+func (msgs Messages) TraySize() string { return msgs.text(textTraySize) }
+
+// TraySpacing says "Spacing"
+// in the language the app shows under cx.
+func TraySpacing(cx *core.Scope) string { return textFor(cx, textTraySpacing) }
+
+// TraySpacing is the package's TraySpacing in the language of msgs.
+func (msgs Messages) TraySpacing() string { return msgs.text(textTraySpacing) }
+
+// TraySmall says "Small"
+// in the language the app shows under cx.
+func TraySmall(cx *core.Scope) string { return textFor(cx, textTraySmall) }
+
+// TraySmall is the package's TraySmall in the language of msgs.
+func (msgs Messages) TraySmall() string { return msgs.text(textTraySmall) }
+
+// TrayStandard says "Default"
+// in the language the app shows under cx.
+func TrayStandard(cx *core.Scope) string { return textFor(cx, textTrayStandard) }
+
+// TrayStandard is the package's TrayStandard in the language of msgs.
+func (msgs Messages) TrayStandard() string { return msgs.text(textTrayStandard) }
+
+// TrayLarge says "Large"
+// in the language the app shows under cx.
+func TrayLarge(cx *core.Scope) string { return textFor(cx, textTrayLarge) }
+
+// TrayLarge is the package's TrayLarge in the language of msgs.
+func (msgs Messages) TrayLarge() string { return msgs.text(textTrayLarge) }
+
+// TrayCompact says "Tight"
+// in the language the app shows under cx.
+func TrayCompact(cx *core.Scope) string { return textFor(cx, textTrayCompact) }
+
+// TrayCompact is the package's TrayCompact in the language of msgs.
+func (msgs Messages) TrayCompact() string { return msgs.text(textTrayCompact) }
+
+// TrayWide says "Loose"
+// in the language the app shows under cx.
+func TrayWide(cx *core.Scope) string { return textFor(cx, textTrayWide) }
+
+// TrayWide is the package's TrayWide in the language of msgs.
+func (msgs Messages) TrayWide() string { return msgs.text(textTrayWide) }
+
+// TrayMain says "Spruce icon"
+// in the language the app shows under cx.
+func TrayMain(cx *core.Scope) string { return textFor(cx, textTrayMain) }
+
+// TrayMain is the package's TrayMain in the language of msgs.
+func (msgs Messages) TrayMain() string { return msgs.text(textTrayMain) }
+
+// TrayIndicators says "Indicators"
+// in the language the app shows under cx.
+func TrayIndicators(cx *core.Scope) string { return textFor(cx, textTrayIndicators) }
+
+// TrayIndicators is the package's TrayIndicators in the language of msgs.
+func (msgs Messages) TrayIndicators() string { return msgs.text(textTrayIndicators) }
+
+// TrayHottest says "Peak temp"
+// in the language the app shows under cx.
+func TrayHottest(cx *core.Scope) string { return textFor(cx, textTrayHottest) }
+
+// TrayHottest is the package's TrayHottest in the language of msgs.
+func (msgs Messages) TrayHottest() string { return msgs.text(textTrayHottest) }
+
+// TrayBattery says "Battery"
+// in the language the app shows under cx.
+func TrayBattery(cx *core.Scope) string { return textFor(cx, textTrayBattery) }
+
+// TrayBattery is the package's TrayBattery in the language of msgs.
+func (msgs Messages) TrayBattery() string { return msgs.text(textTrayBattery) }
+
+// TrayGPULabel says "Show GPU indicator"
+// in the language the app shows under cx.
+func TrayGPULabel(cx *core.Scope) string { return textFor(cx, textTrayGPULabel) }
+
+// TrayGPULabel is the package's TrayGPULabel in the language of msgs.
+func (msgs Messages) TrayGPULabel() string { return msgs.text(textTrayGPULabel) }
+
+// TrayBatteryLabel says "Show battery indicator"
+// in the language the app shows under cx.
+func TrayBatteryLabel(cx *core.Scope) string { return textFor(cx, textTrayBatteryLabel) }
+
+// TrayBatteryLabel is the package's TrayBatteryLabel in the language of msgs.
+func (msgs Messages) TrayBatteryLabel() string { return msgs.text(textTrayBatteryLabel) }
+
+// TrayMoveLeft says "Move {item} left"
+// in the language the app shows under cx.
+func TrayMoveLeft(cx *core.Scope, item string) string { return For(cx).TrayMoveLeft(item) }
+
+// TrayMoveLeft is the package's TrayMoveLeft in the language of msgs.
+func (msgs Messages) TrayMoveLeft(item string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TrayMoveLeft(item))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "trayMoveLeft", item); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TrayMoveLeft; f != nil {
+					return f(item)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "trayMoveLeft", item); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TrayMoveLeft; f != nil {
+					return f(item)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Move " + msgs.arg(item) + " left"
+		case "zh-Hans":
+			return "前移" + item
+		}
+	}
+}
+
+// TrayMoveRight says "Move {item} right"
+// in the language the app shows under cx.
+func TrayMoveRight(cx *core.Scope, item string) string { return For(cx).TrayMoveRight(item) }
+
+// TrayMoveRight is the package's TrayMoveRight in the language of msgs.
+func (msgs Messages) TrayMoveRight(item string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TrayMoveRight(item))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "trayMoveRight", item); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TrayMoveRight; f != nil {
+					return f(item)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "trayMoveRight", item); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TrayMoveRight; f != nil {
+					return f(item)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Move " + msgs.arg(item) + " right"
+		case "zh-Hans":
+			return "后移" + item
 		}
 	}
 }

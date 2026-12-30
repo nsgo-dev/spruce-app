@@ -40,7 +40,8 @@ The app and its command line are in English and Simplified Chinese. They follow 
 - **Developer cleanup.** Detects idle project build outputs (Node, Rust, Maven, Gradle, Python, .NET, SwiftPM, Flutter and more) with Git state checks, and runs native cleanup commands for tool caches such as Xcode, Homebrew, npm and Cargo.
 - **System junk and uninstall.** Cleans app/browser caches, logs and crash reports without touching cookies or logins. Uninstalls apps with selectable leftovers (Trash on macOS; native uninstaller plus Recycle Bin leftovers on Windows).
 - **Maintenance and health.** Runs platform maintenance tasks (DNS flush, icon/thumbnail caches, Spotlight or Windows Search checks) and monitors CPU, memory, GPU, disk, network, battery, temperatures and running processes. Search and group processes, inspect their history and connections, or confirm a quit or force quit for one of your own processes.
-- **Automatic rules and menu bar (macOS).** Four opt-in background rules move aged caches, installed installers, idle Git-clean build outputs and stale downloads to the Trash, paired with menu bar free-space, CPU, memory, network, disk and temperature indicators and a low-space alert.
+- **Menu bar (macOS).** Click Spruce for a one-minute overview of CPU, memory, GPU, disk, network, temperature and battery. Pin individual readings with trends, show free space or get low-space alerts. Right-click for checks and automatic cleanup.
+- **Automatic rules (macOS).** Four opt-in rules move aged caches, installed installers, idle Git-clean build outputs and stale incomplete downloads to the Trash.
 - **Command line.** Run scans, recommendations, dry-run or confirmed cleans, history and restore from the same executable; see [Command line](#command-line).
 
 ## Safety

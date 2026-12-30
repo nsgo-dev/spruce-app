@@ -32,7 +32,7 @@ func stateOf(latest *sysinfo.Vitals, present bool) cardState {
 	return cardReady
 }
 
-// vitalCard is one overview card of the page: a gradient tile and title, the headline figure, its caption and the details below. The body changes only when State does, so the meters and charts in it stay mounted from sample to sample.
+// vitalCard is one overview card of the page: an icon and title, the headline figure, its caption and the details below. The body changes only when State does, so the meters and charts in it stay mounted from sample to sample.
 type vitalCard struct {
 	Title  string
 	Tone   kit.Tone
@@ -51,10 +51,13 @@ func (c vitalCard) Render(cx *core.Scope) core.Node {
 	pal, m := kit.PaletteOf(cx), locales.For(cx)
 	state := core.NewMemo(cx, c.State)
 	head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
-		kit.IconTile{Tone: c.Tone, Size: 36, GlyphSize: 18, Glyph: c.Glyph, Radius: kit.RadiusCardIcon},
+		kit.Glyph{Name: c.Glyph, Size: 19, Color: kit.TileColor(pal, c.Tone)},
 		core.Text{Content: c.Title, Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Semibold,
 			FontSize: kit.FontCardTitle, Color: pal.Text}},
 	}}
+	if c.TestID != "card-system" {
+		head.Children = append(head.Children, core.View{Style: core.Style{FlexGrow: 1}}, kit.Glyph{Name: "chevron-right", Size: 14, Color: pal.TextMuted})
+	}
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		switch state.Get() {
 		case cardPending:
@@ -80,7 +83,7 @@ func (c vitalCard) Render(cx *core.Scope) core.Node {
 	})
 	return core.View{Role: core.RoleRegion, Label: c.Title, TestID: c.TestID,
 		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(c.Order))}, Children: []core.Node{
-			kit.Card{Padding: core.Symmetric(20, 22), Gap: 10, Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{head, body}},
+			kit.Card{Padding: core.Symmetric(18, 19), Gap: 10, Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{head, body}},
 		}}
 }
 
@@ -174,12 +177,12 @@ func coreBars(pal kit.Palette, m locales.Messages, perCore func() []float64) cor
 				if cores := perCore(); index() < len(cores) {
 					p = min(100, max(0, cores[index()]))
 				}
-				col := pal.PressureNormal
+				col := pal.ChartCPU
 				switch {
 				case p >= 80:
 					col = pal.Danger
 				case p >= 45:
-					col = pal.AccentBright
+					col = pal.Warning
 				}
 				return core.Style{Height: core.Pct(float32(p)), Background: col,
 					Transition: core.Transition{Duration: 300 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionLayout}}
@@ -293,7 +296,7 @@ func (c cards) info() sysinfo.SystemInfo {
 }
 
 func (c cards) CPU() core.Node {
-	return vitalCard{Title: "CPU", Tone: kit.ToneAmber, Glyph: "cpu", Order: 0, TestID: "card-cpu",
+	return vitalCard{Title: "CPU", Tone: kit.ToneBlue, Glyph: "cpu", Order: 0, TestID: "card-cpu",
 		State: func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.CPU != nil) },
 		Value: func() string { return FormatPercent(c.cpuStats().Percent) },
 		Caption: func() string {
@@ -388,7 +391,7 @@ func (c cards) Disk() core.Node {
 							}
 							return c.m.WriteRate(FormatRate(io.WritePerSec))
 						}
-						return legend(pal, legendItem{pal.ChartDiskRead, func() string { return rate(true) }}, legendItem{pal.ChartDiskWrite, func() string { return rate(false) }})
+						return legend(pal, legendItem{pal.ChartCPU, func() string { return rate(true) }}, legendItem{pal.ChartNetUp, func() string { return rate(false) }})
 					},
 					Else: func(*core.Scope) core.Node { return foot(pal, c.m.RatesUnreadable) }},
 			}
@@ -459,4 +462,29 @@ func (c cards) System() core.Node {
 				detailRow{Label: c.m.SystemBooted(), Value: func() string { return orUnknown(FormatBootTime(c.m, c.f, c.info().BootTime)) }},
 			)}
 		}}
+}
+
+// The extra system details occupy one line on laptops, leaving two even rows for the live cards.
+func (c cards) systemStrip(p kit.Palette) core.Node {
+	val := func(fn func() string) core.Node {
+		return kit.Tabular(kit.TextFunc(func() string {
+			if s := fn(); s != "" {
+				return s
+			}
+			return "—"
+		}, kit.FontBody, kit.Medium, p.Text))
+	}
+	nodes := []core.Node{kit.Glyph{Name: "display", Size: 17, Color: p.TextSecondary}, val(func() string { return OSText(c.info()) })}
+	for _, field := range []struct {
+		label string
+		get   func() string
+	}{
+		{c.m.SystemBuild(), func() string { return c.info().OSBuild }},
+		{c.m.SystemModel(), func() string { return c.info().Model }},
+		{c.m.SystemUptime(), func() string { return UptimeText(c.m, c.info(), c.s.Latest()) }},
+		{c.m.SystemBooted(), func() string { return FormatBootTime(c.m, c.f, c.info().BootTime) }},
+	} {
+		nodes = append(nodes, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 7, Margin: core.Edges{Left: 12}}, Children: []core.Node{kit.Text(field.label, kit.FontSmall, kit.Regular, p.TextMuted), val(field.get)}})
+	}
+	return core.View{TestID: "card-system", Role: core.RoleRegion, Label: c.m.CardSystem(), Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 9, AlignItems: core.AlignCenter, Padding: core.Symmetric(13, 18), BorderWidth: 1, BorderColor: p.BorderCard, Background: p.SurfaceCard, CornerRadius: kit.RadiusCard}, Children: nodes}
 }

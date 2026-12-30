@@ -10,6 +10,9 @@ var (
 
 func highContrastDark() Palette {
 	p := DarkPalette
+	p.Accent, p.AccentBright = core.RGB(0x9ecbff), core.RGB(0xb5d7ff)
+	p.CheckboxOn, p.CheckboxMark = p.Accent, core.RGB(0x001b37)
+	p.ButtonLightBackground, p.ButtonLightText = core.RGB(0xdbeaff), core.RGB(0x07162e)
 	p.HighContrast = true
 
 	white, soft := core.RGB(0xffffff), core.RGB(0xf0f3f8)
@@ -41,6 +44,7 @@ func highContrastDark() Palette {
 
 func highContrastLight() Palette {
 	p := LightPalette
+	p.ButtonLightBackground, p.ButtonLightText = core.RGB(0x123568), core.RGB(0xffffff)
 	p.HighContrast = true
 
 	black, soft := core.RGB(0x000000), core.RGB(0x1c2733)

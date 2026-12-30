@@ -136,6 +136,31 @@ func TestScreensSettings(t *testing.T) {
 	a.Press("id:tab-cleanup")
 	a.WaitFor("id:exclusions-list", wait)
 	a.Screenshot("settings-cleanup-narrow")
+	top := windowTop(a.Find("id:tab-cleanup"))
+	a.Scroll("id:settings-page", 500)
+	a.Settle()
+	if a.Find("id:settings-page").Offset.Y == 0 || windowTop(a.Find("id:tab-cleanup")) != top {
+		t.Fatal("cleanup tabs must stay pinned above the scrolling settings")
+	}
+	a.Press("id:tab-tray")
+	a.WaitFor("id:section-tray-app", wait)
+	a.Settle()
+	if off := a.Find("id:settings-page").Offset.Y; off != 0 {
+		t.Fatalf("tray settings opened %v points down", off)
+	}
+	battery := a.Find("id:tray-battery-switch")
+	if bottom := windowTop(battery) + battery.Frame.Size.Height; bottom > 680 {
+		t.Fatalf("last indicator ends at %v in a 680-point window", bottom)
+	}
+	a.Screenshot("settings-tray-narrow")
+	for _, key := range []string{"network", "gpu", "temperature", "disk", "battery"} {
+		a.Press("id:tray-" + key + "-switch")
+		a.Settle()
+	}
+	a.Press("id:tray-size-large")
+	a.Press("id:tray-wide")
+	a.Settle()
+	a.Screenshot("settings-tray-all")
 }
 
 // TestScreensAbout shows 关于 laid out for macOS and for Windows: in a copy without an updater, with the update switches off in both appearances, a new version found with the checks on, the licences' full texts, and headless, as the platform's own updater answers on a target, an update while it downloads, ready, and after its install failed.
@@ -270,11 +295,14 @@ func TestScreensSettingsInEnglish(t *testing.T) {
 	a.WaitUntil(wait, func() bool { return svc.Get().General.Language == "en" })
 	a.Resize(960, 680)
 	for _, tab := range []struct{ id, shows string }{
-		{"general", "Check regularly in the background"}, {"tray", "Show CPU indicator"}, {"auto", "Old app caches"}, {"cleanup", "Excluded folders"},
+		{"general", "Check regularly in the background"}, {"tray", "Indicators"}, {"auto", "Old app caches"}, {"cleanup", "Excluded folders"},
 		{"health", "Alert me about high CPU use"}, {"history", "Days to keep"}, {"about", "Check for updates…"},
 	} {
 		a.Press("id:tab-" + tab.id)
 		a.WaitFor("id:settings-tab-"+tab.id+" >> text:"+tab.shows, wait)
+		if tab.id == "tray" {
+			a.Find("role:switch Show CPU indicator")
+		}
 		a.Advance(time.Second)
 		a.Screenshot("settings-en-" + tab.id)
 	}

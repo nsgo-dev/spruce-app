@@ -34,6 +34,8 @@ func TestDefaults(t *testing.T) {
 		Memory:      TrayItemSettings{Enabled: true, Style: TrayStyleIconText},
 		Network:     TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
 		Temperature: TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+		GPU:         TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
+		Battery:     TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
 		Disk:        TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
 	}
 	if d.Health != (HealthSettings{CPUThreshold: 40, SustainMinutes: 10, Enabled: true}) ||
@@ -445,5 +447,17 @@ func TestSetAfterAnUnreadableFileTurnsOutUnusable(t *testing.T) {
 	unreadable()
 	if got, err := s.Set(next); err != nil || got.Health.CPUThreshold != 75 {
 		t.Errorf("Set with no file left = %d, %v", got.Health.CPUThreshold, err)
+	}
+}
+
+func TestIndicatorOrder(t *testing.T) {
+	home := t.TempDir()
+	s := Defaults(home)
+	s.Tray.Order = "gpu cpu unknown gpu"
+	s.Tray.Size = "big"
+	s.Tray.Spacing = "compact"
+	got := Normalize(s, home).Tray
+	if got.Order != "gpu cpu memory network disk temperature battery" || got.Size != "" || got.Spacing != "compact" {
+		t.Fatal(got)
 	}
 }

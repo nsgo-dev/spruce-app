@@ -1,4 +1,4 @@
-// Package overview is 概览, the app's home: the conclusion of the latest check (「可以放心释放 18.7 GB」), the recommendation cards to act on one at a time, what needs the user's judgement, the Trash, the three sources to drill into, what grew and the other checks. Its state and actions come from 概览's controller through store.Overview; the page never scans or cleans on its own.
+// Package overview is 概览, the app's home: the conclusion of the latest check (「预计可释放 18.7 GB」), the recommendation cards to act on one at a time, what needs the user's judgement, the Trash, the three sources to drill into, what grew and the other checks. Its state and actions come from 概览's controller through store.Overview; the page never scans or cleans on its own.
 package overview
 
 import (
@@ -502,7 +502,11 @@ func Page(cx *core.Scope) core.Node {
 	})
 
 	mode := core.NewMemo(cx, func() view { return viewOf(p.state()) })
-	header := kit.PageHeader{Route: nav.Overview, Actions: []core.Node{recheckButton(cx, p)}}
+	header := kit.PageHeader{Route: nav.Overview, Actions: []core.Node{
+		core.Show{When: func() bool { return p.result() != nil }, Then: func(cx *core.Scope) core.Node {
+			return core.View{Style: core.Style{MaxWidth: core.Pt(285)}, Children: []core.Node{checkedAt(cx, p)}}
+		}},
+		recheckButton(cx, p)}}
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		// Many of the parts take a text once, as they are made, so another language makes them again.
 		p.lang()
@@ -639,7 +643,7 @@ func resultBody(cx *core.Scope, p *page) core.Node {
 	conclusion := core.Dynamic(func(*core.Scope) core.Node {
 		if hasCards.Get() {
 			return core.Func(func(cx *core.Scope) core.Node {
-				return kit.Appear{Entrance: kit.EnterRise, Style: core.Style{AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{figure(cx, p)}}
+				return kit.Appear{Entrance: kit.EnterRise, Style: core.Style{AlignItems: core.AlignStart, Gap: 5}, Children: []core.Node{figure(cx, p)}}
 			})
 		}
 		return core.Func(func(*core.Scope) core.Node {
@@ -649,15 +653,16 @@ func resultBody(cx *core.Scope, p *page) core.Node {
 	})
 	failed := func() bool { return !p.state().Error.IsZero() && !p.checking() }
 	head := core.View{Role: core.RoleRegion, Label: p.msgs().ResultLabel(), TestID: "conclusion",
-		Style: core.Style{FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, Gap: 6, Padding: core.Edges{Top: 12, Bottom: 4}, TextAlign: core.TextAlignCenter},
+		Style: core.Style{FlexShrink: core.NoShrink, Gap: 10, Padding: core.Symmetric(22, 26), Position: core.Relative, Overflow: core.Hidden},
 		Children: []core.Node{
-			conclusion, checkedAt(cx, p),
+			landscape(kit.PaletteOf(cx)), conclusion,
 			core.Show{When: failed, Then: func(*core.Scope) core.Node { return checkFailed(cx, p) }},
 			kit.ErrorLine{Text: p.refusal, TestID: "recheck-error"},
 		}}
 	return core.Group{
-		head,
-		diskRow(cx, p),
+		kit.Card{Clip: true, TestID: "storage-summary", Children: []core.Node{head, core.Show{When: func() bool { return p.state().Disk != nil }, Then: func(cx *core.Scope) core.Node {
+			return core.View{Style: core.Style{Padding: core.Symmetric(15, 26)}, Children: []core.Node{diskRow(cx, p)}}
+		}}}},
 		notices(cx, p),
 		core.Show{When: hasCards.Get, Then: func(cx *core.Scope) core.Node { return cards(cx, p, displayed.Get) }},
 		review(cx, p),
@@ -668,7 +673,7 @@ func resultBody(cx *core.Scope, p *page) core.Node {
 	}
 }
 
-// figure is the conclusion of a result with cards: 「可以放心释放」, the figure and how many cards.
+// figure is the conclusion of a result with cards: 「预计可释放」, the figure and how many cards.
 func figure(cx *core.Scope, p *page) core.Node {
 	pal := kit.PaletteOf(cx)
 	low := func() bool { d := p.state().Disk; return d != nil && d.Low }
@@ -690,9 +695,9 @@ func figure(cx *core.Scope, p *page) core.Node {
 			}
 			return ""
 		}, "conclusion-value"),
-		core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, MaxWidth: core.Pt(600)},
+		core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, MaxWidth: core.Pt(460)},
 			Children: []core.Node{
-				bodyText(func() string { return ConclusionSub(p.lang(), p.recs()) }, pal.TextMuted, "conclusion-sub"),
+				bodyText(func() string { return ConclusionSub(p.lang(), p.recs(), p.now.Get()) }, pal.TextMuted, "conclusion-sub"),
 				core.Show{When: func() bool { return auto() != nil }, Then: func(*core.Scope) core.Node {
 					return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter}, Children: []core.Node{
 						bodyText(func() string {
@@ -736,7 +741,7 @@ func cleanAllRow(cx *core.Scope, p *page) core.Node {
 		act := action.GetUntracked()
 		ask(d, func() { p.cleanAll(a, act) })
 	}
-	box := core.Style{Width: core.Pct(100), MaxWidth: core.Pt(420), AlignItems: core.AlignCenter, Margin: core.Edges{Top: 10}}
+	box := core.Style{Width: core.Pct(100), MaxWidth: core.Pt(420), AlignItems: core.AlignStart, Margin: core.Edges{Top: 8}}
 	return core.Dynamic(func(*core.Scope) core.Node {
 		switch {
 		case running.Get():
@@ -745,7 +750,7 @@ func cleanAllRow(cx *core.Scope, p *page) core.Node {
 					progressRow(p, kit.PaletteOf(cx), "clean-all", action.Get, bytes.Get, p.ov.CleanProgress, p.ov.StopClean)}}}}
 			})
 		case offered.Get():
-			b := kit.Button{Variant: kit.ButtonLight, Large: true, TestID: "clean-all", OnPress: press, Disabled: cleaning.Get,
+			b := kit.Button{Variant: kit.ButtonLight, TestID: "clean-all", OnPress: press, Disabled: cleaning.Get,
 				TextFunc: func() string { return p.msgs().CleanAll(format.Bytes(bytes.Get())) }}
 			if cleaning.Get() {
 				b.Label = p.msgs().OtherCleaning()
@@ -757,7 +762,7 @@ func cleanAllRow(cx *core.Scope, p *page) core.Node {
 	})
 }
 
-// checkedAt is the time line under the conclusion: when it was checked, that a check updates it, why a scheduled check waits, and that automatic rules are on.
+// checkedAt accompanies the refresh button and reports when it was checked, that a check updates it, why a scheduled check waits, and that automatic rules are on.
 func checkedAt(cx *core.Scope, p *page) core.Node {
 	stale := func() bool {
 		r := p.result()

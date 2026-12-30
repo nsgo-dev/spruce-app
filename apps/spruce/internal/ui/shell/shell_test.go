@@ -50,7 +50,7 @@ func TestSidebarPageOrder(t *testing.T) {
 	links := a.Query("id:sidebar >> role:link")
 	want := []string{
 		"nav-overview", "nav-uninstall", "nav-space", "nav-maintenance", "nav-health", "nav-processes",
-		"nav-cpu", "nav-memory", "nav-gpu", "nav-disk", "nav-network", "nav-connections", "nav-energy",
+		"nav-cpu", "nav-memory", "nav-gpu", "nav-disk", "nav-network", "nav-energy", "nav-connections",
 		"nav-history", "nav-settings",
 	}
 	if len(links) != len(want) {

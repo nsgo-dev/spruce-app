@@ -29,7 +29,7 @@ func cardSection[T any](title string, first func() int, items func() []T, key fu
 		return core.View{Style: core.Style{Gap: 10}, Children: []core.Node{
 			kit.SectionTitleOf(kit.PaletteOf(cx), title),
 			core.View{Role: core.RoleGroup, Label: title,
-				Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", Gap: 14},
+				Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", Gap: 14},
 				Children: []core.Node{core.Each(items, key, func(cx *core.Scope, item func() T, index func() int) core.Node {
 					return kit.Appear{Entrance: kit.EnterRise, Delay: kit.StaggerDelay(above + core.Untracked(cx, index)), Style: core.Style{MinWidth: core.Pt(0)}, Children: []core.Node{card(cx, item)}}
 				})}},
@@ -63,15 +63,6 @@ func startView(cx *core.Scope, lang string, s *State, files Files) core.Node {
 						}),
 				}
 			}),
-			core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{
-				kit.Button{Variant: kit.ButtonGhost, TestID: "choose-folder", Disabled: s.Choosing.Get, OnPress: func() { s.Choose(cx) },
-					TextFunc: func() string {
-						if s.Choosing.Get() {
-							return t.Choosing()
-						}
-						return t.ChooseFolder()
-					}},
-			}},
 			growthView(cx, lang, s, files),
 		}})
 }

@@ -1512,7 +1512,7 @@ func TestTrayTabSwitchesAndStyles(t *testing.T) {
 	p := start(t, options{})
 	p.tab("tray")
 
-	// Defaults: App, CPU, Memory on; Network, Disk off (their style choices are disabled).
+	// Defaults: App, CPU, Memory on; Network, Disk off (their style choices are hidden).
 	if !p.checked("显示 Spruce 图标") || !p.checked("显示 CPU 指示器") || !p.checked("显示内存指示器") ||
 		p.checked("显示网络指示器") || p.checked("显示磁盘指示器") {
 		t.Fatalf("unexpected default tray switches")
@@ -1520,8 +1520,8 @@ func TestTrayTabSwitchesAndStyles(t *testing.T) {
 	if !p.Enabled("id:tray-app-style-icon-space") || !p.Enabled("id:tray-cpu-style-chart") {
 		t.Error("enabled tray item style choice is disabled")
 	}
-	if p.Enabled("id:tray-network-style-text") || p.Enabled("id:tray-disk-style-chart") {
-		t.Error("disabled tray item style choice is enabled")
+	if p.Exists("id:tray-network-style-text") || p.Exists("id:tray-disk-style-chart") {
+		t.Error("disabled tray item still shows style choices")
 	}
 
 	// Change Spruce app icon style.
@@ -1553,6 +1553,19 @@ func TestTrayTabSwitchesAndStyles(t *testing.T) {
 		t.Fatalf("tray app still enabled: %+v", got)
 	}
 	p.WaitUntil(wait, func() bool { return !p.Enabled("id:tray-app-style-icon-space") })
+	p.Press("role:switch 显示 GPU 指示器")
+	if !p.updates(6).Tray.GPU.Enabled {
+		t.Fatal("GPU disabled")
+	}
+	p.WaitUntil(wait, func() bool { return p.Enabled("id:tray-gpu-style-trend") })
+	p.Press("id:tray-gpu-style-trend")
+	if got := p.updates(7).Tray.GPU; !got.Enabled || got.Style != enginesettings.TrayStyleTrend {
+		t.Fatalf("tray gpu = %+v", got)
+	}
+	p.Press("role:switch 显示电池指示器")
+	if !p.updates(8).Tray.Battery.Enabled {
+		t.Fatal("battery disabled")
+	}
 }
 
 func TestTrayTabOnWindows(t *testing.T) {
@@ -1698,4 +1711,22 @@ func TestLanguageIsStored(t *testing.T) {
 	p.WaitUntil(wait, func() bool { return p.svc.Get().General.Language == "en" })
 	p.Press("id:language-system")
 	p.WaitUntil(wait, func() bool { return p.svc.Get().General.Language == "" })
+}
+
+func TestMenuBarLayout(t *testing.T) {
+	p := start(t, options{})
+	p.tab("tray")
+	if !p.Exists("id:tray-preview") || p.Enabled("id:tray-cpu-up") {
+		t.Fatal("invalid first indicator")
+	}
+	p.Press("id:tray-memory-up")
+	if got := p.updates(1).Tray.IndicatorOrder(); got[0] != "memory" || got[1] != "cpu" {
+		t.Fatal(got)
+	}
+	p.Press("id:tray-compact")
+	p.updates(2)
+	p.Press("id:tray-size-small")
+	if got := p.updates(3).Tray; got.Spacing != "compact" || got.Size != "small" || got.IndicatorOrder()[0] != "memory" {
+		t.Fatal(got)
+	}
 }

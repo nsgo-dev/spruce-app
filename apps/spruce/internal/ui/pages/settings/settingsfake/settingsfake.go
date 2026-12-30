@@ -44,6 +44,8 @@ func Defaults() settings.AppSettings {
 			Memory:      settings.TrayItemSettings{Enabled: true, Style: settings.TrayStyleIconText},
 			Network:     settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
 			Temperature: settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
+			GPU:         settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
+			Battery:     settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
 			Disk:        settings.TrayItemSettings{Enabled: false, Style: settings.TrayStyleIconText},
 		},
 	}

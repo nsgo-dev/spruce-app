@@ -2,6 +2,7 @@ package overview
 
 import (
 	"cmp"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -129,17 +130,25 @@ func ConclusionLabel(lang string, low bool) string {
 }
 
 // ConclusionSub is the line under the figure: how many cards, and how much of them goes to the Trash first.
-func ConclusionSub(lang string, recs []advice.Recommendation) string {
+func ConclusionSub(lang string, recs []advice.Recommendation, now time.Time) string {
+	var recent int64
 	var trashed int64
 	for _, r := range recs {
 		if r.Action == advice.ActionTrash {
 			trashed += r.Bytes
+		} else if strings.HasPrefix(r.ID, "tool-") && r.ReasonTimeKind == advice.TimeRelative && !r.ReasonTime.IsZero() && now.Sub(r.ReasonTime) < 24*time.Hour && !r.ReasonTime.After(now) {
+			recent += r.Bytes
 		}
 	}
+	m := locales.In(lang)
+	summary := m.Suggestions(len(recs))
 	if trashed > 0 {
-		return locales.In(lang).SuggestionsTrash(len(recs), format.Bytes(trashed), format.In(lang).Trash())
+		summary = m.SuggestionsTrash(len(recs), format.Bytes(trashed), format.In(lang).Trash())
 	}
-	return locales.In(lang).Suggestions(len(recs))
+	if recent > 0 {
+		return m.RecentTools(summary, format.Bytes(recent))
+	}
+	return summary
 }
 
 // CheckedAtText is the time line: when the result was checked at, that it may be outdated (stale: Stale, or the last check failed) and that a check is updating it, with how far it is (progress) once it knows. The page's clock moves once a minute, so a result that has just arrived can be later than now; it reads 「刚刚」 rather than a date.
@@ -694,7 +703,7 @@ func UsedFraction(d app.DiskState) float64 {
 
 // DiskText is the disk row: 「Macintosh HD · 可用 120 GB，共 1 TB」.
 func DiskText(lang string, d app.DiskState) string {
-	return locales.In(lang).Disk(engmsg.Named(lang, d.VolumeLabel, d.Volume), format.Bytes(d.Free), format.Bytes(d.Total))
+	return locales.In(lang).Disk(engmsg.Named(lang, d.VolumeLabel, d.Volume), fmt.Sprintf("%.0f%%", UsedFraction(d)*100), format.Bytes(d.Free), format.Bytes(d.Total))
 }
 
 // GrowthSentence is a growth row's sentence, 「从周二到现在涨了 6 GB」: the growth's start is so many hours ago within a day, the weekday within a week, else the date.

@@ -11,7 +11,11 @@ import (
 
 // Page is a page's column (.page): Header pinned at the top, where it drags the window, with a hairline under it once the page is scrolled; Children scrolling under it, 18 points apart inside 32-point margins; and Footer pinned at the bottom, rising above the shell's toast while it shows (ToastShownKey). Without a Header or a Footer it is the scroll view alone. Either way the scroll view takes the main area's height, so an ActionBar among the children sits at its bottom. Ref names the scroll view, for ScrollTo, and TestID is its ID. With a ScrollKey the shell's Navigator keeps where the page was scrolled to, and the page lands there again the next time it is shown.
 type Page struct {
-	Header    core.Node
+	Header core.Node
+	// Toolbar stays outside both the scroll view and the window drag region.
+	Toolbar core.Node
+	// Section distinguishes panels sharing a page, so a new panel never inherits the previous scroll position.
+	Section   func() string
 	Children  []core.Node
 	Footer    core.Node
 	ScrollKey nav.Route
@@ -53,7 +57,7 @@ func (p Page) Render(cx *core.Scope) core.Node {
 	if p.Footer != nil {
 		pad.Bottom = 12
 	}
-	record, laidOut := keepOffset(cx, nav.Use(cx), p.ScrollKey, ref, pad.Bottom)
+	record, laidOut := keepOffset(cx, nav.Use(cx), p.ScrollKey, p.Section, ref, pad.Bottom)
 	scroll := core.Scroll{Ref: ref, TestID: p.TestID, ScrollEventThrottle: scrollThrottle,
 		OnScroll: func(e core.ScrollEvent) {
 			scrolled.Set(e.Offset.Y > 0)
@@ -62,7 +66,7 @@ func (p Page) Render(cx *core.Scope) core.Node {
 		OnLayout: func(core.Bounds) { laidOut() },
 		Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), Gap: pageGap, Padding: pad},
 		Children: p.Children}
-	if p.Header == nil && p.Footer == nil {
+	if p.Header == nil && p.Footer == nil && p.Toolbar == nil {
 		return scroll
 	}
 	var children []core.Node
@@ -79,6 +83,11 @@ func (p Page) Render(cx *core.Scope) core.Node {
 				return st
 			}})
 	}
+	if p.Toolbar != nil {
+		children = append(children, core.View{TestID: "page-toolbar",
+			Style:    core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(0), Padding: core.Symmetric(0, pageMargin)},
+			Children: []core.Node{p.Toolbar}})
+	}
 	children = append(children, scroll)
 	if p.Footer != nil {
 		raised := ToastShownKey.Use(cx)
@@ -94,12 +103,26 @@ func (p Page) Render(cx *core.Scope) core.Node {
 }
 
 // keepOffset lands the scroll view ref, whose content ends bottom points above its end, where navigator last recorded page key, starting at its first layout (laidOut), and returns what records the offset as it scrolls. Without a key or a navigator it does nothing. Each measurement scrolls as far toward the offset as the content allows, so content that came back shorter (sections now closed, items gone) lands at its end at once, in the page's entrance, rather than after the wait; content still growing is followed until it is tall enough (restoreTries at most). The user scrolling first, or the page going, cancels it, and nothing is recorded until then, so a page that goes before it lands keeps the offset it had.
-func keepOffset(cx *core.Scope, navigator *nav.Navigator, key nav.Route, ref *core.Ref, bottom core.Points) (record func(y core.Points), laidOut func()) {
-	if key == "" || navigator == nil {
-		return func(core.Points) {}, func() {}
+func keepOffset(cx *core.Scope, navigator *nav.Navigator, key nav.Route, section func() string, ref *core.Ref, bottom core.Points) (record func(y core.Points), laidOut func()) {
+	var saved core.Points
+	canSave := key != "" && navigator != nil
+	if canSave {
+		saved = navigator.ScrollOffset(key)
 	}
-	saved := navigator.ScrollOffset(key)
 	restoring := saved > 0
+	if section != nil {
+		current := core.Untracked(cx, section)
+		cx.Effect(func() {
+			if next := section(); next != current {
+				current = next
+				restoring = false
+				if canSave {
+					navigator.SetScrollOffset(key, 0)
+				}
+				ref.ScrollTo(core.Point{}, false)
+			}
+		})
+	}
 	cx.Cleanup(func() { restoring = false })
 	// landed is where restoring scrolled to last; a scroll elsewhere is the user's.
 	var landed core.Points
@@ -133,7 +156,7 @@ func keepOffset(cx *core.Scope, navigator *nav.Navigator, key nav.Route, ref *co
 		if restoring && math.Abs(float64(y-landed)) > 1 {
 			restoring = false
 		}
-		if !restoring {
+		if !restoring && canSave {
 			navigator.SetScrollOffset(key, y)
 		}
 	}

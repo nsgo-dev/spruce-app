@@ -239,13 +239,13 @@ func TestFixtureCards(t *testing.T) {
 func TestReady(t *testing.T) {
 	p := open(t, ready())
 	p.Find("role:header 概览")
-	p.Find("text:Spruce 会在后台定期检查，告诉你哪些空间可以放心释放")
-	p.waitText("id:conclusion-label", "可以放心释放")
+	p.Find("text:Spruce 会在后台定期检查，估算可释放的空间")
+	p.waitText("id:conclusion-label", "预计可释放")
 	p.waitText("id:conclusion-value", "5.8 GB")
 	p.waitText("id:conclusion-sub", "6 条建议，其中 900 MB 会先移到废纸篓")
 	p.waitText("id:checked-at", "上次检查：5分钟前")
 	p.waitText("id:recheck", "重新检查")
-	p.waitText("id:disk-text", "Macintosh HD · 可用 120 GB，共 1 TB")
+	p.waitText("id:disk-text", "Macintosh HD · 已用 88% · 可用 120 GB，共 1 TB")
 	if v := p.Find("id:disk-meter").Props.Value; v.Now != 88 {
 		t.Errorf("used %+v", v)
 	}
@@ -306,7 +306,7 @@ func TestFirstCheck(t *testing.T) {
 		}}}
 	p := open(t, st)
 	p.WaitFor("id:check-progress", wait)
-	p.Find("id:check-progress >> text:正在检查哪些空间可以放心释放…")
+	p.Find("id:check-progress >> text:正在估算可释放的空间…")
 	p.Find("id:check-progress >> text:只读取，不会删除任何东西，通常不到一分钟。")
 	if v := p.Find("id:check-ring").Props.Value; v.Now != 47 {
 		t.Errorf("ring %+v", v)
@@ -558,7 +558,7 @@ func TestLowDisk(t *testing.T) {
 	st := ready()
 	st.Disk = &app.DiskState{Volume: "Macintosh HD", Free: 12 * gb, Total: 500 * gb, Low: true}
 	p := open(t, st)
-	p.waitText("id:conclusion-label", "空间不多了，可以放心释放")
+	p.waitText("id:conclusion-label", "空间不多了，预计可释放")
 	p.WaitFor("id:disk-low >> text:空间不多了", wait)
 	p.WaitFor("id:low-disk-offer >> text:空间不足时让 Spruce 提醒你", wait)
 	if v := p.Find("id:disk-meter").Props.Value; v.Now != 98 {

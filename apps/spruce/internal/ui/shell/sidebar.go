@@ -5,6 +5,7 @@ import (
 
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/health"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -15,5 +16,6 @@ type Sidebar struct {
 }
 
 func (s Sidebar) Render(cx *core.Scope) core.Node {
+	health.WatchSidebar(cx)
 	return kit.Navigation{Nav: s.Nav, Blocked: s.Block.Blocked}
 }

@@ -39,19 +39,16 @@ func Page(cx *core.Scope) core.Node {
 func view(cx *core.Scope, d *cleanflow.Drill, l *lists, k *kept, rev reveal, cleanRef *core.Ref) core.Node {
 	tab := k.tab
 	tabs := kit.Tabs[nav.DevTab]{Label: nav.DevJunk.Title(cx), Value: tab.Get, OnChange: tab.Set, Options: []kit.Option[nav.DevTab]{
-		{Value: nav.DevProjects, Label: locales.TabProjects(cx), TestID: "tab-projects"},
-		{Value: nav.DevTools, Label: locales.TabTools(cx), TestID: "tab-tools"},
+		{Value: nav.DevProjects, Label: locales.TabProjects(cx), Glyph: "folder", TestID: "tab-projects"},
+		{Value: nav.DevTools, Label: locales.TabTools(cx), Glyph: "category/cache", TestID: "tab-tools"},
 	}}
 	body := core.Show{When: func() bool { return d.Result() != nil }, Then: func(*core.Scope) core.Node {
-		return core.Group{
-			core.View{Style: core.Style{AlignItems: core.AlignStart, FlexShrink: core.NoShrink}, Children: []core.Node{tabs}},
-			core.Dynamic(func(*core.Scope) core.Node {
-				if tab.Get() == nav.DevTools {
-					return core.Func(func(cx *core.Scope) core.Node { return toolsTab(cx, d, l, rev) })
-				}
-				return core.Func(func(cx *core.Scope) core.Node { return projectsTab(cx, d, l, k.filter, k.sort, rev) })
-			}),
-		}
+		return core.Dynamic(func(*core.Scope) core.Node {
+			if tab.Get() == nav.DevTools {
+				return core.Func(func(cx *core.Scope) core.Node { return toolsTab(cx, d, l, rev) })
+			}
+			return core.Func(func(cx *core.Scope) core.Node { return projectsTab(cx, d, l, k.filter, k.sort, rev) })
+		})
 	}}
 	// The bar of the tab shown stays pinned under the page while it lists something.
 	barOf := core.NewMemo(cx, func() nav.DevTab {
@@ -73,7 +70,8 @@ func view(cx *core.Scope, d *cleanflow.Drill, l *lists, k *kept, rev reveal, cle
 	})
 	return core.Group{
 		kit.Page{TestID: "drill-dev-junk", Ref: d.Page, ScrollKey: nav.DevJunk, Header: kit.PageHeader{Route: nav.DevJunk, Actions: []core.Node{cleanflow.DrillRecheck(d)}},
-			Footer: footer, Children: []core.Node{
+			Toolbar: core.Show{When: func() bool { return d.Result() != nil }, Then: func(*core.Scope) core.Node { return tabs }},
+			Section: func() string { return string(tab.Get()) }, Footer: footer, Children: []core.Node{
 				cleanflow.DrillStatus(cx, d), cleanflow.DrillNotices(cx, d, DeniedNotice), body,
 			}},
 		cleanflow.DrillLayers(cx, d),

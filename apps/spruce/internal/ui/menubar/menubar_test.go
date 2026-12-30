@@ -25,6 +25,8 @@ func TestCompactRate(t *testing.T) {
 		{-5, "0B"},
 		{0, "0B"},
 		{512, "512B"},
+		{999_999, "1.0M"},
+		{999_800_000, "1.0G"},
 		{1500, "1.5K"},
 		{250_000, "250K"},
 		{3_600_000, "3.6M"},
@@ -115,6 +117,15 @@ func TestAppendVitalsCapsHistory(t *testing.T) {
 	}
 }
 
+func TestHistoryAfterSleep(t *testing.T) {
+	now := time.Now()
+	ring := []sysinfo.Vitals{{At: now.Add(-2 * time.Hour)}, {At: now.Add(-time.Minute)}, {At: now.Add(-2 * time.Second)}}
+	got := appendVitals(ring, sysinfo.Vitals{At: now})
+	if len(got) != 2 || !got[0].At.Equal(ring[2].At) || !got[1].At.Equal(now) {
+		t.Fatal("expected only the last minute")
+	}
+}
+
 func TestIndicatorMenu(t *testing.T) {
 	var opened, hidden, settings, quit bool
 	items := indicatorMenu(
@@ -144,7 +155,7 @@ func TestRenderTrayPresentation(t *testing.T) {
 			DiskIO:  &sysinfo.DiskIO{ReadPerSec: 12_000_000, WritePerSec: 3_000_000},
 		},
 	}
-	for _, kind := range []Kind{KindCPU, KindMemory, KindNetwork, KindDisk, KindTemperature} {
+	for _, kind := range []Kind{KindCPU, KindMemory, KindNetwork, KindDisk, KindTemperature, KindGPU, KindBattery} {
 		p := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleIconText, samples)
 		if p.title == "" || p.iconKey == "" || len(p.icon) == 0 {
 			t.Fatalf("%s icon-text returned incomplete presentation: title=%q key=%q bytes=%d", kind, p.title, p.iconKey, len(p.icon))
@@ -235,11 +246,10 @@ func startPanels(t *testing.T, opts ...nsgotest.Option) *nsgotest.App {
 			TestID: "panels",
 			Style:  core.Style{Width: core.Pt(360), Gap: 8},
 			Children: []core.Node{
-				cpuPanel(cx, st, nil, nil),
-				memoryPanel(cx, st, nil, nil),
-				networkPanel(cx, st, nil, nil),
-				diskPanel(cx, st, nil, nil),
-				temperaturePanel(cx, st, nil, nil),
+				detailPanel(cx, st, KindCPU, nil),
+				detailPanel(cx, st, KindMemory, nil),
+				detailPanel(cx, st, KindNetwork, nil),
+				detailPanel(cx, st, KindDisk, nil),
 			},
 		}
 	}, append([]nsgotest.Option{nsgotest.Size(360, 1800)}, opts...)...)
@@ -268,5 +278,43 @@ func TestPanelsFollowTheContrast(t *testing.T) {
 	a.Settle()
 	if builds != 2 || !contrast {
 		t.Errorf("built %d times, high contrast %v after the setting changed", builds, contrast)
+	}
+}
+
+func TestPopoverDemand(t *testing.T) {
+	primes := 0
+	st := &state{prime: func() { primes++ }}
+	for _, k := range []Kind{KindDashboard, KindGPU, KindTemperature, KindBattery} {
+		end := st.request(k)
+		want := sysinfo.WithGPU
+		if k == KindBattery {
+			want = sysinfo.Indicators
+		}
+		if st.detail() != want || primes != 0 {
+			t.Fatalf("unnecessary sampling for %s", k)
+		}
+		end()
+	}
+	endMem := st.request(KindMemory)
+	if st.detail() != sysinfo.WithProcesses {
+		t.Fatal("memory should only request processes")
+	}
+	endCPU := st.request(KindCPU)
+	if st.detail() != sysinfo.Full || primes != 1 {
+		t.Fatal("CPU should share the existing process baseline")
+	}
+	endCPU()
+	endMem()
+	if st.detail() != sysinfo.Indicators {
+		t.Fatal("sampling continued after close")
+	}
+	st.gpu.Store(true)
+	endNetwork := st.request(KindNetwork)
+	if st.detail() != sysinfo.Full || primes != 2 {
+		t.Fatal("no fresh baseline on reopen")
+	}
+	endNetwork()
+	if st.detail() != sysinfo.WithGPU {
+		t.Fatal("pinned indicator lost its GPU feed")
 	}
 }

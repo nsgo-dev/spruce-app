@@ -10,9 +10,9 @@ export interface RGBA {
   pix: Uint8Array;
 }
 
-// Background gradient of the app icon, amber to orange at 135°, from its top left corner to its bottom right one: sampled along the square's rim and carried out to the corners.
-const gradientFrom = [0xff, 0xe0, 0x66] as const;
-const gradientTo = [0xe0, 0x66, 0x1a] as const;
+// Extend the blue sky behind the transparent corners for iOS masks.
+const gradientFrom = [0x53, 0xd7, 0xff] as const;
+const gradientTo = [0x14, 0x2d, 0xb2] as const;
 
 // logoSize is the side of logo.png, the mark the pages show beside the name and above the headline: twice the largest size a page draws it at, the 96 pixels of the hero.
 export const logoSize = 192;

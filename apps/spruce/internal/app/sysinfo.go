@@ -30,3 +30,9 @@ func (s *Sysinfo) Watch(ctx context.Context, send func(sysinfo.Vitals) error) {
 func watch(ctx context.Context, sampler *sysinfo.Sampler, send func(sysinfo.Vitals) error) {
 	sampler.Watch(ctx, send)
 }
+
+func (s *Sysinfo) WatchMetrics(ctx context.Context, detail func() sysinfo.Detail, send func(sysinfo.Vitals) error) {
+	s.sampler.WatchMetrics(ctx, detail, send)
+}
+
+func (s *Sysinfo) PrimeProcesses() { s.sampler.PrimeProcesses() }

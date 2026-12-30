@@ -55,9 +55,9 @@ func TestTrayMenu(t *testing.T) {
 		want []string
 	}{
 		{"ready", TrayState{Disk: disk, HasResult: true, Headline: 18 * gb},
-			append([]string{"可用 " + free + "（共 " + total + "） (off)", "可以放心释放 " + headline + "…"}, tail("立即检查", "自动清理：未开启", "退出 Spruce")...)},
+			append([]string{"可用 " + free + "（共 " + total + "） (off)", "预计可释放 " + headline + "…"}, tail("立即检查", "自动清理：未开启", "退出 Spruce")...)},
 		{"checking with a result keeps the number", TrayState{Disk: disk, Checking: true, HasResult: true, Headline: 18 * gb},
-			append([]string{"可用 " + free + "（共 " + total + "） (off)", "可以放心释放 " + headline + "…"}, tail("立即检查 (off)", "自动清理：未开启", "退出 Spruce")...)},
+			append([]string{"可用 " + free + "（共 " + total + "） (off)", "预计可释放 " + headline + "…"}, tail("立即检查 (off)", "自动清理：未开启", "退出 Spruce")...)},
 		{"first check", TrayState{Disk: disk, Checking: true},
 			append([]string{"可用 " + free + "（共 " + total + "） (off)", "正在检查… (off)"}, tail("立即检查 (off)", "自动清理：未开启", "退出 Spruce")...)},
 		{"nothing to clean", TrayState{Disk: low, HasResult: true, RulesOn: 2},
@@ -65,7 +65,7 @@ func TestTrayMenu(t *testing.T) {
 		{"no result and no disk yet", TrayState{},
 			append([]string{"查看检查结果…"}, tail("立即检查", "自动清理：未开启", "退出 Spruce")...)},
 		{"cleaning", TrayState{Disk: disk, HasResult: true, Headline: 18 * gb, Cleaning: true, RulesOn: 4},
-			append([]string{"可用 " + free + "（共 " + total + "） (off)", "可以放心释放 " + headline + "…"},
+			append([]string{"可用 " + free + "（共 " + total + "） (off)", "预计可释放 " + headline + "…"},
 				tail("立即检查 (off)", "自动清理：已开启 4 条", "退出 Spruce（正在进行的清理会在当前项目完成后停止）")...)},
 	} {
 		if got := shown(TrayMenu("zh-Hans", c.s)); !slices.Equal(got, c.want) {
@@ -141,7 +141,7 @@ func TestNoticeText(t *testing.T) {
 		title, body string
 	}{
 		{"low disk with something to free", app.Notice{Kind: app.NoticeLowDisk, ID: "low-disk", Volume: "Macintosh HD", Free: 8 * gb, Recommended: 18 * gb},
-			"磁盘空间不多了", "Macintosh HD 只剩 " + format.Bytes(8*gb) + "。Spruce 找到 " + format.Bytes(18*gb) + " 可以放心释放，点按查看。"},
+			"磁盘空间不多了", "Macintosh HD 只剩 " + format.Bytes(8*gb) + "。预计可释放 " + format.Bytes(18*gb) + "，点按查看。"},
 		{"low disk with nothing to free", app.Notice{Kind: app.NoticeLowDisk, ID: "low-disk", Volume: "Macintosh HD", Free: 8 * gb},
 			"磁盘空间不多了", "Macintosh HD 只剩 " + format.Bytes(8*gb) + "，点按看看是什么占用了空间。"},
 		{"summary of one rule", app.Notice{Kind: app.NoticeAutoSummary, ID: "auto-summary:2026-W46", Trashed: 3 * gb,
@@ -169,7 +169,7 @@ func TestCheckNoticeText(t *testing.T) {
 		headline    int64
 		title, body string
 	}{
-		{"", 18 * gb, "检查完成", "可以放心释放 " + format.Bytes(18*gb) + "，点按查看。"},
+		{"", 18 * gb, "检查完成", "预计可释放 " + format.Bytes(18*gb) + "，点按查看。"},
 		{"", 0, "检查完成", "没有需要清理的内容。"},
 		{"正在清理，完成后再检查", 0, "检查没有完成", "正在清理，完成后再检查"},
 	} {
@@ -211,7 +211,7 @@ func TestTrayCheckTellsHowItEndedWhileTheWindowIsAway(t *testing.T) {
 	}
 	ov.Set(app.OverviewState{Phase: app.OverviewIdle, Result: &app.OverviewResult{CheckedAt: time.Now(), Headline: 18 * gb}})
 	a.WaitUntil(5*time.Second, func() bool { return len(a.Notifications) == 1 })
-	if n := a.Notifications[0]; n.ID != noticeCheck || n.Title != "检查完成" || n.Body != "可以放心释放 "+format.Bytes(18*gb)+"，点按查看。" {
+	if n := a.Notifications[0]; n.ID != noticeCheck || n.Title != "检查完成" || n.Body != "预计可释放 "+format.Bytes(18*gb)+"，点按查看。" {
 		t.Errorf("notification %+v", n)
 	}
 

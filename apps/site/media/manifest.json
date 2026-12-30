@@ -1,47 +1,47 @@
 {
   "og": {
-    "en": "c5385094a3298d187110aa8715ba54433293570ba4875377e9ddedb2d25fbb5c",
-    "zh-CN": "0c30e2f0c445c1e02ff0f98b567dfffe0332b9271bcef18f26778b55467a3f96",
-    "zh-TW": "645dcbd273ed0f269278eb33339cd09748d90af23f14667d28616ead7d07436e",
-    "ja": "3640f58305e63c4cce1e3eaefbf9c5e08ce11bdaca837c33c18e175634bc934e",
-    "ko": "049f7099045a4156eb5ee2db51acbdbb9ce9c14fd7c5b2feaad7b9016b17447a"
+    "en": "7a45d30ced5c2c9567a4f2e8dacdd351b447a674ad5bf6f86cb35b07b2ae4934",
+    "zh-CN": "fcaaa8090672b2d1a83e74da718ed6eedf0ac3343fbbf4fdf800860495402bd4",
+    "zh-TW": "ea3452abc6c961396e1e6a89722eadf83129f4ab274cec6082428d140ab577f6",
+    "ja": "5d51e8269e36f5ee128a6572d91d1723b37614542ec0d33f9bc47c3428dc1ff9",
+    "ko": "96f6a795492fe67f75c6c7cc3bf2bbbaa3c3eca8e98ce260a4e04ad190514b58"
   },
   "shots": {
     "overview-ready": {
-      "avif": "b61d479d931c8a0c1062607398e780f683d593afa5c3114bd5a54f486eff555a",
-      "webp": "099cdc4fc6daac1fd20e0a9a2ccc11223354e27148d3a27d882b32a96987c593"
+      "avif": "ea59385488376e690873311192135b4767553c468af7e0f0424840ceb89f0115",
+      "webp": "3208fd9f2813051e4c6aac433bcf64dff68251afaecccb4dc079969ce4a08498"
     },
     "overview-toast-undo": {
-      "avif": "2733c17442e6ecf86917b0ee3db93b0d14bc6fc41eec9a207f1177b00f821765",
-      "webp": "93b855c1615ee27b84a1759236377f7dda97a038d7b6e0480f756b1cff977dcd"
+      "avif": "3807c15d35a44c157fcd6f152ee65fd80f2cef27488e6bb348c9c16476544238",
+      "webp": "10be88de5cf5ff7f41e8aeceee861b2127fe59948c8502183507c19e5982f0fd"
     },
     "history-restore": {
-      "avif": "ecb91a97ca77cf707e44c3b6c6ca319c3689c97daf4375d1370b739e82c741c8",
-      "webp": "8cd233780fdadb04d0840dc6240ddb179c75756caae68b6d855cff4357cc6cf9"
+      "avif": "383fd18b26d9e84b988a4c5a718048b99be440ce15e3b31c7ff07040dd572d70",
+      "webp": "7962e18096aa11143d9d6fc6070ebcf246c028f7b3b937f289a3c6b1aa0d0941"
     },
     "space-results": {
-      "avif": "425e8704617a7dabf67b88dcb31b94be2988af6cd2f30e67fb20c8470e24e91e",
-      "webp": "43422b40a9519e96de9dbc7a9af3a6b3336bf7c25d6530aa7850c0a27d93d5a1"
+      "avif": "17a97ec42155dce837b91cb4e8ea19059166d44a62571847b87dc6cb867c2267",
+      "webp": "9097302d4b7d5f8427045d3ef453d94e7aedf2c61e92b658ddb7cd5c162b0c5b"
     },
     "space-growth-7d": {
-      "avif": "c88c867ae68222a9d4302a486cd71bd0462c599b8d57967e2494b30ccbf11355",
-      "webp": "d13931e284ea6b8ee14acb1f1662b0882ed4235b90809b9ea0157e1d3c2ef62e"
+      "avif": "61febc9130f96d0e49d0c775d31a03a8c2ac4459b64217865f157062ba1c1ac2",
+      "webp": "097230db5d3edc2264b9018feb10fc1fb1cc836510f292a91f212441cc7d016d"
     },
     "uninstall-detail": {
-      "avif": "85dc6624e4633dfc71f5222169b0ed2360debac311893ff907398b93a3a26298",
-      "webp": "ea1f43c3abe4110c13c60a55be6cf50ecf69cf6bc76cf9dd9de3ede003abd84e"
+      "avif": "9a7352126e98280cfd4e0bc4d2bd7ad15651eaceac9fe0f70a0d6e1ed54298d5",
+      "webp": "96b4cbc11d65dcde09e0a2308b17297f0baeb0cde90f4fa11de1638d0aaf2df1"
     },
     "settings-auto-on": {
-      "avif": "718a6a5882f9d2e7fe8bf8f59b59ee62ff27ee7c066b784b5eab763fc8bab96c",
-      "webp": "faef7aff0017387ade5a189edc53f89df619ad04f744b60e83659ca5a7d1cbad"
+      "avif": "a02089328251457f636b8f13c897e7816e79abdc58d0ca1c3e185611d7f96c1e",
+      "webp": "ab9d98756389d7c1ec230c06f37b650b08e79ab6aa99b4073df164725b0f3aa0"
     },
     "dev-projects": {
-      "avif": "19c5cff60df26c790a6c5cb30253a1b385aaadcffb3d81d19e8b728921ff9996",
-      "webp": "6dae4fbc10e8146b25eac193024757854626ff485823798ad8fa9ea4bd4e3bd6"
+      "avif": "fa2cdaa05a4807aa5e0803481f6b97ab33c15f425edd12c9a5b01955fc46e392",
+      "webp": "0a84781069c410d4d16763f5643123e834aca6677759168fda0d1318493fc073"
     },
     "health-idle": {
-      "avif": "85459cec79ff898c45318d7cfa66f5e518c97e9fcb60d5c8a736da55d5d6ba9a",
-      "webp": "c07ef49b47d125a67107a399a28510404b19bdd57f388161240447596cac587a"
+      "avif": "d9da7076e34cc10486cdc4ea2c494428cf436d74263a76c57e552198bbbd0e7f",
+      "webp": "bc236a0e4e4781db9cb1d1427e80a14d2f32dcd7a09c045d96e6f41b39ffebd5"
     }
   }
 }

@@ -193,7 +193,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 			}
 			return core.Func(func(*core.Scope) core.Node { return b })
 		}
-		b := kit.Button{Variant: kit.ButtonAccent, TestID: "rec-" + id + "-act", TextFunc: actLabel, OnPress: act, Busy: busy,
+		b := kit.Button{Variant: kit.ButtonGhost, TestID: "rec-" + id + "-act", TextFunc: actLabel, OnPress: act, Busy: busy,
 			Disabled: func() bool { return !p.actionable() || other.Get() || len(refs()) == 0 || leaving() }}
 		if other.Get() {
 			b.Label = p.msgs().OtherCleaning()
@@ -275,8 +275,8 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 			expandButton(p, pal, id, title, open, toggle),
 		}}
 	follows := bodyText(func() string { return engmsg.Render(p.lang(), rec().Consequence) }, pal.TextMuted, "rec-"+id+"-consequence")
-	follows.Style.FlexShrink = core.Shrink(1)
-	consequence := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 8, RowGap: 6, Padding: indent},
+	follows.Style.FlexShrink, follows.Style.MinWidth = core.Shrink(1), core.Pt(0)
+	consequence := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 8, RowGap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), MaxWidth: core.Pct(100)},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: pal.TextMuted},
 				Children: []core.Node{
@@ -285,9 +285,9 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 				}},
 			badge,
 		}}
-	top := core.View{Style: core.Style{Gap: 10, Padding: core.Symmetric(18, 20)}, Children: []core.Node{
-		head, consequence,
-		core.View{Style: core.Style{Padding: indent}, Children: []core.Node{actions}},
+	top := core.View{Style: core.Style{Gap: 4, Padding: core.Symmetric(14, 18)}, Children: []core.Node{
+		head,
+		core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 8, Padding: indent}, Children: []core.Node{consequence, actions}},
 	}}
 	items := core.Show{When: open, Then: func(cx *core.Scope) core.Node {
 		return kit.Appear{Entrance: kit.EnterFade, Children: []core.Node{cardItems(cx, p, id, rec, pick, reveal, func() bool { return busy() || leaving() })}}

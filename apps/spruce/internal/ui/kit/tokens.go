@@ -79,8 +79,7 @@ const (
 	FontBody       core.Points = 13
 	FontNav        core.Points = 14
 	FontCardTitle  core.Points = 15
-	FontRunButton  core.Points = 17
-	FontTitle      core.Points = 22
+	FontTitle      core.Points = 24
 	FontStat       core.Points = 26
 	FontDone       core.Points = 46
 	FontHero       core.Points = 56
@@ -97,10 +96,10 @@ const (
 // Radii, after tokens.css.
 const (
 	RadiusNavIcon    core.Points = 8
-	RadiusNavItem    core.Points = 10
+	RadiusNavItem    core.Points = 8
 	RadiusCardIcon   core.Points = 12
 	RadiusHeaderIcon core.Points = 14
-	RadiusCard       core.Points = 14
+	RadiusCard       core.Points = 12
 	RadiusCheckbox   core.Points = 6
 	RadiusDialog     core.Points = 28
 	RadiusPill       core.Points = 999
@@ -108,7 +107,7 @@ const (
 
 // Layout, after tokens.css.
 const (
-	SidebarWidth core.Points = 228
+	SidebarWidth core.Points = 210
 	MainMinWidth core.Points = 560
 	// BlurOverlay is the blur behind the overlays' scrim.
 	BlurOverlay core.Points = 16
@@ -150,8 +149,10 @@ func Stops(colors ...core.Color) []core.ColorStop {
 	return out
 }
 
-// GradientAccent is the amber of the 维护 page (--gradient-accent).
-func GradientAccent() core.Gradient { return ToneAmber.Gradient() }
+// GradientAccent gives primary controls a subtle top edge.
+func GradientAccent() core.Gradient {
+	return Linear(180, Stop(core.RGB(0x3379ee), 0), Stop(core.RGB(0x205dd1), 100))
+}
 
 // GradientDanger is the red of destructive buttons (--button-danger-background).
 func GradientDanger() core.Gradient { return ToneRed.Gradient() }

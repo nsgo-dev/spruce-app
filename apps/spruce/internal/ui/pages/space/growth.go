@@ -103,7 +103,7 @@ func growthView(cx *core.Scope, lang string, s *State, files Files) core.Node {
 		},
 	}
 
-	tabs := kit.Tabs[GrowthWindow]{Label: t.GrowthRange(), Value: window.Get, OnChange: window.Set, Options: []kit.Option[GrowthWindow]{
+	tabs := kit.Tabs[GrowthWindow]{Compact: true, Label: t.GrowthRange(), Value: window.Get, OnChange: window.Set, Options: []kit.Option[GrowthWindow]{
 		{Value: GrowthDay, Label: GrowthDay.Label(lang), TestID: "growth-24h"},
 		{Value: GrowthWeek, Label: GrowthWeek.Label(lang), TestID: "growth-7d"},
 		{Value: GrowthMonth, Label: GrowthMonth.Label(lang), TestID: "growth-30d"},

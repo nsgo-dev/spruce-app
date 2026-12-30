@@ -27,7 +27,7 @@ func TestPagesAndMeta(t *testing.T) {
 			t.Errorf("%s: %+v", r, m)
 		}
 	}
-	if m := Overview.Meta(); m.Glyph != "page/overview" || Overview.TitleIn("zh-Hans") != "概览" || texts[Overview].subtitle(locales.In("zh-Hans")) != "Spruce 会在后台定期检查，告诉你哪些空间可以放心释放" {
+	if m := Overview.Meta(); m.Glyph != "page/overview" || Overview.TitleIn("zh-Hans") != "概览" || texts[Overview].subtitle(locales.In("zh-Hans")) != "Spruce 会在后台定期检查，估算可释放的空间" {
 		t.Errorf("overview %+v", m)
 	}
 	if title, sub := DevJunk.TitleIn("zh-Hans"), texts[DevJunk].subtitle(locales.In("zh-Hans")); title != "开发者" || sub != "开发工具的缓存和项目里的构建产物，大多会在需要时重新下载或生成" {

@@ -69,3 +69,64 @@ func (v *Vitals) CPUHeat() (float64, bool) {
 	}
 	return 0, false
 }
+
+func (v *Vitals) driverHeat() (float64, bool) {
+	if v == nil || v.GPU == nil || v.GPU.Device == nil || v.GPU.Device.Temperature == nil {
+		return 0, false
+	}
+	t := *v.GPU.Device.Temperature
+	return t, t > 0 && t < 150
+}
+
+// Hottest reads the first sorted sensor and the GPU without building
+// a merged list for every point in the menu bar history.
+func (v *Vitals) Hottest() (float64, bool) {
+	t, ok := v.driverHeat()
+	if v != nil && len(v.Sensors) > 0 && (!ok || v.Sensors[0].Celsius > t) {
+		return v.Sensors[0].Celsius, true
+	}
+	if !ok {
+		return 0, false
+	}
+	return t, true
+}
+
+// Temperatures merges a GPU driver's reading with the system sensors,
+// hottest first. Published samples and the CLI sensor list stay unchanged.
+func (v *Vitals) Temperatures() []Sensor {
+	if v == nil {
+		return nil
+	}
+	t, ok := v.driverHeat()
+	if !ok {
+		return v.Sensors
+	}
+	idx := len(v.Sensors)
+	for i, s := range v.Sensors {
+		if s.Celsius == t && (strings.HasPrefix(s.Name, "TG") || strings.Contains(strings.ToLower(s.Name), "gpu")) {
+			return v.Sensors
+		}
+		if s.Celsius < t && idx == len(v.Sensors) {
+			idx = i
+		}
+	}
+	out := make([]Sensor, 0, len(v.Sensors)+1)
+	out = append(out, v.Sensors[:idx]...)
+	out = append(out, Sensor{Name: "GPU", Celsius: t})
+	return append(out, v.Sensors[idx:]...)
+}
+
+func (v *Vitals) GPUHeat() (float64, bool) {
+	if v == nil {
+		return 0, false
+	}
+	if t, ok := v.driverHeat(); ok {
+		return t, true
+	}
+	for _, sensor := range v.Sensors {
+		if strings.Contains(strings.ToLower(sensor.Name), "gpu") || strings.HasPrefix(sensor.Name, "TG") {
+			return sensor.Celsius, true
+		}
+	}
+	return 0, false
+}

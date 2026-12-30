@@ -34,9 +34,11 @@ const (
 
 // Readings are the raw values of one instant; Vitals are derived from two consecutive ones. A nil field could not be read.
 type Readings struct {
-	drm     drmCounters
-	Sensors []Sensor
-	At      time.Time
+	skipped     Detail
+	processTime time.Time
+	drm         drmCounters
+	Sensors     []Sensor
+	At          time.Time
 	// CPU holds each logical CPU's cumulative times.
 	CPU    []CPUTime
 	Load   *LoadAverage
@@ -92,7 +94,7 @@ type ProcessSample struct {
 
 // derive turns two consecutive readings into a sample: rates come from the change since prev (absent without prev, or when a metric is missing from either), gauges from cur. topN bounds the CPU and memory rankings.
 func derive(prev *Readings, cur Readings, topN int) Vitals {
-	v := Vitals{Sensors: cur.Sensors, At: cur.At, Memory: cur.Memory, Disk: cur.Disk, GPU: cur.GPU}
+	v := Vitals{Skipped: cur.skipped, Sensors: cur.Sensors, At: cur.At, Memory: cur.Memory, Disk: cur.Disk, GPU: cur.GPU}
 	var secs float64
 	if prev != nil {
 		secs = cur.At.Sub(prev.At).Seconds()
@@ -128,7 +130,17 @@ func derive(prev *Readings, cur Readings, topN int) Vitals {
 		if prev != nil {
 			before = prev.Processes
 		}
-		v.Processes = topProcesses(before, cur.Processes, secs, topN)
+		elapsed := secs
+		if prev != nil && !prev.processTime.IsZero() && !cur.processTime.IsZero() {
+			elapsed = cur.processTime.Sub(prev.processTime).Seconds()
+			// A panel opened just before a tick can leave too little time to
+			// measure a reliable rate. Still publish memory and process identities.
+			if elapsed < 0.2 {
+				before = nil
+			}
+		}
+		v.Processes = topProcesses(before, cur.Processes, elapsed, topN)
+		v.MeasuringRates = before == nil
 	}
 	return v
 }

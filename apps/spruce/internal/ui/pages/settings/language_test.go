@@ -83,7 +83,7 @@ func TestEveryTabInEnglish(t *testing.T) {
 					check(c)
 				}
 			}
-			check(p.Find("role:tablist"))
+			check(p.Find("id:page-toolbar >> role:tablist"))
 			check(p.Find("id:settings-tab-" + tab))
 		}
 	}

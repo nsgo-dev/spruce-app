@@ -37,6 +37,10 @@ type systemSource struct {
 
 // Read implements Source. The CPU times are read first, closest to Readings.At.
 func (s *systemSource) Read(ctx context.Context) Readings {
+	return s.read(ctx, Full)
+}
+
+func (s *systemSource) read(ctx context.Context, detail Detail) Readings {
 	r := Readings{At: time.Now(), Errors: make(map[string]error)}
 	fail := func(metric string, err error) { r.Errors[metric] = err }
 
@@ -109,15 +113,21 @@ func (s *systemSource) Read(ctx context.Context) Readings {
 	}
 
 	r.Sensors = readSensors(ctx)
-	if procs, err := s.processes(ctx); err != nil {
-		fail(MetricProcesses, err)
-	} else {
-		r.Processes = procs
+	r.skipped = Full &^ detail
+	if detail&WithProcesses != 0 {
+		r.processTime = time.Now()
+		if procs, err := s.processes(ctx); err != nil {
+			fail(MetricProcesses, err)
+		} else {
+			r.Processes = procs
+		}
 	}
-	if gpu, err := readGPU(ctx, s.runner, &r); err != nil {
-		fail(MetricGPU, err)
-	} else {
-		r.GPU = gpu
+	if detail&WithGPU != 0 {
+		if gpu, err := readGPU(ctx, s.runner, &r); err != nil {
+			fail(MetricGPU, err)
+		} else {
+			r.GPU = gpu
+		}
 	}
 
 	return r

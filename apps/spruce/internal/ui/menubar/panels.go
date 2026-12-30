@@ -2,651 +2,57 @@ package menubar
 
 import (
 	"cmp"
-	"context"
 	"fmt"
-	"math"
 	"slices"
-	"time"
+	"spruce/apps/spruce/internal/engmsg"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
-	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
-	"spruce/apps/spruce/internal/ui/menubar/locales"
+	"spruce/apps/spruce/internal/ui/pages/health"
+	healthmsg "spruce/apps/spruce/internal/ui/pages/health/locales"
 )
 
-const (
-	panelWidth     core.Points = 336
-	panelMaxHeight core.Points = 640
-)
-
-func panelShell(children ...core.Node) core.Node {
-	return core.View{
-		Style: core.Style{
-			Padding: core.All(14),
-			Gap:     10,
-			Width:   core.Pt(panelWidth),
-		},
-		Children: children,
-	}
-}
-
-// cpuPanel is Spruce's original glass-cockpit CPU popover: hero 270-degree dial + user/system bar, capsule telemetry chart, temperature-colored core heatmap, inline-bar top processes, and load/uptime footer.
-func cpuPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
-	msgs := locales.For(cx)
-	pal := kit.PaletteOf(cx)
-	c := colorsFor(pal)
-
-	cpuFrac := func() float64 {
-		v := st.latest()
-		if v == nil || v.CPU == nil {
-			return 0
-		}
-		return v.CPU.Percent / 100
-	}
-	headline := func() string {
-		v := st.latest()
-		if v == nil || v.CPU == nil {
-			return "—"
-		}
-		return fmt.Sprintf("%.0f%%", math.Round(v.CPU.Percent))
-	}
-	cpuBadge := core.Dynamic(func(*core.Scope) core.Node {
-		v := st.latest()
-		if v == nil || v.CPU == nil {
-			return nil
-		}
-		switch {
-		case v.CPU.Percent >= 85:
-			return statusPill(msgs.LoadHigh(), withAlpha(c.badgeCrit, 0.16), c.badgeCrit)
-		case v.CPU.Percent >= 50:
-			return statusPill(msgs.LoadActive(), withAlpha(c.badgeWarn, 0.16), c.badgeWarn)
-		default:
-			return statusPill(msgs.LoadSteady(), c.badgeOKBg, c.badgeOKFg)
-		}
-	})
-	userVal := func() string {
-		v := st.latest()
-		if v == nil || v.CPU == nil {
-			return "—"
-		}
-		return fmt.Sprintf("%.0f%%", math.Round(v.CPU.UserPercent))
-	}
-	sysVal := func() string {
-		v := st.latest()
-		if v == nil || v.CPU == nil {
-			return "—"
-		}
-		return fmt.Sprintf("%.0f%%", math.Round(v.CPU.SystemPercent))
-	}
-	cpuSplitSegs := func() []barSegment {
-		v := st.latest()
-		if v == nil || v.CPU == nil {
-			return nil
-		}
-		return []barSegment{
-			{Fraction: v.CPU.UserPercent / 100, Color: c.cpuUser},
-			{Fraction: v.CPU.SystemPercent / 100, Color: c.cpuSys},
-		}
-	}
-
-	hero := cockpitCard(cx,
-		core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14},
-			Children: []core.Node{
-				arcGauge(cx, cpuFrac, c.cpuUser, headline, func() string { return "CPU" }),
-				core.View{
-					Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 8},
-					Children: []core.Node{
-						core.View{
-							Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 6},
-							Children: []core.Node{
-								core.Text{
-									Content: msgs.Processor(),
-									Style: core.Style{
-										FontFamily: kit.FontSans(),
-										FontWeight: kit.Semibold,
-										FontSize:   14,
-										Color:      pal.Text,
-										FlexShrink: core.Shrink(1),
-										MinWidth:   core.Pt(0),
-									},
-								},
-								cpuBadge,
-							},
-						},
-						segmentBar(cx, cpuSplitSegs),
-						core.View{
-							Style: core.Style{Direction: core.Row, Gap: 10},
-							Children: []core.Node{
-								chipStat(cx, c.cpuUser, msgs.CpuUser(), userVal),
-								chipStat(cx, c.cpuSys, msgs.CpuSystem(), sysVal),
-							},
-						},
-					},
-				},
-			},
-		},
-		CapsuleChart{
-			TestID: "popover-cpu-matrix",
-			Series: func() []TelemetrySeries { return cpuMatrixSeries(st.samples.Get(), c) },
-		},
-	)
-
-	perCore := func() []float64 {
-		v := st.latest()
-		if v == nil || v.CPU == nil {
-			return nil
-		}
-		return v.CPU.PerCore
-	}
-	effCount := func() int {
-		if info := st.info.Get(); info != nil {
-			return info.EfficiencyCores
-		}
-		return 0
-	}
-	coreSummary := func() string {
-		info := st.info.Get()
-		cores := perCore()
-		if info != nil {
-			if e, p, ok := coreGroupAverages(cores, info.EfficiencyCores, info.PerformanceCores); ok {
-				return msgs.CoreGroups(wholePercent(e), wholePercent(p))
-			}
-		}
-		if len(cores) > 0 {
-			return msgs.CoreCount(len(cores))
-		}
-		return ""
-	}
-	loadStr := func() string {
-		v := st.latest()
-		if v == nil || v.CPU == nil || v.CPU.Load == nil {
-			return "—"
-		}
-		l := v.CPU.Load
-		return fmt.Sprintf("%.2f · %.2f · %.2f", l.One, l.Five, l.Fifteen)
-	}
-	uptimeStr := func() string {
-		info := st.info.Get()
-		if info == nil || info.BootTime.IsZero() {
-			return "—"
-		}
-		now := time.Now()
-		if v := st.latest(); v != nil && !v.At.IsZero() {
-			now = v.At
-		}
-		return formatUptime(msgs, info.BootTime, now)
-	}
-
-	coreCard := core.Show{
-		When: func() bool { return len(perCore()) > 0 },
-		Then: func(cx *core.Scope) core.Node {
-			return cockpitCard(cx,
-				sectionHeading(cx, msgs.Cores(), coreSummary),
-				coreHeatmap(cx, perCore, effCount),
-				core.View{
-					Style: core.Style{Gap: 4},
-					Children: []core.Node{
-						kvRow(cx, msgs.SystemLoad(), loadStr),
-						kvRow(cx, msgs.Uptime(), uptimeStr),
-					},
-				},
-			)
-		},
-	}
-
-	topCPU := func() []sysinfo.ProcessUsage {
-		v := st.latest()
-		if v == nil || v.Processes == nil {
-			return nil
-		}
-		return v.Processes.TopCPU
-	}
-	cpuWeight := func(p sysinfo.ProcessUsage) float64 {
-		if p.CPUPercent == nil {
-			return 0
-		}
-		return *p.CPUPercent
-	}
-
-	procCard := cockpitCard(cx,
-		sectionHeading(cx, msgs.TopProcesses(), nil),
-		processBars(cx, topCPU, c.cpuUser, cpuWeight, formatCPUProcess),
-	)
-
-	return panelShell(hero, coreCard, procCard, panelFooter(cx, onOpen, onSettings))
-}
-
-// memoryPanel is Spruce's original glass-cockpit Memory popover: hero gauge + pressure pill, 4-segment breakdown bar with 2x2 grid, capsule trend chart, and inline-bar top memory processes.
-func memoryPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
-	msgs := locales.For(cx)
-	pal := kit.PaletteOf(cx)
-	c := colorsFor(pal)
-
-	memFrac := func() float64 {
-		v := st.latest()
-		if v == nil || v.Memory == nil {
-			return 0
-		}
-		return v.Memory.Percent / 100
-	}
-	pctLabel := func() string {
-		v := st.latest()
-		if v == nil || v.Memory == nil {
-			return "—"
-		}
-		return fmt.Sprintf("%.0f%%", math.Round(v.Memory.Percent))
-	}
-	usedSummary := func() string {
-		v := st.latest()
-		if v == nil || v.Memory == nil {
-			return msgs.Reading()
-		}
-		return format.Bytes(int64(v.Memory.Used)) + " / " + format.Bytes(int64(v.Memory.Total))
-	}
-	pressureBadge := core.Dynamic(func(*core.Scope) core.Node {
-		v := st.latest()
-		if v == nil || v.Memory == nil || v.Memory.Pressure == "" {
-			return nil
-		}
-		switch v.Memory.Pressure {
-		case sysinfo.PressureWarning:
-			return statusPill(msgs.PressureWarning(), withAlpha(c.badgeWarn, 0.16), c.badgeWarn)
-		case sysinfo.PressureCritical:
-			return statusPill(msgs.PressureCritical(), withAlpha(c.badgeCrit, 0.16), c.badgeCrit)
-		default:
-			return statusPill(msgs.PressureNormal(), c.badgeOKBg, c.badgeOKFg)
-		}
-	})
-	segments := func() []barSegment {
-		v := st.latest()
-		if v == nil || v.Memory == nil || v.Memory.Total == 0 {
-			return nil
-		}
-		m := v.Memory
-		tot := float64(m.Total)
-		if m.App == 0 && m.Wired == 0 && m.Compressed == 0 {
-			return []barSegment{{Fraction: float64(m.Used) / tot, Color: c.memApp}}
-		}
-		return []barSegment{
-			{Fraction: float64(m.App) / tot, Color: c.memApp},
-			{Fraction: float64(m.Wired) / tot, Color: c.memWired},
-			{Fraction: float64(m.Compressed) / tot, Color: c.memComp},
-			{Fraction: float64(m.Cached) / tot, Color: c.memCached},
-		}
-	}
-	memField := func(pick func(*sysinfo.MemoryStats) uint64) func() string {
-		return func() string {
-			v := st.latest()
-			if v == nil || v.Memory == nil {
-				return "—"
-			}
-			return format.Bytes(int64(pick(v.Memory)))
-		}
-	}
-	swapStr := func() string {
-		v := st.latest()
-		if v == nil || v.Memory == nil || v.Memory.Swap == nil {
-			return "—"
-		}
-		return format.Bytes(int64(v.Memory.Swap.Used))
-	}
-
-	hero := cockpitCard(cx,
-		core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14},
-			Children: []core.Node{
-				arcGauge(cx, memFrac, c.memApp, pctLabel, msgs.Memory),
-				core.View{
-					Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 7},
-					Children: []core.Node{
-						core.View{
-							Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 6},
-							Children: []core.Node{
-								core.Text{
-									Content: msgs.MemoryUsage(),
-									Style: core.Style{
-										FontFamily: kit.FontSans(),
-										FontWeight: kit.Semibold,
-										FontSize:   14,
-										Color:      pal.Text,
-										FlexShrink: core.Shrink(1),
-										MinWidth:   core.Pt(0),
-									},
-								},
-								pressureBadge,
-							},
-						},
-						kit.Tabular(core.Text{
-							ContentFunc: usedSummary,
-							Style:       core.Style{FontFamily: kit.FontSans(), FontSize: 12, Color: pal.TextSecondary},
-						}),
-						segmentBar(cx, segments),
-					},
-				},
-			},
-		},
-		core.View{
-			Style: core.Style{Gap: 5},
-			Children: []core.Node{
-				core.View{
-					Style: core.Style{Direction: core.Row, Gap: 14},
-					Children: []core.Node{
-						chipStat(cx, c.memApp, msgs.MemoryApp(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.App })),
-						chipStat(cx, c.memWired, msgs.MemoryWired(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.Wired })),
-					},
-				},
-				core.View{
-					Style: core.Style{Direction: core.Row, Gap: 14},
-					Children: []core.Node{
-						chipStat(cx, c.memComp, msgs.MemoryCompressed(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.Compressed })),
-						chipStat(cx, c.memCached, msgs.MemoryCached(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.Cached })),
-					},
-				},
-			},
-		},
-		CapsuleChart{
-			TestID: "popover-memory-matrix",
-			Series: func() []TelemetrySeries { return memoryMatrixSeries(st.samples.Get(), c) },
-		},
-		core.View{
-			Style: core.Style{Direction: core.Row, Gap: 14},
-			Children: []core.Node{
-				core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{kvRow(cx, msgs.MemoryAvailable(), memField(func(m *sysinfo.MemoryStats) uint64 { return m.Available }))}},
-				core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{kvRow(cx, msgs.MemorySwap(), swapStr)}},
-			},
-		},
-	)
-
-	topMem := func() []sysinfo.ProcessUsage {
-		v := st.latest()
-		if v == nil || v.Processes == nil {
-			return nil
-		}
-		return v.Processes.TopMemory
-	}
-	memWeight := func(p sysinfo.ProcessUsage) float64 {
-		if p.Memory == nil {
-			return 0
-		}
-		return float64(*p.Memory)
-	}
-	formatMemProcess := func(p sysinfo.ProcessUsage) string {
-		if p.Memory == nil {
-			return "—"
-		}
-		return format.Bytes(int64(*p.Memory))
-	}
-
-	procCard := cockpitCard(cx,
-		sectionHeading(cx, msgs.TopProcesses(), nil),
-		processBars(cx, topMem, c.memApp, memWeight, formatMemProcess),
-	)
-
-	return panelShell(hero, procCard, panelFooter(cx, onOpen, onSettings))
-}
-
-// networkPanel is Spruce's original glass-cockpit Network popover.
-func networkPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
-	msgs := locales.For(cx)
-	pal := kit.PaletteOf(cx)
-	c := colorsFor(pal)
-
-	dlFull := func() string {
-		v := st.latest()
-		if v == nil || v.Network == nil {
-			return "—"
-		}
-		return formatRate(v.Network.DownloadPerSec)
-	}
-	ulFull := func() string {
-		v := st.latest()
-		if v == nil || v.Network == nil {
-			return "—"
-		}
-		return formatRate(v.Network.UploadPerSec)
-	}
-
-	card := cockpitCard(cx,
-		core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween},
-			Children: []core.Node{
-				core.View{
-					Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
-					Children: []core.Node{
-						kit.IconTile{Tone: kit.ToneBlue, Size: 26, GlyphSize: 14, Glyph: "network", Radius: 7},
-						core.Text{
-							Content: msgs.NetworkThroughput(),
-							Style: core.Style{
-								FontFamily: kit.FontSans(),
-								FontWeight: kit.Semibold,
-								FontSize:   14,
-								Color:      pal.Text,
-								FlexShrink: core.Shrink(1),
-								MinWidth:   core.Pt(0),
-							},
-						},
-					},
-				},
-				statusPill(msgs.Live(), withAlpha(c.netDown, 0.14), c.netDown),
-			},
-		},
-		core.View{
-			Style: core.Style{Direction: core.Row, Gap: 12},
-			Children: []core.Node{
-				rateTile(cx, c.netDown, msgs.Download(), dlFull),
-				rateTile(cx, c.netUp, msgs.Upload(), ulFull),
-			},
-		},
-		CapsuleChart{
-			TestID: "popover-network-matrix",
-			Series: func() []TelemetrySeries { return networkMatrixSeries(st.samples.Get(), c) },
-		},
-	)
-
-	return panelShell(card, trafficLeaders(cx, st, true), panelFooter(cx, onOpen, onSettings))
-}
-
-// diskPanel is Spruce's original glass-cockpit Disk popover.
-func diskPanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
-	msgs := locales.For(cx)
-	pal := kit.PaletteOf(cx)
-	c := colorsFor(pal)
-
-	diskFrac := func() float64 {
-		v := st.latest()
-		if v == nil || v.Disk == nil || v.Disk.Total == 0 {
-			return 0
-		}
-		return float64(v.Disk.Used) / float64(v.Disk.Total)
-	}
-	freeVal := func() string {
-		v := st.latest()
-		if v == nil || v.Disk == nil {
-			return "—"
-		}
-		val, _ := splitBytes(v.Disk.Free)
-		return val
-	}
-	freeUnit := func() string {
-		v := st.latest()
-		if v == nil || v.Disk == nil {
-			return ""
-		}
-		_, unit := splitBytes(v.Disk.Free)
-		return msgs.DiskFreeUnit(unit)
-	}
-	totalCaption := func() string {
-		v := st.latest()
-		if v == nil || v.Disk == nil {
-			return msgs.Reading()
-		}
-		return msgs.DiskUsed(format.Bytes(int64(v.Disk.Used)), format.Bytes(int64(v.Disk.Total)))
-	}
-	readRate := func() string {
-		v := st.latest()
-		if v == nil || v.DiskIO == nil {
-			return "—"
-		}
-		return formatRate(v.DiskIO.ReadPerSec)
-	}
-	writeRate := func() string {
-		v := st.latest()
-		if v == nil || v.DiskIO == nil {
-			return "—"
-		}
-		return formatRate(v.DiskIO.WritePerSec)
-	}
-
-	card := cockpitCard(cx,
-		core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14},
-			Children: []core.Node{
-				arcGauge(cx, diskFrac, c.diskRead, freeVal, freeUnit),
-				core.View{
-					Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 6},
-					Children: []core.Node{
-						core.Text{
-							Content: msgs.SystemDisk(),
-							Style: core.Style{
-								FontFamily: kit.FontSans(),
-								FontWeight: kit.Semibold,
-								FontSize:   14,
-								Color:      pal.Text,
-							},
-						},
-						kit.Tabular(core.Text{
-							ContentFunc: totalCaption,
-							Style:       core.Style{FontFamily: kit.FontSans(), FontSize: 11.5, Color: pal.TextSecondary},
-						}),
-						// Under each other: two rates such as 120.5 MB/s are too wide to stand beside the dial with their names.
-						core.View{
-							Style: core.Style{Gap: 4},
-							Children: []core.Node{
-								chipStat(cx, c.diskRead, msgs.DiskRead(), readRate),
-								chipStat(cx, c.diskWrite, msgs.DiskWrite(), writeRate),
-							},
-						},
-					},
-				},
-			},
-		},
-		CapsuleChart{
-			TestID: "popover-disk-matrix",
-			Series: func() []TelemetrySeries { return diskMatrixSeries(st.samples.Get(), c) },
-		},
-	)
-
-	return panelShell(card, trafficLeaders(cx, st, false), panelFooter(cx, onOpen, onSettings))
-}
-
-func rateTile(cx *core.Scope, tint core.Color, label string, value func() string) core.Node {
-	pal := kit.PaletteOf(cx)
-	return core.View{
-		Style: core.Style{
-			FlexGrow:     1,
-			MinWidth:     core.Pt(0),
-			Padding:      core.Symmetric(8, 10),
-			CornerRadius: 9,
-			Background:   withAlpha(tint, 0.10),
-			Gap:          2,
-		},
-		Children: []core.Node{
-			core.Text{
-				Content: label,
-				Style: core.Style{
-					FontFamily: kit.FontSans(),
-					FontWeight: kit.Medium,
-					FontSize:   11,
-					Color:      tint,
-				},
-			},
-			kit.Tabular(core.Text{
-				ContentFunc: value,
-				Style: core.Style{
-					FontFamily: kit.FontSans(),
-					FontWeight: kit.Semibold,
-					FontSize:   14,
-					Color:      pal.Text,
-				},
-			}),
-		},
-	}
-}
-
-func heatTitle(v *sysinfo.Vitals) string {
-	if v == nil || len(v.Sensors) == 0 {
-		return "—"
-	}
-	return fmt.Sprintf("%.0f°C", v.Sensors[0].Celsius)
-}
-
-func heatFraction(v *sysinfo.Vitals) float64 {
-	if v == nil || len(v.Sensors) == 0 {
-		return 0
-	}
-	return clamp01(v.Sensors[0].Celsius / 100)
-}
-
-func temperaturePanel(cx *core.Scope, st *state, onOpen, onSettings func()) core.Node {
-	msgs := locales.For(cx)
-	pal := kit.PaletteOf(cx)
-	return panelShell(cockpitCard(cx,
-		sectionHeading(cx, msgs.TemperatureHighest(), func() string { return heatTitle(st.latest()) }),
-		CapsuleChart{TestID: "popover-temperature-matrix", Series: func() []TelemetrySeries {
-			var values []float64
-			for _, v := range st.samples.Get() {
-				values = append(values, heatFraction(&v))
-			}
-			return []TelemetrySeries{{Values: values, Color: pal.ChartCPU}}
-		}},
-		core.Dynamic(func(cx *core.Scope) core.Node {
-			v := st.latest()
-			if v == nil || len(v.Sensors) == 0 {
-				return kit.Text(msgs.TemperatureNone(), kit.FontBody, kit.Regular, pal.TextMuted)
-			}
-			var nodes []core.Node
-			for _, sensor := range v.Sensors[:min(6, len(v.Sensors))] {
-				nodes = append(nodes, kvRow(cx, sensor.Name, func() string { return fmt.Sprintf("%.1f °C", sensor.Celsius) }))
-			}
-			return core.View{Style: core.Style{Gap: 6}, Children: nodes}
-		}),
-	), panelFooter(cx, onOpen, onSettings))
-}
+func heatTitle(v *sysinfo.Vitals) string     { return metricValue(KindTemperature, v) }
+func heatFraction(v *sysinfo.Vitals) float64 { return clamp01(scalar(KindTemperature, v) / 100) }
 
 // The network panel reads numeric socket counters only while visible.
 func trafficLeaders(cx *core.Scope, st *state, network bool) core.Node {
-	msgs := locales.For(cx)
 	window := cx.CurrentWindow()
 	return core.Show{When: func() bool { return window != nil && window.Visible() && (!network || st.runner != nil) }, Then: func(cx *core.Scope) core.Node {
 		pal := kit.PaletteOf(cx)
-		rates := core.NewSignalFunc[map[int32]sysinfo.NetworkIO](cx, nil, nil)
-		title := msgs.TopDisk()
+		var get func() (map[int32]sysinfo.NetworkIO, string)
+		title := locales.For(cx).TopDisk()
 		if network {
-			title = msgs.TopNetwork()
-			var prev sysinfo.TrafficSnapshot
-			var sample func()
-			sample = func() {
-				async.Do(cx, cx.Context(), func(ctx context.Context) (sysinfo.TrafficSnapshot, error) { return sysinfo.Connections(ctx, st.runner) }, func(v sysinfo.TrafficSnapshot, _ error) {
-					rates.Set(v.Rates(prev))
-					prev = sysinfo.TrafficSnapshot{At: v.At, Totals: v.Totals}
-					cx.AfterFunc(2*time.Second, sample)
-				})
-			}
-			sample()
+			title = locales.For(cx).TopNetwork()
+			get = health.TrafficRates(cx, st.runner)
 		}
-		return cockpitCard(cx, sectionHeading(cx, title, nil), core.Dynamic(func(cx *core.Scope) core.Node {
+		return section(cx, sectionHeading(cx, title, nil), core.View{Style: core.Style{MinHeight: core.Pt(99)}, Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
 			current := st.latest()
-			if current == nil || current.Processes == nil {
-				return nil
+			if current == nil || current.Skipped&sysinfo.WithProcesses != 0 {
+				return kit.Text(locales.For(cx).ProcessesPending(), 12, kit.Regular, pal.TextMuted)
+			}
+			if current.Processes == nil {
+				return kit.Text(locales.For(cx).ProcessError(), 12, kit.Regular, pal.TextMuted)
+			}
+			var rates map[int32]sysinfo.NetworkIO
+			if get != nil {
+				var status string
+				rates, status = get()
+				if status != "" {
+					return kit.Text(status, 12, kit.Regular, pal.TextMuted)
+				}
+			} else if current.MeasuringRates {
+				return kit.Text(locales.For(cx).Measuring(), 12, kit.Regular, pal.TextMuted)
 			}
 			sums := map[string]float64{}
 			for _, p := range current.Processes.All {
 				if network {
-					if r, ok := rates.Get()[p.PID]; ok {
+					if r, ok := rates[p.PID]; ok {
 						sums[p.Name] += r.DownloadPerSec + r.UploadPerSec
 					}
 				} else if p.Disk != nil {
@@ -659,13 +65,324 @@ func trafficLeaders(cx *core.Scope, st *state, network bool) core.Node {
 			}
 			slices.SortFunc(names, func(a, b string) int { return cmp.Or(cmp.Compare(sums[b], sums[a]), cmp.Compare(a, b)) })
 			if len(names) == 0 {
-				return kit.Text(msgs.RatesNone(), kit.FontSmall, kit.Regular, pal.TextMuted)
+				return kit.Text(locales.For(cx).RatesNone(), kit.FontSmall, kit.Regular, pal.TextMuted)
 			}
 			var rows []core.Node
 			for _, name := range names[:min(len(names), 5)] {
 				rows = append(rows, kvRow(cx, name, func() string { return formatRate(sums[name]) }))
 			}
 			return core.View{Style: core.Style{Gap: 6}, Children: rows}
-		}))
+		})}})
 	}}
+}
+
+const (
+	panelWidth     core.Points = 328
+	panelMaxHeight core.Points = 640
+)
+
+func horizontal(gap core.Points, nodes ...core.Node) core.View {
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: gap}, Children: nodes}
+}
+func spacer() core.View { return core.View{Style: core.Style{FlexGrow: 1}} }
+
+func monitorPanel(cx *core.Scope, st *state, initial Kind, cfg Config, hide func()) core.Node {
+	p := kit.PaletteOf(cx)
+	active := core.NewSignal(cx, initial)
+	open := func(k Kind) {
+		if hide != nil {
+			hide()
+		}
+		if cfg.OpenKind != nil {
+			cfg.OpenKind(k)
+		} else if cfg.OpenHealth != nil {
+			cfg.OpenHealth()
+		}
+	}
+	var tabs []core.Node
+	for _, k := range panelKinds {
+		info := indicatorInfo(cx, k)
+		selected := func() bool { return active.Get() == k }
+		tabs = append(tabs, base.Tab{Label: info.name, TestID: "tab-" + string(k), Selected: selected, OnPress: func(core.PressEvent) { active.Set(k) }, StyleFunc: func() core.Style {
+			style := core.Style{FlexGrow: 1, Height: core.Pt(28), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Color: p.TextSecondary, CornerRadius: 7, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(p, 2, 1)}
+			if selected() {
+				style.Background = p.SurfaceCard
+				style.Color = p.Accent
+				style.Shadows = []core.BoxShadow{{Offset: core.Point{Y: 1}, Blur: 3, Color: core.RGBA(0x102443, 0.13)}}
+			} else {
+				style.Hover = kit.HoverEntryOf(p)
+			}
+			return style
+		}, Children: []core.Node{core.View{Tooltip: kit.TooltipOf(p, info.name), Children: []core.Node{kit.Glyph{Name: info.glyph, Size: 16, Color: core.CurrentColor}}}}})
+	}
+	settings := kit.IconButton{Glyph: "page/settings", Label: locales.For(cx).TrayTitle(), TestID: "panel-settings", OnPress: func() {
+		if hide != nil {
+			hide()
+		}
+		if cfg.OpenSettings != nil {
+			cfg.OpenSettings()
+		}
+	}}
+	header := core.Dynamic(func(cx *core.Scope) core.Node {
+		k := active.Get()
+		if k == KindDashboard {
+			return horizontal(7, kit.Logo(22), kit.Text("Spruce", 16, kit.Semibold, p.Text), spacer(), kit.Tabular(kit.TextFunc(func() string {
+				if v := st.latest(); v != nil {
+					return v.At.Local().Format("15:04:05")
+				}
+				return locales.For(cx).Loading()
+			}, 12, kit.Regular, p.TextSecondary)))
+		}
+		info := indicatorInfo(cx, k)
+		strip := base.Tabs{Label: locales.For(cx).IndicatorsTitle(), Style: core.Style{Direction: core.Row, Gap: 2, Padding: core.All(2), CornerRadius: 9, Background: p.SurfaceBanner}, Children: tabs}
+		title := horizontal(7, kit.Text(info.name, 16, kit.Semibold, p.Text), spacer(), headline(p, k, st))
+		return core.View{Style: core.Style{Gap: 9}, Children: []core.Node{strip, title}}
+	})
+	body := core.Dynamic(func(cx *core.Scope) core.Node {
+		k := active.Get()
+		cx.Cleanup(st.request(k))
+		if k == KindDashboard {
+			return summaryPanel(cx, st, active.Set, cfg.Summary, open)
+		}
+		var inspect func(sysinfo.ProcessUsage)
+		if cfg.OpenProcess != nil {
+			inspect = func(p sysinfo.ProcessUsage) {
+				if hide != nil {
+					hide()
+				}
+				cfg.OpenProcess(p)
+			}
+		}
+		return detailPanel(cx, st, k, inspect)
+	})
+	footer := horizontal(6, kit.Button{Text: locales.For(cx).OpenApp(), Variant: kit.ButtonGhost, TestID: "panel-open", OnPress: func() { open(active.Get()) }}, spacer(),
+		kit.Button{TextFunc: func() string {
+			if active.Get() == KindNetwork {
+				return locales.For(cx).ConnectionsLink()
+			}
+			return locales.For(cx).AllProcesses()
+		}, Variant: kit.ButtonLink, TestID: "panel-list", OnPress: func() {
+			if active.Get() == KindNetwork {
+				open(KindConnections)
+			} else {
+				open(KindProcesses)
+			}
+		}}, settings)
+	footer.Style.Padding = core.Edges{Top: 7}
+	footer.Style.Borders = core.Edges{Top: 1}
+	footer.Style.BorderColor = p.BorderSubtle
+	return core.View{TestID: "monitor-panel", Style: core.Style{Width: core.Pt(panelWidth), Padding: core.Edges{Left: 15, Right: 15, Top: 13, Bottom: 10}, Gap: 9, Background: p.SurfaceCard, FontFamily: kit.FontSans()}, Children: []core.Node{header, body, footer}}
+}
+
+func headline(p kit.Palette, k Kind, st *state) core.Node {
+	number := func() string {
+		n := scalar(k, st.latest())
+		if n < 0 {
+			return "—"
+		}
+		if k == KindNetwork || k == KindDisk {
+			v, _ := splitBytes(uint64(n))
+			return v
+		}
+		return fmt.Sprintf("%.0f", n)
+	}
+	unit := func() string {
+		n := scalar(k, st.latest())
+		if n < 0 {
+			return ""
+		}
+		if k == KindNetwork || k == KindDisk {
+			_, u := splitBytes(uint64(n))
+			return " " + u + "/s"
+		}
+		if k == KindTemperature {
+			return "°C"
+		}
+		return "%"
+	}
+	suffix := kit.TextFunc(unit, 13, kit.Semibold, p.TextMuted)
+	suffix.Style.Margin = core.Edges{Bottom: 3}
+	row := horizontal(1, kit.Tabular(kit.TextFunc(number, 27, kit.Bold, p.Text)), suffix)
+	row.Style.AlignItems = core.AlignEnd
+	return row
+}
+
+func seriesFor(k Kind, samples []sysinfo.Vitals, p kit.Palette) []TelemetrySeries {
+	c := colorsFor(p)
+	switch k {
+	case KindCPU:
+		return cpuMatrixSeries(samples, c)
+	case KindMemory:
+		return memoryMatrixSeries(samples, c)
+	case KindDisk:
+		return diskMatrixSeries(samples, c)
+	case KindNetwork:
+		return networkMatrixSeries(samples, c)
+	}
+	values := make([]float64, len(samples))
+	for i := range samples {
+		values[i] = clamp01(scalar(k, &samples[i]) / 100)
+	}
+	return []TelemetrySeries{{Values: values, Color: c.primary}}
+}
+
+func detailPanel(cx *core.Scope, st *state, k Kind, inspect func(sysinfo.ProcessUsage)) core.Node {
+	p := kit.PaletteOf(cx)
+	chart := activityChart{Height: 48, TestID: "popover-" + string(k) + "-matrix", Tint: p.TextMuted, Series: func() []TelemetrySeries { return seriesFor(k, st.samples.Get(), p) }}
+	nodes := []core.Node{chart}
+	if k == KindCPU {
+		nodes = append(nodes, processorStats(cx, st), processList(cx, st, k, inspect), gpuMeters(cx, st), processorFoot(cx, st))
+	} else {
+		stats := sectionHeading(cx, locales.For(cx).LastMinute(), func() string { return extremes(cx, k, st.samples.Get()) })
+		nodes = append(nodes, stats, core.Dynamic(func(cx *core.Scope) core.Node { return breakdown(cx, st, k) }))
+		switch k {
+		case KindMemory:
+			nodes = append(nodes, processList(cx, st, k, inspect))
+		case KindNetwork, KindDisk:
+			nodes = append(nodes, trafficLeaders(cx, st, k == KindNetwork))
+		}
+	}
+	return core.View{Style: core.Style{Gap: 10}, Children: nodes}
+}
+
+func extremes(cx *core.Scope, k Kind, samples []sysinfo.Vitals) string {
+	total, peak, count := 0., 0., 0
+	for i := range samples {
+		if n := scalar(k, &samples[i]); n >= 0 {
+			count++
+			peak = max(peak, n)
+			total += n
+		}
+	}
+	if count == 0 {
+		return locales.For(cx).NoData()
+	}
+	return locales.For(cx).AveragePeak(reading(k, total/float64(count)), reading(k, peak))
+}
+
+func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
+	p := kit.PaletteOf(cx)
+	v := st.latest()
+	if v == nil {
+		return kit.Text(locales.For(cx).Reading(), 12, kit.Regular, p.TextMuted)
+	}
+	var rows []core.Node
+	add := func(label, value string) { rows = append(rows, kvRow(cx, label, func() string { return value })) }
+	c := colorsFor(p)
+	key := func(label, value string, tint core.Color) {
+		line := kvRow(cx, label, func() string { return value })
+		line.Style.FlexGrow = 1
+		rows = append(rows, horizontal(7, core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 2, Background: tint}}, line))
+	}
+	bytes := func(n uint64) string { return format.Bytes(int64(n)) }
+	switch k {
+	case KindMemory:
+		if m := v.Memory; m != nil {
+			add(locales.For(cx).UsedTotal(), bytes(m.Used)+"  /  "+bytes(m.Total))
+			if m.Pressure != "" {
+				add(locales.For(cx).PressureTitle(), health.PressureText(healthmsg.For(cx), m.Pressure))
+			}
+			key(locales.For(cx).AppsShort(), bytes(m.App), c.primary)
+			key(locales.For(cx).MemoryWired(), bytes(m.Wired), c.secondary)
+			key(locales.For(cx).MemoryCompressed(), bytes(m.Compressed), c.compressed)
+			add(locales.For(cx).MemoryCached(), bytes(m.Cached))
+			add(locales.For(cx).MemoryAvailable(), bytes(m.Available))
+			if m.Swap != nil {
+				add(locales.For(cx).SwapUsed(), bytes(m.Swap.Used))
+			}
+		}
+	case KindGPU:
+		if v.Skipped&sysinfo.WithGPU != 0 {
+			return kit.Text(locales.For(cx).ReadingGraphics(), 12, kit.Regular, p.TextMuted)
+		}
+		if g := v.GPU; g != nil {
+			if g.Model != "" {
+				add(locales.For(cx).GraphicsModel(), g.Model)
+			}
+			if g.MemoryInUse > 0 {
+				add(locales.For(cx).UsedGraphics(), bytes(g.MemoryInUse))
+			}
+			if g.MemoryAllocated > 0 {
+				add(locales.For(cx).AllocatedVideo(), bytes(g.MemoryAllocated))
+			}
+			if g.Device == nil || g.Device.Temperature == nil {
+				if t, ok := v.GPUHeat(); ok {
+					add(locales.For(cx).GraphicsHeat(), fmt.Sprintf("%.0f °C", t))
+				}
+			}
+			if g.SharedMemory > 0 {
+				add(locales.For(cx).SharedVideo(), bytes(g.SharedMemory))
+			}
+			if d := g.Device; d != nil {
+				if d.FreeVRAM != nil {
+					add(locales.For(cx).FreeVideo(), bytes(*d.FreeVRAM))
+				}
+				counter := func(name string, val *float64, unit string) {
+					if val != nil {
+						add(name, fmt.Sprintf("%.0f %s", *val, unit))
+					}
+				}
+				counter(locales.For(cx).GraphicsHeat(), d.Temperature, "°C")
+				counter(locales.For(cx).GraphicsPower(), d.Power, "W")
+				counter(locales.For(cx).CoreClock(), d.CoreMHz, "MHz")
+				counter(locales.For(cx).VideoClock(), d.MemoryMHz, "MHz")
+				counter(locales.For(cx).FanSpeed(), d.FanRPM, "RPM")
+			}
+			for _, e := range g.Engines[:min(len(g.Engines), 6)] {
+				add(engmsg.For(cx, e.Name), reading(k, e.Percent))
+			}
+		}
+	case KindDisk:
+		if d := v.Disk; d != nil {
+			add(locales.For(cx).AvailableTotal(), bytes(d.Free)+"  /  "+bytes(d.Total))
+		}
+		if d := v.DiskIO; d != nil {
+			key(locales.For(cx).DiskRead(), formatRate(d.ReadPerSec), c.primary)
+			key(locales.For(cx).DiskWrite(), formatRate(d.WritePerSec), c.secondary)
+		}
+	case KindNetwork:
+		if n := v.Network; n != nil {
+			key(locales.For(cx).DownloadRateShort(), formatRate(n.DownloadPerSec), c.primary)
+			key(locales.For(cx).UploadRateShort(), formatRate(n.UploadPerSec), c.secondary)
+		}
+		shown := 0
+		for _, it := range v.Interfaces {
+			if r := it.Rate; r != nil && r.DownloadPerSec+r.UploadPerSec > 0 {
+				add(it.Name, "↓ "+formatRate(r.DownloadPerSec)+"   ↑ "+formatRate(r.UploadPerSec))
+				shown++
+				if shown >= 3 {
+					break
+				}
+			}
+		}
+	case KindTemperature:
+		sensors := v.Temperatures()
+		for _, sensor := range sensors[:min(8, len(sensors))] {
+			add(sensor.Name, fmt.Sprintf("%.1f °C", sensor.Celsius))
+		}
+	case KindBattery:
+		if b := v.Battery; b != nil && b.Present {
+			if caption := health.BatteryCaption(healthmsg.For(cx), *b); caption != "" {
+				add(locales.For(cx).StateTitle(), caption)
+			}
+			if b.HealthPercent != nil {
+				add(locales.For(cx).CapacityShort(), reading(k, *b.HealthPercent))
+			}
+			if b.CycleCount != nil {
+				add(locales.For(cx).CyclesShort(), fmt.Sprint(*b.CycleCount))
+			}
+			if b.PowerWatts != nil {
+				add(locales.For(cx).BatteryPower(), fmt.Sprintf("%.1f W", *b.PowerWatts))
+			}
+			if b.SystemWatts != nil {
+				add(locales.For(cx).SystemPower(), fmt.Sprintf("%.1f W", *b.SystemWatts))
+			}
+		} else if b != nil {
+			add(locales.For(cx).Battery(), locales.For(cx).BatteryMissing())
+		}
+	}
+	if len(rows) == 0 {
+		return kit.Text(locales.For(cx).MissingMetric(indicatorInfo(cx, k).name), 12, kit.Regular, p.TextMuted)
+	}
+	return core.View{Style: core.Style{Padding: core.Symmetric(0, 5), Gap: 5}, Children: rows}
 }

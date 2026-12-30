@@ -159,7 +159,7 @@ Apps and space
 Performance
 Hardware
 Overview
-Spruce checks regularly in the background and tells you what space is safe to free up
+Spruce checks in the background to estimate how much space you can free up.
 System junk
 Clears app caches, logs and temporary files without touching your documents or photos
 Developer
@@ -202,7 +202,7 @@ var textsZhHans = i18n.NewTextLines(`
 性能
 硬件
 概览
-Spruce 会在后台定期检查，告诉你哪些空间可以放心释放
+Spruce 会在后台定期检查，估算可释放的空间
 系统垃圾
 清理应用缓存、日志和临时文件，不会动你的文档和照片
 开发者
@@ -370,7 +370,7 @@ func OverviewTitle(cx *core.Scope) string { return textFor(cx, textOverviewTitle
 // OverviewTitle is the package's OverviewTitle in the language of msgs.
 func (msgs Messages) OverviewTitle() string { return msgs.text(textOverviewTitle) }
 
-// OverviewSubtitle says "Spruce checks regularly in the background and tells you what space is safe to free up"
+// OverviewSubtitle says "Spruce checks in the background to estimate how much space you can free up."
 // in the language the app shows under cx.
 func OverviewSubtitle(cx *core.Scope) string { return textFor(cx, textOverviewSubtitle) }
 
