@@ -366,6 +366,8 @@ func TestOverviewComesBackWhereItWasLeft(t *testing.T) {
 	a, _ := startShell(t, storefake.New(t.TempDir()), "")
 	a.Resize(960, 420)
 	a.WaitFor("id:check-start", wait)
+	// The page gets shorter once the Full Disk Access card, which Windows has not, has its answer.
+	a.WaitForGone("id:status-fda >> text:正在检查…", wait)
 	page := func() *nsgotest.View { return a.Find("id:overview-page") }
 	end := page().Content.Height - page().Frame.Size.Height
 	if end < 40 {
