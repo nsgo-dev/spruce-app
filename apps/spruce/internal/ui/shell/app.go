@@ -15,9 +15,12 @@ import (
 
 	spruceapp "spruce/apps/spruce/internal/app"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
+	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/menubar"
 	"spruce/apps/spruce/internal/ui/nav"
+	shellmsg "spruce/apps/spruce/internal/ui/shell/locales"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/locales"
 )
@@ -113,13 +116,19 @@ func App(d Deps) func(app *core.Scope) {
 		taskProgress(app, stores.Overview)
 		alertNotices(app, stores.Alerts, w.away)
 		update := updateNotices(app, keepsRunning, w.away)
-		trayIcon(app, d, stores, w, goos == "windows", tray, update.Get)
+		var dashboard *desktop.Window
 		if goos == "darwin" {
 			if len(d.TrayIcon) > 0 && d.Health.Sysinfo != nil {
-				menubar.Mount(app, menubar.Config{
-					Sysinfo: d.Health.Sysinfo, Runner: d.Health.Runner,
+				dashboard = menubar.Mount(app, menubar.Config{
+					Sysinfo: d.Health.Sysinfo, Runner: d.Health.Runner, Icon: d.Health.Icon,
 					Settings:   stores.Settings,
 					OpenHealth: func() { w.show(nav.Health) },
+					OpenProcess: func(p sysinfo.ProcessUsage) {
+						w.show("")
+						if !w.held() {
+							w.nav.GoProcess(p)
+						}
+					},
 					OpenKind: func(k menubar.Kind) {
 						switch k {
 						case menubar.KindCPU:
@@ -128,7 +137,15 @@ func App(d Deps) func(app *core.Scope) {
 							w.show(nav.Memory)
 						case menubar.KindNetwork:
 							w.show(nav.Network)
-						case menubar.KindTemperature:
+						case menubar.KindGPU:
+							w.show(nav.GPU)
+						case menubar.KindProcesses:
+							w.show(nav.Processes)
+						case menubar.KindConnections:
+							w.show(nav.Connections)
+						case menubar.KindOverview:
+							w.show(nav.Overview)
+						case menubar.KindBattery, menubar.KindTemperature:
 							w.show(nav.Energy)
 						case menubar.KindDisk:
 							w.show(nav.Disk)
@@ -136,11 +153,26 @@ func App(d Deps) func(app *core.Scope) {
 							w.show(nav.Health)
 						}
 					},
+					MainPreview: func(style string) ([]byte, string) {
+						_, img, title := trayAppPresentation(language(app), style, stores.Overview.State().Disk, d.TrayIcon, d.TrayAlertIcon)
+						return img, title
+					},
+					Summary: func() string {
+						state := stores.Overview.State()
+						if state.Phase == spruceapp.OverviewChecking {
+							return shellmsg.For(app).TrayChecking()
+						}
+						if state.Result != nil && state.Result.Headline > 0 {
+							return shellmsg.For(app).SummaryFree(format.Bytes(state.Result.Headline))
+						}
+						return nav.Overview.Title(app)
+					},
 					OpenSettings: w.traySettings,
 					Quit:         w.quit,
 				})
 			}
 		}
+		trayIcon(app, d, stores, w, goos == "windows", tray, update.Get, dashboard)
 
 		if d.Instance != nil {
 			go func() {

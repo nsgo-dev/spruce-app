@@ -309,3 +309,13 @@ func TestQuitWording(t *testing.T) {
 		check(t, "text", c.got, c.want)
 	}
 }
+
+func TestHistoryInspection(t *testing.T) {
+	c := Chart{X: []float64{10, 40, 42, 60, 62}, Y: [][]float64{{100, 5, 3, 4, 1}}}.visible(30)
+	if len(c.X) != 4 || c.Y[0][0] != 5 || c.Top(0, 1) > 10 {
+		t.Fatal("old peak affects zoom", c)
+	}
+	if c.nearest(1, 30) != 3 || c.nearest(0, 30) != -1 || c.nearest(.6, 30) != -1 || c.nearest(-1, 30) != -1 {
+		t.Fatal("hover crossed a sampling gap")
+	}
+}

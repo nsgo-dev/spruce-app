@@ -2,7 +2,6 @@
 package settings
 
 import (
-	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/ui/kit"
@@ -20,13 +19,13 @@ func tabsOf(m locales.Messages, windows bool) []kit.Option[nav.SettingsTab] {
 		tray = m.TabNotificationArea()
 	}
 	return []kit.Option[nav.SettingsTab]{
-		{Value: nav.SettingsGeneral, Label: m.TabGeneral(), TestID: "tab-general"},
-		{Value: nav.SettingsTray, Label: tray, TestID: "tab-tray"},
-		{Value: nav.SettingsAuto, Label: m.TabAuto(), TestID: "tab-auto"},
-		{Value: nav.SettingsCleanup, Label: m.TabCleanup(), TestID: "tab-cleanup"},
-		{Value: nav.SettingsHealth, Label: m.TabHealth(), TestID: "tab-health"},
-		{Value: nav.SettingsHistory, Label: m.TabHistory(), TestID: "tab-history"},
-		{Value: nav.SettingsAbout, Label: m.TabAbout(), TestID: "tab-about"},
+		{Value: nav.SettingsGeneral, Label: m.TabGeneral(), Glyph: "page/settings", TestID: "tab-general"},
+		{Value: nav.SettingsTray, Label: tray, Glyph: "display", TestID: "tab-tray"},
+		{Value: nav.SettingsAuto, Label: m.TabAuto(), Glyph: "task/cleanup", TestID: "tab-auto"},
+		{Value: nav.SettingsCleanup, Label: m.TabCleanup(), Glyph: "trash", TestID: "tab-cleanup"},
+		{Value: nav.SettingsHealth, Label: m.TabHealth(), Glyph: "page/health", TestID: "tab-health"},
+		{Value: nav.SettingsHistory, Label: m.TabHistory(), Glyph: "page/history", TestID: "tab-history"},
+		{Value: nav.SettingsAbout, Label: m.TabAbout(), Glyph: "info", TestID: "tab-about"},
 	}
 }
 
@@ -82,7 +81,7 @@ func Page(cx *core.Scope) core.Node {
 				var groups []core.Node
 				switch t {
 				case nav.SettingsTray:
-					groups = trayTab(stores.Settings, windows)
+					groups = trayTab(cx, stores.Settings, windows)
 				case nav.SettingsAuto:
 					groups = autoTab(cx, stores, notify, windows)
 				case nav.SettingsCleanup:
@@ -126,19 +125,10 @@ func Page(cx *core.Scope) core.Node {
 	clear := shared.ClearHistoryDialog{Open: clearing.Get, OnClose: func() { clearing.Set(false) }, ReturnFocus: clearRef}
 
 	return core.Group{
-		kit.Page{TestID: "settings-page", ScrollKey: nav.Settings, Header: kit.PageHeader{Route: nav.Settings}, Children: []core.Node{
-			inLanguage(func(cx *core.Scope) core.Node {
-				m := locales.For(cx)
-				tabs := kit.Tabs[nav.SettingsTab]{Label: m.TabsLabel(), Options: tabsOf(m, windows), Value: tab.Get, OnChange: tab.Set}.Render(cx)
-				if list, ok := tabs.(base.Tabs); ok {
-					// Seven names in English are wider than the smallest window: they go on in a second line, in a corner radius that suits one line and two.
-					list.Style.Wrap, list.Style.MaxWidth, list.Style.CornerRadius = core.Wrap, core.Pct(100), 20
-					return list
-				}
-				return tabs
-			}),
-			content,
-		}},
+		kit.Page{TestID: "settings-page", ScrollKey: nav.Settings, Section: func() string { return string(tab.Get()) }, Header: kit.PageHeader{Route: nav.Settings}, Toolbar: inLanguage(func(cx *core.Scope) core.Node {
+			m := locales.For(cx)
+			return kit.Tabs[nav.SettingsTab]{Label: m.TabsLabel(), Options: tabsOf(m, windows), Value: tab.Get, OnChange: tab.Set, Fill: true}
+		}), Children: []core.Node{content}},
 		reset, clear,
 	}
 }

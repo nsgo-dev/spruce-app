@@ -97,7 +97,7 @@ var Parameters = map[string][]string{
 	"BrowseNote":               {"items", "suggested", "size"},
 	"Items":                    {"count"},
 	"Skipped":                  {"places"},
-	"Disk":                     {"volume", "free", "total"},
+	"Disk":                     {"volume", "used", "free", "total"},
 	"GrowthHours":              {"size", "hours"},
 	"GrowthHoursAtLeast":       {"size", "hours"},
 	"GrowthWeekday":            {"size", "day"},
@@ -130,6 +130,7 @@ var Parameters = map[string][]string{
 	"AccessOffNote":            {"trash", "space"},
 	"MaintenanceLast":          {"when"},
 	"MaintenanceDueNote":       {"days"},
+	"RecentTools":              {"summary", "size"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -179,7 +180,7 @@ type Translation struct {
 	BrowseNote               func(items int, suggested int, size string) string
 	Items                    func(count int) string
 	Skipped                  func(places string) string
-	Disk                     func(volume string, free string, total string) string
+	Disk                     func(volume string, used string, free string, total string) string
 	GrowthHours              func(size string, hours int) string
 	GrowthHoursAtLeast       func(size string, hours int) string
 	GrowthWeekday            func(hc string, size string, day time.Time) string
@@ -212,6 +213,7 @@ type Translation struct {
 	AccessOffNote            func(trash string, space string) string
 	MaintenanceLast          func(when string) string
 	MaintenanceDueNote       func(days int) string
+	RecentTools              func(summary string, size string) string
 }
 
 var supplyMu sync.Mutex
@@ -447,11 +449,11 @@ The check couldn't finish
 Checking…
 Checking
 Check progress
-Checking what's safe to free up…
+Estimating space savings…
 This only reads and doesn't delete anything. It usually takes less than a minute.
 Stop
-Safe to free up
-Space is running low. Safe to free up
+Estimated savings
+Low disk space. Estimated savings
 Delete…
 Run cleanup…
 Clean up…
@@ -514,7 +516,7 @@ Start check
 Nothing to clean up
 System junk, developer junk and installers are all clean. Spruce will look again from time to time.
 Cleanup progress
-Suggestions
+Cleanup suggestions
 Select all
 Deselect all
 Reading…
@@ -555,11 +557,11 @@ var textsZhHans = i18n.NewTextLines(`
 正在检查…
 正在检查
 检查进度
-正在检查哪些空间可以放心释放…
+正在估算可释放的空间…
 只读取，不会删除任何东西，通常不到一分钟。
 停止
-可以放心释放
-空间不多了，可以放心释放
+预计可释放
+空间不多了，预计可释放
 删除…
 运行清理…
 清理…
@@ -622,7 +624,7 @@ Spruce 会定期记下主要位置的大小，过一两天这里就会显示哪�
 没有需要清理的内容
 系统垃圾、开发者垃圾和安装包都很干净。Spruce 会定期再看看。
 清理进度
-建议
+清理建议
 全选
 全不选
 正在读取…
@@ -763,7 +765,7 @@ func init() {
 		i18n.MessageSpec{Key: "browseNote", Params: []i18n.Param{{Name: "items", Kind: i18n.ParamInt}, {Name: "suggested", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "items", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "skipped", Params: []i18n.Param{{Name: "places", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "disk", Params: []i18n.Param{{Name: "volume", Kind: i18n.ParamString}, {Name: "free", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "disk", Params: []i18n.Param{{Name: "volume", Kind: i18n.ParamString}, {Name: "used", Kind: i18n.ParamString}, {Name: "free", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "growthHours", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "hours", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "growthHoursAtLeast", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "hours", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "growthWeekday", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "day", Kind: i18n.ParamTime}}},
@@ -796,6 +798,7 @@ func init() {
 		i18n.MessageSpec{Key: "accessOffNote", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}, {Name: "space", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "maintenanceLast", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "maintenanceDueNote", Params: []i18n.Param{{Name: "days", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "recentTools", Params: []i18n.Param{{Name: "summary", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1051,6 +1054,9 @@ func Supply(lang string, t Translation) {
 	if t.MaintenanceDueNote != nil {
 		s.MaintenanceDueNote = t.MaintenanceDueNote
 	}
+	if t.RecentTools != nil {
+		s.RecentTools = t.RecentTools
+	}
 	next[lang] = s
 	supplied.Store(&next)
 	Catalog.Add(lang)
@@ -1240,7 +1246,7 @@ func ProgressLabel(cx *core.Scope) string { return textFor(cx, textProgressLabel
 // ProgressLabel is the package's ProgressLabel in the language of msgs.
 func (msgs Messages) ProgressLabel() string { return msgs.text(textProgressLabel) }
 
-// ProgressTitle says "Checking what's safe to free up…"
+// ProgressTitle says "Estimating space savings…"
 // in the language the app shows under cx.
 func ProgressTitle(cx *core.Scope) string { return textFor(cx, textProgressTitle) }
 
@@ -1308,7 +1314,7 @@ func Stop(cx *core.Scope) string { return textFor(cx, textStop) }
 // Stop is the package's Stop in the language of msgs.
 func (msgs Messages) Stop() string { return msgs.text(textStop) }
 
-// SafeToFree says "Safe to free up"
+// SafeToFree says "Estimated savings"
 // in the language the app shows under cx.
 //
 // The line over the size a check found.
@@ -1317,7 +1323,7 @@ func SafeToFree(cx *core.Scope) string { return textFor(cx, textSafeToFree) }
 // SafeToFree is the package's SafeToFree in the language of msgs.
 func (msgs Messages) SafeToFree() string { return msgs.text(textSafeToFree) }
 
-// SafeToFreeLow says "Space is running low. Safe to free up"
+// SafeToFreeLow says "Low disk space. Estimated savings"
 // in the language the app shows under cx.
 //
 // As safeToFree, on a disk with little space left.
@@ -3433,49 +3439,49 @@ func SkippedCheck(cx *core.Scope) string { return textFor(cx, textSkippedCheck) 
 // SkippedCheck is the package's SkippedCheck in the language of msgs.
 func (msgs Messages) SkippedCheck() string { return msgs.text(textSkippedCheck) }
 
-// Disk says "{volume} · {free} available of {total}"
+// Disk says "{volume} · {used} used · {free} available of {total}"
 // in the language the app shows under cx.
 //
 // volume is the disk's name.
-func Disk(cx *core.Scope, volume string, free string, total string) string {
-	return For(cx).Disk(volume, free, total)
+func Disk(cx *core.Scope, volume string, used string, free string, total string) string {
+	return For(cx).Disk(volume, used, free, total)
 }
 
 // Disk is the package's Disk in the language of msgs.
-func (msgs Messages) Disk(volume string, free string, total string) string {
+func (msgs Messages) Disk(volume string, used string, free string, total string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Disk(volume, free, total))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Disk(volume, used, free, total))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "disk", volume, free, total); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "disk", volume, used, free, total); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].Disk; f != nil {
-					return f(volume, free, total)
+					return f(volume, used, free, total)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "disk", volume, free, total); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "disk", volume, used, free, total); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].Disk; f != nil {
-					return f(volume, free, total)
+					return f(volume, used, free, total)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return msgs.arg(volume) + " · " + msgs.arg(free) + " available of " + msgs.arg(total)
+			return msgs.arg(volume) + " · " + msgs.arg(used) + " used · " + msgs.arg(free) + " available of " + msgs.arg(total)
 		case "zh-Hans":
-			return volume + " · 可用 " + free + "，共 " + total
+			return volume + " · 已用 " + used + " · 可用 " + free + "，共 " + total
 		}
 	}
 }
@@ -4164,7 +4170,7 @@ func LiveUnfinished(cx *core.Scope) string { return textFor(cx, textLiveUnfinish
 // LiveUnfinished is the package's LiveUnfinished in the language of msgs.
 func (msgs Messages) LiveUnfinished() string { return msgs.text(textLiveUnfinished) }
 
-// LiveDone says "Check complete. {size} is safe to free up"
+// LiveDone says "Check complete. Estimated savings of {size}"
 // in the language the app shows under cx.
 //
 // Read out.
@@ -4202,9 +4208,9 @@ func (msgs Messages) LiveDone(size string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Check complete. " + msgs.arg(size) + " is safe to free up"
+			return "Check complete. Estimated savings of " + msgs.arg(size)
 		case "zh-Hans":
-			return "检查完成，可以放心释放 " + size
+			return "检查完成，预计可释放 " + size
 		}
 	}
 }
@@ -4493,7 +4499,7 @@ func (msgs Messages) Denied(count int) string {
 	}
 }
 
-// SuggestionsTitle says "Suggestions"
+// SuggestionsTitle says "Cleanup suggestions"
 // in the language the app shows under cx.
 //
 // Heads the cards.
@@ -5568,6 +5574,51 @@ func MaintenanceLink(cx *core.Scope) string { return textFor(cx, textMaintenance
 
 // MaintenanceLink is the package's MaintenanceLink in the language of msgs.
 func (msgs Messages) MaintenanceLink() string { return msgs.text(textMaintenanceLink) }
+
+// RecentTools says "{summary} · Includes {size} of tool caches used in the last 24 hours"
+// in the language the app shows under cx.
+func RecentTools(cx *core.Scope, summary string, size string) string {
+	return For(cx).RecentTools(summary, size)
+}
+
+// RecentTools is the package's RecentTools in the language of msgs.
+func (msgs Messages) RecentTools(summary string, size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RecentTools(summary, size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "recentTools", summary, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RecentTools; f != nil {
+					return f(summary, size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "recentTools", summary, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RecentTools; f != nil {
+					return f(summary, size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(summary) + " · Includes " + msgs.arg(size) + " of tool caches used in the last 24 hours"
+		case "zh-Hans":
+			return summary + " · 含 " + size + " 近 24 小时用过的工具缓存"
+		}
+	}
+}
 
 // dated is lang with the hour cycle the user set, which times take.
 func (msgs Messages) dated(lang string) string {

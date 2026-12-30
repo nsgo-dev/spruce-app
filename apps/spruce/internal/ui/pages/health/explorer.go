@@ -52,6 +52,8 @@ func (c column) title(m locales.Messages) string {
 		return m.ColumnRead()
 	case colWrite:
 		return m.ColumnWrite()
+	case colEnergy:
+		return "W"
 	}
 	return ""
 }
@@ -250,17 +252,25 @@ func processesPage(cx *core.Scope, s *State, l processList) core.Node {
 	deps := DepsKey.Use(cx)
 	pal, m := kit.PaletteOf(cx), locales.For(cx)
 	q, grouped, sorting, selected, page := l.query, l.grouped, l.sorting, l.selected, l.page
+	if n := nav.Use(cx); n != nil {
+		cx.Effect(func() {
+			if target := n.TakeProcess(); target != nil {
+				selected.Set(target)
+				q.Set(strconv.Itoa(int(target.PID)))
+				grouped.Set(false)
+				page.Set(0)
+			}
+		})
+	}
 	icons := map[string]*core.Signal[string]{}
 	rows := core.NewMemoFunc(cx, func() []processRow {
 		return processRows(allProcesses(s.Latest()), q.Get(), grouped.Get(), sorting.Get())
 	}, nil)
 	search := kit.Field{TestID: "process-search", Placeholder: m.ProcessSearchHint(), Label: m.ProcessSearch(), Value: q.Get, OnChange: func(v string) { q.Set(v); page.Set(0) }}
-	toggle := kit.Button{TestID: "process-group", TextFunc: func() string {
-		if grouped.Get() {
-			return m.ProcessSeparate()
-		}
-		return m.ProcessGroup()
-	}, OnPress: func() { grouped.Set(!grouped.Get()); page.Set(0) }}
+	mode := kit.Chips[bool]{Label: locales.For(cx).DisplayMode(), Value: grouped.Get, OnChange: func(v bool) { grouped.Set(v); page.Set(0) },
+		Options: []kit.Option[bool]{{Value: false, Label: locales.For(cx).ByProcess(), TestID: "process-separate"}, {Value: true, Label: locales.For(cx).ProcessGroup(), TestID: "process-group"}}}
+	toolbar := line(mode, search)
+	toolbar.Style.Padding.Bottom = 10
 	var headings []core.Node
 	for _, col := range []column{colName, colPID, colCPU, colMemory, colRead, colWrite} {
 		// A title may take the gap before its column too, where a longer word than CPU needs it.
@@ -283,6 +293,11 @@ func processesPage(cx *core.Scope, s *State, l processList) core.Node {
 	titles.Style.Gap = 0
 	table := core.Dynamic(func(*core.Scope) core.Node {
 		items := rows.Get()
+		if v := s.Latest(); v == nil || v.Skipped&sysinfo.WithProcesses != 0 {
+			return kit.Text(locales.For(cx).WaitingProcesses(), kit.FontBody, kit.Regular, pal.TextMuted)
+		} else if v.Processes == nil {
+			return kit.Text(locales.For(cx).ProcessError(), kit.FontBody, kit.Regular, pal.TextMuted)
+		}
 		start, end := pageBounds(len(items), page.Get())
 		var body []core.Node
 		for _, r := range items[start:end] {
@@ -323,16 +338,24 @@ func processesPage(cx *core.Scope, s *State, l processList) core.Node {
 		}
 		return core.View{Children: body}
 	})
-	return kit.Page{TestID: "processes-page", Header: kit.PageHeader{Route: nav.Processes}, Children: []core.Node{
-		watchErrorBanner(s), line(search, toggle), inspector(cx, s, selected, deps), kit.Card{Gap: 4, Padding: core.Symmetric(12, 18), Children: []core.Node{
-			titles, table, pager(pal, m, page, func() int { return len(rows.Get()) }),
-		}}, foot(pal, func() string {
-			if runtime.GOOS == "windows" {
-				return m.ProcessNoteWindows()
+	return kit.Page{TestID: "processes-page", Header: kit.PageHeader{Route: nav.Processes}, Toolbar: toolbar,
+		Section: func() string {
+			var pid int32
+			if sel := selected.Get(); sel != nil {
+				pid = sel.PID
 			}
-			return m.ProcessNote()
-		}),
-	}}
+			return fmt.Sprintf("%t/%d/%d/%s", grouped.Get(), page.Get(), pid, q.Get())
+		},
+		Children: []core.Node{
+			watchErrorBanner(s), inspector(cx, s, selected, deps), kit.Card{Gap: 4, Padding: core.Symmetric(12, 18), Children: []core.Node{
+				titles, table, pager(pal, m, page, func() int { return len(rows.Get()) }),
+			}}, foot(pal, func() string {
+				if runtime.GOOS == "windows" {
+					return m.ProcessNoteWindows()
+				}
+				return m.ProcessNote()
+			}),
+		}}
 }
 
 func matchProcess(v *sysinfo.Vitals, target sysinfo.ProcessUsage) *sysinfo.ProcessUsage {
@@ -438,7 +461,12 @@ func inspector(cx *core.Scope, s *State, selected *core.Signal[*sysinfo.ProcessU
 		}
 		// Each button stays with its process: in a list built anew, a press would go to the process that took its place.
 		family := core.Show{When: func() bool { return live() == nil }, Then: func(*core.Scope) core.Node {
-			return kit.Text(m.InspectorGone(), kit.FontSmall, kit.Regular, pal.TextMuted)
+			return kit.TextFunc(func() string {
+				if v := s.Latest(); v == nil || v.Skipped&sysinfo.WithProcesses != 0 {
+					return m.WaitingProcesses()
+				}
+				return m.InspectorGone()
+			}, kit.FontSmall, kit.Regular, pal.TextMuted)
 		}, Else: func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, ColumnGap: 14}, Children: []core.Node{
 				core.Each(func() []relative { return relatives(allProcesses(s.Latest()), live()) }, func(r relative) string { return fmt.Sprint(r.child, " ", r.PID, " ", r.Created) },

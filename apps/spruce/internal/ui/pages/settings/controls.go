@@ -19,6 +19,7 @@ var rowPadding = core.Symmetric(12, 18)
 
 // row is one setting in a group: the label and its description on the left, the control on the right, and the lines saying a save failed (Error, in the warning color, announced at once) or was adjusted (Note, announced politely).
 type row struct {
+	Glyph              string
 	Label, Description text
 	// Below are lines under the description, such as a rule's status.
 	Below       []core.Node
@@ -37,6 +38,10 @@ const wideRowText core.Points = 96
 // Render implements core.Node.
 func (r row) Render(cx *core.Scope) core.Node {
 	p := kit.PaletteOf(cx)
+	var icon core.Node
+	if r.Glyph != "" {
+		icon = kit.Glyph{Name: r.Glyph, Size: 17, Color: p.TextSecondary}
+	}
 	words := rowText(cx, p, r.Label, r.Description, r.Below, r.Error, r.Note, r.TestID)
 	control := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink}
 	if r.Wide {
@@ -49,12 +54,15 @@ func (r row) Render(cx *core.Scope) core.Node {
 			if r.Wide {
 				st.Wrap, st.RowGap, st.JustifyContent = core.Wrap, 8, core.JustifyEnd
 			}
+			if r.Glyph != "" {
+				st.Gap, st.MinHeight, st.Padding = 10, core.Pt(44), core.Symmetric(4, 18)
+			}
 			if r.Disabled != nil && r.Disabled() {
 				st.Opacity = core.Alpha(0.45)
 			}
 			return st
 		},
-		Children: []core.Node{words, core.View{Style: control, Children: r.Control}}}
+		Children: []core.Node{icon, words, core.View{Style: control, Children: r.Control}}}
 }
 
 // rowFade is how a row dims as its control turns off and back.
@@ -103,6 +111,11 @@ type option struct {
 
 // choiceSetting is a segmented choice saved as soon as the user picks an option.
 type choiceSetting struct {
+	BeforeSwitch       core.Node
+	KeepChoices        bool
+	Glyph              string
+	Enable             Field[bool]
+	SwitchLabel        text
 	Field              Field[string]
 	Label, Description text
 	Options            []option
@@ -116,6 +129,20 @@ func (c choiceSetting) Render(cx *core.Scope) core.Node {
 	p := kit.PaletteOf(cx)
 	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalString, locales.AdjustedTo)
 	disabled := func() bool { return c.Disabled != nil && c.Disabled() }
+	r := row{Glyph: c.Glyph, Label: c.Label, Description: c.Description, Error: s.errorText, Note: s.noteText, Disabled: c.Disabled, Wide: true, TestID: c.TestID}
+	if c.Enable.Get != nil {
+		enabled := newSetting(cx, store.Use(cx).Settings, c.Enable, 0, equalBool, func(cx *core.Scope, v bool) string { return AdjustedSwitch(locales.For(cx), v) })
+		disabled = func() bool { return !enabled.value() }
+		r.Error = func() string {
+			if err := enabled.errorText(); err != "" {
+				return err
+			}
+			return s.errorText()
+		}
+		r.Control = []core.Node{inLanguage(func(cx *core.Scope) core.Node {
+			return kit.Switch{Label: c.SwitchLabel(cx), TestID: c.TestID + "-switch", Checked: enabled.value, OnChange: enabled.change}
+		})}
+	}
 	buttons := make([]core.Node, len(c.Options))
 	for i, o := range c.Options {
 		selected := func() bool { return s.value() == o.Value }
@@ -127,28 +154,25 @@ func (c choiceSetting) Render(cx *core.Scope) core.Node {
 			},
 			StyleFunc: func() core.Style {
 				off := disabled()
-				st := core.Style{MinHeight: core.Pt(30), Padding: core.Symmetric(0, 14), CornerRadius: 15, JustifyContent: core.JustifyCenter,
-					FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(p, 2, 2)}
+				st := kit.SegmentStyle(p, selected())
+				st.Padding = core.Symmetric(0, 8)
 				if off {
-					st.Cursor = core.CursorDefault
+					st.Cursor, st.Hover, st.Active = core.CursorDefault, nil, nil
 				}
-				if selected() {
-					st.Background, st.Color, st.FontFamily, st.FontWeight = p.SurfaceNavActive, p.Text, kit.FontSans(), kit.Semibold
-				} else if !off {
-					st.Hover = kit.HoverEntryOf(p)
-				}
-				if off {
-					return st
-				}
-				return kit.Pressable(st, 0.96)
+				return st
 			},
 			Children: []core.Node{core.Text{ContentFunc: o.Label.in(cx)}}}
 	}
-	control := core.View{Role: core.RoleGroup, LabelFunc: c.Label.in(cx),
-		Style:    core.Style{Direction: core.Row, Wrap: core.Wrap, FlexShrink: core.Shrink(1), Gap: 4, Padding: core.All(3), CornerRadius: 18, Background: p.SurfaceBanner},
-		Children: buttons}
-	return row{Label: c.Label, Description: c.Description, Error: s.errorText, Note: s.noteText, Disabled: c.Disabled, Wide: true, TestID: c.TestID,
-		Control: []core.Node{control}}
+	control := core.View{Role: core.RoleGroup, LabelFunc: c.Label.in(cx), StyleFunc: func() core.Style {
+		st := kit.SegmentTrack(p)
+		st.FlexShrink = core.Shrink(1)
+		if c.Enable.Get != nil && !c.KeepChoices && disabled() {
+			st.Display = core.DisplayNone
+		}
+		return st
+	}, Children: buttons}
+	r.Control = append([]core.Node{control, c.BeforeSwitch}, r.Control...)
+	return r
 }
 
 // switchSetting is an on/off setting, saved as soon as it is flipped.

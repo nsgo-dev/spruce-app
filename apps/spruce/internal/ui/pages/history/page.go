@@ -70,7 +70,6 @@ func page(cx *core.Scope, s *State, clearing *core.Signal[bool]) core.Node {
 				core.View{Style: core.Style{Direction: core.Row, FlexShrink: core.NoShrink, Width: core.Pt(240)}, Children: []core.Node{
 					kit.SearchField{Label: m.Search(), TestID: "history-search", Value: s.Query.Get, OnChange: s.Query.Set, Ref: searchRef}}},
 			}},
-			filters(s),
 			core.Show{When: func() bool { return len(s.Shown()) == 0 }, Then: func(*core.Scope) core.Node { return kit.NoMatches{TestID: "history-no-matches"} }},
 			core.Each(s.Groups, func(g DayGroup) string { return g.Key }, func(cx *core.Scope, g func() DayGroup, _ func() int) core.Node {
 				return daySection(kit.PaletteOf(cx), s, g)
@@ -79,7 +78,8 @@ func page(cx *core.Scope, s *State, clearing *core.Signal[bool]) core.Node {
 	}}
 
 	return core.Group{
-		kit.Page{ScrollKey: nav.History, Header: header, Children: []core.Node{loadErr, empty, content}},
+		kit.Page{TestID: "history-page", ScrollKey: nav.History, Header: header,
+			Toolbar: filters(s), Section: func() string { return string(s.Active()) }, Children: []core.Node{loadErr, empty, content}},
 		shared.ClearHistoryDialog{Open: clearing.Get, Count: func() int { return len(s.Runs.Get()) }, OnClose: func() { clearing.Set(false) }, ReturnFocus: clearRef},
 	}
 }

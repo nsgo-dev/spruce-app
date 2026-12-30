@@ -137,13 +137,19 @@ func TestClosingWithoutAnIconKeepsTheDock(t *testing.T) {
 	}
 }
 
-func TestClosingOnHealthGoesBackToOverview(t *testing.T) {
-	w, h := newWindows(t, nav.Health, true)
-	w.show("")
-	h.take()
-	h.close()
-	if got := w.nav.Current(); got != nav.Overview {
-		t.Errorf("page %q after hiding 健康监测, want overview", got)
+func TestClosingMonitorPreservesRoute(t *testing.T) {
+	for _, route := range []nav.Route{nav.Health, nav.CPU, nav.GPU, nav.Network, nav.Connections, nav.Processes, nav.Energy} {
+		w, h := newWindows(t, route, true)
+		w.show("")
+		h.take()
+		h.close()
+		if !w.hidden || w.nav.Current() != route {
+			t.Fatalf("hiding %s left %s", route, w.nav.Current())
+		}
+		w.show("")
+		if w.hidden || w.nav.Current() != route {
+			t.Fatalf("reopening %s left %s", route, w.nav.Current())
+		}
 	}
 }
 

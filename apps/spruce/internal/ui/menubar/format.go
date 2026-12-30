@@ -30,24 +30,16 @@ func compactRate(bps float64) string {
 	if bps < 0 || math.IsNaN(bps) {
 		bps = 0
 	}
-	switch {
-	case bps < 1000:
-		return fmt.Sprintf("%.0fB", bps)
-	case bps < 1000*1000:
-		v := bps / 1000
-		if v >= 100 {
-			return fmt.Sprintf("%.0fK", v)
-		}
-		return fmt.Sprintf("%.1fK", v)
-	case bps < 1000*1000*1000:
-		v := bps / (1000 * 1000)
-		if v >= 100 {
-			return fmt.Sprintf("%.0fM", v)
-		}
-		return fmt.Sprintf("%.1fM", v)
-	default:
-		return fmt.Sprintf("%.1fG", bps/(1000*1000*1000))
+	units := [...]string{"B", "K", "M", "G", "T"}
+	unit := 0
+	for bps >= 999.5 && unit < len(units)-1 {
+		bps /= 1000
+		unit++
 	}
+	if unit == 0 || bps >= 99.95 {
+		return fmt.Sprintf("%.0f%s", bps, units[unit])
+	}
+	return fmt.Sprintf("%.1f%s", bps, units[unit])
 }
 
 // formatRate formats a bytes/sec rate for popover detail labels (e.g. "38.4 MB/s").
@@ -92,7 +84,7 @@ func coreGroupAverages(perCore []float64, effCount, perfCount int) (effAvg, perf
 	return effSum / float64(effCount), perfSum / float64(perfCount), true
 }
 
-// cpuMatrixSeries builds stacked system (bottom) + user (top) series for the CPU CapsuleChart.
+// cpuMatrixSeries builds stacked system (bottom) + user (top) series for the CPU chart.
 func cpuMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySeries {
 	sysVals := make([]float64, len(samples))
 	usrVals := make([]float64, len(samples))
@@ -108,12 +100,12 @@ func cpuMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySer
 		}
 	}
 	return []TelemetrySeries{
-		{Values: sysVals, Color: c.cpuSys},
-		{Values: usrVals, Color: c.cpuUser},
+		{Values: sysVals, Color: c.secondary},
+		{Values: usrVals, Color: c.primary},
 	}
 }
 
-// memoryMatrixSeries builds stacked wired (bottom) + compressed (middle) + app (top) series for the Memory CapsuleChart.
+// memoryMatrixSeries builds stacked wired (bottom) + compressed (middle) + app (top) series for the Memory chart.
 func memoryMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySeries {
 	wiredVals := make([]float64, len(samples))
 	compVals := make([]float64, len(samples))
@@ -133,9 +125,9 @@ func memoryMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []Telemetry
 		}
 	}
 	return []TelemetrySeries{
-		{Values: wiredVals, Color: c.memWired},
-		{Values: compVals, Color: c.memComp},
-		{Values: appVals, Color: c.memApp},
+		{Values: wiredVals, Color: c.secondary},
+		{Values: compVals, Color: c.compressed},
+		{Values: appVals, Color: c.primary},
 	}
 }
 
@@ -159,8 +151,8 @@ func networkMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []Telemetr
 		downVals[i] = clamp01(v.Network.DownloadPerSec / top)
 	}
 	return []TelemetrySeries{
-		{Values: upVals, Color: c.netUp},
-		{Values: downVals, Color: c.netDown},
+		{Values: upVals, Color: c.secondary},
+		{Values: downVals, Color: c.primary},
 	}
 }
 
@@ -184,23 +176,18 @@ func diskMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySe
 		readVals[i] = clamp01(v.DiskIO.ReadPerSec / top)
 	}
 	return []TelemetrySeries{
-		{Values: writeVals, Color: c.diskWrite},
-		{Values: readVals, Color: c.diskRead},
+		{Values: writeVals, Color: c.secondary},
+		{Values: readVals, Color: c.primary},
 	}
 }
 
-// appendVitals appends v to ring, keeping at most maxHistory samples.
+// Drop old samples after sleep or a sampling pause so one-minute peaks stay accurate.
 func appendVitals(ring []sysinfo.Vitals, v sysinfo.Vitals) []sysinfo.Vitals {
-	n := len(ring) + 1
-	if n > maxHistory {
-		n = maxHistory
+	for len(ring) > 0 && (len(ring) >= maxHistory || v.At.Sub(ring[0].At) >= time.Minute) {
+		ring = ring[1:]
 	}
-	out := make([]sysinfo.Vitals, n)
-	if len(ring) >= maxHistory {
-		copy(out, ring[len(ring)-(maxHistory-1):])
-	} else {
-		copy(out, ring)
-	}
-	out[n-1] = v
+	out := make([]sysinfo.Vitals, len(ring)+1)
+	copy(out, ring)
+	out[len(ring)] = v
 	return out
 }

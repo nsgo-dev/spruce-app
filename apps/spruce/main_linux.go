@@ -30,6 +30,7 @@ func main() {
 		nav.Key.Provide(app, n)
 		health.Provide(app, health.Deps{Sysinfo: sampler, Runner: runner, Quit: procaction.Quit, Icon: linuxIcon})
 		nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
+			health.WatchSidebar(cx)
 			return core.Dynamic(func(cx *core.Scope) core.Node {
 				_ = cx.Dark()
 				blocked := core.NewSignal(cx, false)

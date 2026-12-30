@@ -89,13 +89,13 @@ func (p *page) waitToast() store.Toast {
 	return *got
 }
 
-// actionStat is the figure beside the round button: start is the scanned location's, else 上次扫描.
+// actionStat is the action bar figure: start is the scanned location's, else 上次扫描.
 func (p *page) actionStat(start bool) (label, value string) {
-	bar := p.Find("id:rescan").Parent
-	stat := bar.Children[len(bar.Children)-1]
+	id := "action-end"
 	if start {
-		stat = bar.Children[0]
+		id = "action-start"
 	}
+	stat := p.Find("id:" + id)
 	return stat.Children[0].Text, stat.Children[1].Text
 }
 

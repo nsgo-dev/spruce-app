@@ -89,6 +89,7 @@ func TestScreensSpace(t *testing.T) {
 	close(release)
 	a.WaitFor("id:treemap", wait)
 	a.WaitUntil(wait, func() bool { return len(a.Query("id:treemap >> role:button")) > 20 })
+	a.Settle()
 	a.Screenshot("space-results")
 
 	a.Type("id:space-list-search", "folder-02")

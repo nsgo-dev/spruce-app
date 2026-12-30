@@ -43,7 +43,7 @@ trayDisk:
   description: "free and total are sizes."
 trayDiskLow: "Low disk space: only {free} left"
 trayHeadline:
-  message: "{size} safe to free up…"
+  message: "Estimated savings of {size}…"
   description: "Opens the Overview page, which shows what the space is."
 trayChecking: "Checking…"
 trayNothing: "Nothing to clean"
@@ -70,7 +70,7 @@ trayTitleLow:
   description: "As trayTitle, when space is low."
 noticeLowTitle: "Disk space is running low"
 noticeLowFound:
-  message: "{volume} has only {free} left. Spruce found {size} that is safe to free up. Click to view."
+  message: "{volume} has only {free} left. You could free up {size}. Click to view."
   description: "volume is a disk's name; free and size are sizes."
 noticeLow: "{volume} has only {free} left. Click to see what is taking up the space."
 noticeSummaryTitle:
@@ -87,7 +87,7 @@ noticeSummaryMore:
   description: "As noticeSummaryTwo, when there are more kinds."
 noticeCheckDone: "Check finished"
 noticeCheckFailed: "The check didn't finish"
-noticeCheckFound: "{size} is safe to free up. Click to view."
+noticeCheckFound: "You could free up {size}. Click to view."
 noticeCheckNothing: "There is nothing to clean."
 noticeCPUTitle:
   message: "{name} is using a lot of CPU"
@@ -132,3 +132,4 @@ crashedReport: "Report a problem"
 crashReportTitle: "Crash report"
 crashReportBack: "Back"
 crashReportUnreadable: "The report couldn't be read"
+summaryFree: "Free up {size}"

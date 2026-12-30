@@ -95,14 +95,14 @@ func TestRowStatusText(t *testing.T) {
 
 func TestConclusion(t *testing.T) {
 	skipOnWindows(t)
-	if ConclusionLabel(zh, false) != "可以放心释放" || ConclusionLabel(zh, true) != "空间不多了，可以放心释放" {
+	if ConclusionLabel(zh, false) != "预计可释放" || ConclusionLabel(zh, true) != "空间不多了，预计可释放" {
 		t.Error("label")
 	}
 	recs := []advice.Recommendation{{Action: advice.ActionTrash, Bytes: 2_100_000_000}, {Action: advice.ActionDelete, Bytes: 17e9}, {Action: advice.ActionTrash, Bytes: 1e9}}
-	if got := ConclusionSub(zh, recs); got != "3 条建议，其中 3.1 GB 会先移到废纸篓" {
+	if got := ConclusionSub(zh, recs, time.Time{}); got != "3 条建议，其中 3.1 GB 会先移到废纸篓" {
 		t.Errorf("sub %q", got)
 	}
-	if got := ConclusionSub(zh, recs[1:2]); got != "1 条建议" {
+	if got := ConclusionSub(zh, recs[1:2], time.Time{}); got != "1 条建议" {
 		t.Errorf("sub without trash %q", got)
 	}
 	at := now.Add(-3 * time.Hour)
@@ -351,7 +351,7 @@ func TestSkippedText(t *testing.T) {
 func TestDisk(t *testing.T) {
 	skipOnWindows(t)
 	d := app.DiskState{Volume: "Macintosh HD", Free: 120e9, Total: 1000e9}
-	if got := DiskText(zh, d); got != "Macintosh HD · 可用 120 GB，共 1 TB" {
+	if got := DiskText(zh, d); got != "Macintosh HD · 已用 88% · 可用 120 GB，共 1 TB" {
 		t.Errorf("text %q", got)
 	}
 	if got := UsedFraction(d); math.Abs(got-0.88) > 1e-9 {
@@ -550,5 +550,16 @@ func TestAllOf(t *testing.T) {
 	failed := []cleanup.Failure{{CategoryID: "a", ItemID: "3"}, {CategoryID: "a", ItemID: "1"}, {CategoryID: "a", ItemID: "2"}, {CategoryID: "x", ItemID: "9"}}
 	if got := FailedByCard(recs, all.Cards, failed); !reflect.DeepEqual(got, map[string]int{"one": 2, "two": 1}) {
 		t.Errorf("failed by card %v", got)
+	}
+}
+
+func TestRecentToolsInEstimate(t *testing.T) {
+	now := time.Now()
+	recs := []advice.Recommendation{
+		{ID: "tool-go-build", Bytes: 2e9, ReasonTimeKind: advice.TimeRelative, ReasonTime: now.Add(-time.Hour)},
+		{ID: "tool-pnpm", Bytes: 7e9, ReasonTimeKind: advice.TimeRelative, ReasonTime: now.Add(-48 * time.Hour)},
+	}
+	if got := ConclusionSub(zh, recs, now); got != "2 条建议 · 含 2 GB 近 24 小时用过的工具缓存" {
+		t.Fatal(got)
 	}
 }

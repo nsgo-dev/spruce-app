@@ -7,7 +7,7 @@ import (
 	"spruce/apps/spruce/internal/ui/nav"
 )
 
-// PageHeader is the top of every page, as the 维护 design draws it: a 48-point gradient tile with its glow, the title and the subtitle of the page, and Actions on the right. It reaches the top of the window and drags it; the actions stay clear of the Windows caption buttons. A drill-down view (a route with a Parent) has a link back above the title, 「‹ 概览」, which calls Navigator.Back; it needs the shell's Navigator (nav.Key) and is left out without one.
+// PageHeader is the top of every page, as the 维护 design draws it: the title and the subtitle, from the page's nav.Meta, and Actions on the right. It reaches the top of the window and drags it; the actions stay clear of the Windows caption buttons. A drill-down view (a route with a Parent) has a link back above the title, 「‹ 概览」, which calls Navigator.Back; it needs the shell's Navigator (nav.Key) and is left out without one.
 type PageHeader struct {
 	Route   nav.Route
 	Actions []core.Node
@@ -31,17 +31,13 @@ func (h PageHeader) Render(cx *core.Scope) core.Node {
 		Children: []core.Node{back, row}}
 }
 
-// row is the tile, the title and the subtitle, and the actions.
+// row is the title and the subtitle, and the actions.
 func (h PageHeader) row(cx *core.Scope, m nav.Meta) core.View {
 	p := PaletteOf(cx)
-	title := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
-		Children: []core.Node{
-			IconTile{Tone: m.Tone, Size: 48, GlyphSize: 24, Glyph: m.Glyph, Glow: true},
-			core.View{Style: core.Style{Gap: 2, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
-				core.Text{ContentFunc: func() string { return h.Route.Title(cx) }, Role: core.RoleHeader, Style: textStyle(FontTitle, Bold, p.Text)},
-				TextFunc(func() string { return h.Route.Subtitle(cx) }, FontBody, Regular, p.TextSecondary),
-			}},
-		}}
+	title := core.View{Style: core.Style{Gap: 3, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
+		core.Text{ContentFunc: func() string { return h.Route.Title(cx) }, Role: core.RoleHeader, Style: textStyle(FontTitle, Bold, p.Text)},
+		TextFunc(func() string { return h.Route.Subtitle(cx) }, FontBody, Regular, p.TextSecondary),
+	}}
 	children := []core.Node{title}
 	if len(h.Actions) > 0 {
 		children = append(children, core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff},

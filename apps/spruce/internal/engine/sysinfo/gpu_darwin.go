@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strings"
 
 	"howett.net/plist"
 	"spruce/apps/spruce/internal/engine/execx"
@@ -59,6 +60,37 @@ func parseIOAccelerator(out []byte) (*GPUStats, error) {
 		}
 		if v, ok := plistUint64(stats["Alloc system memory"]); ok {
 			g.MemoryAllocated = v
+		}
+		// Discrete Radeon drivers report video memory independently of
+		// system memory. Free VRAM excludes caches, so it cannot be added
+		// to the in-use counter to infer the card's capacity.
+		if used, ok := plistUint64(stats["inUseVidMemoryBytes"]); ok {
+			g.MemoryInUse = used
+			g.MemoryAllocated = 0
+			g.SharedMemory, _ = plistUint64(stats["inUseSysMemoryBytes"])
+		}
+		if g.Model == "" {
+			name, _ := props["IOClass"].(string)
+			if _, part, ok := strings.Cut(name, "_AMDNavi"); ok {
+				chip, found := strings.CutSuffix(part, "GraphicsAccelerator")
+				if found && chip != "" {
+					g.Model = "AMD Radeon · Navi " + chip
+				}
+			}
+		}
+		counter := func(key string) *float64 {
+			v, ok := plistFloat(stats[key])
+			if !ok || v < 0 {
+				return nil
+			}
+			return &v
+		}
+		device := GPUDevice{Temperature: counter("Temperature(C)"), Power: counter("Total Power(W)"), FanRPM: counter("Fan Speed(RPM)"), CoreMHz: counter("Core Clock(MHz)"), MemoryMHz: counter("Memory Clock(MHz)")}
+		if free, ok := plistUint64(stats["vramFreeBytes"]); ok {
+			device.FreeVRAM = &free
+		}
+		if device != (GPUDevice{}) {
+			g.Device = &device
 		}
 		return g, nil
 	}

@@ -203,11 +203,11 @@ func wire(e env) (shell.Deps, error) {
 	}
 	historyStore, settingsStore, activity, ledger := eng.history, eng.settings, eng.activity, eng.ledger
 	// The monitor starts with the shipped defaults; FollowSettings applies the user's threshold, sustain and on/off, and again on every change.
-	monitor, err := health.New(health.DefaultConfig(), health.NewProcessSource())
+	vitals, err := sysinfo.New(sysinfo.DefaultConfig(), sysinfo.NewSource(e.runner), e.log)
 	if err != nil {
 		return shell.Deps{}, err
 	}
-	vitals, err := sysinfo.New(sysinfo.DefaultConfig(), sysinfo.NewSource(e.runner), e.log)
+	monitor, err := health.New(health.DefaultConfig(), vitals.Alerts(health.NewProcessSource()))
 	if err != nil {
 		return shell.Deps{}, err
 	}

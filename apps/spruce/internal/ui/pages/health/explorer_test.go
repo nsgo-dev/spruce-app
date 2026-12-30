@@ -40,8 +40,10 @@ func TestGroupSortAndFilter(t *testing.T) {
 func TestInspectorConfirmsOnlyTheSelectedIdentity(t *testing.T) {
 	svc := &healthfake.Service{}
 	var calls atomic.Int32
+	var navigator *nav.Navigator
 	a := testlang.Start(t, func(cx *core.Scope) core.Node {
-		nav.Key.Provide(cx, nav.NewNavigator(cx, nav.Processes))
+		navigator = nav.NewNavigator(cx, nav.Processes)
+		nav.Key.Provide(cx, navigator)
 		Provide(cx, Deps{Sysinfo: svc, Quit: func(_ context.Context, p sysinfo.ProcessUsage, force bool) error {
 			if !force || p.PID != 918273 || p.Created != 10 {
 				t.Errorf("bad target %+v", p)
@@ -57,7 +59,7 @@ func TestInspectorConfirmsOnlyTheSelectedIdentity(t *testing.T) {
 	sample.Processes.All = []sysinfo.ProcessUsage{proc}
 	svc.Send(sample)
 	a.WaitUntil(5*time.Second, func() bool { a.Advance(50 * time.Millisecond); return a.Exists("id:process-918273") })
-	a.Press("id:process-918273")
+	a.Post(func() { navigator.GoProcess(proc) })
 	a.WaitFor("id:process-inspector", time.Second)
 	a.Press("id:quit-process")
 	a.Press("id:confirm-cancel")

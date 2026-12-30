@@ -60,6 +60,10 @@ func renderTextOnlyTitle(msgs locales.Messages, kind Kind, samples []sysinfo.Vit
 		latest = &samples[len(samples)-1]
 	}
 	switch kind {
+	case KindGPU:
+		return "GPU " + metricValue(kind, latest)
+	case KindBattery:
+		return msgs.Battery() + " " + metricValue(kind, latest)
 	case KindCPU:
 		if latest != nil && latest.CPU != nil {
 			return msgs.TitleCPU(wholePercent(latest.CPU.Percent))
@@ -133,6 +137,27 @@ func renderIconAndTitle(kind Kind, samples []sysinfo.Vitals) trayPresentation {
 		key := fmt.Sprintf("net:%v,%v", downActive, upActive)
 		return trayPresentation{iconKey: key, icon: encodePNG(drawNetworkTemplate(downActive, upActive)), title: title}
 
+	case KindGPU, KindBattery:
+		value := metricValue(kind, latest)
+		step := int(math.Round(20 * clamp01(scalar(kind, latest)/100)))
+		img := image.NewNRGBA(image.Rect(0, 0, iconPx, iconPx))
+		if kind == KindBattery {
+			fillRoundedBox(img, 1, 8, 31, 28, 5, 112)
+			fillRoundedBox(img, 32, 14, 35, 22, 1.5, 210)
+			if step > 0 {
+				fillRoundedBox(img, 4, 11, 4+float64(step)*1.2, 25, 2.5, 255)
+			}
+		} else {
+			for i := range 3 {
+				y := float64(i*10 + 5)
+				fillRoundedBox(img, 4, y, 32, y+6, 2.5, 94)
+				frac := clamp01(float64(step)*3/20 - float64(2-i))
+				if frac > 0 {
+					fillRoundedBox(img, 4, y, 4+frac*28, y+6, 2.5, 255)
+				}
+			}
+		}
+		return trayPresentation{iconKey: fmt.Sprintf("%s:%d", kind, step), icon: encodePNG(img), title: " " + value}
 	case KindTemperature:
 		step := int(heatFraction(latest) * 20)
 		img := image.NewNRGBA(image.Rect(0, 0, iconPx, iconPx))
@@ -233,6 +258,8 @@ func chartSeries(kind Kind, samples []sysinfo.Vitals) [chartBars]int {
 			if v.Network != nil {
 				frac = (v.Network.DownloadPerSec + v.Network.UploadPerSec) / topRate
 			}
+		case KindGPU, KindBattery:
+			frac = scalar(kind, &v) / 100
 		case KindTemperature:
 			frac = heatFraction(&v)
 		case KindDisk:
@@ -248,7 +275,9 @@ func chartSeries(kind Kind, samples []sysinfo.Vitals) [chartBars]int {
 // Each column shows one sample. A dark rim keeps active lights visible on a bright menu bar.
 func drawLights(kind Kind, levels [5]int) *image.NRGBA {
 	accent := map[Kind]color.NRGBA{
-		KindCPU:         {255, 159, 30, 255},
+		KindCPU:         {60, 138, 255, 255},
+		KindGPU:         {255, 92, 158, 255},
+		KindBattery:     {31, 205, 117, 255},
 		KindMemory:      {174, 120, 255, 255},
 		KindNetwork:     {66, 166, 255, 255},
 		KindTemperature: {255, 91, 99, 255},

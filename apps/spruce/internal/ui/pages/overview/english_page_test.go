@@ -14,7 +14,8 @@ import (
 // The page in English: the conclusion, a card, its confirmation and toast, and emptying the Trash.
 func TestPageInEnglish(t *testing.T) {
 	p := startIn(t, "en", newFakes(t), storefake.NewOverview(ready()))
-	for _, text := range []string{"Safe to free up", "Last checked: 5 minutes ago", "Macintosh HD · 120 GB available of 1 TB", "Suggestions", "For you to decide", "Browse by category", "Other checks", "CPU usage"} {
+	p.waitText("id:conclusion-label", "Estimated savings")
+	for _, text := range []string{"Last checked: 5 minutes ago", "Macintosh HD · 88% used · 120 GB available of 1 TB", "Cleanup suggestions", "For you to decide", "Browse by category", "Other checks", "CPU usage"} {
 		p.WaitFor("text:"+text, wait)
 	}
 	p.waitText("id:rec-app-caches-act", "Delete…")
@@ -67,7 +68,7 @@ func TestLanguageChange(t *testing.T) {
 	p.waitText("id:rec-app-caches-act", "Delete…")
 	p.WaitFor("id:rec-app-caches-items", wait)
 	p.Find("text:2 of 2 items selected · 2 GB")
-	p.waitText("id:conclusion-label", "Safe to free up")
+	p.waitText("id:conclusion-label", "Estimated savings")
 	p.Find("text:Other checks")
 	for _, text := range []string{"需要你判断", "按类别查看", "全选", "其他检查"} {
 		if p.Exists("text:" + text) {
@@ -76,12 +77,12 @@ func TestLanguageChange(t *testing.T) {
 	}
 	p.Post(func() { p.cx.SetLocale("zh-Hans") })
 	p.waitText("id:rec-app-caches-act", "删除…")
-	p.waitText("id:conclusion-label", "可以放心释放")
+	p.waitText("id:conclusion-label", "预计可释放")
 
 	// The first check, too.
 	p.set(app.OverviewState{Phase: app.OverviewChecking, Progress: &cleanup.Progress{Phase: cleanup.PhaseScanning}})
 	p.WaitFor("id:check-progress", wait)
 	p.Post(func() { p.cx.SetLocale("en") })
-	p.WaitFor("text:Checking what's safe to free up…", wait)
+	p.WaitFor("text:Estimating space savings…", wait)
 	p.waitText("id:row-status-system-junk", "Waiting to start…")
 }

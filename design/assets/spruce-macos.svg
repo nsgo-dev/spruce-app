@@ -1,0 +1,54 @@
+<!-- For assets/AppIcon.icns, render the macOS tile at 64 through 1024 pixels. Icon Services scales these for smaller sizes. Separate 16 and 32 px legacy entries trigger a gray background on macOS 26. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1=".2" y1="0" x2=".58" y2="1">
+      <stop stop-color="#238dfc"/>
+      <stop offset=".54" stop-color="#1364ec"/>
+      <stop offset="1" stop-color="#142db2"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".17" cy="0" r=".92">
+      <stop stop-color="#60ecff"/>
+      <stop offset=".7" stop-color="#2bceff" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#1181ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2=".28" y2="1">
+      <stop stop-color="white" stop-opacity=".65"/>
+      <stop offset=".42" stop-color="#90eaff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#839dff" stop-opacity=".46"/>
+    </linearGradient>
+    <linearGradient id="snow" x1=".46" y1=".42" x2=".65" y2="1">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="#ceeeff"/>
+    </linearGradient>
+    <linearGradient id="ice" x1=".22" y1=".12" x2=".72" y2="1">
+      <stop stop-color="#f2ffff"/>
+      <stop offset=".46" stop-color="#a1fdfa"/>
+      <stop offset="1" stop-color="#66d7ff"/>
+    </linearGradient>
+    <linearGradient id="edge" x1=".5" y1="0" x2=".5" y2="1">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity=".16"/>
+    </linearGradient>
+    <filter id="shadow" x="-.4" y="-.6" width="1.8" height="2.2" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <path id="frame" d="M340 0H684 C802 0 860 0 923 45 C960 71 985 102 1002 147 C1024 199 1024 248 1024 340 V684 C1024 802 1024 860 979 923 C953 960 922 985 877 1002 C825 1024 776 1024 684 1024 H340 C222 1024 164 1024 101 979 C64 953 39 922 22 877 C0 825 0 776 0 684 V340 C0 222 0 164 45 101 C71 64 102 39 147 22 C199 0 248 0 340 0Z"/>
+    <path id="crown" d="M471 146 C492 119 532 119 553 146 L733 365 C757 394 739 431 703 431 H600 C382 431 328 535 490 601 C377 576 301 597 214 641 C174 661 144 627 174 592 L350 431 H321 C285 431 267 394 291 365 Z"/>
+    <path id="bough" d="M647 493 C669 489 684 493 701 512 L849 684 C878 718 855 761 814 761 H578 V821 C578 857 551 881 512 881 C473 881 446 857 446 821 V761 H238 C200 761 191 742 217 717 C283 653 387 646 513 665 C661 687 706 598 565 541 C511 519 566 508 647 493 Z"/>
+  </defs><g transform="translate(100 100) scale(0.8046875)">
+  <use xlink:href="#frame" fill="url(#sky)"/>
+  <use xlink:href="#frame" fill="url(#light)"/>
+
+  <g fill="#002385" opacity=".47" transform="translate(0 20)" filter="url(#shadow)">
+    <use xlink:href="#crown"/>
+    <use xlink:href="#bough"/>
+  </g>
+  <g fill="#004bd9" opacity=".46" transform="translate(0 8)">
+    <use xlink:href="#crown"/>
+    <use xlink:href="#bough"/>
+  </g>
+  <g stroke="url(#edge)" stroke-width="5" stroke-linejoin="round">
+    <use xlink:href="#crown" fill="url(#snow)"/>
+    <use xlink:href="#bough" fill="url(#ice)"/>
+  </g>
+</g></svg>

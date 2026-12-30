@@ -7,8 +7,11 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"spruce/apps/spruce/internal/engine/health"
 )
 
 // fakeSource counts reads and returns readings whose counters grow by a fixed amount per read, with a fake clock.
@@ -395,5 +398,142 @@ func TestNewValidates(t *testing.T) {
 	}
 	if _, err := New(DefaultConfig(), nil, nil); err == nil {
 		t.Error("nil source accepted")
+	}
+}
+
+type recordingSource struct {
+	*fakeSource
+	levels chan Detail
+}
+
+func (f *recordingSource) read(ctx context.Context, level Detail) Readings {
+	select {
+	case f.levels <- level:
+	case <-ctx.Done():
+	}
+	r := f.Read(ctx)
+	r.At = time.Now()
+	if level == Full {
+		r.Processes = []ProcessSample{{PID: 42, Created: 123, Name: "Test", HasCPU: true, CPU: time.Second}, {PID: 100, Name: "protected"}}
+	}
+	return r
+}
+
+type fallbackSource struct{ calls int }
+
+func (f *fallbackSource) Sample(context.Context) (health.Snapshot, error) {
+	f.calls++
+	return health.Snapshot{}, nil
+}
+
+func TestSamplingFollowsVisibleConsumers(t *testing.T) {
+	src := &recordingSource{newFakeSource(), make(chan Detail, 16)}
+	sampler := testSampler(t, src, nil)
+	var gpu atomic.Bool
+	_, _, stop := sampler.subscribe(func() Detail {
+		if gpu.Load() {
+			return WithGPU
+		}
+		return Indicators
+	})
+	defer stop()
+	expect := func(want Detail) {
+		t.Helper()
+		deadline := time.After(2 * time.Second)
+		for {
+			select {
+			case got := <-src.levels:
+				if got == want {
+					return
+				}
+			case <-deadline:
+				t.Fatalf("no read at detail %v", want)
+			}
+		}
+	}
+	expect(Indicators)
+	gpu.Store(true)
+	expect(WithGPU)
+	_, ch, closePage := sampler.Subscribe()
+	defer closePage()
+	expect(Full)
+	for receive(t, ch).Processes == nil {
+	}
+	fallback := &fallbackSource{}
+	alerts := sampler.Alerts(fallback)
+	snap, err := alerts.Sample(t.Context())
+	if err != nil || len(snap.Processes) != 1 || snap.Processes[0].CreateTime.UnixMilli() != 123 || snap.Processes[0].CPUTime != time.Second || fallback.calls != 0 {
+		t.Fatalf("bad shared snapshot: %+v, %v", snap, err)
+	}
+	closePage()
+	expect(WithGPU)
+	gpu.Store(false)
+	expect(Indicators)
+	stop()
+	waitStopped(t, sampler)
+	sampler.processAt = time.Now().Add(-time.Minute)
+	if _, err := alerts.Sample(t.Context()); err != nil || fallback.calls != 1 {
+		t.Fatal("stale snapshot prevented the alert monitor from sampling")
+	}
+}
+
+type baselineSource struct {
+	*fakeSource
+	calls int
+}
+
+func (s *baselineSource) processes(context.Context) ([]ProcessSample, error) {
+	s.calls++
+	return []ProcessSample{{PID: 61, Created: 100, Name: "app", HasCPU: true, CPU: time.Second}}, nil
+}
+
+func TestProcessBaselineOnDemand(t *testing.T) {
+	src := &baselineSource{fakeSource: newFakeSource()}
+	s := testSampler(t, src, nil)
+	prev := Readings{At: time.Now().Add(-time.Second), skipped: Full}
+	s.subs[make(chan Vitals)] = func() Detail { return WithGPU }
+	s.seedProcesses(t.Context(), &prev)
+	if src.calls != 0 {
+		t.Fatal("GPU seeded process counters")
+	}
+	s.subs[make(chan Vitals)] = func() Detail { return WithProcesses }
+	if s.demand() != Full {
+		t.Fatal("independent details did not combine")
+	}
+	s.seedProcesses(t.Context(), &prev)
+	s.seedProcesses(t.Context(), &prev)
+	if src.calls != 1 || prev.skipped != WithGPU {
+		t.Fatal("expected a single baseline read")
+	}
+	cur := Readings{At: prev.At.Add(2 * time.Second), processTime: prev.processTime.Add(time.Second), Processes: []ProcessSample{{PID: 61, Created: 100, Name: "app", HasCPU: true, CPU: 1500 * time.Millisecond}}}
+	v := derive(&prev, cur, 8)
+	if v.MeasuringRates || len(v.Processes.TopCPU) != 1 || *v.Processes.TopCPU[0].CPUPercent != 50 {
+		t.Fatalf("expected 50%% over the process interval, got %+v", v.Processes)
+	}
+	cur.processTime = prev.processTime.Add(50 * time.Millisecond)
+	if v := derive(&prev, cur, 8); !v.MeasuringRates || len(v.Processes.TopCPU) != 0 {
+		t.Fatal("unreliable short interval shown as measured")
+	}
+}
+
+func TestTemperatureSources(t *testing.T) {
+	temp := 68.
+	v := Vitals{Sensors: []Sensor{{"CPU", 58}, {"GPU", 47}}, GPU: &GPUStats{Device: &GPUDevice{Temperature: &temp}}}
+	if got := v.Temperatures(); len(got) != 3 || got[0].Celsius != 68 || v.Sensors[0].Celsius != 58 {
+		t.Fatal(got)
+	}
+	if got, ok := v.Hottest(); !ok || got != 68 {
+		t.Fatal(got)
+	}
+	temp = 47
+	if len(v.Temperatures()) != 2 {
+		t.Fatal("duplicate GPU sensor")
+	}
+	temp = 0
+	if got, ok := v.GPUHeat(); !ok || got != 47 {
+		t.Fatal(got)
+	}
+	if got, ok := v.Hottest(); !ok || got != 58 {
+		t.Fatal(got)
 	}
 }

@@ -32,7 +32,7 @@ func TestTrayMenuInEnglish(t *testing.T) {
 		want []string
 	}{
 		{"ready", TrayState{Disk: disk, HasResult: true, Headline: 18 * gb, RulesOn: 1},
-			[]string{available, format.Bytes(18*gb) + " safe to free up…", sep, "Open Spruce", "Check now", sep, "Automatic cleanup: 1 rule on", sep, "Quit Spruce"}},
+			[]string{available, "Estimated savings of " + format.Bytes(18*gb) + "…", sep, "Open Spruce", "Check now", sep, "Automatic cleanup: 1 rule on", sep, "Quit Spruce"}},
 		{"cleaning", TrayState{Disk: low, Checking: true, Cleaning: true, RulesOn: 4, NewVersion: "0.5.0"},
 			[]string{"Low disk space: only " + format.Bytes(8*gb) + " left (off)", "Checking… (off)", "Update to 0.5.0…", sep, "Open Spruce", "Check now (off)", sep,
 				"Automatic cleanup: 4 rules on", sep, "Quit Spruce (the cleanup in progress stops after the current item)"}},
@@ -70,7 +70,7 @@ func TestNoticesInEnglish(t *testing.T) {
 		title, body string
 	}{
 		{app.Notice{Kind: app.NoticeLowDisk, Volume: "Macintosh HD", Free: 8 * gb, Recommended: 18 * gb}, "Disk space is running low",
-			"Macintosh HD has only " + format.Bytes(8*gb) + " left. Spruce found " + format.Bytes(18*gb) + " that is safe to free up. Click to view."},
+			"Macintosh HD has only " + format.Bytes(8*gb) + " left. You could free up " + format.Bytes(18*gb) + ". Click to view."},
 		{app.Notice{Kind: app.NoticeLowDisk, Volume: "Macintosh HD", Free: 8 * gb}, "Disk space is running low",
 			"Macintosh HD has only " + format.Bytes(8*gb) + " left. Click to see what is taking up the space."},
 		{summary(build), cleared, "Moved to the " + trash + ": Build output of idle projects (" + format.Bytes(4*gb) + ")." + undo},
@@ -81,7 +81,7 @@ func TestNoticesInEnglish(t *testing.T) {
 			t.Errorf("got  %q / %q\nwant %q / %q", title, body, c.title, c.body)
 		}
 	}
-	if title, body := CheckNoticeText("en", "", 18*gb); title != "Check finished" || body != format.Bytes(18*gb)+" is safe to free up. Click to view." {
+	if title, body := CheckNoticeText("en", "", 18*gb); title != "Check finished" || body != "You could free up "+format.Bytes(18*gb)+". Click to view." {
 		t.Errorf("check %q / %q", title, body)
 	}
 	for d, want := range map[time.Duration]string{time.Minute: "1 minute", 12 * time.Minute: "12 minutes"} {

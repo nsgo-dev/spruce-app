@@ -126,7 +126,8 @@ func (w *windows) show(route nav.Route) {
 	}
 }
 
-// closing handles the user closing the main window: with keepsRunning the window hides and the Dock icon goes unless it is the only icon left, keeping the page and whatever runs on it (the page area mounts the page again as the route changes, which would end its work), except 健康监测, whose sampling runs only while it shows; a question before quitting goes with it, since nobody could answer it. Otherwise the close goes ahead: it ends the app, so NSGo asks gate itself.
+// Hiding preserves navigation and drafts. The visible pages own their
+// subscriptions so returning to the window resumes only the needed reads.
 func (w *windows) closing(cancel func()) {
 	if !w.keepsRunning() {
 		return
@@ -140,9 +141,7 @@ func (w *windows) closing(cancel func()) {
 	if w.hasIcon() {
 		w.host.SetDockVisible(false)
 	}
-	if w.nav.Current().IsLiveHardware() {
-		w.nav.Go(nav.Overview)
-	}
+
 }
 
 // Notification IDs: the controller's (app.Notice.ID), low-disk alone and auto-summary followed by the ISO week, and the shell's at the end of a check the menu bar icon started (trayCheck).

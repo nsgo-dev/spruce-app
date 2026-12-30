@@ -23,14 +23,13 @@ func (g Glyph) Render(cx *core.Scope) core.Node {
 	return core.Icon{SVG: icons.SVG(g.Name, g.StrokeWidth), Style: st}
 }
 
-// IconTile is a gradient tile holding a white glyph, as on the sidebar, the page headers and the cards. Radius is its corners' (by its size when 0: 8 at 26, 12 at 42, 14 at 48, 16 above); Glow adds the tone's glow under it, as the page header does.
+// IconTile pairs a glyph with a low-contrast tint of its color.
 type IconTile struct {
 	Tone        Tone
 	Size        core.Points
 	GlyphSize   core.Points
 	Glyph       string
 	StrokeWidth float32
-	Glow        bool
 	Radius      core.Points
 }
 
@@ -51,15 +50,14 @@ func (t IconTile) radius() core.Points {
 // Render implements core.Node.
 func (t IconTile) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
-	st := core.Style{Width: core.Pt(t.Size), Height: core.Pt(t.Size), FlexShrink: core.NoShrink, CornerRadius: t.radius(),
-		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gradients: []core.Gradient{t.Tone.Gradient()},
-		BorderWidth: 1, BorderColor: p.TileBorder,
-		Shadows: []core.BoxShadow{shadow(2, 6, p.TileShadow)}}
-	if t.Glow {
-		st.Shadows = []core.BoxShadow{shadow(2, 6, p.TileShadow), shadow(8, 20, t.Tone.Glow())}
+	tint := TileColor(p, t.Tone)
+	opacity := uint8(24)
+	if p.Dark {
+		opacity = 36
 	}
+	st := core.Style{Width: core.Pt(t.Size), Height: core.Pt(t.Size), FlexShrink: core.NoShrink, CornerRadius: t.radius(), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Background: (tint &^ 0xff) | core.Color(opacity)}
 	return core.View{Style: st, AccessibilityElementsHidden: func() bool { return true },
-		Children: []core.Node{Glyph{Name: t.Glyph, Size: t.GlyphSize, StrokeWidth: t.StrokeWidth, Color: core.RGB(0xffffff)}}}
+		Children: []core.Node{Glyph{Name: t.Glyph, Size: t.GlyphSize, StrokeWidth: t.StrokeWidth, Color: tint}}}
 }
 
 // categoryTones are the tones of the cleaner lists' category glyphs (Category.Icon keys).
@@ -91,4 +89,25 @@ var taskTones = map[string]Tone{
 // TaskTile is the 42-point tile at the top left of a 维护 card, from the task's icon.
 func TaskTile(icon string) IconTile {
 	return IconTile{Tone: taskTones[icon], Size: 42, GlyphSize: 20, Glyph: "task/" + icon, Radius: RadiusCardIcon}
+}
+
+// TileColor keeps line icons legible on both appearances.
+func TileColor(p Palette, t Tone) core.Color {
+	switch t {
+	case ToneViolet:
+		return p.ChartMemory
+	case ToneBlue:
+		return p.ChartCPU
+	case TonePink:
+		return p.ChartDiskWrite
+	case ToneCyan:
+		return p.ChartDiskRead
+	case ToneGreen:
+		return p.PressureNormal
+	case ToneRed:
+		return p.Danger
+	case ToneOrange, ToneAmber:
+		return p.Warning
+	}
+	return p.TextSecondary
 }

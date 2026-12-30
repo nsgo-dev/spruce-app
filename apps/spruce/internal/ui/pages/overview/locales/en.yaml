@@ -23,7 +23,7 @@ checkingLabel:
 progressLabel:
   message: "Check progress"
   description: "Names the progress ring and the list of sources for a screen reader."
-progressTitle: "Checking what's safe to free up…"
+progressTitle: "Estimating space savings…"
 progressText: "This only reads and doesn't delete anything. It usually takes less than a minute."
 sourceProgress:
   message: "{source}: check progress"
@@ -32,10 +32,10 @@ stop:
   message: "Stop"
   description: "The button that ends a running check or cleanup."
 safeToFree:
-  message: "Safe to free up"
+  message: "Estimated savings"
   description: "The line over the size a check found."
 safeToFreeLow:
-  message: "Space is running low. Safe to free up"
+  message: "Low disk space. Estimated savings"
   description: "As safeToFree, on a disk with little space left."
 suggestions:
   message: "{count, plural, one {# suggestion} other {# suggestions}}"
@@ -182,7 +182,7 @@ skipped:
   description: "places is a list of folder names."
 skippedCheck: "Check these locations"
 disk:
-  message: "{volume} · {free} available of {total}"
+  message: "{volume} · {used} used · {free} available of {total}"
   description: "volume is the disk's name."
 diskLabel:
   message: "Disk space"
@@ -269,7 +269,7 @@ liveUnfinished:
   message: "The check didn't finish"
   description: "Read out."
 liveDone:
-  message: "Check complete. {size} is safe to free up"
+  message: "Check complete. Estimated savings of {size}"
   description: "Read out."
 checkFailed: "This check didn't finish: {reason}"
 retry: "Try again"
@@ -290,7 +290,7 @@ sourceFailed:
 sourceFailedUnknown: "{source} couldn't be fully checked"
 denied: "{count, plural, one {# location} other {# locations}} can't be read because Spruce doesn't have permission. The results may be incomplete"
 suggestionsTitle:
-  message: "Suggestions"
+  message: "Cleanup suggestions"
   description: "Heads the cards."
 suggestionsMore: "Show {count, plural, one {# more suggestion} other {# more suggestions}}"
 failedItems:
@@ -370,3 +370,4 @@ maintenanceReading:
   message: "Reading…"
   description: "Until the history says when maintenance last ran."
 maintenanceLink: "Go to Maintenance"
+recentTools: "{summary} · Includes {size} of tool caches used in the last 24 hours"

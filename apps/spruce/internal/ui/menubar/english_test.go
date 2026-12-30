@@ -16,8 +16,7 @@ import (
 
 func TestPanelsInEnglish(t *testing.T) {
 	a := startPanels(t, nsgotest.Locale("en"))
-	for _, text := range []string{"Processor", "Active", "Core load", "Efficiency 85% · Performance 55%", "Load (1/5/15 min)", "1 day 2 hr", "Normal pressure",
-		"Network throughput", "System disk", "View Health", "Highest temperature"} {
+	for _, text := range []string{"User", "System", "CPU cores", "4 logical cores", "Efficiency", "Performance", "Load · 1 / 5 / 15 min", "1 day 2 hr", "Top processes", "Last min"} {
 		if !a.Exists("text:" + text) {
 			t.Errorf("the panels do not say %q", text)
 		}
@@ -68,10 +67,10 @@ func TestIndicatorTextsInEnglish(t *testing.T) {
 func TestPanelsFollowTheLanguage(t *testing.T) {
 	env := core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans"}
 	a := nsgotest.Start(t, followAppearance(func(cx *core.Scope) core.Node {
-		return cpuPanel(cx, newState(cx), nil, nil)
+		return monitorPanel(cx, newState(cx), KindCPU, Config{}, nil)
 	}), nsgotest.Environment(env), nsgotest.Size(360, 700))
-	a.WaitFor("text:处理器", 5*time.Second)
+	a.WaitFor("text:占用最高的进程", 5*time.Second)
 	env.Locale = "en"
 	a.SetEnvironment(env)
-	a.WaitFor("text:Processor", 5*time.Second)
+	a.WaitFor("text:Top processes", 5*time.Second)
 }

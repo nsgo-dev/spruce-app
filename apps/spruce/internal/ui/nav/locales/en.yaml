@@ -6,7 +6,7 @@ sectionHardware: "Hardware"
 overviewTitle:
   message: "Overview"
   description: "The page the app opens on, as the sidebar and the page's header name it. Every key that ends in Title is such a page name, and other texts name the page the same way."
-overviewSubtitle: "Spruce checks regularly in the background and tells you what space is safe to free up"
+overviewSubtitle: "Spruce checks in the background to estimate how much space you can free up."
 systemJunkTitle: "System junk"
 systemJunkSubtitle: "Clears app caches, logs and temporary files without touching your documents or photos"
 devJunkTitle:

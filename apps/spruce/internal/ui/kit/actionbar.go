@@ -2,69 +2,49 @@ package kit
 
 import "github.com/nsgo-dev/nsgo/core"
 
-// Stat is a figure beside the action button, e.g. 已选择 / 4 项; the zero Stat shows nothing.
+// Stat is a figure in a page's action bar.
 type Stat struct {
 	Label, Value string
 }
 
-// ActionButton is the action bar's round button. Tooltip, when set, shows on hover, also while the button is off (why it is).
+// ActionButton retains the focus target and the reason a clean is unavailable.
 type ActionButton struct {
 	Label    string
 	OnPress  func()
 	Disabled func() bool
 	Ref      *core.Ref
 	TestID   string
+	Why      string
 	Tooltip  core.Node
-	// Why, when set, says why the button is disabled: its tooltip (over Tooltip), and its name for assistive technology.
-	Why string
 }
 
-// ActionBar is the bottom of a page: the round action button between two figures, as on the 维护 page. It sits at the bottom of the page's column (its top margin takes the free space).
+// ActionBar keeps the selection summary and primary action visible together.
 type ActionBar struct {
 	Start, End func() Stat
 	Button     ActionButton
 }
 
-// Render implements core.Node.
 func (a ActionBar) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
-	tip := a.Button.Tooltip
-	if a.Button.Why != "" {
-		tip = TooltipOf(p, a.Button.Why)
-	}
-	return core.View{
-		Style: core.Style{AutoMargin: core.SideTop, Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter,
-			JustifyContent: core.JustifyCenter, Gap: 28, Padding: core.Edges{Top: 18}},
+	b := a.Button
+	return core.View{TestID: "action-bar",
+		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 18, MinWidth: core.Pt(0), FlexShrink: core.NoShrink,
+			Padding: core.Symmetric(10, 16), Background: p.SurfaceCard, BorderColor: p.BorderCard, BorderWidth: 1, CornerRadius: RadiusCard},
 		Children: []core.Node{
-			statView(p, a.Start, true),
-			RunButton{Text: a.Button.Label, OnPress: a.Button.OnPress, Disabled: a.Button.Disabled, Ref: a.Button.Ref, TestID: a.Button.TestID,
-				Label: a.Button.Why, Tooltip: tip},
-			statView(p, a.End, false),
-		},
-	}
+			statView(p, "action-start", a.Start),
+			core.View{Style: core.Style{Width: core.Pt(1), Height: core.Pt(28), Background: p.BorderSubtle}},
+			statView(p, "action-end", a.End),
+			core.View{Style: core.Style{FlexGrow: 1}},
+			Button{Text: b.Label, OnPress: b.OnPress, Disabled: b.Disabled, Ref: b.Ref, TestID: b.TestID, Label: b.Why, Tooltip: b.Why, Variant: ButtonAccent, Large: true}.render(p, b.Tooltip),
+		}}
 }
 
-// statWidth is where a figure's text wraps: two of them beside the button fit the main area of the smallest window.
-const statWidth core.Points = 210
-
-// statView is one figure, right-aligned left of the button (end) and left-aligned right of it.
-func statView(p Palette, stat func() Stat, end bool) core.Node {
-	align, text := core.AlignStart, core.TextAlignStart
-	if end {
-		align, text = core.AlignEnd, core.TextAlignEnd
+func statView(p Palette, id string, stat func() Stat) core.Node {
+	if stat == nil {
+		return nil
 	}
-	get := func() Stat {
-		if stat == nil {
-			return Stat{}
-		}
-		return stat()
-	}
-	return core.View{
-		Style: core.Style{Gap: 2, MinWidth: core.Pt(140), MaxWidth: core.Pt(statWidth), AlignItems: align, TextAlign: text},
-		Children: []core.Node{
-			TextFunc(func() string { return get().Label }, FontSmall, Regular, p.TextMuted),
-			core.Text{ContentFunc: func() string { return get().Value }, MaxLines: 2,
-				Style: core.Style{FontFamily: FontSans(), FontSize: FontStat, FontWeight: Bold, LetterSpacingEm: LetterSpacingStat, Color: p.Text}},
-		},
-	}
+	label := TextFunc(func() string { return stat().Label }, FontSmall, Regular, p.TextMuted)
+	label.MaxLines, label.EllipsizeMode = 1, core.EllipsizeMiddle
+	value := Tabular(TextFunc(func() string { return stat().Value }, FontCardTitle, Semibold, p.Text))
+	return core.View{TestID: id, Style: core.Style{Gap: 2, MinWidth: core.Pt(0), MaxWidth: core.Pct(34), FlexShrink: core.Shrink(1)}, Children: []core.Node{label, value}}
 }

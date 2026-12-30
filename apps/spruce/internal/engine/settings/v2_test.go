@@ -76,15 +76,17 @@ func TestNormalizeTrayStyles(t *testing.T) {
 		"text":      TrayStyleText,
 		"chart":     TrayStyleChart,
 		"lights":    TrayStyleLights,
+		"trend":     TrayStyleTrend,
 		"unknown":   TrayStyleIconText,
 	} {
 		got := Normalize(AppSettings{Tray: TraySettings{
-			CPU:     TrayItemSettings{Style: in},
+			CPU: TrayItemSettings{Style: in},
+			GPU: TrayItemSettings{Style: in}, Battery: TrayItemSettings{Style: in},
 			Memory:  TrayItemSettings{Style: in},
 			Network: TrayItemSettings{Style: in},
 			Disk:    TrayItemSettings{Style: in},
 		}}, "").Tray
-		if got.CPU.Style != want || got.Memory.Style != want || got.Network.Style != want || got.Disk.Style != want {
+		if got.GPU.Style != want || got.Battery.Style != want || got.CPU.Style != want || got.Memory.Style != want || got.Network.Style != want || got.Disk.Style != want {
 			t.Errorf("Indicator style %q → %+v, want %q", in, got, want)
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit/tone"
 	"spruce/apps/spruce/internal/ui/nav/locales"
 )
@@ -39,7 +40,7 @@ const (
 )
 
 // Pages lists the sidebar's pages in its order; the drill-down views (SystemJunk, DevJunk, Installers) are not among them.
-var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, Processes, CPU, Memory, GPU, Disk, Network, Connections, Energy, History, Settings}
+var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, Processes, CPU, Memory, GPU, Disk, Network, Energy, Connections, History, Settings}
 
 // Start is the page the app opens on.
 const Start = Overview
@@ -196,6 +197,7 @@ type Navigator struct {
 	devTab      DevTab
 	card        string
 	spacePath   string
+	process     *core.Signal[*sysinfo.ProcessUsage]
 
 	// histAsked counts GoHistory's requests, so 操作历史 sees one made while it is already open.
 	histAsked *core.Signal[int]
@@ -214,7 +216,7 @@ type Navigator struct {
 
 // NewNavigator returns a navigator on start.
 func NewNavigator(cx *core.Scope, start Route) *Navigator {
-	n := &Navigator{current: core.NewSignal(cx, start), histAsked: core.NewSignal(cx, 0), settingsAsked: core.NewSignal(cx, 0), shown: core.NewSignal(cx, 0),
+	n := &Navigator{current: core.NewSignal(cx, start), process: core.NewSignal[*sysinfo.ProcessUsage](cx, nil), histAsked: core.NewSignal(cx, 0), settingsAsked: core.NewSignal(cx, 0), shown: core.NewSignal(cx, 0),
 		offsets: map[Route]core.Points{}, commands: core.NewSignalFunc[[]*Commands](cx, nil, slices.Equal)}
 	n.canRefresh = core.NewMemo(cx, func() bool {
 		c := n.Commands()
@@ -333,6 +335,20 @@ func (n *Navigator) GoSpace(path string) {
 func (n *Navigator) TakeSpacePath() string {
 	p := n.spacePath
 	n.spacePath = ""
+	return p
+}
+
+// GoProcess carries the sampled identity so a reused PID cannot select a different process.
+func (n *Navigator) GoProcess(p sysinfo.ProcessUsage) {
+	n.process.Set(&p)
+	n.Go(Processes)
+}
+
+func (n *Navigator) TakeProcess() *sysinfo.ProcessUsage {
+	p := n.process.Get()
+	if p != nil {
+		n.process.Set(nil)
+	}
 	return p
 }
 

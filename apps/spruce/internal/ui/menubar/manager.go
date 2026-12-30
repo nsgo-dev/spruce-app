@@ -2,18 +2,20 @@ package menubar
 
 import (
 	"context"
+	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/i18n"
+	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
 
 	"spruce/apps/spruce/internal/engine/execx"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
-	"spruce/apps/spruce/internal/ui/kit"
-	"spruce/apps/spruce/internal/ui/menubar/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -28,18 +30,27 @@ type Config struct {
 	Runner       execx.Runner
 	Sysinfo      SysinfoService
 	Settings     *store.Settings
+	Summary      func() string
+	MainPreview  func(string) ([]byte, string)
 	OpenHealth   func()
 	OpenKind     func(Kind)
+	Icon         func(context.Context, string) string
+	OpenProcess  func(sysinfo.ProcessUsage)
 	OpenSettings func()
 	Quit         func()
 }
 
 // state holds the live sysinfo history shared by every mounted indicator tray and popover.
 type state struct {
-	runner  execx.Runner
-	samples *core.Signal[[]sysinfo.Vitals]
-	info    *core.Signal[*sysinfo.SystemInfo]
-	ring    []sysinfo.Vitals
+	icon      func(context.Context, string) string
+	runner    execx.Runner
+	samples   *core.Signal[[]sysinfo.Vitals]
+	info      *core.Signal[*sysinfo.SystemInfo]
+	ring      []sysinfo.Vitals
+	panels    atomic.Int32
+	gpuPanels atomic.Int32
+	prime     func()
+	gpu       atomic.Bool
 }
 
 func newState(cx *core.Scope) *state {
@@ -61,6 +72,12 @@ func (s *state) latest() *sysinfo.Vitals {
 type Kind string
 
 const (
+	KindDashboard   Kind = "dashboard"
+	KindOverview    Kind = "overview"
+	KindProcesses   Kind = "processes"
+	KindConnections Kind = "connections"
+	KindBattery     Kind = "battery"
+	KindGPU         Kind = "gpu"
 	KindCPU         Kind = "cpu"
 	KindMemory      Kind = "memory"
 	KindNetwork     Kind = "network"
@@ -69,13 +86,13 @@ const (
 )
 
 type slot struct {
+	tooltip string
 	kind    Kind
 	style   string
 	tray    *desktop.Tray
 	panel   *desktop.Window
 	iconKey string
 	title   string
-	tooltip string
 }
 
 func (s *slot) update(msgs locales.Messages, samples []sysinfo.Vitals) {
@@ -83,8 +100,11 @@ func (s *slot) update(msgs locales.Messages, samples []sysinfo.Vitals) {
 		return
 	}
 	if tip := indicatorTooltip(msgs, s.kind); tip != s.tooltip {
-		s.tooltip = tip
 		s.tray.SetTooltip(tip)
+		s.tooltip = tip
+	}
+	if nativeStatus(s.style) {
+		return
 	}
 	p := renderTrayPresentation(msgs, s.kind, s.style, samples)
 	if p.iconKey != s.iconKey {
@@ -111,17 +131,21 @@ func (s *slot) close() {
 	}
 }
 
-// Mount attaches the macOS menu bar performance indicators to app's scope. Sampling starts only while at least one indicator is enabled in Settings and stops when all are turned off.
-func Mount(app *core.Scope, cfg Config) {
+// Mount shares one sampler among the independent indicators and the main icon's popover.
+func Mount(app *core.Scope, cfg Config) *desktop.Window {
 	if cfg.Sysinfo == nil || cfg.Settings == nil {
-		return
+		return nil
 	}
 	st := newState(app)
-	st.runner = cfg.Runner
-	slots := make(map[Kind]*slot, 5)
+	previewKey.Provide(app, &previewState{st, cfg.MainPreview})
+	st.runner, st.icon = cfg.Runner, cfg.Icon
+	if svc, ok := cfg.Sysinfo.(interface{ PrimeProcesses() }); ok {
+		st.prime = svc.PrimeProcesses
+	}
+	slots := make(map[Kind]*slot)
+	dashboard := openPanel(app, KindDashboard, st, cfg)
 
 	var watchCancel context.CancelFunc
-	infoLoaded := false
 
 	startWatch := func() {
 		if watchCancel != nil {
@@ -129,8 +153,7 @@ func Mount(app *core.Scope, cfg Config) {
 		}
 		ctx, cancel := context.WithCancel(app.Context())
 		watchCancel = cancel
-		if !infoLoaded {
-			infoLoaded = true
+		if st.info.GetUntracked() == nil {
 			async.Do(app, ctx, func(ctx context.Context) (sysinfo.SystemInfo, error) {
 				return cfg.Sysinfo.Info(ctx), nil
 			}, func(info sysinfo.SystemInfo, _ error) {
@@ -138,6 +161,9 @@ func Mount(app *core.Scope, cfg Config) {
 			})
 		}
 		batch := async.NewBatch(app, 100*time.Millisecond, func(vs []sysinfo.Vitals) {
+			if ctx.Err() != nil {
+				return
+			}
 			ring := st.ring
 			for _, v := range vs {
 				ring = appendVitals(ring, v)
@@ -147,10 +173,15 @@ func Mount(app *core.Scope, cfg Config) {
 		})
 		go func() {
 			defer batch.Flush()
-			cfg.Sysinfo.Watch(ctx, func(v sysinfo.Vitals) error {
+			send := func(v sysinfo.Vitals) error {
 				batch.Send(v)
 				return ctx.Err()
-			})
+			}
+			if svc, ok := cfg.Sysinfo.(sysinfo.MetricsWatcher); ok {
+				svc.WatchMetrics(ctx, st.detail, send)
+			} else {
+				cfg.Sysinfo.Watch(ctx, send)
+			}
 		}()
 	}
 
@@ -158,6 +189,8 @@ func Mount(app *core.Scope, cfg Config) {
 		if watchCancel != nil {
 			watchCancel()
 			watchCancel = nil
+			st.ring = nil
+			st.samples.Set(nil)
 		}
 	}
 
@@ -170,6 +203,10 @@ func Mount(app *core.Scope, cfg Config) {
 			s.Tray.Memory.Enabled = false
 		case KindNetwork:
 			s.Tray.Network.Enabled = false
+		case KindGPU:
+			s.Tray.GPU.Enabled = false
+		case KindBattery:
+			s.Tray.Battery.Enabled = false
 		case KindTemperature:
 			s.Tray.Temperature.Enabled = false
 		case KindDisk:
@@ -178,40 +215,45 @@ func Mount(app *core.Scope, cfg Config) {
 		cfg.Settings.Save(s, nil)
 	}
 
-	syncSlot := func(kind Kind, item enginesettings.TrayItemSettings) {
-		cur := slots[kind]
-		if item.Enabled && cur == nil {
-			slots[kind] = createSlot(app, kind, item.Style, st, cfg, func() { disable(kind) })
-		} else if !item.Enabled && cur != nil {
-			cur.close()
-			delete(slots, kind)
-		} else if item.Enabled && cur != nil && cur.style != item.Style {
-			cur.style = item.Style
-			cur.update(messages(app), core.Untracked(app, st.samples.Get))
+	var mounted enginesettings.TraySettings
+	refresh := func(tray enginesettings.TraySettings) {
+		if mounted == tray {
+			return
+		}
+		// macOS inserts new status items at the left edge. Recreate in reverse
+		// order only when indicator settings change, never on a sample update.
+		mounted = tray
+		for k, slot := range slots {
+			slot.close()
+			delete(slots, k)
+		}
+		for _, key := range slices.Backward(tray.IndicatorOrder()) {
+			kind := Kind(key)
+			item := indicator(tray, kind)
+			if item.Enabled {
+				slots[kind] = createSlot(app, kind, item.Style, layoutFor(tray), st, cfg, func() { disable(kind) })
+			}
 		}
 	}
-
 	// Keep tray slots mounted according to user settings.
 	app.Effect(func() {
 		if !cfg.Settings.Loaded() {
 			return
 		}
 		tray := cfg.Settings.Value().Tray
+		st.gpu.Store(tray.GPU.Enabled || tray.Temperature.Enabled)
+		visible := dashboard.Visible()
 		app.Untrack(func() {
-			if tray.AnyIndicator() {
+			if tray.AnyIndicator() || (visible && tray.App.Enabled) {
 				startWatch()
 			} else {
 				stopWatch()
 			}
-			syncSlot(KindTemperature, tray.Temperature)
-			syncSlot(KindDisk, tray.Disk)
-			syncSlot(KindNetwork, tray.Network)
-			syncSlot(KindMemory, tray.Memory)
-			syncSlot(KindCPU, tray.CPU)
+			refresh(tray)
 		})
 	})
 
-	// Update native template icons, status titles and tooltips whenever a new sample arrives or the language changes.
+	// Update native template icons & status titles whenever a new sample arrives.
 	app.Effect(func() {
 		samples, msgs := st.samples.Get(), locales.For(app)
 		app.Untrack(func() {
@@ -228,69 +270,83 @@ func Mount(app *core.Scope, cfg Config) {
 			delete(slots, k)
 		}
 	})
+	return dashboard
 }
 
-func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config, onHide func()) *slot {
-	var panel *desktop.Window
-	openHealth := func() {
-		if panel != nil {
-			panel.Hide()
+func (s *state) detail() sysinfo.Detail {
+	level := sysinfo.Indicators
+	if s.panels.Load() > 0 {
+		level |= sysinfo.WithProcesses
+	}
+	if s.gpu.Load() || s.gpuPanels.Load() > 0 {
+		level |= sysinfo.WithGPU
+	}
+	return level
+}
+
+// Each mounted tab holds only its own counters, even when several
+// independent status items have popovers.
+func (s *state) request(k Kind) func() {
+	gpu := k == KindDashboard || k == KindGPU || k == KindCPU || k == KindTemperature
+	procs := k == KindCPU || k == KindMemory || k == KindNetwork || k == KindDisk
+	if gpu {
+		s.gpuPanels.Add(1)
+	}
+	if procs && s.panels.Add(1) == 1 && s.prime != nil {
+		s.prime()
+	}
+	return func() {
+		if procs {
+			s.panels.Add(-1)
 		}
+		if gpu {
+			s.gpuPanels.Add(-1)
+		}
+	}
+}
+
+func openPanel(app *core.Scope, initial Kind, st *state, cfg Config) *desktop.Window {
+	return desktop.OpenPanel(app, desktop.PanelOptions{Width: panelWidth, Height: panelMaxHeight, FitContent: true, HideOnBlur: true, Material: core.WindowMaterialPopover}, func(cx *core.Scope) core.Node {
+		window := cx.CurrentWindow()
+		return core.Show{When: window.Visible, Then: func(cx *core.Scope) core.Node {
+			return followAppearance(func(cx *core.Scope) core.Node { return monitorPanel(cx, st, initial, cfg, window.Hide) })(cx)
+		}}
+	})
+}
+
+func nativeStatus(style string) bool {
+	return style == enginesettings.TrayStyleTrend || style == enginesettings.TrayStyleIconText
+}
+
+func createSlot(app *core.Scope, kind Kind, style string, layout statusLayout, st *state, cfg Config, onHide func()) *slot {
+	panel := openPanel(app, kind, st, cfg)
+	openHealth := func() {
+		panel.Hide()
 		if cfg.OpenKind != nil {
 			cfg.OpenKind(kind)
-			return
-		}
-		if cfg.OpenHealth != nil {
+		} else if cfg.OpenHealth != nil {
 			cfg.OpenHealth()
 		}
 	}
 	openSettings := func() {
-		if panel != nil {
-			panel.Hide()
-		}
+		panel.Hide()
 		if cfg.OpenSettings != nil {
 			cfg.OpenSettings()
 		}
 	}
-
-	var content func(cx *core.Scope) core.Node
-	switch kind {
-	case KindCPU:
-		content = func(cx *core.Scope) core.Node { return cpuPanel(cx, st, openHealth, openSettings) }
-	case KindMemory:
-		content = func(cx *core.Scope) core.Node { return memoryPanel(cx, st, openHealth, openSettings) }
-	case KindNetwork:
-		content = func(cx *core.Scope) core.Node { return networkPanel(cx, st, openHealth, openSettings) }
-	case KindTemperature:
-		content = func(cx *core.Scope) core.Node { return temperaturePanel(cx, st, openHealth, openSettings) }
-	case KindDisk:
-		content = func(cx *core.Scope) core.Node { return diskPanel(cx, st, openHealth, openSettings) }
-	default:
-		return nil
+	opts := desktop.TrayOptions{Tooltip: indicatorTooltip(messages(app), kind), Panel: panel, Menu: func() []desktop.MenuItem {
+		return indicatorMenu(messages(app), openHealth, onHide, openSettings, cfg.Quit)
+	}}
+	var initPres trayPresentation
+	if nativeStatus(style) {
+		trend := style == enginesettings.TrayStyleTrend
+		opts.Width = layout.width(kind, trend)
+		opts.View = func(cx *core.Scope) core.Node { return layout.indicator(cx, kind, st, trend) }
+	} else {
+		initPres = renderTrayPresentation(messages(app), kind, style, core.Untracked(app, st.samples.Get))
+		opts.Icon, opts.Template, opts.Title = initPres.icon, !initPres.colored, initPres.title
 	}
-
-	panel = desktop.OpenPanel(app, desktop.PanelOptions{
-		Width:      panelWidth,
-		Height:     panelMaxHeight,
-		FitContent: true,
-		HideOnBlur: true,
-		Material:   core.WindowMaterialPopover,
-	}, followAppearance(content))
-
-	initialSamples := core.Untracked(app, st.samples.Get)
-	initPres := renderTrayPresentation(messages(app), kind, style, initialSamples)
-
-	tooltip := indicatorTooltip(messages(app), kind)
-	tray := desktop.NewTray(app, desktop.TrayOptions{
-		Icon:     initPres.icon,
-		Template: !initPres.colored,
-		Title:    initPres.title,
-		Tooltip:  tooltip,
-		Panel:    panel,
-		Menu: func() []desktop.MenuItem {
-			return indicatorMenu(messages(app), openHealth, onHide, openSettings, cfg.Quit)
-		},
-	})
+	tray := desktop.NewTray(app, opts)
 	if tray == nil {
 		if panel != nil {
 			panel.Close()
@@ -298,13 +354,12 @@ func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config,
 		return nil
 	}
 	return &slot{
-		kind:    kind,
+		kind: kind, tooltip: opts.Tooltip,
 		style:   style,
 		tray:    tray,
 		panel:   panel,
 		iconKey: initPres.iconKey,
 		title:   initPres.title,
-		tooltip: tooltip,
 	}
 }
 
@@ -315,7 +370,7 @@ func messages(cx *core.Scope) locales.Messages {
 
 // indicatorTooltip names the indicator under the pointer.
 func indicatorTooltip(msgs locales.Messages, kind Kind) string {
-	names := map[Kind]func() string{KindCPU: msgs.Cpu, KindMemory: msgs.Memory, KindNetwork: msgs.Network, KindTemperature: msgs.Temperature, KindDisk: msgs.Disk}
+	names := map[Kind]func() string{KindCPU: msgs.Cpu, KindMemory: msgs.Memory, KindNetwork: msgs.Network, KindTemperature: msgs.Temperature, KindDisk: msgs.Disk, KindGPU: func() string { return "GPU" }, KindBattery: msgs.Battery}
 	return msgs.Tooltip(names[kind]())
 }
 

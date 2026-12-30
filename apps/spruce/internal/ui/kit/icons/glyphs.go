@@ -4,6 +4,8 @@ package icons
 // glyphs are the app's icons on the 24-unit grid, by name: page/<route>, category/<Category.Icon key>, task/<maintenance.Icon> and the shared ones.
 // Closed primary surfaces use a subtle translucent fill (fill="currentColor" fill-opacity="0.22") for duotone depth on both gradient tiles and light/dark surfaces.
 var glyphs = map[string]glyph{
+	"thermometer": {paths: `<path d="M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0Z"/><path d="M12 10v7"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/>`},
+	"dashboard":   {paths: `<rect x="3" y="3" width="7" height="10" rx="2"/><rect x="14" y="3" width="7" height="6" rx="2"/><rect x="3" y="17" width="7" height="4" rx="1.5"/><rect x="14" y="13" width="7" height="8" rx="2"/>`},
 	// Navigation & page headers.
 	"page/overview":    {paths: `<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" fill="currentColor" fill-opacity="0.22"/><path d="M19 3.5v3M17.5 5h3"/>`},
 	"page/system-junk": {paths: `<path d="M15 3l-3.5 7.5"/><path d="M7.5 10.5h9l2 8.5a1.5 1.5 0 0 1-1.46 1.85H6.96A1.5 1.5 0 0 1 5.5 19z" fill="currentColor" fill-opacity="0.22"/><path d="M6.6 15h10.8M10 18v2.8M14 18v2.8"/>`},

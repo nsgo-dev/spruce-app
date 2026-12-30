@@ -66,9 +66,17 @@ func Page(cx *core.Scope) core.Node {
 		case PhaseResults:
 			return kit.Button{Text: t.ChangeLocation(), Variant: kit.ButtonGhost, TestID: "change-location", OnPress: s.ChangeLocation}
 		case PhaseStart:
+			choose := kit.Button{Variant: kit.ButtonGhost, TestID: "choose-folder", Disabled: s.Choosing.Get, OnPress: func() { s.Choose(cx) },
+				TextFunc: func() string {
+					if s.Choosing.Get() {
+						return t.Choosing()
+					}
+					return t.ChooseFolder()
+				}}
 			if sum := s.Current.Get(); sum != nil {
-				return kit.Button{Text: t.ReturnTo(engmsg.Named(i18n.Language(cx), sum.Label, sum.Name)), Variant: kit.ButtonGhost, TestID: "return-results", OnPress: s.Return}
+				return core.Group{kit.Button{Text: t.ReturnTo(engmsg.Named(i18n.Language(cx), sum.Label, sum.Name)), Variant: kit.ButtonGhost, TestID: "return-results", OnPress: s.Return}, choose}
 			}
+			return choose
 		}
 		return core.Group{}
 	})
@@ -93,7 +101,21 @@ func Page(cx *core.Scope) core.Node {
 		return inLanguage(func(cx *core.Scope, lang string) core.Node { return actionBar(cx, lang, s) })
 	})
 
-	return kit.Page{TestID: "space-page", Header: kit.PageHeader{Route: nav.Space, Actions: []core.Node{actions}}, Children: []core.Node{body}, Footer: footer}
+	toolbar := core.Dynamic(func(cx *core.Scope) core.Node {
+		t := locales.For(cx)
+		r := s.results.Get()
+		if r == nil || phase.Get() != PhaseResults {
+			return nil
+		}
+		return kit.Tabs[Tab]{Label: t.ViewAs(), Value: r.Tab.Get, OnChange: r.SetTab,
+			Options: []kit.Option[Tab]{{Value: TabMap, Label: t.TabMap(), Glyph: "dashboard", TestID: "tab-map"}, {Value: TabLarge, Label: t.TabLarge(), Glyph: "file", TestID: "tab-large"}}}
+	})
+	return kit.Page{TestID: "space-page", Toolbar: toolbar, Section: func() string {
+		if r := s.results.Get(); r != nil && r.Tab.Get() == TabLarge {
+			return "large"
+		}
+		return "map"
+	}, Header: kit.PageHeader{Route: nav.Space, Actions: []core.Node{actions}}, Children: []core.Node{body}, Footer: footer}
 }
 
 // commands are the page's commands in any phase; the results add theirs (resultsView).
@@ -322,9 +344,6 @@ func resultsView(cx *core.Scope, lang string, r *Results, summary func() app.Spa
 	cmds.Can = func(c nav.Command) bool { return free() && r.Can(c) }
 	nav.UseCommands(cx, cmds)
 
-	tabs := kit.Tabs[Tab]{Label: t.ViewAs(), Value: r.Tab.Get, OnChange: r.SetTab,
-		Options: []kit.Option[Tab]{{Value: TabMap, Label: t.TabMap(), TestID: "tab-map"}, {Value: TabLarge, Label: t.TabLarge(), TestID: "tab-large"}}}
-
 	noticeErr := kit.ErrorLine{TestID: "space-notice-error", Text: func() string {
 		if n := r.Notice.Get(); n.Kind == NoticeError {
 			return n.Text.in(lang)
@@ -369,7 +388,7 @@ func resultsView(cx *core.Scope, lang string, r *Results, summary func() app.Spa
 		},
 		Children: []core.Node{
 			core.Show{When: func() bool { return summary().Denied > 0 }, Then: func(cx *core.Scope) core.Node { return deniedBanner(cx, lang, summary, r.page.Rescan) }},
-			tabs, noticeErr, revealErr, mapPanel, largePanel, confirm,
+			noticeErr, revealErr, mapPanel, largePanel, confirm,
 		}})
 }
 

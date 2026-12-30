@@ -4,11 +4,14 @@ import "time"
 
 // Vitals is one sample of the machine. A nil metric could not be read for this sample; the others do not depend on it.
 type Vitals struct {
-	Sensors    []Sensor
-	Interfaces []Interface
-	At         time.Time    `json:"at"`
-	CPU        *CPUStats    `json:"cpu"`
-	Memory     *MemoryStats `json:"memory"`
+	// Skipped distinguishes an unrequested metric from a failed read.
+	Skipped        Detail `json:"-"`
+	MeasuringRates bool   `json:"-"`
+	Sensors        []Sensor
+	Interfaces     []Interface
+	At             time.Time    `json:"at"`
+	CPU            *CPUStats    `json:"cpu"`
+	Memory         *MemoryStats `json:"memory"`
 	// Disk is the system volume.
 	Disk   *DiskUsage `json:"disk"`
 	DiskIO *DiskIO    `json:"diskIo"`
@@ -20,8 +23,15 @@ type Vitals struct {
 	Processes *ProcessLists `json:"processes"`
 }
 
+// Device readings stay out of CLI output. A missing counter differs from an idle one.
+type GPUDevice struct {
+	Temperature, Power, FanRPM, CoreMHz, MemoryMHz *float64
+	FreeVRAM                                       *uint64
+}
+
 // GPUStats is the active GPU's utilization and memory figures where the OS reports them.
 type GPUStats struct {
+	Device             *GPUDevice `json:"-"`
 	SharedMemory       uint64
 	Engines            []EngineUsage
 	Model              string  `json:"model,omitempty"`

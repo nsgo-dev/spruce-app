@@ -489,7 +489,7 @@
     display: block;
     width: 112px;
     height: 112px;
-    filter: drop-shadow(0 22px 36px rgba(245, 166, 35, 0.4));
+    filter: drop-shadow(0 8px 14px rgba(18, 65, 153, 0.16));
     animation: k-float 7s ease-in-out 1s infinite;
   }
   .hero h1 {
@@ -1313,7 +1313,7 @@
     display: block;
     width: 96px;
     height: 96px;
-    filter: drop-shadow(0 20px 34px rgba(245, 166, 35, 0.4));
+    filter: drop-shadow(0 7px 12px rgba(18, 65, 153, 0.16));
     animation: k-float 7s ease-in-out infinite;
   }
   .cta h2 {

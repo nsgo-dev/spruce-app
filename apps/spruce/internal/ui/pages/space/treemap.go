@@ -12,20 +12,19 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/space/locales"
 )
 
-// cellTones are the cells' gradients, in turn: the cyan, blue, violet, pink, orange and green tiles.
-var cellTones = [...][2]uint32{{0x5cf0e6, 0x10a3c4}, {0x6cc4ff, 0x2f6bff}, {0xc08bff, 0x7a3cff}, {0xff8fc8, 0xe63e8c}, {0xffb25c, 0xff6b2c}, {0x4be3a0, 0x13a86b}}
+// The darker stop sits behind the white labels along each cell's lower edge.
+var cellTones = [...][2]uint32{
+	{0x508ded, 0x2355bf}, {0x489fb0, 0x107684}, {0x9380de, 0x624eb2},
+	{0x6b89be, 0x3f6096}, {0x509f95, 0x247568}, {0x807ec7, 0x525195},
+}
 
-// cellRadius is a cell's corners (--radius-space-cell).
-const cellRadius core.Points = 8
-
-// cellGradient is the gradient of the cell at index i.
 func cellGradient(i int, dark bool) core.Gradient {
 	t := cellTones[i%len(cellTones)]
-	alpha := float32(0.84)
+	alpha := float32(1)
 	if dark {
-		alpha = 0.72
+		alpha = .82
 	}
-	return kit.Linear(135, kit.Stops(core.RGBA(t[0], alpha), core.RGBA(t[1], alpha))...)
+	return kit.Linear(160, kit.Stops(core.RGBA(t[0], alpha), core.RGBA(t[1], alpha))...)
 }
 
 // entryKey names an entry among its folder's children: its path, or its kind for a folded group.
@@ -90,8 +89,8 @@ func treemapCell(cx *core.Scope, pal kit.Palette, cell func() Cell[app.SpaceEntr
 		c := cell()
 		st := core.Style{Position: core.Absolute, Left: core.Pt(core.Points(c.X)), Top: core.Pt(core.Points(c.Y)),
 			Width: core.Pt(core.Points(c.Width)), Height: core.Pt(core.Points(c.Height)),
-			JustifyContent: core.JustifyEnd, AlignItems: core.AlignStart, Gap: 1, Padding: core.Symmetric(6, 8), Overflow: core.Hidden,
-			CornerRadius: cellRadius, Color: core.RGB(0xffffff), TextAlign: core.TextAlignLeft,
+			JustifyContent: core.JustifyEnd, AlignItems: core.AlignStart, Gap: 1, Overflow: core.Hidden,
+			CornerRadius: min(7, core.Points(min(c.Width, c.Height))/5), Color: core.RGB(0xffffff), TextAlign: core.TextAlignLeft,
 			TextShadowColor: pal.CellTextShadow, TextShadowOffset: core.Point{Y: 1}, TextShadowRadius: 2,
 			// A cell whose share changes (a move to the Trash) slides and resizes to its new place.
 			Transition: core.Transition{Duration: 260 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionLayout | core.TransitionBackground}}
@@ -109,7 +108,7 @@ func treemapCell(cx *core.Scope, pal kit.Palette, cell func() Cell[app.SpaceEntr
 			st.Shadows = []core.BoxShadow{{Spread: 1, Color: pal.CellEdge, Inset: true}}
 		}
 		st.Cursor = core.CursorPointer
-		st.Hover = &core.Style{Filters: []core.Filter{core.Brightness(1.15)}}
+		st.Hover = &core.Style{Shadows: []core.BoxShadow{{Spread: 3, Color: core.RGBA(0xffffff, .48), Inset: true}}}
 		return st
 	}
 	body := core.Show{When: func() bool { c := cell(); return CellShowsLabel(c.Width, c.Height) }, Then: func(*core.Scope) core.Node {

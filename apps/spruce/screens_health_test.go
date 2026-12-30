@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"math"
 	"testing"
@@ -9,6 +10,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
+	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/health"
@@ -63,6 +66,7 @@ func screenSamples(end time.Time) []sysinfo.Vitals {
 			perCore[c] = min(100, max(0, cpu+22*math.Sin(f/3+float64(c))))
 		}
 		v.CPU.Percent, v.CPU.PerCore = cpu, perCore
+		v.CPU.UserPercent, v.CPU.SystemPercent = cpu*.72, cpu*.28
 		v.GPU = &sysinfo.GPUStats{Model: "Apple M4 Pro", UtilizationPercent: 20 + 12*math.Sin(f/5), MemoryInUse: 1400000000}
 		v.Processes.All = []sysinfo.ProcessUsage{
 			{PID: 812, Created: end.Add(-time.Hour).UnixMilli(), Name: "Xcode", Command: "Xcode", Executable: "/Applications/Xcode.app/Contents/MacOS/Xcode", CPUPercent: &cpu, Memory: v.Processes.TopCPU[0].Memory},
@@ -71,6 +75,7 @@ func screenSamples(end time.Time) []sysinfo.Vitals {
 		}
 		v.Memory.Percent = 70 + 3*math.Sin(f/9)
 		v.Memory.Used = uint64(v.Memory.Percent / 100 * float64(v.Memory.Total))
+		v.Memory.Available = v.Memory.Total - v.Memory.Used
 		v.DiskIO.ReadPerSec = 2.5e6 + 2e6*math.Sin(f/4)
 		v.DiskIO.WritePerSec = 1.2e6 + 1e6*math.Cos(f/3)
 		v.Network.DownloadPerSec = 900e3 + 700e3*math.Sin(f/6)
@@ -133,6 +138,11 @@ func TestScreensProcessInspector(t *testing.T) {
 	a.WaitUntil(10*time.Second, func() bool { n, open := svc.Watches(); return n == 2 && open })
 	svc.Send(screenSamples(time.Now())...)
 	waitSamples(a, "id:process-812")
+	a.Press("id:process-group")
+	a.WaitFor("id:process-group-Xcode", 10*time.Second)
+	a.Screenshot("health-grouped")
+	a.Press("id:process-separate")
+	a.WaitFor("id:process-812", 10*time.Second)
 	a.Press("id:process-812")
 	a.WaitFor("id:process-inspector", 10*time.Second)
 	a.Screenshot("health-inspector")
@@ -183,4 +193,144 @@ func TestHardwarePagesFitLongerTexts(t *testing.T) {
 			}
 		})
 	}
+}
+
+func windowTop(v *nsgotest.View) core.Points {
+	y := v.Frame.Origin.Y
+	for p := v.Parent; p != nil; p = p.Parent {
+		y += p.Frame.Origin.Y - p.Offset.Y
+	}
+	return y
+}
+
+// The hardware pages share the sidebar but lay out independent charts and tables.
+func TestScreensHardware(t *testing.T) {
+	info := healthfake.Info()
+	info.CPUModel = "Apple M4 Pro"
+	svc := &healthfake.Service{SystemInfo: info}
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc}})
+	a.WaitUntil(10*time.Second, func() bool { _, open := svc.Watches(); return open })
+	a.Resize(960, 680)
+	a.Settle()
+	last := a.Find("id:nav-connections")
+	if windowTop(last)+last.Frame.Size.Height > windowTop(a.Find("id:nav-history")) {
+		t.Fatal("last hardware page hidden behind sidebar footer")
+	}
+	for i, page := range []string{"cpu", "memory", "gpu", "disk", "network", "energy"} {
+		a.Press("id:nav-" + page)
+		a.WaitFor("id:"+page+"-page", 10*time.Second)
+		a.WaitUntil(10*time.Second, func() bool { n, open := svc.Watches(); return open && n == i+2 })
+		samples := screenSamples(time.Now())
+		last := &samples[len(samples)-1]
+		last.Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: 52.4}, {Name: "GPU", Celsius: 46.8}}
+		last.Battery.SystemWatts = new(34.2)
+		last.Battery.PowerWatts = new(17.1)
+		last.GPU.MemoryAllocated = 2200000000
+		last.GPU.RendererPercent, last.GPU.TilerPercent = 25, 13
+		last.GPU.Engines = []sysinfo.EngineUsage{{Name: msg.New("maintenance.gpuRenderer", nil), Percent: 25}, {Name: msg.New("maintenance.gpuTiler", nil), Percent: 13}}
+		last.Memory.App, last.Memory.Wired, last.Memory.Compressed, last.Memory.Cached = 17e9, 5e9, 35e8, 42e8
+		last.Interfaces = []sysinfo.Interface{
+			{Name: "en0", NetCount: sysinfo.NetCount{Received: 67e8, Sent: 23e8}, Rate: last.Network},
+			{Name: "utun1", NetCount: sysinfo.NetCount{Received: 791e6, Sent: 18e6}, Rate: &sysinfo.NetworkIO{DownloadPerSec: 41e3, UploadPerSec: 80}},
+		}
+		// The process tables and app totals must describe the same sample.
+		procs := last.Processes.All
+		procs[0].Watts, procs[1].Watts, procs[2].Watts = new(3.18), new(.71), new(.43)
+		procs[0].Disk = last.DiskIO
+		procs[1].Disk = &sysinfo.DiskIO{ReadPerSec: 22e3, WritePerSec: 850}
+		last.Processes.TopCPU = procs
+		last.Processes.TopMemory = []sysinfo.ProcessUsage{procs[0], procs[2], procs[1]}
+		svc.Send(samples...)
+		a.Advance(350 * time.Millisecond)
+		a.Settle()
+		if v := a.Find("id:" + page + "-page-chart"); v == nil || v.Frame.Size.Width < 260 || v.Frame.Size.Height < 100 {
+			t.Fatalf("%s needs a legible history chart", page)
+		}
+		a.Screenshot("hardware-" + page)
+		if page == "cpu" {
+			a.Press("id:range-30")
+			a.Settle()
+			a.Hover("id:cpu-page-chart-surface")
+			a.Settle()
+			a.Screenshot("hardware-inspect")
+			a.HoverOut()
+			a.Press("id:range-120")
+			a.Settle()
+		}
+		a.Resize(1280, 820)
+		a.Settle()
+		a.Screenshot("hardware-wide-" + page)
+		a.Resize(960, 680)
+		a.Settle()
+	}
+}
+
+type sampleConnections struct{}
+
+func (sampleConnections) Run(context.Context, execx.Command) (execx.Output, error) {
+	return execx.Output{Stdout: []byte(`,interface,state,bytes_in,bytes_out,rtt_avg,
+Safari.90,,,50000,6000,,
+tcp4 192.0.2.2:50102<->198.51.100.93:443,en0,Established,40000,4000,12 ms,
+tcp4 192.0.2.2:50103<->198.51.100.2:443,en0,Established,10000,2000,4 ms,
+Xcode.812,,,0,0,,
+tcp4 127.0.0.1:5050<->*:*,,Listen,,,,
+`)}, nil
+}
+
+func TestScreensHardwareDark(t *testing.T) {
+	svc := &healthfake.Service{SystemInfo: sysinfo.SystemInfo{CPUModel: "Intel Xeon W", LogicalCores: 24, PhysicalCores: 12}}
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc}})
+	a.Press("id:nav-settings")
+	a.WaitFor("id:appearance-dark", 10*time.Second)
+	a.Press("id:appearance-dark")
+	a.Advance(300 * time.Millisecond)
+	a.Resize(960, 680)
+	for _, page := range []string{"cpu", "memory", "gpu", "disk", "network", "energy", "connections"} {
+		n, _ := svc.Watches()
+		a.Press("id:nav-" + page)
+		a.WaitFor("id:"+page+"-page", 10*time.Second)
+		a.WaitUntil(10*time.Second, func() bool { m, ok := svc.Watches(); return m > n && ok })
+		samples := screenSamples(time.Now())
+		last := &samples[len(samples)-1]
+		last.CPU.PerCore = append(last.CPU.PerCore, last.CPU.PerCore...)
+		for i := range samples {
+			samples[i].Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: 58 + 5*math.Sin(float64(i)/4)}}
+			samples[i].Battery = nil
+			samples[i].GPU.Model = "AMD Radeon · Navi 21"
+			samples[i].GPU.SharedMemory = 403058688
+			samples[i].GPU.Device = &sysinfo.GPUDevice{FreeVRAM: new(uint64(9323315200)), CoreMHz: new(330.), MemoryMHz: new(1988.), FanRPM: new(0.), Power: new(38 + 12*math.Sin(float64(i)/3)), Temperature: new(52 + 4*math.Sin(float64(i)/8))}
+
+		}
+		last.Processes.TopCPU = last.Processes.All
+		svc.Send(samples...)
+		a.Advance(350 * time.Millisecond)
+		a.Settle()
+		if page == "gpu" && (!a.Exists("id:gpu-temperature") || !a.Exists("id:gpu-power")) {
+			t.Fatal("discrete GPU plots missing")
+		}
+		if page == "cpu" {
+			last := a.Find("id:core-23")
+			if last == nil || windowTop(last)+last.Frame.Size.Height > windowTop(a.Find("id:cpu-page-top")) || windowTop(a.Find("id:cpu-page-top")) >= 600 {
+				t.Fatal("24 CPU threads must fit above the process list")
+			}
+		}
+		if page == "energy" && !a.Exists("id:energy-page-chart") {
+			t.Fatal("desktop thermal history missing")
+		}
+		a.Screenshot("hardware-dark-" + page)
+	}
+}
+
+func TestScreensHardwareConnections(t *testing.T) {
+	svc := &healthfake.Service{SystemInfo: healthfake.Info()}
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: sampleConnections{}}})
+	a.Press("id:nav-connections")
+	a.WaitFor("id:connection-search", 10*time.Second)
+	a.Resize(960, 680)
+	a.Advance(350 * time.Millisecond)
+	a.Settle()
+	a.Screenshot("hardware-connections")
+	a.Resize(1280, 820)
+	a.Settle()
+	a.Screenshot("hardware-wide-connections")
 }

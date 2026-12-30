@@ -51,12 +51,16 @@ func Page(cx *core.Scope) core.Node {
 					return kit.Appear{Entrance: kit.EnterRise, Delay: kit.StaggerDelay(core.Untracked(cx, index)), Style: core.Style{MinWidth: core.Pt(0)},
 						Children: []core.Node{taskCard(cx, kit.PaletteOf(cx), task(), s, missing, onGuided)}}
 				})}}
-			return core.Group{grid, kit.ActionBar{
-				Start:  func() kit.Stat { return kit.Stat{Label: m.Selected(), Value: m.Tasks(len(s.Selected()))} },
-				End:    func() kit.Stat { return kit.Stat{Label: m.Estimate(), Value: FormatEstimate(lang(), s.Estimate())} },
-				Button: kit.ActionButton{Label: m.Run(), Ref: runRef, TestID: "run", OnPress: s.Run, Disabled: func() bool { return len(s.Selected()) == 0 }},
-			}}
+			return grid
 		})
+	})
+	bar := core.Dynamic(func(cx *core.Scope) core.Node {
+		m := locales.For(cx)
+		return kit.ActionBar{
+			Start:  func() kit.Stat { return kit.Stat{Label: m.Selected(), Value: m.Tasks(len(s.Selected()))} },
+			End:    func() kit.Stat { return kit.Stat{Label: m.Estimate(), Value: FormatEstimate(lang(), s.Estimate())} },
+			Button: kit.ActionButton{Label: m.Run(), Ref: runRef, TestID: "run", OnPress: s.Run, Disabled: func() bool { return len(s.Selected()) == 0 }},
+		}
 	})
 
 	overlay := core.Dynamic(func(*core.Scope) core.Node {
@@ -99,7 +103,7 @@ func Page(cx *core.Scope) core.Node {
 	}}
 
 	return core.Group{
-		kit.Page{ScrollKey: nav.Maintenance, Header: kit.PageHeader{Route: nav.Maintenance}, Children: []core.Node{shared.AlertBanner{}, content}},
+		kit.Page{ScrollKey: nav.Maintenance, Header: kit.PageHeader{Route: nav.Maintenance}, Footer: bar, Children: []core.Node{shared.AlertBanner{}, content}},
 		live, overlay, done,
 	}
 }

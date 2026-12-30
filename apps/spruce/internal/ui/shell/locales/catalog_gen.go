@@ -76,6 +76,7 @@ var Parameters = map[string][]string{
 	"NoticeUpdateTitle":  {"version"},
 	"FailureData":        {"folder"},
 	"FailureOther":       {"error_"},
+	"SummaryFree":        {"size"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -105,6 +106,7 @@ type Translation struct {
 	NoticeUpdateTitle  func(version string) string
 	FailureData        func(folder string) string
 	FailureOther       func(error_ string) string
+	SummaryFree        func(size string) string
 }
 
 var supplyMu sync.Mutex
@@ -456,6 +458,7 @@ func init() {
 		i18n.MessageSpec{Key: "noticeUpdateTitle", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "failureData", Params: []i18n.Param{{Name: "folder", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "failureOther", Params: []i18n.Param{{Name: "error", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "summaryFree", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -551,6 +554,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.FailureOther != nil {
 		s.FailureOther = t.FailureOther
+	}
+	if t.SummaryFree != nil {
+		s.SummaryFree = t.SummaryFree
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -814,7 +820,7 @@ func (msgs Messages) TrayDiskLow(free string) string {
 	}
 }
 
-// TrayHeadline says "{size} safe to free up…"
+// TrayHeadline says "Estimated savings of {size}…"
 // in the language the app shows under cx.
 //
 // Opens the Overview page, which shows what the space is.
@@ -852,9 +858,9 @@ func (msgs Messages) TrayHeadline(size string) string {
 		}
 		switch lang {
 		case "", "en":
-			return msgs.arg(size) + " safe to free up…"
+			return "Estimated savings of " + msgs.arg(size) + "…"
 		case "zh-Hans":
-			return "可以放心释放 " + size + "…"
+			return "预计可释放 " + size + "…"
 		}
 	}
 }
@@ -1193,7 +1199,7 @@ func NoticeLowTitle(cx *core.Scope) string { return textFor(cx, textNoticeLowTit
 // NoticeLowTitle is the package's NoticeLowTitle in the language of msgs.
 func (msgs Messages) NoticeLowTitle() string { return msgs.text(textNoticeLowTitle) }
 
-// NoticeLowFound says "{volume} has only {free} left. Spruce found {size} that is safe to free up. Click to view."
+// NoticeLowFound says "{volume} has only {free} left. You could free up {size}. Click to view."
 // in the language the app shows under cx.
 //
 // volume is a disk's name; free and size are sizes.
@@ -1233,9 +1239,9 @@ func (msgs Messages) NoticeLowFound(volume string, free string, size string) str
 		}
 		switch lang {
 		case "", "en":
-			return msgs.arg(volume) + " has only " + msgs.arg(free) + " left. Spruce found " + msgs.arg(size) + " that is safe to free up. Click to view."
+			return msgs.arg(volume) + " has only " + msgs.arg(free) + " left. You could free up " + msgs.arg(size) + ". Click to view."
 		case "zh-Hans":
-			return volume + " 只剩 " + free + "。Spruce 找到 " + size + " 可以放心释放，点按查看。"
+			return volume + " 只剩 " + free + "。预计可释放 " + size + "，点按查看。"
 		}
 	}
 }
@@ -1485,7 +1491,7 @@ func NoticeCheckFailed(cx *core.Scope) string { return textFor(cx, textNoticeChe
 // NoticeCheckFailed is the package's NoticeCheckFailed in the language of msgs.
 func (msgs Messages) NoticeCheckFailed() string { return msgs.text(textNoticeCheckFailed) }
 
-// NoticeCheckFound says "{size} is safe to free up. Click to view."
+// NoticeCheckFound says "You could free up {size}. Click to view."
 // in the language the app shows under cx.
 func NoticeCheckFound(cx *core.Scope, size string) string { return For(cx).NoticeCheckFound(size) }
 
@@ -1521,9 +1527,9 @@ func (msgs Messages) NoticeCheckFound(size string) string {
 		}
 		switch lang {
 		case "", "en":
-			return msgs.arg(size) + " is safe to free up. Click to view."
+			return "You could free up " + msgs.arg(size) + ". Click to view."
 		case "zh-Hans":
-			return "可以放心释放 " + size + "，点按查看。"
+			return "预计可释放 " + size + "，点按查看。"
 		}
 	}
 }
@@ -1972,3 +1978,46 @@ func CrashReportUnreadable(cx *core.Scope) string { return textFor(cx, textCrash
 
 // CrashReportUnreadable is the package's CrashReportUnreadable in the language of msgs.
 func (msgs Messages) CrashReportUnreadable() string { return msgs.text(textCrashReportUnreadable) }
+
+// SummaryFree says "Free up {size}"
+// in the language the app shows under cx.
+func SummaryFree(cx *core.Scope, size string) string { return For(cx).SummaryFree(size) }
+
+// SummaryFree is the package's SummaryFree in the language of msgs.
+func (msgs Messages) SummaryFree(size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryFree(size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryFree", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SummaryFree; f != nil {
+					return f(size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryFree", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SummaryFree; f != nil {
+					return f(size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Free up " + msgs.arg(size)
+		case "zh-Hans":
+			return "可释放 " + size
+		}
+	}
+}

@@ -7,6 +7,8 @@ import (
 	"maps"
 	"sync"
 	"time"
+
+	"spruce/apps/spruce/internal/engine/health"
 )
 
 // Config tunes the sampler.
@@ -44,6 +46,17 @@ func (c Config) Validate() error {
 // subscriberBuffer is how many samples a subscriber may fall behind before it loses the oldest.
 const subscriberBuffer = 4
 
+// Detail controls the most expensive parts of a reading. Requests are
+// combined on every tick so opening a panel never resets the rate baseline.
+type Detail uint32
+
+const (
+	Indicators    Detail = 0
+	WithGPU       Detail = 1
+	WithProcesses Detail = 2
+	Full                 = WithGPU | WithProcesses
+)
+
 // Sampler samples the machine while anyone subscribes.
 type Sampler struct {
 	cfg Config
@@ -52,7 +65,8 @@ type Sampler struct {
 
 	mu      sync.Mutex
 	history *ring[Vitals]
-	subs    map[chan Vitals]struct{}
+	subs    map[chan Vitals]func() Detail
+	prime   chan struct{}
 	// gen counts sampling runs; a run publishes only while it is the current one, so a run that is still finishing a read after it was stopped never adds to the history of the next.
 	gen  uint64
 	stop context.CancelFunc
@@ -64,8 +78,10 @@ type Sampler struct {
 	// runs counts sampling goroutines that have not returned (tests wait on it).
 	runs sync.WaitGroup
 
-	infoMu sync.Mutex
-	info   *SystemInfo
+	processAt time.Time
+	processes []ProcessSample
+	infoMu    sync.Mutex
+	info      *SystemInfo
 }
 
 // New returns a Sampler over src with cfg. It takes no samples until the first Subscribe.
@@ -84,21 +100,27 @@ func New(cfg Config, src Source, log *slog.Logger) (*Sampler, error) {
 		src:     src,
 		log:     log.With("component", "sysinfo"),
 		history: newRing[Vitals](cfg.History),
-		subs:    make(map[chan Vitals]struct{}),
+		subs:    make(map[chan Vitals]func() Detail),
+		prime:   make(chan struct{}, 1),
 		failing: make(map[string]string),
 	}, nil
 }
 
 // Subscribe starts sampling if nobody else listens and returns the samples kept from earlier (oldest first), a channel that receives every later sample, and a function that unsubscribes and closes the channel. Sampling stops when the last subscriber leaves; the history stays for the next one unless it is older than History intervals by then. A subscriber more than a few samples behind loses the oldest ones.
 func (s *Sampler) Subscribe() (history []Vitals, samples <-chan Vitals, unsubscribe func()) {
+	return s.subscribe(nil)
+}
+
+func (s *Sampler) subscribe(detail func() Detail) ([]Vitals, <-chan Vitals, func()) {
 	ch := make(chan Vitals, subscriberBuffer)
 	s.mu.Lock()
 	if s.stop == nil {
 		s.start()
 	}
-	s.subs[ch] = struct{}{}
-	history = s.history.values()
+	s.subs[ch] = detail
+	history := s.history.values()
 	s.mu.Unlock()
+	s.PrimeProcesses()
 
 	var once sync.Once
 	return history, ch, func() {
@@ -129,10 +151,99 @@ func (s *Sampler) start() {
 	go s.run(ctx, s.gen)
 }
 
+func (s *Sampler) demand() Detail {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	level := Indicators
+	for _, get := range s.subs {
+		if get == nil {
+			return Full
+		}
+		level |= get()
+	}
+	return level
+}
+
+func (s *Sampler) read(ctx context.Context, gen uint64) Readings {
+	var r Readings
+	if src, ok := s.src.(interface {
+		read(context.Context, Detail) Readings
+	}); ok {
+		r = src.read(ctx, s.demand())
+	} else {
+		r = s.src.Read(ctx)
+	}
+	if r.Processes != nil && ctx.Err() == nil {
+		s.mu.Lock()
+		if gen == s.gen {
+			s.processAt, s.processes = r.At, r.Processes
+		}
+		s.mu.Unlock()
+	}
+	return r
+}
+
+// Alerts reuses complete process readings at their original timestamp.
+// The alert monitor keeps its own schedule even with every window closed.
+func (s *Sampler) Alerts(fallback health.ProcessSource) health.ProcessSource {
+	return &alertSource{sampler: s, fallback: fallback}
+}
+
+type alertSource struct {
+	sampler  *Sampler
+	fallback health.ProcessSource
+}
+
+func (a *alertSource) Sample(ctx context.Context) (health.Snapshot, error) {
+	s := a.sampler
+	s.mu.Lock()
+	at, procs := s.processAt, s.processes
+	s.mu.Unlock()
+	if age := time.Since(at); age < 0 || age > s.cfg.Interval+500*time.Millisecond || procs == nil {
+		return a.fallback.Sample(ctx)
+	}
+	snap := health.Snapshot{At: at, Processes: make([]health.ProcessSample, 0, len(procs))}
+	for _, p := range procs {
+		if p.HasCPU && p.Created > 0 && p.Name != "" {
+			snap.Processes = append(snap.Processes, health.ProcessSample{PID: p.PID, Name: p.Name, CPUTime: p.CPU, CreateTime: time.UnixMilli(p.Created)})
+		}
+	}
+	return snap, ctx.Err()
+}
+
+// PrimeProcesses wakes the sampler after a change of visible metrics. Only
+// the sampler may read the baseline, and only while a consumer needs rates.
+func (s *Sampler) PrimeProcesses() {
+	select {
+	case s.prime <- struct{}{}:
+	default:
+	}
+}
+
+// Seed process deltas between ticks without publishing an extra chart point
+// or changing the interval of the machine-wide counters.
+func (s *Sampler) seedProcesses(ctx context.Context, prev *Readings) {
+	if prev.skipped&WithProcesses == 0 || s.demand()&WithProcesses == 0 {
+		return
+	}
+	src, ok := s.src.(interface {
+		processes(context.Context) ([]ProcessSample, error)
+	})
+	if !ok {
+		return
+	}
+	at := time.Now()
+	if procs, err := src.processes(ctx); err == nil {
+		prev.Processes = procs
+		prev.processTime = at
+		prev.skipped &^= WithProcesses
+	}
+}
+
 // run reads a baseline, then a sample Interval/2 later and every Interval after that, until ctx is done.
 func (s *Sampler) run(ctx context.Context, gen uint64) {
 	defer s.runs.Done()
-	prev := s.src.Read(ctx)
+	prev := s.read(ctx, gen)
 	s.noteErrors(prev.Errors)
 	timer := time.NewTimer(s.cfg.Interval / 2)
 	defer timer.Stop()
@@ -140,11 +251,14 @@ func (s *Sampler) run(ctx context.Context, gen uint64) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-s.prime:
+			s.seedProcesses(ctx, &prev)
+			continue
 		case <-timer.C:
 		}
 		// Reset before reading, so the cadence does not drift by the time a reading takes.
 		timer.Reset(s.cfg.Interval)
-		cur := s.src.Read(ctx)
+		cur := s.read(ctx, gen)
 		if ctx.Err() != nil {
 			return
 		}
@@ -255,7 +369,16 @@ func (s *Sampler) Info(ctx context.Context) SystemInfo {
 
 // Watch forwards history and live samples until cancellation or a send error.
 func (sampler *Sampler) Watch(ctx context.Context, send func(Vitals) error) {
-	history, ch, unsubscribe := sampler.Subscribe()
+	sampler.WatchMetrics(ctx, nil, send)
+}
+
+type MetricsWatcher interface {
+	WatchMetrics(context.Context, func() Detail, func(Vitals) error)
+}
+
+// WatchMetrics accepts a concurrent, non-blocking detail request. Nil requests all metrics.
+func (sampler *Sampler) WatchMetrics(ctx context.Context, detail func() Detail, send func(Vitals) error) {
+	history, ch, unsubscribe := sampler.subscribe(detail)
 	defer unsubscribe()
 	for _, v := range history {
 		if send(v) != nil {

@@ -39,7 +39,7 @@ func TestSmoke(t *testing.T) {
 	}
 	deps.Background = nil
 	a := testlang.StartApp(t, shell.App(deps), nsgotest.Size(1280, 820), wallNow)
-	a.WaitFor("text:Spruce 会在后台定期检查，告诉你哪些空间可以放心释放", 10*time.Second)
+	a.WaitFor("text:Spruce 会在后台定期检查，估算可释放的空间", 10*time.Second)
 	// Opening 概览 asks the controller for a check, which waits for the loop that is not running: 概览 shows it stopped and offers 开始检查.
 	a.WaitFor("id:overview-page >> id:check-start", 10*time.Second)
 	if got, want := len(a.Query("id:sidebar >> role:link")), len(nav.Pages); got != want {

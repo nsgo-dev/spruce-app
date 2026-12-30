@@ -21,15 +21,15 @@ func cpuSeries(p kit.Palette) []chartSeries {
 }
 
 func memorySeries(p kit.Palette) []chartSeries {
-	return []chartSeries{{p.ChartMemory, withAlpha(p.ChartMemory, 0.16)}}
+	return []chartSeries{{p.ChartCPU, withAlpha(p.ChartCPU, 0.16)}}
 }
 
 func diskSeries(p kit.Palette) []chartSeries {
-	return []chartSeries{{stroke: p.ChartDiskRead}, {stroke: p.ChartDiskWrite}}
+	return []chartSeries{{stroke: p.ChartCPU}, {stroke: p.ChartNetUp}}
 }
 
 func networkSeries(p kit.Palette) []chartSeries {
-	return []chartSeries{{stroke: p.ChartNetDown}, {stroke: p.ChartNetUp}}
+	return []chartSeries{{stroke: p.ChartCPU}, {stroke: p.ChartNetUp}}
 }
 
 const (

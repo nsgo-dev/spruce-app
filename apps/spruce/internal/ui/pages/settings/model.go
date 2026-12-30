@@ -110,6 +110,24 @@ var (
 		Get: func(s settings.AppSettings) string { return s.Tray.Network.Style },
 		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.Network.Style = v; return s },
 	}
+	FieldTrayGPU = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Tray.GPU.Enabled },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.GPU.Enabled = v; return s },
+	}
+	FieldTrayGPUStyle = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.Tray.GPU.Style },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.GPU.Style = v; return s },
+	}
+
+	FieldTrayBattery = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.Tray.Battery.Enabled },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.Battery.Enabled = v; return s },
+	}
+	FieldTrayBatteryStyle = Field[string]{
+		Get: func(s settings.AppSettings) string { return s.Tray.Battery.Style },
+		Put: func(s settings.AppSettings, v string) settings.AppSettings { s.Tray.Battery.Style = v; return s },
+	}
+
 	FieldTrayTemperature = Field[bool]{
 		Get: func(s settings.AppSettings) bool { return s.Tray.Temperature.Enabled },
 		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.Tray.Temperature.Enabled = v; return s },

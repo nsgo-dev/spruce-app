@@ -1,38 +1,12 @@
 {
   "fill": {
-    "automatic-gradient": "srgb:0.97,0.95,0.92,1"
+    "automatic-gradient": "srgb:0.08,0.4,0.93,1"
   },
   "groups": [
     {
       "layers": [
-        {
-          "image-name": "01-canopy-top.svg",
-          "name": "01-canopy-top"
-        }
-      ]
-    },
-    {
-      "layers": [
-        {
-          "image-name": "02-canopy-mid.svg",
-          "name": "02-canopy-mid"
-        }
-      ]
-    },
-    {
-      "layers": [
-        {
-          "image-name": "03-canopy-base.svg",
-          "name": "03-canopy-base"
-        }
-      ]
-    },
-    {
-      "layers": [
-        {
-          "image-name": "04-trunk.svg",
-          "name": "04-trunk"
-        }
+        { "image-name": "crown.svg", "name": "Crown" },
+        { "image-name": "bough.svg", "name": "Bough" }
       ]
     }
   ],

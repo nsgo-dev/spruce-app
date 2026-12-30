@@ -20,8 +20,8 @@ func dashboardGrid(cx *core.Scope, s *State, c cards) core.Node {
 		}
 		return nil
 	}
-	tint := pal.ChartDiskWrite
-	gpuCard := vitalCard{Title: "GPU", Tone: kit.TonePink, Glyph: "gpu", Order: 2, TestID: "card-gpu",
+	tint, _ := kit.ActivityColors(pal)
+	gpuCard := vitalCard{Title: "GPU", Tone: kit.ToneBlue, Glyph: "gpu", Order: 2, TestID: "card-gpu",
 		State: func() cardState { return stateOf(s.Latest(), gpu() != nil) },
 		Value: func() string {
 			if g := gpu(); g != nil {
@@ -56,6 +56,7 @@ func dashboardGrid(cx *core.Scope, s *State, c cards) core.Node {
 	link := func(r nav.Route, child core.Node) core.Node {
 		return core.View{Role: core.RoleLink, Label: m.CardDetails(r.Title(cx)), TestID: "detail-" + string(r), OnPress: func(core.PressEvent) { nav.Use(cx).Go(r) }, Style: core.Style{Cursor: core.CursorPointer, MinWidth: core.Pt(0), CornerRadius: kit.RadiusCard, Hover: &core.Style{Background: pal.SurfaceRowHover}, FocusVisible: kit.FocusRingOf(pal, 2, 2)}, Children: []core.Node{child}}
 	}
+	threeColumns := core.NewSignal(cx, true)
 	var actions []core.Node
 	if runtime.GOOS == "darwin" {
 		actions = append(actions, kit.Button{Text: m.DashboardIndicators(), Variant: kit.ButtonLink, TestID: "indicator-settings-link", OnPress: func() { nav.Use(cx).GoSettings(nav.SettingsTray) }})
@@ -69,10 +70,18 @@ func dashboardGrid(cx *core.Scope, s *State, c cards) core.Node {
 				}
 				return m.Reading()
 			}, kit.FontSmall, kit.Medium, pal.TextSecondary), core.View{Style: core.Style{FlexGrow: 1}}}, actions...)},
-		core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", Gap: 14}, Children: []core.Node{
+		core.View{OnLayout: func(b core.Bounds) { threeColumns.Set(b.Size.Width >= 3*280+2*14) }, StyleFunc: func() core.Style {
+			var columns core.GridTracks = "repeat(2, minmax(0, 1fr))"
+			if threeColumns.Get() {
+				columns = "repeat(3, minmax(0, 1fr))"
+			}
+			return core.Style{Display: core.DisplayGrid, GridTemplateColumns: columns, Gap: 14}
+		}, Children: []core.Node{
 			link(nav.CPU, c.CPU()), link(nav.Memory, c.Memory()), link(nav.GPU, gpuCard), link(nav.Disk, c.Disk()), link(nav.Network, c.Network()),
-			core.Show{When: showBattery, Then: func(*core.Scope) core.Node { return link(nav.Energy, c.Battery()) }}, c.System(),
+			core.Show{When: showBattery, Then: func(*core.Scope) core.Node { return link(nav.Energy, c.Battery()) }},
+			core.Show{When: func() bool { return !showBattery() }, Then: func(*core.Scope) core.Node { return c.System() }},
 		}},
+		core.Show{When: showBattery, Then: func(*core.Scope) core.Node { return c.systemStrip(pal) }},
 	}}
 }
 
