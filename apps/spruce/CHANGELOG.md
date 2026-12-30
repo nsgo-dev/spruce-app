@@ -2,6 +2,16 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.6.0 - 2026-12-30
+
+### Features
+
+- Redesign the monitor, menu bar dashboard and Spruce interface
+
+### Fixes
+
+- Fit overview actions on Windows and verify native search clearing
+
 ## 0.5.0 - 2026-12-30
 
 ### Features
