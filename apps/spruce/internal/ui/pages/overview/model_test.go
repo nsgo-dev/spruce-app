@@ -16,6 +16,7 @@ import (
 	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/cleanflow"
+	"spruce/apps/spruce/internal/ui/format"
 )
 
 // zh is the language the expectations are in.
@@ -559,7 +560,8 @@ func TestRecentToolsInEstimate(t *testing.T) {
 		{ID: "tool-go-build", Bytes: 2e9, ReasonTimeKind: advice.TimeRelative, ReasonTime: now.Add(-time.Hour)},
 		{ID: "tool-pnpm", Bytes: 7e9, ReasonTimeKind: advice.TimeRelative, ReasonTime: now.Add(-48 * time.Hour)},
 	}
-	if got := ConclusionSub(zh, recs, now); got != "2 条建议 · 含 2 GB 近 24 小时用过的工具缓存" {
+	want := "2 条建议 · 含 " + format.Bytes(2e9) + " 近 24 小时用过的工具缓存"
+	if got := ConclusionSub(zh, recs, now); got != want {
 		t.Fatal(got)
 	}
 }

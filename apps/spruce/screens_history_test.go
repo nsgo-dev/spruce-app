@@ -87,7 +87,8 @@ func TestScreensHistoryFilled(t *testing.T) {
 	a.Type("id:history-search", "xcode")
 	a.WaitUntil(10*time.Second, func() bool { return a.Find("id:history-count").Text == "显示 2 / 6 项" })
 	a.Screenshot("history-search")
-	a.Clear("id:history-search")
+	a.Key("Escape")
+	a.WaitUntil(10*time.Second, func() bool { return a.Find("id:history-search").Text == "" })
 	a.WaitFor("id:run-m3", 10*time.Second)
 
 	a.Press("id:clear-history")
