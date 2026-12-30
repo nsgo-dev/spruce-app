@@ -79,6 +79,8 @@ type Results struct {
 	Chosen *base.Selection
 	// List is the 空间分布 list's, for where it is scrolled to.
 	List *core.Ref
+	// View is the results', whose rows move into place after a move to the Trash.
+	View *core.Ref
 	// Confirming are the entries the move to the Trash waits to be confirmed for, nil when none.
 	Confirming *core.Signal[[]app.SpaceEntry]
 	// Trashing is set while a move to the Trash runs, confirmed or not.
@@ -127,6 +129,7 @@ func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, 
 		Cursor:     base.NewSelection(cx, false),
 		Chosen:     base.NewSelection(cx, true),
 		List:       new(core.Ref),
+		View:       new(core.Ref),
 		Confirming: core.NewSignalFunc[[]app.SpaceEntry](cx, nil, nil),
 		Trashing:   core.NewSignal(cx, false),
 		Notice:     core.NewSignalFunc(cx, Notice{}, nil),
@@ -250,7 +253,7 @@ func (r *Results) loadListing(fetch func() (app.SpaceListing, error)) {
 			if r.settle {
 				r.settle = false
 				if prev != nil && prev.Entry.Path == l.Entry.Path {
-					kit.SettleLayout(r.cx)
+					kit.SettleLayout(r.cx, r.View)
 				}
 			}
 			if prev != nil && prev.Entry.Path != l.Entry.Path {

@@ -915,14 +915,15 @@ func TestNoDownloadSwitchForACopyThatOpensThePage(t *testing.T) {
 func TestCheckForUpdatesFromAbout(t *testing.T) {
 	p := start(t, options{updater: selfManaged})
 	p.tab("about")
-	p.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Shown: true} }
+	p.HoldUpdates = true
 	p.Press("id:check-updates")
 	p.status("正在检查…")
 	if p.Enabled("id:check-updates") {
 		t.Error("检查更新… can be pressed while a check runs")
 	}
-	p.Advance(30 * time.Second)
+	p.AnswerUpdate(core.UpdateCheck{Shown: true})
 	p.status("还没有检查过")
+	p.HoldUpdates = false
 	p.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{App: "Spruce", Current: "0.1.0"} }
 	p.Press("id:check-updates")
 	p.status("上次检查：刚刚")

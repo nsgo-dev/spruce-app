@@ -73,16 +73,16 @@ func (l CategoryList) Render(cx *core.Scope) core.Node {
 		return categoryCard(cx, c, l, disabled, reveal, core.Untracked(cx, index))
 	})
 	// A newer result (after a clean, a check) moves the cards into place: categories that went leave a gap that closes.
-	first := true
+	ref, first := new(core.Ref), true
 	cx.Effect(func() {
 		l.Categories()
 		if first {
 			first = false
 			return
 		}
-		cx.Untrack(func() { kit.SettleLayout(cx) })
+		cx.Untrack(func() { kit.SettleLayout(cx, ref) })
 	})
-	return core.View{Role: core.RoleRegion, Label: l.Label, TestID: l.TestID, Style: core.Style{Gap: 12}, Children: []core.Node{toolbar, cards}}
+	return core.View{Role: core.RoleRegion, Label: l.Label, TestID: l.TestID, Ref: ref, Style: core.Style{Gap: 12}, Children: []core.Node{toolbar, cards}}
 }
 
 // Revealer is reveal for the rows of a list made in cx, which tells why it failed as a short toast: the toolbar is often far from the row pressed, and the toast shows wherever the page is scrolled. A toast with 撤销 stays, and the failure shows once it goes (Toasts.ShowLater). nil reveal shows nothing.

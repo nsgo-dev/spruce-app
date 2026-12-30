@@ -713,3 +713,40 @@ func TestCardHeldWhileTheDisksAreReadAgain(t *testing.T) {
 		p.WaitFor("id:space-scanning", wait)
 	}
 }
+
+// slides reports whether v, or a view that holds it, still shows elsewhere than where it is laid out.
+func slides(v *nsgotest.View) bool {
+	for ; v != nil; v = v.Parent {
+		if v.ShownFrame != v.Frame {
+			return true
+		}
+	}
+	return false
+}
+
+// After a move to the Trash the rows under the one that went close the gap.
+func TestRowsCloseTheGapOfAMovedEntry(t *testing.T) {
+	svc := spacefake.New(time.Now())
+	svc.TrashResult = app.SpaceTrashResult{Trashed: 3e9, Items: 1, Failed: []app.SpaceFailure{}, Root: spacefake.Root}
+	p := start(t, svc, newFakes(t), nsgotest.ManualFrames())
+	p.WaitFor(homeList, wait)
+	p.Press(moveButton(homeList, "big.iso"))
+	p.WaitFor("id:trash-confirm", wait)
+	l := spacefake.Listings()[0]
+	l.Children = slices.DeleteFunc(slices.Clone(l.Children), func(e app.SpaceEntry) bool { return e.Path == spacefake.ISO.Path })
+	svc.SetListing(0, l)
+	p.Advance(time.Second)
+	below := moveButton(homeList, "Movies")
+	if slides(p.Find(below)) {
+		t.Fatal("the rows move before the entry goes")
+	}
+	p.Press("id:confirm-ok")
+	p.WaitForGone(moveButton(homeList, "big.iso"), wait)
+	if !slides(p.Find(below)) {
+		t.Error("the row below jumps up")
+	}
+	p.Advance(time.Second)
+	if slides(p.Find(below)) {
+		t.Error("the row below does not come to rest")
+	}
+}

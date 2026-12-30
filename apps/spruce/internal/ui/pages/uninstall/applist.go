@@ -102,7 +102,7 @@ func appList(cx *core.Scope, lang string, s *State, searchRef *core.Ref, narrow 
 					FontSize: kit.FontBody, Color: pal.TextMuted}}
 		})
 	})
-	return kit.Card{Clip: true, TestID: "app-list-card", Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
+	return kit.Card{Clip: true, TestID: "app-list-card", Ref: s.List, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
 		Children: []core.Node{tools, count, dropErr, rows}}
 }
 

@@ -359,7 +359,7 @@ func resultsView(cx *core.Scope, lang string, r *Results, summary func() app.Spa
 		}}}
 
 	// While the location is scanned again, the results that are about to change fade back.
-	return dropToScan(cx, lang, r.page, r.Trashing.Get).On(cx, core.View{TestID: "space-results", Busy: func() bool { return r.Trashing.Get() || r.page.InPlace() },
+	return dropToScan(cx, lang, r.page, r.Trashing.Get).On(cx, core.View{TestID: "space-results", Ref: r.View, Busy: func() bool { return r.Trashing.Get() || r.page.InPlace() },
 		StyleFunc: func() core.Style {
 			st := core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 14, Transition: core.Transition{Duration: 200 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}}
 			if r.page.InPlace() {
