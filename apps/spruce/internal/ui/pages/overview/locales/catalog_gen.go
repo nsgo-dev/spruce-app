@@ -496,7 +496,7 @@ Every week, moves to the Trash the app caches that haven't changed for 30 days. 
 Every day, moves to the Trash the installers and disk images (.dmg, .pkg) that have been in Downloads for more than 7 days and whose app is already installed. Archives, system images and anything in other folders are left alone, and so are images that are mounted or whose mount state can't be confirmed.
 Every week, moves to the Trash the build output, such as node_modules and target, of projects that haven't changed for 90 days. Projects are left alone if they have uncommitted changes, if their Git status can't be determined, or if their build output folders contain files under version control. Projects that aren't Git repositories are judged by when they last changed.
 Every day, moves to the Trash the unfinished downloads that haven't changed for more than 7 days.
-Handle automatically from now on
+Clean automatically
 Turn on
 Automatic cleanup is on, but the system doesn't allow Spruce to send notifications
 Cancel
@@ -3971,7 +3971,7 @@ func RuleDownloadsText(cx *core.Scope) string { return textFor(cx, textRuleDownl
 // RuleDownloadsText is the package's RuleDownloadsText in the language of msgs.
 func (msgs Messages) RuleDownloadsText() string { return msgs.text(textRuleDownloadsText) }
 
-// RuleOffer says "Handle automatically from now on"
+// RuleOffer says "Clean automatically"
 // in the language the app shows under cx.
 //
 // A button that offers to turn an automatic rule on.

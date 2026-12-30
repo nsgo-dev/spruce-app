@@ -232,7 +232,7 @@ ruleInstallersText: "Every day, moves to the Trash the installers and disk image
 ruleBuildOutputText: "Every week, moves to the Trash the build output, such as node_modules and target, of projects that haven't changed for 90 days. Projects are left alone if they have uncommitted changes, if their Git status can't be determined, or if their build output folders contain files under version control. Projects that aren't Git repositories are judged by when they last changed."
 ruleDownloadsText: "Every day, moves to the Trash the unfinished downloads that haven't changed for more than 7 days."
 ruleOffer:
-  message: "Handle automatically from now on"
+  message: "Clean automatically"
   description: "A button that offers to turn an automatic rule on."
 ruleTitle:
   message: "Turn on “{rule}”?"
