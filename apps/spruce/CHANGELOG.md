@@ -2,6 +2,13 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.5.0 - 2026-12-30
+
+### Features
+
+- Add update checks, full menus, the Windows notification area and troubleshooting tools
+- Speak English beside Simplified Chinese
+
 ## 0.4.0 - 2026-12-29
 
 ### Features
