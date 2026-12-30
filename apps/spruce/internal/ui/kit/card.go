@@ -20,6 +20,7 @@ type Card struct {
 	Clip     bool
 	Children []core.Node
 	TestID   string
+	Ref      *core.Ref
 	// Style merges over the card's own, for its place in a layout (a flex share, a grid area).
 	Style core.Style
 }
@@ -42,5 +43,5 @@ func (c Card) Render(cx *core.Scope) core.Node {
 	if c.Clip {
 		st.Overflow = core.Hidden
 	}
-	return core.View{Style: st.Merge(c.Style), Children: c.Children, TestID: c.TestID}
+	return core.View{Style: st.Merge(c.Style), Children: c.Children, TestID: c.TestID, Ref: c.Ref}
 }

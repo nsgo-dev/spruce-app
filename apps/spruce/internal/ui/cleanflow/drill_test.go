@@ -104,6 +104,12 @@ func start(t *testing.T, st app.OverviewState, before ...func(*nav.Navigator)) *
 	return startSized(t, st, nsgotest.Size(1052, 1200), before...)
 }
 
+// startWith is start with opt.
+func startWith(t *testing.T, st app.OverviewState, opt nsgotest.Option) *page {
+	t.Helper()
+	return startSized(t, st, func(a *nsgotest.App) { nsgotest.Size(1052, 1200)(a); opt(a) })
+}
+
 // startSized is start in a window of size.
 func startSized(t *testing.T, st app.OverviewState, size nsgotest.Option, before ...func(*nav.Navigator)) *page {
 	t.Helper()
@@ -970,7 +976,7 @@ func TestEmptyCategoryHeadLooksInert(t *testing.T) {
 
 // In English the view, its question and its overlay speak English, whole sentences with their plurals.
 func TestDrillInEnglish(t *testing.T) {
-	p := startSized(t, stateOf(append(junk(), trash())...), nsgotest.Locale("en"))
+	p := startWith(t, stateOf(append(junk(), trash())...), nsgotest.Locale("en"))
 	p.Find(`text:"4 categories, 14.5 MB in total"`)
 	p.Find("id:clean >> text:Clean")
 	if got := p.stat("Selected"); got != "3 items" {
@@ -1049,5 +1055,33 @@ func TestDrillFollowsTheLanguage(t *testing.T) {
 	p.WaitForGone("id:clean-overlay", wait)
 	if stopped.Load() || len(p.cleans()) != 1 {
 		t.Errorf("stopped %v, cleans %d", stopped.Load(), len(p.cleans()))
+	}
+}
+
+// slides reports whether v, or a view that holds it, still shows elsewhere than where it is laid out.
+func slides(v *nsgotest.View) bool {
+	for ; v != nil; v = v.Parent {
+		if v.ShownFrame != v.Frame {
+			return true
+		}
+	}
+	return false
+}
+
+// A result without a category closes the gap it leaves.
+func TestCategoriesCloseTheGapOfOneThatWent(t *testing.T) {
+	p := startWith(t, ready(), nsgotest.ManualFrames())
+	p.Advance(time.Second)
+	if slides(p.Find("id:category-system-junk:logs")) {
+		t.Fatal("the cards move before the result comes")
+	}
+	p.set(stateOf(append(junk()[1:], other())...))
+	p.WaitForGone("id:category-system-junk:caches", wait)
+	if !slides(p.Find("id:category-system-junk:logs")) {
+		t.Error("the cards jump up")
+	}
+	p.Advance(time.Second)
+	if slides(p.Find("id:category-system-junk:logs")) {
+		t.Error("the cards do not come to rest")
 	}
 }

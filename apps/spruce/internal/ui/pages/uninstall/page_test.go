@@ -1189,3 +1189,37 @@ func TestSaysWhenTheUninstallWasNotRecorded(t *testing.T) {
 		}
 	})
 }
+
+// slides reports whether v, or a view that holds it, still shows elsewhere than where it is laid out.
+func slides(v *nsgotest.View) bool {
+	for ; v != nil; v = v.Parent {
+		if v.ShownFrame != v.Frame {
+			return true
+		}
+	}
+	return false
+}
+
+// Another order slides the rows to their new places.
+func TestRowsSlideIntoAnotherOrder(t *testing.T) {
+	svc := macService()
+	svc.Details[0].Size, svc.Details[1].Size = svc.Details[1].Size, svc.Details[0].Size
+	p := start(t, svc, uninstall.PlatformMac, nsgotest.ManualFrames())
+	p.waitList()
+	p.settle(func() bool { return slices.Equal(p.rows(), []string{"Foo", "Bar", "Runner"}) })
+	p.Advance(time.Second)
+	if slides(p.Find("id:app-list >> role:option Bar")) {
+		t.Fatal("the rows move before the order changes")
+	}
+	p.Press("id:sort-name")
+	if got := p.rows(); !slices.Equal(got, []string{"Bar", "Foo", "Runner"}) {
+		t.Fatalf("by name %v", got)
+	}
+	if !slides(p.Find("id:app-list >> role:option Bar")) {
+		t.Error("the rows jump into the new order")
+	}
+	p.Advance(time.Second)
+	if slides(p.Find("id:app-list >> role:option Bar")) {
+		t.Error("the rows do not come to rest")
+	}
+}

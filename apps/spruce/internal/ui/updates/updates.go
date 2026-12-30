@@ -2,8 +2,6 @@
 package updates
 
 import (
-	"time"
-
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/updater"
@@ -12,19 +10,13 @@ import (
 	"spruce/apps/spruce/internal/ui/shared/locales"
 )
 
-// checkLimit is how long NSGo gives one check before it answers with an error (its internal/platform/updates bounds every platform's at 30 seconds), so no check is under way after it.
-const checkLimit = 30 * time.Second
-
-// checks follows the check and the installation a user asked for. NSGo's updater.Check says neither when it starts nor when it ends, so a check counts as under way until the time of the last check moves, which every answer does, or checkLimit has passed. NSGo keeps that time in whole seconds, so only checkLimit ends one answered in the same second as the check before it.
+// checks follows the check and the installation a user asked for.
 type checks struct {
-	app      *core.Scope
+	app *core.Scope
+	// checking is set from the check a user asked for until its answer. updater.State.Checking is true for those that run by themselves too, during which the user can still ask.
 	checking *core.Signal[bool]
 	// installFailed is set once the last Install failed, until the next Install or Check.
 	installFailed *core.Signal[bool]
-	// before is the time of the last check as this one started.
-	before time.Time
-	// stop stops the timer of checkLimit.
-	stop func() bool
 }
 
 var key = core.NewKey[*checks]("spruce.updates", nil)
@@ -34,8 +26,7 @@ func Provide(app *core.Scope) {
 	c := &checks{app: app, checking: core.NewSignal(app, false), installFailed: core.NewSignal(app, false)}
 	key.Provide(app, c)
 	app.Effect(func() {
-		if last := updater.Status(app).LastCheck; c.checking.GetUntracked() && !last.Equal(c.before) {
-			c.stop()
+		if c.checking.Get() && !updater.Status(app).Checking {
 			c.checking.Set(false)
 		}
 	})
@@ -75,9 +66,7 @@ func Check(cx *core.Scope) {
 		if Busy(c.app) {
 			return
 		}
-		c.before = updater.Status(c.app).LastCheck
 		c.checking.Set(true)
-		c.stop = c.app.AfterFunc(checkLimit, func() { c.checking.Set(false) })
 		updater.Check(c.app)
 	})
 }

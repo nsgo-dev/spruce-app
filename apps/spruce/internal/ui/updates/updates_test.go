@@ -2,6 +2,7 @@ package updates_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -24,9 +25,6 @@ func newer(bool) core.UpdateCheck {
 }
 
 func upToDate(bool) core.UpdateCheck { return core.UpdateCheck{App: "Spruce", Current: "0.4.0"} }
-
-// unanswered leaves a check under way for as long as a test looks at it: NSGo records no last check for an answer the platform shows itself.
-func unanswered(bool) core.UpdateCheck { return core.UpdateCheck{Shown: true} }
 
 // app is a page with a button per press function, which goes while shown is false; the app outlives it.
 type app struct {
@@ -112,41 +110,43 @@ func TestSecondClickWaitsForTheFirstCheck(t *testing.T) {
 	}
 }
 
-// A check whose answer never shows holds later ones only as long as NSGo lets a check run.
-func TestCheckEndsWithNSGosLimit(t *testing.T) {
-	a := start(t, selfManaged, presses{"check": check})
-	a.Update = unanswered
-	a.Press("text:check")
-	a.Press("text:check")
-	if len(a.UpdateChecks) != 1 || !a.checking || !a.busy {
-		t.Fatalf("checks %v, checking %v, busy %v", a.UpdateChecks, a.checking, a.busy)
-	}
-	a.Advance(29 * time.Second)
-	if !a.checking {
-		t.Fatal("the check ended before NSGo's limit")
-	}
-	a.Advance(time.Second)
-	if a.checking || a.busy {
-		t.Fatalf("checking %v, busy %v after the limit", a.checking, a.busy)
-	}
-	a.Update = upToDate
-	a.Press("text:check")
-	if len(a.UpdateChecks) != 2 || len(a.Alerts()) != 1 {
-		t.Fatalf("checks %v, alerts %+v", a.UpdateChecks, a.Alerts())
+// A check is under way until its answer, however long that takes, and one asked for meanwhile waits for it.
+func TestCheckLastsUntilItsAnswer(t *testing.T) {
+	for name, answer := range map[string]core.UpdateCheck{"newest": upToDate(false), "failed": {Err: errors.New("offline")}, "shown by the platform": {Shown: true}} {
+		t.Run(name, func(t *testing.T) {
+			a := start(t, selfManaged, presses{"check": check})
+			a.HoldUpdates = true
+			a.Press("text:check")
+			a.Advance(time.Minute)
+			a.Press("text:check")
+			if len(a.UpdateChecks) != 1 || !a.checking || !a.busy {
+				t.Fatalf("checks %v, checking %v, busy %v before the answer", a.UpdateChecks, a.checking, a.busy)
+			}
+			a.AnswerUpdate(answer)
+			if a.checking || a.busy {
+				t.Fatalf("checking %v, busy %v after the answer", a.checking, a.busy)
+			}
+		})
 	}
 }
 
-// The timer of a check that was answered does not end a later one.
-func TestAnsweredCheckLeavesNoTimer(t *testing.T) {
-	a := start(t, selfManaged, presses{"check": check})
+// A check that runs by itself does not keep the user from asking, who hears what is found.
+func TestCheckDuringABackgroundCheck(t *testing.T) {
+	a := start(t, selfManaged, presses{"check": check, "quiet": func(cx *core.Scope, _ *core.Signal[bool]) { updater.CheckInBackground(cx) }})
+	a.HoldUpdates = true
+	a.Press("text:quiet")
+	if !a.status.Checking || a.checking || a.busy {
+		t.Fatalf("NSGo checks %v, checking %v, busy %v", a.status.Checking, a.checking, a.busy)
+	}
 	a.Press("text:check")
-	a.Answer(0)
-	a.Advance(20 * time.Second)
-	a.Update = unanswered
-	a.Press("text:check")
-	a.Advance(15 * time.Second)
-	if !a.checking {
-		t.Fatal("the first check's timer ended the second check")
+	if !a.checking || !a.busy {
+		t.Fatalf("checking %v, busy %v once the user asked", a.checking, a.busy)
+	}
+	for range a.UpdateChecks {
+		a.AnswerUpdate(upToDate(false))
+	}
+	if a.checking || a.busy || len(a.Alerts()) != 1 {
+		t.Fatalf("checking %v, busy %v, alerts %+v after the answers", a.checking, a.busy, a.Alerts())
 	}
 }
 

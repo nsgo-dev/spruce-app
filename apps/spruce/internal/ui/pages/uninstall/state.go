@@ -97,6 +97,8 @@ type State struct {
 	order *core.Signal[[]string]
 	// reveals counts the times the list is asked to bring the picked row into view: after the order changed and after an uninstall.
 	reveals *core.Signal[int]
+	// List is the list's card while the page shows, whose rows slide into a new order.
+	List *core.Ref
 
 	// Plan is the picked app's leftovers (macOS), nil until found; PlanLoading while a lookup goes on, PlanErr when it failed. Checked are the leftovers to take along: an answer sets their defaults, or once the user changed them for this app, keeps what is still there (KeptChecked).
 	Plan        *core.Signal[*app.UninstallPlan]
@@ -164,6 +166,7 @@ func NewState(cx *core.Scope, d Deps, stores *store.Stores) *State {
 		Picked:       base.NewSelection(cx, false),
 		order:        core.NewSignalFunc[[]string](cx, nil, slices.Equal),
 		reveals:      core.NewSignal(cx, 0),
+		List:         new(core.Ref),
 		landing:      core.NewSignalFunc[*place](cx, nil, nil),
 		Plan:         core.NewSignalFunc[*app.UninstallPlan](cx, nil, nil),
 		PlanLoading:  core.NewSignal(cx, false),
@@ -293,7 +296,7 @@ func (s *State) reorder() {
 	if slices.Equal(next, s.order.GetUntracked()) {
 		return
 	}
-	kit.SettleLayout(s.cx)
+	kit.SettleLayout(s.cx, s.List)
 	s.order.Set(next)
 	s.reveal()
 }
@@ -388,7 +391,7 @@ func (s *State) LoadApps() {
 		s.cx.Batch(func() {
 			if s.Apps.GetUntracked() != nil {
 				// A list read again (after an uninstall, 刷新) closes over the apps that went.
-				kit.SettleLayout(s.cx)
+				kit.SettleLayout(s.cx, s.List)
 			}
 			s.Apps.Set(apps)
 			s.order.Set(order)

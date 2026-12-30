@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo/core"
+
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/cli/locales"
 )
@@ -35,8 +37,8 @@ func localeTag(v string) string {
 	return strings.ReplaceAll(v, "_", "-")
 }
 
-// systemLanguage stands for the system's language, which NSGo tells only a running app (nsgo-dev/nsgo#7203): Simplified Chinese, the one language Spruce had before.
-func systemLanguage() string { return "zh-Hans" }
+// systemLanguage is the system's language, as the app takes it.
+func systemLanguage() string { return locales.Catalog.Match(core.SystemLocale()) }
 
 // text is a sentence that is written once its language is known.
 type text func(m locales.Messages) string

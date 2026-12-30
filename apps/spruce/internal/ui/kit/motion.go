@@ -176,12 +176,12 @@ func FadeOnChange[K comparable](cx *core.Scope, key func() K) *core.AnimatedStyl
 	return m.Style()
 }
 
-// SettleLayout has the next change of cx's window move into place instead of jumping: rows that go leave a gap that closes, rows that come grow in, and what stays slides (an item moved to the Trash, an app uninstalled). Call it just before the change it is for; it does nothing while the user asks for reduced motion.
-func SettleLayout(cx *core.Scope) {
+// SettleLayout has the next change in the view of ref, and what it pushes around it, move into place instead of jumping: rows that go leave a gap that closes, rows that come grow in, and what stays slides (an item moved to the Trash, an app uninstalled). Call it just before the change it is for; it does nothing while the user asks for reduced motion.
+func SettleLayout(cx *core.Scope, ref *core.Ref) {
 	if cx.Env().ReduceMotion() {
 		return
 	}
-	cx.AnimateLayout(core.LayoutAnimation{Create: &settleFade, Update: &settleMove, Delete: &settleFade})
+	ref.AnimateLayout(core.LayoutAnimation{Create: &settleFade, Update: &settleMove, Delete: &settleFade})
 }
 
 var (
