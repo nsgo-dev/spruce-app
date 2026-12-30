@@ -1,13 +1,17 @@
 name: Package
 
-# Builds Spruce's installers with nsgo build (go tool nsgo, the version apps/spruce/go.mod pins), each platform on a runner of its own: macOS disk images on macOS, Windows NSIS installers and Linux monitor packages on Ubuntu. Each row keeps its files from nsgo build's releases folder, with a checksums-<platform>.txt of their SHA-256, as the run's artifact spruce-<platform>: per target the installer with the .sha256 beside it that the install scripts check, and from the macOS row the install.sh and install.ps1 that install the latest release. CI calls it to check that every package builds; Release calls it with the tag it made, and its Publish job checks the checksums and uploads the files to that tag's draft release.
+# Builds Spruce's installers with nsgo build (go tool nsgo, the version apps/spruce/go.mod pins), each platform on a runner of its own: macOS disk images on macOS, Windows NSIS installers and Linux monitor packages on Ubuntu. Each row keeps its files from nsgo build's releases folder, with a checksums-<platform>.txt of their SHA-256, as the run's artifact spruce-<platform>: per target the installer with the .sha256 beside it that the install scripts check, from the macOS row the install.sh and install.ps1 that install the latest release, and the row's part of the update manifest, nsgo-update-<platform>.yaml, still unsigned. CI calls it to check that every package builds; Release calls it with the tag it made, and its Publish job checks the checksums, joins and signs the update manifests, and uploads the files to that tag's draft release.
 #
-# A release build signs the macOS apps and their disk images with YLDM's Developer ID certificate (the MACOS_CERTIFICATE secret, a base64 PKCS#12, and MACOS_CERTIFICATE_PASSWORD) and notarizes the disk images with an App Store Connect API key (APPSTORE_API_KEY_P8, base64, APPSTORE_API_KEY_ID and APPSTORE_API_ISSUER_ID, which the build gets as NSGO_NOTARY_KEY, NSGO_NOTARY_KEY_ID and NSGO_NOTARY_ISSUER), so Gatekeeper opens them without a warning. The identity goes to nsgo build's -sign flag only, so CI's builds and builds on other machines stay signed ad hoc and need no secrets. Run it by hand (Actions › Package › Run workflow) to sign and notarize a branch without releasing: the packages become the run's artifacts. The Windows installers carry no signature yet, for which SmartScreen warns; that needs a code signing certificate.
+# A release build signs the macOS apps and their disk images with YLDM's Developer ID certificate (the MACOS_CERTIFICATE secret, a base64 PKCS#12, and MACOS_CERTIFICATE_PASSWORD) and notarizes the disk images with an App Store Connect API key (APPSTORE_API_KEY_P8, base64, APPSTORE_API_KEY_ID and APPSTORE_API_ISSUER_ID, which the build gets as NSGO_NOTARY_KEY, NSGO_NOTARY_KEY_ID and NSGO_NOTARY_ISSUER), so Gatekeeper opens them without a warning. The identity goes to nsgo build's -sign flag only, so CI's builds and builds on other machines stay signed ad hoc and need no secrets.
+#
+# It signs the Windows executables and installers with YLDM's Certum certificate, which Certum keeps in its cloud: ssign (github.com/Le-Syl21/ssign, built from a pinned commit) logs in with CERTUM_EMAIL and the one-time codes of CERTUM_OTP, the authenticator's TOTP URI, and timestamps each signature. Builds of pull requests, forks and other machines pass no -sign-command, so their Windows files stay unsigned.
+#
+# Run it by hand (Actions › Package › Run workflow) to sign and notarize a branch without releasing: the packages become the run's artifacts.
 on:
   workflow_dispatch:
     inputs:
       sign:
-        description: Sign and notarize the macOS packages, as a release does
+        description: Sign the packages and notarize the macOS ones, as a release does
         type: boolean
         default: true
   workflow_call:
@@ -32,6 +36,12 @@ on:
       APPSTORE_API_ISSUER_ID:
         description: The issuer ID of the App Store Connect team of APPSTORE_API_KEY_P8
         required: false
+      CERTUM_EMAIL:
+        description: The Certum account whose certificate signs the Windows files; a release build fails without it
+        required: false
+      CERTUM_OTP:
+        description: The TOTP URI of CERTUM_EMAIL's authenticator
+        required: false
 
 permissions:
   contents: read
@@ -39,6 +49,8 @@ permissions:
 env:
   # The identity in MACOS_CERTIFICATE, by the name codesign finds it by.
   MACOS_SIGNING_IDENTITY: "Developer ID Application: YLDM Co., Ltd. (LXCL4Z68GU)"
+  # The ssign commit the Windows files are signed with; it talks only to Certum's cloudsign.webnotarius.pl and time.certum.pl.
+  SSIGN_REV: 367bf7d3da14d5041d5e47f855ae2397b8028e33
 
 jobs:
   build:
@@ -129,7 +141,34 @@ jobs:
             echo "identity=$hash"
             echo "notary-key=$key"
           } >> "$GITHUB_OUTPUT"
-      # A signed build passes the Developer ID identity to -sign and the notary key in NSGO_NOTARY_KEY*, so nsgo build signs with the hardened runtime, notarizes the disk images and staples their tickets.
+      # A release build, or a run by hand that asks for it, signs on Windows' row. This step hands no secret on: it only stops the job before ssign is built when one is missing, and the build reads them where it signs.
+      - name: Check the Certum account
+        id: certum
+        if: matrix.name == 'Windows' && (inputs.tag != '' || inputs.sign)
+        env:
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+        run: |
+          for name in CERTUM_EMAIL CERTUM_OTP; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is not set, so the Windows packages cannot be signed."
+              exit 1
+            fi
+          done
+      - name: Install osslsigncode, to check the Windows signatures
+        if: steps.certum.outcome == 'success'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends osslsigncode
+      - name: Cache ssign
+        id: ssign-cache
+        if: steps.certum.outcome == 'success'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/ssign
+          key: ssign-${{ runner.os }}-${{ env.SSIGN_REV }}
+      - name: Build ssign
+        if: steps.certum.outcome == 'success' && steps.ssign-cache.outputs.cache-hit != 'true'
+        run: cargo install --locked --root ~/.local/ssign --git https://github.com/Le-Syl21/ssign --rev "$SSIGN_REV" ssign
+      # A signed build passes the Developer ID identity to -sign and the notary key in NSGO_NOTARY_KEY*, so nsgo build signs with the hardened runtime, notarizes the disk images and staples their tickets; on Windows' row it passes ssign to -sign-command, which signs the executables and then the installers that hold them. NSGO_UPDATES_KEY is not passed: the build warns that its update manifest is unsigned, and Release signs the joined one.
       - name: Build
         env:
           KEYCHAIN: ${{ steps.signing.outputs.keychain }}
@@ -137,6 +176,8 @@ jobs:
           NOTARY_KEY: ${{ steps.signing.outputs.notary-key }}
           NOTARY_KEY_ID: ${{ steps.signing.outputs.notary-key != '' && secrets.APPSTORE_API_KEY_ID || '' }}
           NOTARY_ISSUER: ${{ steps.signing.outputs.notary-key != '' && secrets.APPSTORE_API_ISSUER_ID || '' }}
+          CERTUM_EMAIL: ${{ steps.certum.outcome == 'success' && secrets.CERTUM_EMAIL || '' }}
+          CERTUM_OTP: ${{ steps.certum.outcome == 'success' && secrets.CERTUM_OTP || '' }}
           TARGETS: ${{ matrix.targets }}
         run: |
           sign=()
@@ -144,9 +185,13 @@ jobs:
             sign=(-sign "$IDENTITY")
             export NSGO_NOTARY_KEY=$NOTARY_KEY NSGO_NOTARY_KEY_ID=$NOTARY_KEY_ID NSGO_NOTARY_ISSUER=$NOTARY_ISSUER
           fi
+          if [ -n "$CERTUM_EMAIL" ]; then
+            # Certum takes each one-time code once, so files are signed one at a time.
+            sign=(-sign-command "flock '$RUNNER_TEMP/ssign.lock' '$HOME/.local/ssign/bin/ssign' -n Spruce -u 'https://github.com/$GITHUB_REPOSITORY' %1")
+          fi
           go tool nsgo build -target "$TARGETS" -output "$RUNNER_TEMP/packages" "${sign[@]}" apps/spruce
       # Gatekeeper's own check of what users download: each app is signed with the Developer ID and the hardened runtime, and each disk image carries its notarization ticket.
-      - name: Check the signatures
+      - name: Check the macOS signatures
         if: steps.signing.outcome == 'success'
         env:
           TARGETS: ${{ matrix.targets }}
@@ -165,7 +210,35 @@ jobs:
               spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
             done
           done
-      # The files of nsgo build's releases folder, which a release holds side by side: each target's installers with their .sha256, and on the macOS row the install scripts. Every installer the row's targets should make must be there, once. Their SHA-256 is taken here from the files nsgo build made; Publish checks it again before uploading.
+      # What Windows checks: every executable and library of each package, and its installer, carries a valid Authenticode signature with a timestamp, which keeps it valid after the certificate expires.
+      - name: Check the Windows signatures
+        if: steps.certum.outcome == 'success'
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          shopt -s nullglob globstar
+          cd "$RUNNER_TEMP/packages"
+          roots=/etc/ssl/certs/ca-certificates.crt
+          for target in ${TARGETS//,/ }; do
+            files=(Spruce-*-"$target"/Spruce.exe Spruce-*-"$target"/Spruce.com releases/*-"${target/_/-}"-setup.exe)
+            if [ "${#files[@]}" -ne 3 ]; then
+              echo "::error::nsgo build made ${#files[@]} of Spruce.exe, Spruce.com and the installer for $target, not three"
+              exit 1
+            fi
+            for file in Spruce-*-"$target"/**/*.{exe,com,dll} releases/*-"${target/_/-}"-setup.exe; do
+              if ! out=$(osslsigncode verify -in "$file" -CAfile "$roots" -TSA-CAfile "$roots" 2>&1); then
+                printf '%s\n' "$out"
+                echo "::error::$file carries no valid signature"
+                exit 1
+              fi
+              if ! grep -q "Timestamp time:" <<<"$out"; then
+                echo "::error::$file carries no timestamp"
+                exit 1
+              fi
+              echo "signed: $file"
+            done
+          done
+      # The files of nsgo build's releases folder, which a release holds side by side: each target's installers with their .sha256, and on the macOS row the install scripts. The update manifest lists this row's targets alone, so it takes the row's name until Publish joins them, and its .sha256, which would not match the joined one, stays behind, as do the folders of the Homebrew cask and the winget manifest, which a release cannot hold. Every installer the row's targets should make must be there, once. Their SHA-256 is taken here from the files nsgo build made; Publish checks it again before uploading.
       - name: Collect the packages
         env:
           NAME: ${{ matrix.name }}
@@ -187,7 +260,9 @@ jobs:
           done
           files=()
           for file in *; do
+            [ -f "$file" ] || continue
             case $file in
+              nsgo-update.yaml | nsgo-update.yaml.sha256) continue ;;
               install.sh | install.ps1) [ -n "$SCRIPTS" ] || continue ;;
             esac
             files+=("$file")
@@ -196,9 +271,14 @@ jobs:
             echo "::error::nsgo build made no install.sh or install.ps1"
             exit 1
           fi
+          if [ ! -f nsgo-update.yaml ]; then
+            echo "::error::nsgo build made no nsgo-update.yaml"
+            exit 1
+          fi
           out=$RUNNER_TEMP/out
           mkdir "$out"
           cp -- "${files[@]}" "$out/"
+          cp -- nsgo-update.yaml "$out/nsgo-update-$NAME.yaml"
           cd "$out"
           shasum -a 256 -- * > "$RUNNER_TEMP/checksums-$NAME.txt"
           mv "$RUNNER_TEMP/checksums-$NAME.txt" .

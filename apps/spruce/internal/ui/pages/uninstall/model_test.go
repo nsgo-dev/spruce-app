@@ -116,6 +116,11 @@ func TestRemoveToastOnlyForAWholeUninstall(t *testing.T) {
 	if toast, _ := RemoveToast(whole, false); toast.UndoRun != "" || toast.Duration != 6*time.Second {
 		t.Errorf("without undo %+v", toast)
 	}
+	unrecorded := whole
+	unrecorded.NotRecorded, unrecorded.Undoable = true, true
+	if toast, _ := RemoveToast(unrecorded, false); toast.Text != "已卸载「Foo」，5 MB 已移到废纸篓。这次操作没有写入历史。" || toast.UndoRun != "run" {
+		t.Errorf("not recorded %+v", toast)
+	}
 	for name, out := range map[string]app.UninstallOutcome{
 		"stayed":      {App: "Foo", BundleFailure: "需要管理员权限。", Result: result(cleanup.CleanResult{})},
 		"interrupted": {App: "Foo", BundleRemoved: true, Result: result(cleanup.CleanResult{Interrupted: true})},

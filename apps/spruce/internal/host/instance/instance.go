@@ -1,4 +1,4 @@
-// Package instance keeps Spruce to one running copy per user. The first copy holds a file lock on instance.lock in the data folder and listens on the Unix socket instance.sock beside it; a later copy fails to take the lock, writes "activate" to the socket so the first comes to the front, and exits. Go's net package speaks Unix sockets on macOS and on Windows 10 1803 and later.
+// Package instance keeps Spruce to one running copy per user on macOS, and holds the lock file the app and the command line share everywhere (LockFile). On Windows NSGo itself hands a later launch to the running copy, so the app does not take the single-instance lock there. The first copy holds a file lock on instance.lock in the data folder and listens on the Unix socket instance.sock beside it; a later copy fails to take the lock, writes "activate" to the socket so the first comes to the front, and exits. A copy that is ending closes the socket first and the lock last, so a later one that finds the lock held and nobody listening waits for either to change. Go's net package speaks Unix sockets on macOS and on Windows 10 1803 and later.
 package instance
 
 import (
@@ -23,10 +23,9 @@ const (
 // activate is the line a later copy sends.
 const activate = "activate"
 
-// The timing of a later copy: how long it keeps trying to reach the first, which may not listen yet, and how long one exchange may take.
+// The timing of a later copy: how often it tries the lock and the first copy's socket again, and how long one exchange may take.
 const (
-	dialFor      = 2 * time.Second
-	dialEvery    = 50 * time.Millisecond
+	retryEvery   = 50 * time.Millisecond
 	exchangeTime = 2 * time.Second
 )
 
@@ -42,28 +41,30 @@ type Instance struct {
 	closeOnce sync.Once
 }
 
-// Acquire takes the lock in dir. first is true when this copy is the first: it must Serve and, as it ends, Close. When another copy holds the lock, Acquire tells it to come to the front and returns first false; the caller exits. An error means the lock could not be taken or tested at all; the caller may run without the single-instance guarantee.
-func Acquire(dir string) (inst *Instance, first bool, err error) {
+// Acquire takes the lock in dir. first is true when this copy is the first: it must Serve and, as it ends, Close. When another copy holds the lock, Acquire tells it to come to the front and returns first false; the caller exits. A copy that holds the lock without listening is starting or ending (it may still finish a clean), so Acquire tries the lock and the socket in turn for up to wait: it becomes the first copy when the lock comes free, and gives up with first false when neither happens. An error means the lock could not be taken or tested at all; the caller may run without the single-instance guarantee.
+func Acquire(dir string, wait time.Duration) (inst *Instance, first bool, err error) {
 	f, err := os.OpenFile(filepath.Join(dir, lockFile), os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, false, fmt.Errorf("instance: %w", err)
 	}
-	held, err := tryLock(f)
-	if err != nil {
-		_ = f.Close()
-		return nil, false, fmt.Errorf("instance: lock %s: %w", f.Name(), err)
-	}
 	sock := filepath.Join(dir, socketFile)
-	if !held {
-		_ = f.Close()
+	for deadline := time.Now().Add(wait); ; time.Sleep(retryEvery) {
+		held, err := tryLock(f)
+		if err != nil {
+			_ = f.Close()
+			return nil, false, fmt.Errorf("instance: lock %s: %w", f.Name(), err)
+		}
+		if held {
+			inst = &Instance{lock: f, sock: sock}
+			inst.ln, inst.listenErr = listen(sock)
+			return inst, true, nil
+		}
 		allowForeground()
-		// The first copy may have died between its lock and its socket, or not listen yet; either way this copy has done what it can.
-		_ = notify(sock)
-		return nil, false, nil
+		if notify(sock) == nil || !time.Now().Before(deadline) {
+			_ = f.Close()
+			return nil, false, nil
+		}
 	}
-	inst = &Instance{lock: f, sock: sock}
-	inst.ln, inst.listenErr = listen(sock)
-	return inst, true, nil
 }
 
 // listen listens on sock, removing a socket a copy that crashed left behind: only the holder of the lock gets here, so no live copy listens on it.
@@ -81,22 +82,16 @@ func listen(sock string) (net.Listener, error) {
 	return ln, nil
 }
 
-// notify tells the copy listening on sock to come to the front, trying for up to dialFor while it starts.
+// notify tells the copy listening on sock to come to the front.
 func notify(sock string) error {
-	deadline := time.Now().Add(dialFor)
-	for {
-		conn, err := net.DialTimeout("unix", sock, exchangeTime)
-		if err == nil {
-			defer conn.Close()
-			_ = conn.SetDeadline(time.Now().Add(exchangeTime))
-			_, err = fmt.Fprintln(conn, activate)
-			return err
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("instance: reach the running copy: %w", err)
-		}
-		time.Sleep(dialEvery)
+	conn, err := net.DialTimeout("unix", sock, exchangeTime)
+	if err != nil {
+		return fmt.Errorf("instance: reach the running copy: %w", err)
 	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(exchangeTime))
+	_, err = fmt.Fprintln(conn, activate)
+	return err
 }
 
 // Serve calls onActivate, on its own goroutine, each time a later copy asks this one to come to the front, until ctx ends or Close is called. It returns at once with the reason when the socket could not be opened, which leaves the lock in place: later copies still exit, only without bringing this one forward.

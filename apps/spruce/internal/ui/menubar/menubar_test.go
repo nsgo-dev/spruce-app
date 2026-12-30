@@ -237,3 +237,23 @@ func TestPanelsBuild(t *testing.T) {
 		app.WaitFor(id, 5*time.Second)
 	}
 }
+
+// A panel lives as long as its indicator, so it takes the palette again when the system's contrast or appearance changes.
+func TestPanelsFollowTheContrast(t *testing.T) {
+	env := core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}
+	builds, contrast := 0, false
+	a := nsgotest.Start(t, followAppearance(func(cx *core.Scope) core.Node {
+		builds++
+		contrast = kit.PaletteOf(cx).HighContrast
+		return core.Text{Content: "panel"}
+	}), nsgotest.Environment(env))
+	if builds != 1 || contrast {
+		t.Fatalf("built %d times, high contrast %v", builds, contrast)
+	}
+	env.IncreaseContrast = true
+	a.SetEnvironment(env)
+	a.Settle()
+	if builds != 2 || !contrast {
+		t.Errorf("built %d times, high contrast %v after the setting changed", builds, contrast)
+	}
+}

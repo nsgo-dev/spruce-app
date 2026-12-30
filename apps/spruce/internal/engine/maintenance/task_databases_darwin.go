@@ -387,11 +387,11 @@ func (t *dbTally) result() taskresult.Result {
 	case t.counts[dbFailed] > 0:
 		return taskresult.Result{Outcome: taskresult.Failed, Message: prefix + "优化 " + joinApps(t.apps[dbFailed]) + "的数据库失败", Detail: detail}
 	case len(t.running) > 0:
-		return taskresult.Result{Outcome: taskresult.Skipped, Message: prefix + joinApps(t.running) + "仍在运行，已跳过；退出后再运行一次", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: prefix + joinApps(t.running) + "仍在运行，已跳过；退出后再运行一次", Detail: detail}
 	case t.counts[dbBusy] > 0:
-		return taskresult.Result{Outcome: taskresult.Skipped, Message: prefix + joinApps(t.apps[dbBusy]) + "的数据库正被占用，已跳过；稍后再运行一次", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: prefix + joinApps(t.apps[dbBusy]) + "的数据库正被占用，已跳过；稍后再运行一次", Detail: detail}
 	case t.counts[dbLowSpace] > 0:
-		return taskresult.Result{Outcome: taskresult.Skipped, Message: prefix + "磁盘空间不足，未优化 " + joinApps(t.apps[dbLowSpace]) + "的数据库", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: prefix + "磁盘空间不足，未优化 " + joinApps(t.apps[dbLowSpace]) + "的数据库", Detail: detail}
 	case done > 0 && t.counts[dbTooLarge] > 0:
 		return taskresult.Result{Outcome: taskresult.Applied, Partial: true, Message: prefix + joinApps(t.apps[dbTooLarge]) + "的数据库较大，为安全起见未压缩", Detail: detail}
 	case done > 0:
@@ -399,9 +399,9 @@ func (t *dbTally) result() taskresult.Result {
 	case t.counts[dbTooLarge] > 0:
 		return taskresult.Result{Outcome: taskresult.Unchanged, Message: joinApps(t.apps[dbTooLarge]) + "的数据库较大，为安全起见未压缩", Detail: detail}
 	case t.counts[dbCompact] > 0:
-		return taskresult.Result{Outcome: taskresult.Unchanged, Message: "应用数据库已经很紧凑，无需优化", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "应用数据库已经很紧凑，无需优化", Detail: detail}
 	}
-	return taskresult.Result{Outcome: taskresult.Unchanged, Message: "没有找到需要优化的应用数据库", Detail: detail}
+	return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "没有找到需要优化的应用数据库", Detail: detail}
 }
 
 // joinApps lists app names for a message, e.g. "Safari、邮件", followed by a space when the list ends in a Latin name so that the Chinese text after it is spaced as in the design copy ("Safari 仍在运行", "邮件仍在运行").

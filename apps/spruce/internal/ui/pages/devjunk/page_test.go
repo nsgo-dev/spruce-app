@@ -48,7 +48,7 @@ func artifacts() []cleanup.Category {
 	art := func(project, name string, size int64, git cleanup.GitState, hold string, idle time.Duration, selected bool) cleanup.Item {
 		p := project + "/" + name
 		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Project: project, Git: git, Hold: hold, Selected: selected, Dir: true,
-			Note: strings.TrimPrefix(project, "/Users/me/Workspace/")}
+			Note: strings.TrimPrefix(project, "/Users/me/Workspace/"), Label: strings.TrimPrefix(project, "/Users/me/Workspace/")}
 	}
 	nm := cleanup.Category{ID: "dev-junk:artifact-node-modules", Source: "dev-junk", Title: "node_modules", Description: "安装的 npm 依赖", Icon: "node",
 		Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{
@@ -570,7 +570,7 @@ func TestManyProjectsMountOnlyNearView(t *testing.T) {
 		project := fmt.Sprintf("/Users/me/Workspace/p%03d", i)
 		p := project + "/node_modules"
 		items = append(items, cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: int64(10000 - i), ModTime: now.Add(-100 * 24 * time.Hour), Project: project,
-			Git: cleanup.GitClean, Selected: true, Dir: true, Note: fmt.Sprintf("p%03d", i)})
+			Git: cleanup.GitClean, Selected: true, Dir: true, Note: fmt.Sprintf("p%03d", i), Label: fmt.Sprintf("p%03d", i)})
 	}
 	nm := cleanup.Category{ID: "dev-junk:artifact-node-modules", Source: "dev-junk", Title: "node_modules", Icon: "node", Kind: cleanup.KindProjectArtifact,
 		Deletion: cleanup.DeletePermanent, Items: items}

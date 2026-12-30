@@ -174,11 +174,9 @@ func statusLine(text func() string, testID string) core.Node {
 	})
 }
 
-// warningLine is a line in the warning color under a row's description, there only while when reports true.
-func warningLine(text string, when func() bool, testID string) core.Node {
-	return core.Show{When: when, Then: func(cx *core.Scope) core.Node {
-		return core.Text{Content: text, TestID: testID, Style: lineStyle(kit.PaletteOf(cx).Warning)}
-	}}
+// noteWhile is a grey line under a row's description, there only while when reports true.
+func noteWhile(text string, when func() bool, testID string) core.Node {
+	return core.Show{When: when, Then: func(*core.Scope) core.Node { return statusLine(func() string { return text }, testID) }}
 }
 
 // sliderSetting is a number on a slider over its allowed range, saved once the user stops moving it.
@@ -308,7 +306,7 @@ func (c numberSetting) Render(cx *core.Scope) core.Node {
 		Control: []core.Node{field}}
 }
 
-// folderListSetting is a list of folders as rows of its group: its label and description, a row per folder with a remove button, and 添加文件夹…, which opens the system's folder picker. Each change is saved at once.
+// folderListSetting is a list of folders as rows of its group: its label and description, a row per folder with a remove button, and 添加文件夹…, which opens the system's folder picker; folders dragged in from the file manager are added too. Each change is saved at once.
 type folderListSetting struct {
 	Field              Field[[]string]
 	Label, Description string
@@ -323,6 +321,27 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 	problem := core.NewSignal(cx, "")
 	choosing := core.NewSignal(cx, false)
 	full := func() bool { return len(s.value()) >= c.MaxPaths }
+	// add puts paths at the end of the list, leaving out those it holds and, saying so, those a full list has no place for, and saves it once.
+	add := func(paths []string) {
+		list := core.Untracked(cx, s.value)
+		before, left := len(list), 0
+		for _, p := range paths {
+			switch {
+			case ContainsFold(list, p):
+				problem.Set("这个文件夹已经在列表中了")
+			case len(list) >= c.MaxPaths:
+				left++
+			default:
+				list = With(list, p)
+			}
+		}
+		if left > 0 {
+			problem.Set("列表已满，有 " + strconv.Itoa(left) + " 个文件夹没有添加")
+		}
+		if len(list) > before {
+			s.change(list)
+		}
+	}
 	choose := func() {
 		problem.Set("")
 		choosing.Set(true)
@@ -334,12 +353,7 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 			case len(dirs) == 0 || dirs[0].Path == "":
 				// Cancelled.
 			default:
-				list := core.Untracked(cx, s.value)
-				if ContainsFold(list, dirs[0].Path) {
-					problem.Set("这个文件夹已经在列表中了")
-					return
-				}
-				s.change(With(list, dirs[0].Path))
+				add([]string{dirs[0].Path})
 			}
 		})
 	}
@@ -372,7 +386,7 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 				})
 			}),
 		}}
-	add := addRow{TestID: c.TestID + "-add", OnPress: choose,
+	addButton := addRow{TestID: c.TestID + "-add", OnPress: choose,
 		Text: func() string {
 			if choosing.Get() {
 				return "正在选择…"
@@ -380,7 +394,16 @@ func (c folderListSetting) Render(cx *core.Scope) core.Node {
 			return "添加文件夹…"
 		},
 		Disabled: func() bool { return full() || choosing.Get() }}
-	return core.Group{header, list, add}
+	block := store.Use(cx).Block
+	return kit.FileDrop{Can: func() bool { return !full() && !choosing.Get() && !block.Blocked() },
+		OnDrop: func(uris []string) {
+			problem.Set("")
+			dirs, others := kit.DroppedFolders(uris)
+			if others > 0 {
+				problem.Set("只能添加文件夹")
+			}
+			add(dirs)
+		}, Radius: kit.RadiusCardIcon}.On(cx, core.View{TestID: c.TestID + "-drop", Children: []core.Node{header, list, addButton}})
 }
 
 // folderRow is one folder of a list: a folder glyph, the folder's name over its whole path (cut at the end), and the button that removes it.

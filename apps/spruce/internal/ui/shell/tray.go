@@ -22,8 +22,11 @@ type TrayState struct {
 	// RulesOn counts the automatic rules turned on.
 	RulesOn int
 
+	// NewVersion is a newer version found while the window was out of sight, "" for none; Update offers it.
+	NewVersion string
+
 	// Open shows the window as it was; Overview shows it on 概览; Check starts a foreground check; Auto shows 设置 → 自动清理; Quit ends Spruce.
-	Open, Overview, Check, Auto, Quit func()
+	Open, Overview, Check, Auto, Quit, Update func()
 }
 
 // TrayMenu is the menu bar icon's menu for s: the free space, the conclusion, 打开 Spruce and 立即检查, the automatic rules, and 退出 Spruce, which says what happens to a clean that runs. No item cleans anything: they open the window or start a read-only check.
@@ -54,6 +57,9 @@ func TrayMenu(s TrayState) []desktop.MenuItem {
 	quit := "退出 Spruce"
 	if s.Cleaning {
 		quit = "退出 Spruce（正在进行的清理会在当前项目完成后停止）"
+	}
+	if s.NewVersion != "" {
+		items = append(items, desktop.MenuItem{Label: "更新到 " + s.NewVersion + "…", OnSelect: s.Update})
 	}
 	return append(items, sep,
 		desktop.MenuItem{Label: "打开 Spruce", OnSelect: s.Open},

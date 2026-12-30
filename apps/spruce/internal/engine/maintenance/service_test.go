@@ -145,7 +145,7 @@ func TestRunDeclinedPromptSkipsAdminTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got[0].Outcome != taskresult.Skipped || got[1].Outcome != taskresult.Applied {
+	if got[0].Outcome != taskresult.Skipped || got[0].Reason != taskresult.ReasonSkipped || MayStillRun(got[0]) || got[1].Outcome != taskresult.Applied {
 		t.Errorf("results %+v", got)
 	}
 }
@@ -302,7 +302,7 @@ func TestStoppingEndsTheElevatedBatch(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v", err)
 	}
-	if got[0].Outcome != taskresult.Skipped || !MayStillRun(got[0]) {
+	if got[0].Outcome != taskresult.Skipped || got[0].Reason != taskresult.ReasonUncertain || got[0].Message != StoppedUncertain || !MayStillRun(got[0]) {
 		t.Errorf("admin result %+v", got[0])
 	}
 	if got[1].Outcome != taskresult.Skipped || len(r.ran) != 0 {
@@ -332,7 +332,7 @@ func TestRunCancelledPrecheckIsInterrupted(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	for _, res := range got {
-		if res != (taskresult.Result{TaskID: res.TaskID, Outcome: taskresult.Skipped, Message: "维护已中断，未执行", Detail: context.Canceled.Error()}) {
+		if res != (taskresult.Result{TaskID: res.TaskID, Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断，未执行", Detail: context.Canceled.Error()}) {
 			t.Errorf("result %+v, want interrupted", res)
 		}
 	}

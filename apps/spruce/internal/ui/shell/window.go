@@ -2,7 +2,6 @@ package shell
 
 import (
 	"strings"
-	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -77,16 +76,17 @@ type windows struct {
 	nav  *nav.Navigator
 	// view is the root view the main window shows.
 	view func(cx *core.Scope) core.Node
-	// keepInTray reports whether closing the window hides it instead (macOS with 关闭窗口后继续在菜单栏运行 on).
-	keepInTray func() bool
+	// keepsRunning reports whether closing the window hides it instead (关闭窗口后继续在菜单栏运行, on Windows 关闭窗口后继续在通知区域运行). hasIcon reports whether an icon outside the Dock is left to bring it back; without one the Dock icon stays.
+	keepsRunning, hasIcon func() bool
 	// hidden is set while closing has hidden the window.
 	hidden bool
 	// blocked reports, without subscribing, whether an overlay holds the sidebar (store.Block): a clean, an uninstall, a deletion or a maintenance run under its overlay, or a dialog. The menu bar and the notifications stay reachable meanwhile, and changing the page then would end the page's work, so they only bring the window forward. Nil is never blocked.
 	blocked func() bool
-	// busy reports, without subscribing, whether a clean, an uninstall, a deletion or a maintenance run is active, which quitting would stop after its current item; nil is never busy. Quitting or closing the window (when that ends the app) then asks first: asking is set while the window asks (Root's quitConfirm), whose 停止并退出 calls end.
-	busy   func() bool
-	asking *core.Signal[bool]
-	end    func()
+	// busy reports, without subscribing, whether a clean, an uninstall, a deletion or a maintenance run is active, which quitting stops after its current item; nil is never busy.
+	busy func() bool
+	// request asks to quit, which gate answers; mountQuit sets both.
+	request func()
+	gate    *quitGate
 }
 
 // away reports whether the main window is out of sight: hidden in the menu bar, or not open.
@@ -95,36 +95,13 @@ func (w *windows) away() bool { return w.hidden || w.host.Main() == nil }
 // active reports whether a run is active now (busy).
 func (w *windows) active() bool { return w.busy != nil && w.busy() }
 
-// quit ends Spruce for 退出 Spruce in the menu bar and the menu bar icon's menu; while a run is active it shows the window asking first instead.
+// quit asks to quit for 退出 Spruce in the menu bar and the menu bar icon's menu. While an earlier request waits NSGo refuses this one, so the window comes forward to show what it waits for.
 func (w *windows) quit() {
-	if !w.active() {
-		w.end()
+	if w.gate.pending() {
+		w.show("")
 		return
 	}
-	w.show("")
-	w.asking.Set(true)
-}
-
-// quitPoll is how often a question before quitting looks whether its run has ended (followRun): schedule.Activity tells no one.
-const quitPoll = 500 * time.Millisecond
-
-// followRun quits for a question before quitting that is still up when its run ends: there is nothing left to ask about, and the user asked to quit. It looks every quitPoll while the question is up, in cx.
-func (w *windows) followRun(cx *core.Scope) {
-	cx.Effect(func() {
-		if !w.asking.Get() {
-			return
-		}
-		var look func()
-		look = func() {
-			if w.active() {
-				cx.AfterFunc(quitPoll, look)
-				return
-			}
-			w.asking.Set(false)
-			w.end()
-		}
-		cx.AfterFunc(quitPoll, look)
-	})
+	w.request()
 }
 
 // held reports whether an overlay holds the sidebar now.
@@ -149,21 +126,20 @@ func (w *windows) show(route nav.Route) {
 	}
 }
 
-// closing handles the user closing the main window: with keepInTray the window hides and the Dock icon goes, keeping the page and whatever runs on it (the page area mounts the page again as the route changes, which would end its work), except 健康监测, whose sampling runs only while it shows; otherwise the window closes, which ends the app, unless a run is active: then it stays and asks first, as quit does.
+// closing handles the user closing the main window: with keepsRunning the window hides and the Dock icon goes unless it is the only icon left, keeping the page and whatever runs on it (the page area mounts the page again as the route changes, which would end its work), except 健康监测, whose sampling runs only while it shows; a question before quitting goes with it, since nobody could answer it. Otherwise the close goes ahead: it ends the app, so NSGo asks gate itself.
 func (w *windows) closing(cancel func()) {
-	if !w.keepInTray() {
-		if w.active() {
-			cancel()
-			w.asking.Set(true)
-		}
+	if !w.keepsRunning() {
 		return
 	}
 	cancel()
+	w.gate.keep()
 	if m := w.host.Main(); m != nil {
 		m.Hide()
 		w.hidden = true
 	}
-	w.host.SetDockVisible(false)
+	if w.hasIcon() {
+		w.host.SetDockVisible(false)
+	}
 	if w.nav.Current().IsLiveHardware() {
 		w.nav.Go(nav.Overview)
 	}
@@ -174,9 +150,12 @@ const (
 	noticeLowDisk     = "low-disk"
 	noticeAutoSummary = "auto-summary:"
 	noticeCheck       = "check-done"
+	// noticeHighCPU is followed by the process's name; a newer noticeUpdate replaces the one before.
+	noticeHighCPU = "high-cpu:"
+	noticeUpdate  = "update"
 )
 
-// pressed opens what the notification id is about: 概览 for low space when it has something to free, else 空间透视; 概览 for the end of a check; 操作历史 on its 自动清理 filter for the weekly summary; just the window for anything else, and also while an overlay holds the sidebar.
+// pressed opens what the notification id is about: 概览 for low space when it has something to free, else 空间透视; 概览 for the end of a check; 操作历史 on its 自动清理 filter for the weekly summary; 健康监测 for a busy process; 设置 → 关于 for a new version; just the window for anything else, and also while an overlay holds the sidebar.
 func (w *windows) pressed(id string, hasRecommendations bool) {
 	switch {
 	case id == noticeLowDisk && hasRecommendations:
@@ -190,23 +169,25 @@ func (w *windows) pressed(id string, hasRecommendations bool) {
 		if !w.held() {
 			w.nav.GoHistory(history.KindAuto, "")
 		}
+	case strings.HasPrefix(id, noticeHighCPU):
+		w.show(nav.Health)
+	case id == noticeUpdate:
+		w.settings(nav.SettingsAbout)
 	default:
 		w.show("")
 	}
 }
 
 // automation opens 设置 → 自动清理 for the menu bar's rules item, or only the window while an overlay holds the sidebar.
-func (w *windows) automation() {
-	w.show("")
-	if !w.held() {
-		w.nav.GoSettings(nav.SettingsAuto)
-	}
-}
+func (w *windows) automation() { w.settings(nav.SettingsAuto) }
 
-// traySettings opens 设置 → 托盘 for the menu bar performance indicators, or only the window while an overlay holds the sidebar.
-func (w *windows) traySettings() {
+// traySettings opens 设置 → 菜单栏 for the menu bar performance indicators, or only the window while an overlay holds the sidebar.
+func (w *windows) traySettings() { w.settings(nav.SettingsTray) }
+
+// settings opens 设置 on tab, or only the window while an overlay holds the sidebar.
+func (w *windows) settings(tab nav.SettingsTab) {
 	w.show("")
 	if !w.held() {
-		w.nav.GoSettings(nav.SettingsTray)
+		w.nav.GoSettings(tab)
 	}
 }

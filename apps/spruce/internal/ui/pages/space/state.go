@@ -12,6 +12,7 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/kit"
 )
 
 // Phase is what the page shows.
@@ -284,13 +285,33 @@ func (s *State) Choose(cx *core.Scope) {
 		if len(dirs) == 0 || dirs[0].Path == "" {
 			return
 		}
-		path := dirs[0].Path
-		name := format.BaseName(path)
-		if name == "" {
-			name = path
-		}
-		s.Scan(ScanRequest{Path: path, Name: name})
+		s.scanFolder(dirs[0].Path)
 	})
+}
+
+// scanFolder scans the folder path the user picked or dragged in, named after it.
+func (s *State) scanFolder(path string) {
+	name := format.BaseName(path)
+	if name == "" {
+		name = path
+	}
+	s.Scan(ScanRequest{Path: path, Name: name})
+}
+
+// CanDrop reports whether a folder dragged onto the page would be scanned: no scan runs and the folder picker is not open; reading it subscribes.
+func (s *State) CanDrop() bool { return s.Scanning.Get() == nil && !s.Choosing.Get() }
+
+// Drop scans the folder dragged onto the page as Choose does the one picked, uris being what was dropped, or returns why anything but one folder is refused.
+func (s *State) Drop(uris []string) (refused string) {
+	dirs, _ := kit.DroppedFolders(uris)
+	switch {
+	case len(uris) > 1:
+		return "一次只能分析一个文件夹"
+	case len(dirs) == 0:
+		return "只能分析文件夹"
+	}
+	s.scanFolder(dirs[0])
+	return ""
 }
 
 // ChangeLocation shows the start screen over the results (更换位置).

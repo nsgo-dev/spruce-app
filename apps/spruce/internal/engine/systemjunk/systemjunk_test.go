@@ -171,6 +171,8 @@ func darwinHome(t *testing.T, home string) {
 		"Library/Caches/Firefox/Profiles/abc.default/cookies.sqlite",
 		"Library/Caches/com.apple.Safari/WebKitCache/f",
 		"Library/Logs/App/log.txt",
+		"Library/Logs/ai.yldm.spruce/spruce.log",
+		"Library/Logs/ai.yldm.spruce/crashes/report-1.log",
 		"Library/Logs/DiagnosticReports/a.crash",
 	} {
 		write(t, home, rel, 2000, 3*day)
@@ -284,6 +286,16 @@ func TestDarwinScan(t *testing.T) {
 		"Library/Caches/Google/Chrome/Default/Code Cache",
 		"Library/Caches/com.apple.Safari/WebKitCache",
 	}, true, cleanup.DeletePermanent)
+	for _, it := range slices.Concat(browsers.Items, category(t, res, catBrowserRunning).Items) {
+		if name, _, _ := strings.Cut(it.Note, " · "); it.Label != name || name == "" {
+			t.Errorf("label of %s is %q, note %q", it.Path, it.Label, it.Note)
+		}
+	}
+	for _, it := range category(t, res, catAppCaches).Items {
+		if it.Label != "" {
+			t.Errorf("label of an app cache %q", it.Label)
+		}
+	}
 	if n := notes(browsers); n["Cache"] != "Google Chrome · Default" || n["GrShaderCache"] != "Google Chrome" || n["WebKitCache"] != "Safari" {
 		t.Errorf("browser notes %v", n)
 	}
@@ -708,6 +720,29 @@ func TestWindowsScan(t *testing.T) {
 	// A cleaner that has not scanned deletes nothing.
 	if out, err := newCleaner(fx.env, windowsSpecs).Clean(t.Context(), cleanup.CleanRequest{CategoryIDs: []string{catTempFiles}}, nil); !errors.Is(err, cleanup.ErrNoScan) {
 		t.Errorf("a fresh cleaner cleaned %+v, %v", out, err)
+	}
+}
+
+// TestWindowsTempOverLocalAppDataSparesOwnLogs: with TEMP set to %LOCALAPPDATA% itself, its other old folders are temporary files, but not Spruce's, which holds its logs.
+func TestWindowsTempOverLocalAppDataSparesOwnLogs(t *testing.T) {
+	fx := newFixture(t)
+	local := windowsEnv(t, fx)
+	day := 24 * time.Hour
+	write(t, local, "ai.yldm.spruce/Logs/spruce.log", 2000, 3*day)
+	write(t, local, "other/x", 2000, 3*day)
+	for _, dir := range []string{"ai.yldm.spruce/Logs", "ai.yldm.spruce", "other"} {
+		setAge(t, filepath.Join(local, filepath.FromSlash(dir)), 3*day)
+	}
+	getenv := fx.env.Getenv
+	fx.env.Getenv = func(k string) string {
+		if k == "TEMP" {
+			return local
+		}
+		return getenv(k)
+	}
+	got := rels(t, local, category(t, scan(t, newCleaner(fx.env, windowsSpecs)), catTempFiles))
+	if !slices.Contains(got, "other") || slices.Contains(got, "ai.yldm.spruce") {
+		t.Errorf("temporary files %v, want other and not ai.yldm.spruce", got)
 	}
 }
 

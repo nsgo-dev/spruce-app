@@ -47,7 +47,7 @@ func screenIcon(t *testing.T, c color.RGBA) string {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
-// TestScreensUninstall shows the 应用卸载 page with its list, an app picked with its leftovers, a running app, the confirmation, the removal, the done card of an uninstall that left a file, with 撤销, and the toast that ends a whole one, for comparison with the design.
+// TestScreensUninstall shows the 应用卸载 page with its list, searched, an app picked with its leftovers, a running app, the confirmation, the removal, the done card of an uninstall that left a file, with 撤销, and the toast that ends a whole one, for comparison with the design.
 func TestScreensUninstall(t *testing.T) {
 	now := time.Now()
 	apps := []app.UninstallApp{
@@ -127,6 +127,12 @@ func TestScreensUninstall(t *testing.T) {
 		return false
 	})
 	a.Screenshot("uninstall-idle")
+
+	a.Type("id:search", "com.")
+	a.WaitForGone("id:app-list >> role:option Blender", 10*time.Second)
+	a.Screenshot("uninstall-search")
+	a.Clear("id:search")
+	a.WaitFor("id:app-list >> role:option Blender", 10*time.Second)
 
 	a.Press("id:app-list >> role:option Visual Studio Code")
 	a.WaitFor("id:running", 10*time.Second)

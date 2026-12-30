@@ -262,35 +262,17 @@ func ConnectionsPage(cx *core.Scope) core.Node {
 			set(strings.TrimSuffix(names[0], "."))
 		})
 	}
-	list := core.Dynamic(func(*core.Scope) core.Node {
+	shown := func() []sysinfo.Connection {
 		items := rows.Get()
-		_, status := get()
-		if status != "" {
-			return kit.Text(status, kit.FontBody, kit.Regular, p.TextSecondary)
-		}
 		a, b := pageBounds(len(items), page.Get())
-		var body []core.Node
-		for _, c := range items[a:b] {
-			remote := cmp.Or(c.Remote, "*")
-			host, _, _ := net.SplitHostPort(remote)
-			name := hosts.Get()[host]
-			caption := strings.TrimSpace(c.Protocol + "  " + c.State + "  " + c.Interface + "  " + c.Service + "  " + c.Latency)
-			if c.Traffic != nil {
-				caption += "   ↓ " + FormatBytes(float64(c.Traffic.Received)) + "   ↑ " + FormatBytes(float64(c.Traffic.Sent))
-			}
-			if name != "" {
-				caption += "   " + name
-			}
-			app := fmt.Sprintf("%s · %d", c.App, c.PID)
-			endpoints := c.Local + "   →   " + remote
-			top := line(flexible(clipped(app, p.Text)), flexible(clipped(endpoints, p.TextSecondary)))
-			if ip := net.ParseIP(host); ip != nil && !ip.IsUnspecified() && name == "" {
-				top.Children = append(top.Children, kit.Button{Text: "查主机名", Variant: kit.ButtonLink, Tooltip: "使用系统 DNS 反查此地址", OnPress: func() { lookup(host) }})
-			}
-			body = append(body, core.View{Tooltip: kit.TooltipOf(p, app+"\n"+endpoints+"\n"+caption), Style: core.Style{Gap: 3, Padding: core.Symmetric(8, 0), Borders: core.Edges{Bottom: 1}, BorderColor: p.BorderSubtle}, Children: []core.Node{top, clipped(caption, p.TextMuted)}})
-		}
-		return core.View{Children: body}
-	})
+		return items[a:b]
+	}
+	status := func() string { _, status := get(); return status }
+	list := core.Show{When: func() bool { return status() != "" },
+		Then: func(*core.Scope) core.Node { return kit.TextFunc(status, kit.FontBody, kit.Regular, p.TextSecondary) },
+		Else: func(*core.Scope) core.Node {
+			return connectionList(p, shown, func(host string) string { return hosts.Get()[host] }, lookup)
+		}}
 	return kit.Page{TestID: "connections-page", Header: kit.PageHeader{Route: nav.Connections}, Children: []core.Node{
 		line(kit.Field{Value: q.Get, Label: "搜索连接", Placeholder: "搜索应用、PID、地址、协议或服务", TestID: "connection-search", OnChange: func(v string) { q.Set(v); page.Set(0) }}),
 		kit.Card{Padding: core.Symmetric(14, 20), Gap: 10, Children: []core.Node{
@@ -300,6 +282,41 @@ func ConnectionsPage(cx *core.Scope) core.Node {
 			}),
 		}},
 	}}
+}
+
+// connectionList is a row for each connection, with the name found for its address or the button that looks it up. A row stays with its connection: in a list built anew, a press on that button would go to the connection that took its place.
+func connectionList(p kit.Palette, shown func() []sysinfo.Connection, hostName func(host string) string, lookup func(host string)) core.Node {
+	key := func(c sysinfo.Connection) string {
+		return fmt.Sprintf("%s %d %s %s %s", c.App, c.PID, c.Protocol, c.Local, c.Remote)
+	}
+	return core.View{Children: []core.Node{core.Each(shown, key, func(cx *core.Scope, row func() sysinfo.Connection, _ func() int) core.Node {
+		// What the key names stays as it is.
+		c := core.Untracked(cx, row)
+		remote := cmp.Or(c.Remote, "*")
+		host, _, _ := net.SplitHostPort(remote)
+		caption := func() string {
+			c, name := row(), hostName(host)
+			text := strings.TrimSpace(c.Protocol + "  " + c.State + "  " + c.Interface + "  " + c.Service + "  " + c.Latency)
+			if c.Traffic != nil {
+				text += "   ↓ " + FormatBytes(float64(c.Traffic.Received)) + "   ↑ " + FormatBytes(float64(c.Traffic.Sent))
+			}
+			if name != "" {
+				text += "   " + name
+			}
+			return text
+		}
+		app := fmt.Sprintf("%s · %d", c.App, c.PID)
+		endpoints := c.Local + "   →   " + remote
+		top := line(flexible(clipped(app, p.Text)), flexible(clipped(endpoints, p.TextSecondary)))
+		if ip := net.ParseIP(host); ip != nil && !ip.IsUnspecified() {
+			top.Children = append(top.Children, core.Show{When: func() bool { return hostName(host) == "" }, Then: func(*core.Scope) core.Node {
+				return kit.Button{Text: "查主机名", Variant: kit.ButtonLink, Tooltip: "使用系统 DNS 反查此地址", OnPress: func() { lookup(host) }}
+			}})
+		}
+		return core.View{Tooltip: kit.TooltipFunc(p, func() string { return app + "\n" + endpoints + "\n" + caption() }),
+			Style:    core.Style{Gap: 3, Padding: core.Symmetric(8, 0), Borders: core.Edges{Bottom: 1}, BorderColor: p.BorderSubtle},
+			Children: []core.Node{top, clippedFunc(caption, p.TextMuted)}}
+	})}}
 }
 
 func coreDetails(cx *core.Scope, c cards) core.Node {

@@ -3,6 +3,8 @@ package uninstall
 import (
 	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -128,6 +130,24 @@ func unusedRank(a app.UninstallApp, d AppDetails, windows bool) int {
 func matches(a app.UninstallApp, q string) bool {
 	return q == "" || strings.Contains(strings.ToLower(a.Name), q) || strings.Contains(strings.ToLower(a.BundleID), q) ||
 		strings.Contains(strings.ToLower(a.Publisher), q)
+}
+
+// appAt returns the index of the app whose bundle is at path, -1 for none. A path that names the same bundle in other letters (another case, an accent written as two characters, a link) finds it too.
+func appAt(apps []app.UninstallApp, path string) int {
+	if i := slices.IndexFunc(apps, func(a app.UninstallApp) bool { return a.Path != "" && filepath.Clean(a.Path) == path }); i >= 0 {
+		return i
+	}
+	dropped, err := os.Stat(path)
+	if err != nil {
+		return -1
+	}
+	return slices.IndexFunc(apps, func(a app.UninstallApp) bool {
+		if a.Path == "" {
+			return false
+		}
+		listed, err := os.Stat(a.Path)
+		return err == nil && os.SameFile(dropped, listed)
+	})
 }
 
 // VisibleApps filters the apps by the search text (name, bundle ID or publisher, ignoring case) and sorts them: by name, largest first, or the longest unused first; unknown sizes and times go last, ties by name. apps is left as it is.
@@ -402,7 +422,7 @@ func RemoveToast(o app.UninstallOutcome, windows bool) (store.Toast, bool) {
 	if o.BundleFailure != "" || !windows && !o.BundleRemoved || r.Interrupted || len(r.Failed) > 0 {
 		return store.Toast{}, false
 	}
-	t := store.Toast{Text: "已卸载「" + o.App + "」，" + format.BytesIn(r.Trashed, windows) + " 已移到" + trashName(windows), Duration: toastShort}
+	t := store.Toast{Text: store.ToastText("已卸载「"+o.App+"」，"+format.BytesIn(r.Trashed, windows)+" 已移到"+trashName(windows), o.NotRecorded), Duration: toastShort}
 	if o.Undoable && o.RunID != "" {
 		t.UndoRun, t.Duration = o.RunID, toastLong
 	}

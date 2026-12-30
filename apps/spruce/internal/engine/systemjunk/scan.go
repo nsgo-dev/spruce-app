@@ -29,6 +29,8 @@ type candidate struct {
 	// info is from os.Lstat.
 	info fs.FileInfo
 	note string
+	// label is the item's cleanup.Item.Label: the browser its cache belongs to.
+	label string
 	// busy marks an item whose app is running.
 	busy bool
 	// size and newest are filled in by measure: the space it takes and the latest modification time inside it.

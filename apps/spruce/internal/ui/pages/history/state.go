@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -10,7 +11,9 @@ import (
 	"spruce/apps/spruce/internal/app"
 	enginehist "spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/maintenance"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -29,6 +32,8 @@ type State struct {
 	LoadErr *core.Signal[string]
 	// Filter is the kind the user chose, "" for every kind.
 	Filter *core.Signal[enginehist.Kind]
+	// Query is what the user typed into 搜索记录, for this visit of the page.
+	Query *core.Signal[string]
 	// Catalog is the maintenance tasks, which name a maintenance run's tasks; nil until loaded.
 	Catalog *core.Signal[[]app.TaskView]
 	// Restorable are the IDs of the runs 放回原处 can put back, as of the last load.
@@ -56,6 +61,7 @@ func NewState(cx *core.Scope, stores *store.Stores, catalog Catalog, n *nav.Navi
 		Loaded:     core.NewSignal(cx, false),
 		LoadErr:    core.NewSignal(cx, ""),
 		Filter:     k.filter,
+		Query:      core.NewSignal(cx, ""),
 		Catalog:    core.NewSignalFunc[[]app.TaskView](cx, nil, nil),
 		Restorable: core.NewSignalFunc[map[string]bool](cx, nil, nil),
 		Restoring:  core.NewSignal(cx, ""),
@@ -65,6 +71,7 @@ func NewState(cx *core.Scope, stores *store.Stores, catalog Catalog, n *nav.Navi
 		take := func() {
 			kind, run := n.TakeHistoryFilter()
 			s.Filter.Set(kind)
+			s.Query.Set("")
 			if run != "" {
 				s.SetOpen(run, true)
 			}
@@ -172,13 +179,32 @@ func (s *State) Active() enginehist.Kind {
 	return ""
 }
 
-// Shown returns the runs the filter lets through.
+// Shown returns the runs the filter and the search let through.
 func (s *State) Shown() []enginehist.Run {
-	runs, active := s.Runs.Get(), s.Active()
-	if active == "" {
+	runs, active, q := s.Runs.Get(), s.Active(), kit.SearchText(s.Query.Get())
+	if active == "" && q == "" {
 		return runs
 	}
-	return slices.DeleteFunc(slices.Clone(runs), func(r enginehist.Run) bool { return r.Kind != active })
+	var catalog []app.TaskView
+	if q != "" {
+		catalog = s.Catalog.Get()
+	}
+	return slices.DeleteFunc(slices.Clone(runs), func(r enginehist.Run) bool {
+		return active != "" && r.Kind != active || !matches(r, q, catalog)
+	})
+}
+
+// Searching reports whether a search narrows the list; reading it subscribes.
+func (s *State) Searching() bool { return kit.SearchText(s.Query.Get()) != "" }
+
+// matches reports whether r holds the search text q (kit.SearchText): its kind's name or its own title, or a line of its details, which name the apps, folders and files it was about; a maintenance run's are its tasks by the names catalog gives them.
+func matches(r enginehist.Run, q string, catalog []app.TaskView) bool {
+	has := func(s string) bool { return strings.Contains(strings.ToLower(s), q) }
+	if q == "" || has(KindMeta(r.Kind).Title) || has(RunTitle(r)) || slices.ContainsFunc(r.Details, has) ||
+		slices.ContainsFunc(r.Lines, func(l enginehist.Line) bool { return has(l.Path) }) {
+		return true
+	}
+	return slices.ContainsFunc(maintenance.TaskLines(r.Results, catalog), func(l maintenance.TaskLine) bool { return has(l.Title) || has(l.Message) })
 }
 
 // Groups returns the shown runs by local day as of now.

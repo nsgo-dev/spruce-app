@@ -137,7 +137,11 @@ func listJetBrains(base string, windows bool) ([]entry, error) {
 			same := compareVersioned(versioned{version: vs[i].version}, versioned{version: vs[newest].version}) == 0
 			e.selected = !same
 			if same {
-				e.note = strings.TrimPrefix(e.note+" · ", " · ") + "最新版本，默认保留"
+				kept := "最新版本，默认保留"
+				if e.note != "" {
+					kept = e.note + " · " + kept
+				}
+				e.note = kept
 			}
 			out = append(out, e)
 		}

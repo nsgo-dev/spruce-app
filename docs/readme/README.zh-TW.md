@@ -57,8 +57,7 @@ Spruce 支援 macOS（Apple 晶片與 Intel）及 Windows（x64 與 arm64）。L
 
 受限於 Windows 平台對無人值守與可復原流程的保證，Windows 版暫缺下列 macOS 功能：
 
-- 沒有系統匣圖示（關閉視窗即結束 Spruce）；
-- 背景檢查與低空間提醒僅於視窗開啟期間運作；
+- 關閉視窗即結束 Spruce，背景檢查與低空間提醒隨之停止，除非在設定中開啟關閉視窗後繼續在通知區域執行；
 - 移至資源回收筒前需確認，不支援應用內復原或 `spruce restore`；
 - 沒有自動清理規則與每週摘要。
 
@@ -67,7 +66,7 @@ Spruce 支援 macOS（Apple 晶片與 Intel）及 Windows（x64 與 arm64）。L
 從 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) 或 [spruce.yldm.ai](https://spruce.yldm.ai) 下載安裝套件：
 
 - **macOS：** Apple 晶片選 `spruce-<version>-macos-arm64.dmg`，Intel 選 `spruce-<version>-macos-x64.dmg`（已以 Developer ID 簽章並經 Apple 公證），拖入「應用程式」即可。
-- **Windows：** 選 `spruce-<version>-windows-x64-setup.exe` 或 `spruce-<version>-windows-arm64-setup.exe`（僅為目前使用者安裝；尚未程式碼簽章，SmartScreen 警告時請選「其他資訊 → 仍要執行」）。
+- **Windows：** 選 `spruce-<version>-windows-x64-setup.exe` 或 `spruce-<version>-windows-arm64-setup.exe`（僅為目前使用者安裝，已程式碼簽章；新版本仍可能觸發 SmartScreen 警告，請選「其他資訊 → 仍要執行」）。
 - **Linux** 從 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) 下載 x64 或 arm64 的監控版，可選 AppImage、Debian 套件（`.deb`）或 Arch 套件（`.pkg.tar.gz`）。
 
 也可使用版本隨附的安裝腳本（會驗證 `.sha256` 後安裝）。macOS：
@@ -82,11 +81,11 @@ Windows（PowerShell）：
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-每個版本皆附 `checksums.txt`。Spruce 不會自動更新，重新執行安裝腳本或下載新版即可。macOS 的完全磁碟存取權限為選用，僅在最佳化 Safari/郵件/訊息資料庫、讀取垃圾桶、尋找部分應用殘留及容器大小快照時需要。
+每個版本皆附 `checksums.txt`。可在「设置 → 关于」檢查更新，也可重新執行安裝腳本或下載新版。自動檢查預設關閉；檢查時只向 GitHub 查詢最新版本，不傳送任何磁碟資訊。macOS 的完全磁碟存取權限為選用，僅在最佳化 Safari/郵件/訊息資料庫、讀取垃圾桶、尋找部分應用殘留及容器大小快照時需要。
 
 ## 命令列
 
-直接執行同一執行檔：macOS 為 `Spruce.app/Contents/MacOS/Spruce <指令>`，Windows 為 `Spruce.exe <指令>`。僅 `clean --yes` 與 `restore --yes` 會修改檔案。
+直接執行同一執行檔：macOS 為 `Spruce.app/Contents/MacOS/Spruce <指令>`，Windows 為 `Spruce.com <指令>`（它會在主控台中等待 `Spruce.exe` 完成）。僅 `clean --yes` 與 `restore --yes` 會修改檔案。
 
 | 指令 | 說明 |
 | --- | --- |
@@ -100,7 +99,7 @@ irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 
 
 除 `help` 外均支援 `--json`，標準輸出為單一 JSON 物件，紀錄寫入標準錯誤。結束碼：`0` 成功，`1` 失敗，`2` 用法錯誤，`3` 部分完成，`4` 忙碌（另有清理執行中），`130` 中斷。
 
-命令列與應用程式共用清理鎖，收到 Ctrl+C/SIGTERM/SIGHUP 時會在完成目前項目後安全停止，且 macOS 拒絕以 root 執行。macOS 終端機需授予完全磁碟存取權限以完整掃描；Windows 下 `cmd.exe` 請用 `start /wait Spruce.exe ...`，PowerShell 管線前請先設定 UTF-8 輸出編碼。
+命令列與應用程式共用清理鎖，收到 Ctrl+C/SIGTERM/SIGHUP 時會在完成目前項目後安全停止，且 macOS 拒絕以 root 執行。macOS 終端機需授予完全磁碟存取權限以完整掃描；Windows 下 PowerShell 管線前請先設定 UTF-8 輸出編碼。
 
 ## 開發
 

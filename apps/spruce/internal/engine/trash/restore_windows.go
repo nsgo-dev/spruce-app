@@ -2,7 +2,7 @@ package trash
 
 import "context"
 
-// canRestore is false: SHFileOperationW does not say where an item went in the Recycle Bin, and the $Recycle.Bin layout is not documented, so moves to the Recycle Bin keep their confirmation and are not put back by Spruce.
+// canRestore is false: the shell says where an item went in the Recycle Bin, but the $Recycle.Bin layout is not documented and Spruce does not move items out of it, so moves to the Recycle Bin keep their confirmation and are not put back by Spruce.
 const canRestore = false
 
 type windowsRestorer struct{}

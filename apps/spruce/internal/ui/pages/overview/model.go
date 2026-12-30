@@ -1,6 +1,7 @@
 package overview
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -264,36 +265,22 @@ type Confirm struct {
 
 // DeleteConfirm asks before deleting n items of bytes for good.
 func DeleteConfirm(r advice.Recommendation, n int, bytes int64) Confirm {
-	rest := strings.TrimPrefix(r.Consequence, "直接删除，")
-	if rest != "" && !strings.HasSuffix(rest, "。") {
+	rest := cmp.Or(r.Effect, r.Consequence)
+	if rest != "" {
 		rest += "。"
 	}
 	return Confirm{Title: "删除" + r.Title + "？", ConfirmLabel: "删除", Danger: true,
 		Message: format.Bytes(bytes) + "（" + strconv.Itoa(n) + " 项）会直接删除，不经过" + format.TrashName() + "，无法撤销。" + rest}
 }
 
-// commandEffect is what a command category's description says the command does: the part after 「：」, else after the 「运行 …，」 it starts with (advice words a command card's consequence the same way). The confirmation names the command itself, so the description's own 「运行 …」 would say it twice.
-func commandEffect(desc string) string {
-	if _, rest, ok := strings.Cut(desc, "："); ok {
-		return rest
-	}
-	if strings.HasPrefix(desc, "运行") {
-		if _, rest, ok := strings.Cut(desc, "，"); ok {
-			return rest
-		}
-	}
-	return desc
-}
-
-// CommandConfirm asks before running command, which cleans what its category's description says, about bytes.
-func CommandConfirm(command, description string, bytes int64) Confirm {
-	description = commandEffect(description)
+// CommandConfirm asks before running command, which does effect (its category's Effect: the description names the command too, which would say it twice) to about bytes.
+func CommandConfirm(command, effect string, bytes int64) Confirm {
 	words := strings.Fields(command)
 	if len(words) > 2 {
 		words = words[:2]
 	}
 	return Confirm{Title: "运行 " + strings.Join(words, " ") + "？", ConfirmLabel: "运行", Danger: true, Command: command,
-		Message: "将运行 ", After: "，" + description + "（约 " + format.Bytes(bytes) + "），无法撤销。停止后，正在运行的命令会先完成。"}
+		Message: "将运行 ", After: "，" + effect + "（约 " + format.Bytes(bytes) + "），无法撤销。停止后，正在运行的命令会先完成。"}
 }
 
 // RecycleConfirm asks before moving n items of bytes to the Recycle Bin, where nothing can be undone from Spruce (Windows).
@@ -331,6 +318,7 @@ func CleanToast(a advice.Action, out app.OverviewOutcome, canUndo bool) store.To
 	if inUse > 0 {
 		t.Text += "，" + strconv.Itoa(inUse) + " 项正在使用，已跳过"
 	}
+	t.Text = store.ToastText(t.Text, out.NotRecorded)
 	if canUndo && out.Undoable {
 		t.UndoRun = out.RunID
 	}

@@ -49,6 +49,7 @@ func TestInterruptedCleanRecordedWithoutUndo(t *testing.T) {
 	if !slices.Contains(run.Details, "已删除 1 项") || !slices.Contains(run.Details, "Spruce 在清理时退出，这条记录是下次打开时补上的") {
 		t.Errorf("details %q", run.Details)
 	}
+	checkLines(t, run, []history.Line{{Text: "已移到" + binName() + " 1 项"}, {Text: "已删除 1 项"}, {Text: "清理在中途停止，其余项目没有改动"}, {Text: "Spruce 在清理时退出，这条记录是下次打开时补上的"}})
 	if _, err := next.Load(id); !errors.Is(err, undo.ErrNoEntry) {
 		t.Errorf("an entry to put back: %v", err)
 	}

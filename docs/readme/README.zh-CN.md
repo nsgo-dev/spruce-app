@@ -57,8 +57,7 @@ Spruce 支持 macOS（Apple 芯片和 Intel）与 Windows（x64 和 arm64）。L
 
 受限于 Windows 平台对无人值守与可撤销流程的支持，Windows 版暂缺以下 macOS 功能：
 
-- 没有托盘图标（关闭窗口即退出 Spruce）；
-- 后台检查和空间不足提醒仅在窗口打开时运行；
+- 关闭窗口即退出 Spruce，后台检查和空间不足提醒随之停止，除非在设置中开启关闭窗口后继续在通知区域运行；
 - 移到回收站前需确认，不支持应用内撤销或 `spruce restore`；
 - 没有自动清理规则和每周汇总。
 
@@ -67,7 +66,7 @@ Spruce 支持 macOS（Apple 芯片和 Intel）与 Windows（x64 和 arm64）。L
 从 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) 或 [spruce.yldm.ai](https://spruce.yldm.ai/zh-CN/) 下载安装包：
 
 - **macOS：** Apple 芯片选 `spruce-<version>-macos-arm64.dmg`，Intel 选 `spruce-<version>-macos-x64.dmg`（已使用 Developer ID 签名并经 Apple 公证），拖入「应用程序」即可。
-- **Windows：** 选 `spruce-<version>-windows-x64-setup.exe` 或 `spruce-<version>-windows-arm64-setup.exe`（仅当前用户安装；暂未代码签名，SmartScreen 提示时请选「更多信息 → 仍要运行」）。
+- **Windows：** 选 `spruce-<version>-windows-x64-setup.exe` 或 `spruce-<version>-windows-arm64-setup.exe`（仅当前用户安装，已代码签名；新版本仍可能触发 SmartScreen 提示，请选「更多信息 → 仍要运行」）。
 - **Linux** 从 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) 下载 x64 或 arm64 的监控版，可选 AppImage、Debian 包（`.deb`）或 Arch 包（`.pkg.tar.gz`）。
 
 也可以使用发布附带的安装脚本（自动校验 `.sha256` 后安装）。macOS：
@@ -82,11 +81,11 @@ Windows（PowerShell）：
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-每个版本均提供 `checksums.txt`。Spruce 不自动更新，重新运行安装脚本或下载新版即可。macOS 的完全磁盘访问权限为可选项，仅在优化 Safari/邮件/信息数据库、读取废纸篓、查找部分应用残留及统计容器大小快照时需要。
+每个版本均提供 `checksums.txt`。可在「设置 → 关于」检查更新，也可重新运行安装脚本或下载新版。自动检查默认关闭；检查时只向 GitHub 查询最新版本，不发送任何磁盘信息。macOS 的完全磁盘访问权限为可选项，仅在优化 Safari/邮件/信息数据库、读取废纸篓、查找部分应用残留及统计容器大小快照时需要。
 
 ## 命令行
 
-直接运行同一可执行文件：macOS 为 `Spruce.app/Contents/MacOS/Spruce <命令>`，Windows 为 `Spruce.exe <命令>`。只有 `clean --yes` 和 `restore --yes` 会改动文件。
+直接运行同一可执行文件：macOS 为 `Spruce.app/Contents/MacOS/Spruce <命令>`，Windows 为 `Spruce.com <命令>`（它会在控制台中等待 `Spruce.exe` 完成）。只有 `clean --yes` 和 `restore --yes` 会改动文件。
 
 | 命令 | 作用 |
 | --- | --- |
@@ -100,7 +99,7 @@ irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 
 
 除 `help` 外均支持 `--json`，标准输出为单个 JSON 对象，日志输出到标准错误。退出码：`0` 成功，`1` 失败，`2` 用法错误，`3` 部分完成，`4` 忙（另有清理在运行），`130` 被中断。
 
-命令行与应用共用清理锁，收到 Ctrl+C/SIGTERM/SIGHUP 时会在完成当前项后安全退出，且 macOS 下拒绝以 root 身份运行。macOS 终端需授予完全磁盘访问权限才能完整扫描；Windows 下 `cmd.exe` 请用 `start /wait Spruce.exe ...`，PowerShell 管道输出前请先将控制台编码设为 UTF-8。
+命令行与应用共用清理锁，收到 Ctrl+C/SIGTERM/SIGHUP 时会在完成当前项后安全退出，且 macOS 下拒绝以 root 身份运行。macOS 终端需授予完全磁盘访问权限才能完整扫描；Windows 下 PowerShell 管道输出前请先将控制台编码设为 UTF-8。
 
 ## 开发
 

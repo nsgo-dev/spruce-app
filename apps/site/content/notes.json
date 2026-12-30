@@ -117,7 +117,7 @@
   "dlWinBody": "Windows tab text. The installer installs for the current user only.",
   "dlWinButton": "Windows tab: the x64 installer.",
   "dlWinArm": "Windows tab: the arm64 installer.",
-  "dlWinUnsigned": "Windows tab: the installers are not code-signed yet. The button names are SmartScreen's own in the language.",
+  "dlWinSmartScreen": "Windows tab: the installers are code-signed, but SmartScreen can still warn about a version few people have run. The button names are SmartScreen's own in the language.",
   "dlWinScript": "Windows tab: above the install command.",
   "dlWinLimits": "Windows tab: what Windows does not have yet.",
   "copyLabel": "Button that copies an install command.",

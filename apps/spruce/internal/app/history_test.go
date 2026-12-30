@@ -17,11 +17,16 @@ type fakeStore struct {
 	appended []history.Run
 	cutoffs  []time.Time
 	cleared  int
+	// err, when set, is why Append records nothing.
+	err error
 }
 
 func (f *fakeStore) Append(r history.Run) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
+	}
 	f.appended = append(f.appended, r)
 	return nil
 }

@@ -60,9 +60,9 @@ func precheckDNS(ctx context.Context, env Env) *taskresult.Result {
 	state, detail := detectVPN(ctx, env.Runner)
 	switch state {
 	case vpnActive:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Message: "VPN 已连接，为避免断线已跳过；断开 VPN 后再运行一次", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "VPN 已连接，为避免断线已跳过；断开 VPN 后再运行一次", Detail: detail}
 	case vpnUnknown:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Message: "无法确认 VPN 是否已连接，为避免断线已跳过", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "无法确认 VPN 是否已连接，为避免断线已跳过", Detail: detail}
 	}
 	return nil
 }
@@ -152,6 +152,7 @@ func runDNS(ctx context.Context, env Env) taskresult.Result {
 	if _, retryErr := env.Runner.Run(ctx, retry); retryErr != nil {
 		return taskresult.Result{
 			Outcome: taskresult.Skipped,
+			Reason:  taskresult.ReasonSkipped,
 			Message: "已清空目录服务缓存，但 macOS 不允许重置 DNS 解析服务；重启电脑后完全生效",
 			Detail:  joinDetail(err.Error(), retryErr.Error()),
 		}

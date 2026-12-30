@@ -24,6 +24,12 @@ import (
 
 const wait = 5 * time.Second
 
+// onMac and onWindows start the app on a desktop, where it opens windows and the system asks it to quit.
+var (
+	onMac     = nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop})
+	onWindows = nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop})
+)
+
 func startShell(t *testing.T, fakes *storefake.Services, start nav.Route) (*nsgotest.App, *showing) {
 	t.Helper()
 	d := shell.Deps{Stores: fakes.Deps(), Start: start, SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}},
@@ -141,7 +147,7 @@ func startLaunch(t *testing.T, launched func() (bool, bool), keepInTray bool) (*
 	fakes := storefake.New(t.TempDir())
 	fakes.Settings.General.KeepInTray = keepInTray
 	views := new(int)
-	d := shell.Deps{Stores: fakes.Deps(), LaunchedAtLogin: launched,
+	d := shell.Deps{Stores: fakes.Deps(), GOOS: "darwin", LaunchedAtLogin: launched,
 		SetMainView: func(cx *core.Scope, view func(cx *core.Scope) core.Node) {
 			*views++
 			cx.SetMainView(view)
@@ -256,7 +262,7 @@ func TestReturnUnderTheQuitQuestionLeavesThePageDialogAlone(t *testing.T) {
 	}
 	fakes.Overview = ov
 	d := shell.Deps{Stores: fakes.Deps(), Start: nav.SystemJunk, Activity: activity, SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}}}
-	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
+	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), onMac)
 	a.WaitFor("id:clean", wait)
 	a.Press("id:clean")
 	a.WaitFor("id:confirm", wait)
@@ -292,7 +298,7 @@ func TestQuitDuringACleanAsks(t *testing.T) {
 	}
 	d := shell.Deps{Stores: storefake.New(t.TempDir()).Deps(), Start: nav.History, Activity: activity,
 		History: history.Deps{Catalog: historyfake.Catalog(maintenancefake.MacCatalog())}}
-	a := nsgotest.Start(t, core.AppRoot(shell.App(d)), nsgotest.Size(1280, 820))
+	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), onMac)
 	a.WaitFor("id:sidebar", wait)
 
 	a.ChooseMenu("Spruce", "退出 Spruce")
@@ -315,36 +321,11 @@ func TestQuitDuringACleanAsks(t *testing.T) {
 		t.Error("继续清理 quit")
 	}
 
-	a.ChooseMenu("Spruce", "退出 Spruce")
-	a.WaitFor("id:quit-confirm", wait)
-	a.Press("id:confirm-ok")
-	if a.Quits != 1 {
-		t.Errorf("停止并退出 quit %d times", a.Quits)
-	}
-
 	// With nothing running it quits at once.
 	end()
 	a.ChooseMenu("Spruce", "退出 Spruce")
-	if a.Quits != 2 {
+	if a.Quits != 1 || a.Exists("id:quit-confirm") {
 		t.Errorf("退出 with nothing running: %d quits", a.Quits)
-	}
-
-	// A run that ends before the question is answered leaves nothing to ask about: Spruce quits, as asked.
-	_, end, err = activity.BeginClean(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.ChooseMenu("Spruce", "退出 Spruce")
-	a.WaitFor("id:quit-confirm", wait)
-	a.Advance(2 * time.Second)
-	if a.Quits != 2 {
-		t.Fatalf("quit while the clean still runs: %d quits", a.Quits)
-	}
-	end()
-	a.Advance(time.Second)
-	a.WaitForGone("id:quit-confirm", wait)
-	if a.Quits != 3 {
-		t.Errorf("the question outlived its run: %d quits", a.Quits)
 	}
 }
 
@@ -401,5 +382,47 @@ func TestOverviewComesBackWhereItWasLeft(t *testing.T) {
 	// The header stayed in view all along.
 	if h := a.Find("role:header 概览"); h.Frame.Size.Height == 0 {
 		t.Error("the header is gone")
+	}
+}
+
+func TestDockMenuChecksAndOpensPages(t *testing.T) {
+	fakes := storefake.New(t.TempDir())
+	fakes.Overview = storefake.NewOverview(app.OverviewState{Phase: app.OverviewIdle, Result: &app.OverviewResult{CheckedAt: time.Now(), Actionable: true}})
+	a, _ := startShell(t, fakes, nav.SystemJunk)
+	a.ChooseDockMenu("操作历史")
+	a.WaitUntil(wait, func() bool { return a.Find("id:nav-history").Props.Selected })
+	if checks, _, _, _, _ := fakes.Overview.Calls(); checks != 0 {
+		t.Fatalf("%d checks before 立即检查", checks)
+	}
+	a.ChooseDockMenu("立即检查")
+	a.WaitFor("id:overview-page", wait)
+	a.WaitUntil(wait, func() bool { checks, _, cleans, _, _ := fakes.Overview.Calls(); return checks == 1 && len(cleans) == 0 })
+}
+
+// F5 and Alt+Left are Windows' keys; a Mac has neither.
+func TestWindowsKeys(t *testing.T) {
+	for _, windows := range []bool{true, false} {
+		fakes := storefake.New(t.TempDir())
+		fakes.Overview = storefake.NewOverview(app.OverviewState{Phase: app.OverviewIdle, Result: &app.OverviewResult{CheckedAt: time.Now(), Actionable: true}})
+		env := onMac
+		if windows {
+			env = onWindows
+		}
+		d := shell.Deps{Stores: fakes.Deps(), Start: nav.SystemJunk, SystemJunk: systemjunk.Deps{Files: &cleanflowfake.Files{}}}
+		a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), env)
+		a.WaitFor("id:sidebar", wait)
+		checks := func() int { n, _, _, _, _ := fakes.Overview.Calls(); return n }
+		a.Key("f5")
+		if windows {
+			a.WaitUntil(wait, func() bool { return checks() == 1 })
+		}
+		a.Key("alt+left")
+		a.Settle()
+		if got := a.Exists("id:overview-page"); got != windows {
+			t.Errorf("windows %v: Alt+Left went back: %v", windows, got)
+		}
+		if !windows && checks() != 0 {
+			t.Error("F5 checked on a Mac")
+		}
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
@@ -135,6 +134,7 @@ func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error)
 	}
 	interrupted := untried > 0
 	out := RestoreOutcome{}
+	var lines []history.Line
 	tried := 0
 	for _, o := range outs {
 		if errors.Is(o.Err, context.Canceled) || errors.Is(o.Err, context.DeadlineExceeded) {
@@ -148,7 +148,9 @@ func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error)
 		}
 		out.Failed++
 		r.log.Info("could not put back", "run", runID, "path", o.Move.Path, "err", o.Err)
-		out.Reasons = append(out.Reasons, shortPath(r.home, o.Move.Path)+"："+o.Reason)
+		reason := shortPath(r.home, o.Move.Path) + "：" + o.Reason
+		out.Reasons = append(out.Reasons, reason)
+		lines = append(lines, history.Line{Text: reason, Path: o.Move.Path})
 	}
 	if tried == 0 {
 		if interrupted {
@@ -156,12 +158,11 @@ func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error)
 		}
 		return RestoreOutcome{}, errors.New("这条记录里的项目都已放回原处")
 	}
-	lines := slices.Clone(out.Reasons)
 	if len(lines) > maxDetailFailures {
-		lines = append(lines[:maxDetailFailures], fmt.Sprintf("另有 %d 项没能放回", out.Failed-maxDetailFailures))
+		lines = append(lines[:maxDetailFailures], history.Line{Text: fmt.Sprintf("另有 %d 项没能放回", out.Failed-maxDetailFailures)})
 	}
 	if interrupted {
-		lines = append(lines, "放回在中途停止，其余项目还在"+binName()+"里")
+		lines = append(lines, history.Line{Text: "放回在中途停止，其余项目还在" + binName() + "里"})
 	}
 	run := history.Run{
 		ID:        newRunID(started),
@@ -170,12 +171,14 @@ func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error)
 		EndedAt:   time.Now(),
 		// Items and Trashed of a KindRestore run are what came back out of the Trash; Failed what stayed there, tried or not.
 		Summary:   &history.Totals{Items: out.Restored, Trashed: out.Bytes, Failed: out.Failed + untried},
-		Details:   lines,
+		Details:   history.Texts(lines),
+		Lines:     lines,
 		RestoreOf: runID,
 	}
 	if err := r.history.Append(run); err != nil {
 		// The items are back; failing the call would tell the user they were not.
 		r.log.Error("record restore in history", "run", runID, "err", err)
+		out.NotRecorded = true
 	} else {
 		out.RunID = run.ID
 	}
@@ -210,21 +213,22 @@ func RecoverInterrupted(ctx context.Context, l *undo.Ledger, h history.Store, a 
 		for _, r := range rec.Removed {
 			freed += r.Freed
 		}
-		var details []string
+		var details []history.Line
 		if len(rec.Moves) > 0 {
-			details = append(details, fmt.Sprintf("已移到%s %d 项", binName(), len(rec.Moves)))
+			details = append(details, history.Line{Text: fmt.Sprintf("已移到%s %d 项", binName(), len(rec.Moves))})
 		}
 		if len(rec.Removed) > 0 {
-			details = append(details, fmt.Sprintf("已删除 %d 项", len(rec.Removed)))
+			details = append(details, history.Line{Text: fmt.Sprintf("已删除 %d 项", len(rec.Removed))})
 		}
-		details = append(details, "清理在中途停止，其余项目没有改动", "Spruce 在清理时退出，这条记录是下次打开时补上的")
+		details = append(details, history.Line{Text: "清理在中途停止，其余项目没有改动"}, history.Line{Text: "Spruce 在清理时退出，这条记录是下次打开时补上的"})
 		run := history.Run{
 			ID:        rec.Meta.RunID,
 			Kind:      cmp.Or(rec.Meta.Kind, history.KindSmartScan),
 			StartedAt: rec.Meta.Started,
 			EndedAt:   rec.Ended,
 			Summary:   &history.Totals{Freed: freed, Trashed: trashed, Items: len(rec.Moves) + len(rec.Removed)},
-			Details:   details,
+			Details:   history.Texts(details),
+			Lines:     details,
 			Rule:      rec.Meta.Rule,
 		}
 		if rec.Kept > 0 {

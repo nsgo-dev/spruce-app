@@ -9,6 +9,9 @@ import (
 	"time"
 )
 
+// wait is how long the tests' copies wait for one another, far beyond what any needs.
+const wait = 5 * time.Second
+
 // shortDir returns a temporary folder with a path short enough for a socket on macOS, whose t.TempDir lies deep under /var/folders.
 func shortDir(t *testing.T) string {
 	t.Helper()
@@ -22,18 +25,18 @@ func shortDir(t *testing.T) string {
 
 func TestOnlyOneCopyHoldsTheLock(t *testing.T) {
 	dir := shortDir(t)
-	first, ok, err := Acquire(dir)
+	first, ok, err := Acquire(dir, wait)
 	if err != nil || !ok {
 		t.Fatalf("first Acquire = %v, %v", ok, err)
 	}
-	second, ok, err := Acquire(dir)
+	second, ok, err := Acquire(dir, wait)
 	if err != nil || ok || second != nil {
 		t.Fatalf("second Acquire = %v, %v, %v; want another copy running", second, ok, err)
 	}
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	third, ok, err := Acquire(dir)
+	third, ok, err := Acquire(dir, wait)
 	if err != nil || !ok {
 		t.Fatalf("Acquire after Close = %v, %v", ok, err)
 	}
@@ -42,7 +45,7 @@ func TestOnlyOneCopyHoldsTheLock(t *testing.T) {
 
 func TestLaterCopyActivatesTheFirst(t *testing.T) {
 	dir := shortDir(t)
-	first, ok, err := Acquire(dir)
+	first, ok, err := Acquire(dir, wait)
 	if err != nil || !ok {
 		t.Fatalf("Acquire = %v, %v", ok, err)
 	}
@@ -53,7 +56,7 @@ func TestLaterCopyActivatesTheFirst(t *testing.T) {
 	go func() { served <- first.Serve(ctx, func() { activated <- struct{}{} }) }()
 
 	for range 2 {
-		if _, ok, err := Acquire(dir); ok || err != nil {
+		if _, ok, err := Acquire(dir, wait); ok || err != nil {
 			t.Fatalf("later Acquire = %v, %v", ok, err)
 		}
 		select {
@@ -102,14 +105,14 @@ func TestStaleSocketIsReplaced(t *testing.T) {
 		t.Fatalf("stale socket missing: %v", err)
 	}
 
-	first, ok, err := Acquire(dir)
+	first, ok, err := Acquire(dir, wait)
 	if err != nil || !ok {
 		t.Fatalf("Acquire = %v, %v", ok, err)
 	}
 	defer first.Close()
 	activated := make(chan struct{}, 1)
 	go func() { _ = first.Serve(t.Context(), func() { activated <- struct{}{} }) }()
-	if _, ok, _ := Acquire(dir); ok {
+	if _, ok, _ := Acquire(dir, wait); ok {
 		t.Fatal("second copy took the lock")
 	}
 	select {
@@ -121,7 +124,7 @@ func TestStaleSocketIsReplaced(t *testing.T) {
 
 func TestLaterCopyGivesUpWhenNobodyListens(t *testing.T) {
 	dir := shortDir(t)
-	first, ok, err := Acquire(dir)
+	first, ok, err := Acquire(dir, wait)
 	if err != nil || !ok {
 		t.Fatal(err)
 	}
@@ -129,12 +132,65 @@ func TestLaterCopyGivesUpWhenNobodyListens(t *testing.T) {
 	// The first copy holds the lock but its socket is gone (it could not listen).
 	_ = first.ln.Close()
 	_ = os.Remove(filepath.Join(dir, socketFile))
+	const limit = 300 * time.Millisecond
 	start := time.Now()
-	if _, ok, err := Acquire(dir); ok || err != nil {
+	if _, ok, err := Acquire(dir, limit); ok || err != nil {
 		t.Fatalf("Acquire = %v, %v", ok, err)
 	}
-	if d := time.Since(start); d > dialFor+time.Second {
-		t.Errorf("gave up after %v", d)
+	if d := time.Since(start); d < limit || d > limit+2*time.Second {
+		t.Errorf("gave up after %v, want %v", d, limit)
+	}
+}
+
+// TestLaterCopyTakesOverFromAnEndingOne: a copy that quits stops listening at once but keeps the lock while its clean ends; one started meanwhile waits and becomes the running copy.
+func TestLaterCopyTakesOverFromAnEndingOne(t *testing.T) {
+	dir := shortDir(t)
+	ending, ok, err := Acquire(dir, wait)
+	if err != nil || !ok {
+		t.Fatalf("Acquire = %v, %v", ok, err)
+	}
+	ctx, quit := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	go func() { served <- ending.Serve(ctx, func() { t.Error("the ending copy was asked to the front") }) }()
+	quit()
+	if err := <-served; err != nil {
+		t.Fatal(err)
+	}
+
+	type result struct {
+		inst  *Instance
+		first bool
+		err   error
+	}
+	got := make(chan result, 1)
+	go func() {
+		inst, first, err := Acquire(dir, wait)
+		got <- result{inst, first, err}
+	}()
+	select {
+	case r := <-got:
+		t.Fatalf("the later copy did not wait: first %v, %v", r.first, r.err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := ending.Close(); err != nil {
+		t.Fatal(err)
+	}
+	r := <-got
+	if r.err != nil || !r.first {
+		t.Fatalf("the later copy did not take over: first %v, %v", r.first, r.err)
+	}
+	defer r.inst.Close()
+
+	// It is the running copy: it listens, and the next one is sent to it.
+	activated := make(chan struct{}, 1)
+	go func() { _ = r.inst.Serve(t.Context(), func() { activated <- struct{}{} }) }()
+	if _, ok, err := Acquire(dir, wait); ok || err != nil {
+		t.Fatalf("a third copy: first %v, %v", ok, err)
+	}
+	select {
+	case <-activated:
+	case <-time.After(wait):
+		t.Fatal("the copy that took over was not activated")
 	}
 }
 
@@ -147,7 +203,7 @@ func TestServeReportsAMissingSocket(t *testing.T) {
 	if err := os.MkdirAll(long, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	inst, ok, err := Acquire(long)
+	inst, ok, err := Acquire(long, wait)
 	if err != nil || !ok {
 		t.Fatalf("Acquire = %v, %v", ok, err)
 	}

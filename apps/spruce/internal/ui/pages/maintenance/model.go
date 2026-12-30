@@ -58,7 +58,7 @@ type TaskLine struct {
 	Title  string
 	// Status is 已完成, 部分完成, 无需处理, 已跳过, 不可用 or 失败.
 	Status string
-	// Message is the task's own sentence without a closing 「，{Status}」 that repeats the status.
+	// Message is the task's own sentence, without a closing 「，{Status}」 that repeats the status (taskMessage).
 	Message string
 	// Attention is set when the task needs the user's attention (IsIssue).
 	Attention bool
@@ -111,10 +111,17 @@ func TaskLines(results []taskresult.Result, catalog []app.TaskView) []TaskLine {
 			title = r.TaskID
 		}
 		status := StatusLabel(r)
-		// 「Safari 仍在运行，已跳过」 under 已跳过 says it twice; only an ending that is the status itself goes.
-		lines[i] = TaskLine{TaskID: r.TaskID, Title: title, Status: status, Message: strings.TrimSuffix(r.Message, "，"+status), Attention: IsIssue(r)}
+		lines[i] = TaskLine{TaskID: r.TaskID, Title: title, Status: status, Message: taskMessage(r, status), Attention: IsIssue(r)}
 	}
 	return lines
+}
+
+// taskMessage is the sentence shown beside status. A result with a Reason never repeats its status, so it is shown as it is; only one without, as records of older builds are, loses an ending that is the status itself: 「Safari 仍在运行，已跳过」 under 已跳过 says it twice.
+func taskMessage(r taskresult.Result, status string) string {
+	if r.Reason != "" {
+		return r.Message
+	}
+	return strings.TrimSuffix(r.Message, "，"+status)
 }
 
 // InterruptedText is the done card's line for a run that was stopped.

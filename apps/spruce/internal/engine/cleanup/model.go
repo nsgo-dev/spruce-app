@@ -55,6 +55,8 @@ type Item struct {
 	Dir bool `json:"dir,omitempty"`
 	// Note is an optional short line in Simplified Chinese, e.g. "3 个月未修改" or the project a build folder belongs to.
 	Note string `json:"note,omitempty"`
+	// Label names what the item belongs to when that is not its path: the browser of a browser's cache folder, the project of a build output folder (relative to its root). Note may repeat it for the page; code reads it here.
+	Label string `json:"label,omitempty"`
 	// Selected is whether the item starts checked. A scanner sets it per item when a category starts checked in part (every Xcode device support version but the newest); NewResult sets it on every item of a category that starts checked, so the page reads the default selection from the items alone.
 	Selected bool `json:"selected,omitempty"`
 	// Newest is the newest modification time inside a folder item (fsx.SizeResult.Newest); zero for files and when unknown. Build output items never set it: their age is the project's last activity, in ModTime.
@@ -121,6 +123,8 @@ type Category struct {
 	ID          string `json:"id"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
+	// Effect is what cleaning the category does, the clause a confirmation puts after 「直接删除」 or after the command it names, e.g. "下次编译时会重新生成"; Deletion and Command say which of the two. Only the tool caches of 开发者垃圾 set it, and a result an older build saved has none.
+	Effect string `json:"effect,omitempty"`
 	// Icon is a semantic icon key the page maps to a glyph (see src/components/common/CategoryIcon.tsx), e.g. "cache", "log", "xcode", "node".
 	Icon     string       `json:"icon"`
 	Kind     CategoryKind `json:"kind"`
@@ -247,13 +251,13 @@ type Moved struct {
 	CategoryID string       `json:"categoryId"`
 	Kind       CategoryKind `json:"kind"`
 	Path       string       `json:"path"`
-	// TrashedPath is where the item now is; "" when the system does not say (Windows).
+	// TrashedPath is where the item now is; "" when the system does not say.
 	TrashedPath string `json:"trashedPath,omitempty"`
 	// Root is the first of the category's roots that contains Path.
 	Root string `json:"root"`
 	Size int64  `json:"size"`
 	Dir  bool   `json:"dir"`
-	// Dev and Ino identify the trashed item (macOS).
+	// Dev and Ino identify the trashed item.
 	Dev uint64 `json:"dev,omitempty"`
 	Ino uint64 `json:"ino,omitempty"`
 }
@@ -262,7 +266,7 @@ type Moved struct {
 type Trashed struct {
 	// Path is where the item now is, "" when the system does not say.
 	Path string
-	// Dev and Ino identify the item there (macOS; zero otherwise).
+	// Dev and Ino identify the item there; zero when it could not be read.
 	Dev, Ino uint64
 }
 

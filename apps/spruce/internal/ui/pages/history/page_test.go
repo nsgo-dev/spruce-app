@@ -55,7 +55,8 @@ func maintenanceRun() enginehist.Run {
 func junkRun() enginehist.Run {
 	r := span("j1", enginehist.KindSystemJunk, daysAgo(0, 9, 0, 0), 5)
 	r.Summary = &enginehist.Totals{Freed: 1_200_000_000, Items: 34, Failed: 1}
-	r.Details = []string{"系统缓存：已清理 34 项", "~/Library/Caches/x：文件正在使用，已跳过"}
+	r.Lines = []enginehist.Line{{Text: "系统缓存：已清理 34 项"}, {Text: "~/Library/Caches/x：文件正在使用，已跳过", Path: filepath.FromSlash("/Users/me/Library/Caches/x")}}
+	r.Details = enginehist.Texts(r.Lines)
 	return r
 }
 
@@ -309,6 +310,24 @@ func TestDetailsSelectAndOfferTheirPaths(t *testing.T) {
 	}
 }
 
+// TestLinesOfferTheRecordedPath: the menu of a line acts on the path it was recorded with, not on what its text reads like.
+func TestLinesOfferTheRecordedPath(t *testing.T) {
+	run := span("l1", enginehist.KindSystemJunk, daysAgo(0, 8, 0, 0), 2)
+	run.Summary = &enginehist.Totals{Items: 1, Failed: 1}
+	path := filepath.FromSlash("/Users/me/Caches/a：b")
+	run.Lines = []enginehist.Line{{Text: "~/Caches/a：b：没有权限删除", Path: path}}
+	run.Details = enginehist.Texts(run.Lines)
+	p := startWith(t, historyfake.New(run), options{files: &historyfake.Files{}, mac: true})
+	p.WaitFor("id:run-l1-head", wait)
+	p.Press("id:run-l1-head")
+	p.WaitFor("id:run-l1 >> id:run-details", wait)
+	p.RightClick("id:run-line-0")
+	p.ChoosePopup("拷贝路径")
+	if p.Clipboard != path {
+		t.Errorf("clipboard %q", p.Clipboard)
+	}
+}
+
 // A line naming where an item was moved from offers only 拷贝路径 while the run can put the item back, since it is in the Trash; once it cannot, the item may be back in its place, so 在访达中显示 returns.
 func TestMovedItemsAreNotRevealedFromTheTrash(t *testing.T) {
 	moved := span("s1", enginehist.KindSpace, daysAgo(0, 8, 0, 0), 2)
@@ -497,4 +516,71 @@ func TestFiveHundredRuns(t *testing.T) {
 	t.Logf("500 rows in %v", time.Since(began))
 	p.Press("id:run-r499-head")
 	p.WaitFor("id:run-r499 >> id:run-details", wait)
+}
+
+// The search finds runs by kind, app, file or task, within the kind chosen; the count and the total are then about the runs it leaves, and Escape clears it.
+func TestSearchesTheRuns(t *testing.T) {
+	p := start(t, historyfake.New(runs()...))
+	p.WaitFor("id:run-m1", wait)
+	p.Post(func() { p.nav.Commands().Find() })
+	p.WaitUntil(wait, func() bool { return p.Find("id:history-search").Focused })
+	shown := func(want ...string) {
+		t.Helper()
+		p.WaitUntil(wait, func() bool { return reflect.DeepEqual(p.rows("role:region"), want) })
+	}
+	for _, tc := range []struct {
+		query string
+		want  []string
+	}{
+		{"XCODE", []string{"u1"}},                                 // an app in a line of the details
+		{"library/caches", []string{"j1"}},                        // a file there
+		{filepath.FromSlash("/Users/me/Library"), []string{"j1"}}, // its whole path, as 拷贝路径 gives it
+		{"应用卸载", []string{"u1"}},                                  // a kind
+		{"safari", []string{"m1"}},                                // a task's message
+		{"数据库", []string{"m1"}},                                   // a task's name in the catalog
+	} {
+		p.Clear("id:history-search")
+		p.Type("id:history-search", tc.query)
+		shown(tc.want...)
+		if got := p.Find("id:history-count").Text; got != "显示 1 / 3 项" {
+			t.Errorf("%q: count %q", tc.query, got)
+		}
+	}
+
+	p.Clear("id:history-search")
+	p.Type("id:history-search", "xcode")
+	shown("u1")
+	if got := strings.Join(p.texts("id:history-total >> text:/./"), ""); got != "累计释放 "+format.Bytes(300_000_000) {
+		t.Errorf("total of the runs found %q", got)
+	}
+	// Both the kind and the search narrow the list.
+	p.Press("id:chip-systemJunk")
+	if got := p.WaitFor("id:history-no-matches", wait).Text; got != "没有匹配的项目" {
+		t.Errorf("no matches: %q", got)
+	}
+	if got := p.Find("id:history-count").Text; got != "显示 0 / 3 项" {
+		t.Errorf("count %q", got)
+	}
+	p.Press("id:chip-all")
+	shown("u1")
+	p.Focus("id:history-search")
+	p.Key("Escape")
+	shown("m1", "j1", "u1")
+	p.WaitUntil(wait, func() bool { return p.Find("id:history-count").Text == "共 3 条记录，保留最近 180 天" })
+	if p.Exists("id:history-no-matches") {
+		t.Error("the whole list says nothing matches")
+	}
+}
+
+// A run another page asks for shows whatever was searched for before.
+func TestGoHistoryClearsTheSearch(t *testing.T) {
+	p := start(t, historyfake.New(runs()...))
+	p.WaitFor("id:run-m1", wait)
+	p.Type("id:history-search", "xcode")
+	p.WaitUntil(wait, func() bool { return len(p.rows("role:region")) == 1 })
+	p.Post(func() { p.nav.GoHistory("", "m1") })
+	p.WaitFor("id:run-m1 >> id:run-details", wait)
+	if got := p.Find("id:history-search").Text; got != "" {
+		t.Errorf("search %q", got)
+	}
 }

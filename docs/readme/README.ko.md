@@ -57,8 +57,7 @@ macOS(Apple Silicon 및 Intel)와 Windows(x64 및 arm64)를 지원합니다. Lin
 
 Windows 버전에서는 무인 실행이나 복구 보장이 어려운 다음 macOS 기능이 제외됩니다.
 
-- 트레이 아이콘 없음(창을 닫으면 Spruce 종료)
-- 백그라운드 점검 및 공간 부족 알림은 창이 열려 있을 때만 동작
+- 창을 닫으면 Spruce가 종료되고 백그라운드 점검과 공간 부족 알림도 멈춤(설정에서 알림 영역에 남도록 켠 경우 제외)
 - 휴지통 이동 시 확인이 필요하며 앱 내 실행 취소 및 `spruce restore` 미지원
 - 자동 정리 규칙 및 주간 요약 없음
 
@@ -67,7 +66,7 @@ Windows 버전에서는 무인 실행이나 복구 보장이 어려운 다음 ma
 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) 또는 [spruce.yldm.ai](https://spruce.yldm.ai)에서 패키지를 내려받으세요.
 
 - **macOS:** Apple Silicon은 `spruce-<version>-macos-arm64.dmg`, Intel은 `spruce-<version>-macos-x64.dmg`(Developer ID 서명 및 Apple 공증 완료). Applications 폴더로 드래그합니다.
-- **Windows:** `spruce-<version>-windows-x64-setup.exe` 또는 `spruce-<version>-windows-arm64-setup.exe`(현재 사용자 전용 설치, 미서명이므로 SmartScreen 경고 시 추가 정보 → 실행 선택).
+- **Windows:** `spruce-<version>-windows-x64-setup.exe` 또는 `spruce-<version>-windows-arm64-setup.exe`(현재 사용자 전용 설치, 코드 서명됨. 새 버전에서 SmartScreen 경고가 나오면 추가 정보 → 실행 선택).
 - **Linux** [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases)에서 x64 또는 arm64용 모니터링 전용 버전을 AppImage, Debian 패키지(`.deb`) 또는 Arch 패키지(`.pkg.tar.gz`)로 다운로드할 수 있습니다.
 
 `.sha256` 검증 후 설치하는 스크립트도 사용할 수 있습니다. macOS:
@@ -82,11 +81,11 @@ Windows (PowerShell):
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-각 릴리스에 `checksums.txt`가 포함됩니다. 자동 업데이트는 없으므로 새 버전을 다시 설치하세요. macOS의 전체 디스크 접근 권한은 선택 사항이며 Safari/메일/메시지 DB 최적화, 휴지통 읽기, 일부 잔여 파일 및 컨테이너 스냅샷에만 필요합니다.
+각 릴리스에 `checksums.txt`가 포함됩니다. 「设置 → 关于」(설정 → 정보)에서 업데이트를 확인하거나 설치 스크립트를 다시 실행하거나 새 버전을 다운로드하세요. 자동 확인은 기본적으로 꺼져 있으며, 확인할 때는 GitHub에 최신 버전만 문의하고 디스크 정보는 보내지 않습니다. macOS의 전체 디스크 접근 권한은 선택 사항이며 Safari/메일/메시지 DB 최적화, 휴지통 읽기, 일부 잔여 파일 및 컨테이너 스냅샷에만 필요합니다.
 
 ## 명령줄
 
-동일한 실행 파일을 호출합니다(macOS: `Spruce.app/Contents/MacOS/Spruce <command>`, Windows: `Spruce.exe <command>`). 파일을 변경하는 명령은 `clean --yes`와 `restore --yes`뿐입니다.
+동일한 실행 파일을 호출합니다(macOS: `Spruce.app/Contents/MacOS/Spruce <command>`, Windows: `Spruce.com <command>`, 콘솔에서 `Spruce.exe`가 끝날 때까지 기다림). 파일을 변경하는 명령은 `clean --yes`와 `restore --yes`뿐입니다.
 
 | 명령 | 설명 |
 | --- | --- |
@@ -100,7 +99,7 @@ irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 
 
 `help`를 제외한 모든 명령은 `--json`을 지원하며 stdout에 단일 JSON 객체, stderr에 로그를 출력합니다. 종료 코드는 `0` 성공, `1` 실패, `2` 사용법 오류, `3` 부분 완료, `4` 사용 중(다른 정리 실행 중), `130` 중단입니다.
 
-CLI는 앱과 정리 잠금을 공유하며 Ctrl+C/SIGTERM/SIGHUP 시 안전하게 중단됩니다. macOS에서는 root 실행을 거부하며 전체 스캔을 위해 터미널에 전체 디스크 접근 권한이 필요합니다. Windows에서는 `cmd.exe`의 `start /wait Spruce.exe ...`를 사용하거나 PowerShell 파이프 전에 UTF-8 출력 인코딩을 설정하세요.
+CLI는 앱과 정리 잠금을 공유하며 Ctrl+C/SIGTERM/SIGHUP 시 안전하게 중단됩니다. macOS에서는 root 실행을 거부하며 전체 스캔을 위해 터미널에 전체 디스크 접근 권한이 필요합니다. Windows에서는 PowerShell 파이프 전에 UTF-8 출력 인코딩을 설정하세요.
 
 ## 개발
 

@@ -143,7 +143,10 @@ func flexible(n core.Node) core.View {
 	return core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, Children: []core.Node{n}}
 }
 func clipped(text string, color core.Color) core.Text {
-	return core.Text{Content: text, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: color, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}}
+	return clippedFunc(func() string { return text }, color)
+}
+func clippedFunc(text func() string, color core.Color) core.Text {
+	return core.Text{ContentFunc: text, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: color, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}}
 }
 
 const pageSize = 12
@@ -292,6 +295,29 @@ func matchProcess(v *sysinfo.Vitals, target sysinfo.ProcessUsage) *sysinfo.Proce
 	return nil
 }
 
+// relative is a process that started another, or that it started.
+type relative struct {
+	sysinfo.ProcessUsage
+	relation string
+}
+
+// relatives are p's parent and children among list; none of nil.
+func relatives(list []sysinfo.ProcessUsage, p *sysinfo.ProcessUsage) []relative {
+	if p == nil {
+		return nil
+	}
+	var out []relative
+	for _, other := range list {
+		if other.PID == p.Parent && other.Created <= p.Created {
+			out = append(out, relative{other, "父进程"})
+		}
+		if other.Parent == p.PID && other.Created >= p.Created {
+			out = append(out, relative{other, "子进程"})
+		}
+	}
+	return out
+}
+
 func inspector(cx *core.Scope, s *State, selected *core.Signal[*sysinfo.ProcessUsage], deps Deps) core.Node {
 	pal := kit.PaletteOf(cx)
 	return core.Dynamic(func(cx *core.Scope) core.Node {
@@ -336,26 +362,20 @@ func inspector(cx *core.Scope, s *State, selected *core.Signal[*sysinfo.ProcessU
 				}},
 			}})
 		}
-		family := core.Dynamic(func(*core.Scope) core.Node {
-			p := live()
-			if p == nil {
-				return kit.Text("进程已退出或无法读取", kit.FontSmall, kit.Regular, pal.TextMuted)
-			}
-			var nodes []core.Node
-			for _, other := range allProcesses(s.Latest()) {
-				relation := ""
-				if other.PID == p.Parent && other.Created <= p.Created {
-					relation = "父进程"
-				}
-				if other.Parent == p.PID && other.Created >= p.Created {
-					relation = "子进程"
-				}
-				if relation != "" {
-					nodes = append(nodes, kit.Button{Variant: kit.ButtonLink, Text: fmt.Sprintf("%s · %s (%d)", relation, cmp.Or(other.Command, other.Name), other.PID), OnPress: func() { selected.Set(&other) }})
-				}
-			}
-			return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, ColumnGap: 14}, Children: nodes}
-		})
+		// Each button stays with its process: in a list built anew, a press would go to the process that took its place.
+		family := core.Show{When: func() bool { return live() == nil }, Then: func(*core.Scope) core.Node {
+			return kit.Text("进程已退出或无法读取", kit.FontSmall, kit.Regular, pal.TextMuted)
+		}, Else: func(*core.Scope) core.Node {
+			return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, ColumnGap: 14}, Children: []core.Node{
+				core.Each(func() []relative { return relatives(allProcesses(s.Latest()), live()) }, func(r relative) string { return fmt.Sprint(r.relation, r.PID, " ", r.Created) },
+					func(rcx *core.Scope, r func() relative, _ func() int) core.Node {
+						return kit.Button{Variant: kit.ButtonLink, TextFunc: func() string {
+							r := r()
+							return fmt.Sprintf("%s · %s (%d)", r.relation, cmp.Or(r.Command, r.Name), r.PID)
+						}, OnPress: func() { p := core.Untracked(rcx, r).ProcessUsage; selected.Set(&p) }}
+					}),
+			}}
+		}}
 		message := core.NewSignal(cx, "")
 		busy := core.NewSignal(cx, false)
 		quitButton := func(force bool) core.Node {

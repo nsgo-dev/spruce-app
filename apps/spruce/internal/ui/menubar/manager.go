@@ -275,7 +275,7 @@ func createSlot(app *core.Scope, kind Kind, style string, st *state, cfg Config,
 		FitContent: true,
 		HideOnBlur: true,
 		Material:   core.WindowMaterialPopover,
-	}, content)
+	}, followAppearance(content))
 
 	initialSamples := core.Untracked(app, st.samples.Get)
 	initPres := renderTrayPresentation(kind, style, initialSamples)
@@ -312,8 +312,18 @@ func indicatorMenu(openHealth, hideThis, openSettings, quit func()) []desktop.Me
 		{Label: "打开健康监测", OnSelect: openHealth},
 		{Label: "隐藏此指示器", OnSelect: hideThis},
 		sep,
-		{Label: "托盘设置…", OnSelect: openSettings},
+		{Label: "菜单栏设置…", OnSelect: openSettings},
 		sep,
 		{Label: "退出 Spruce", OnSelect: quit},
+	}
+}
+
+// followAppearance builds content again as the system's appearance or contrast changes: a panel stays open, hidden, for as long as its indicator is on, and copies the palette's colours as it is built. What content reads meanwhile stays untracked, as in a panel's own view.
+func followAppearance(content func(*core.Scope) core.Node) func(*core.Scope) core.Node {
+	return func(*core.Scope) core.Node {
+		return core.Dynamic(func(cx *core.Scope) core.Node {
+			_, _ = cx.Dark(), cx.Env().IncreaseContrast()
+			return core.Func(content)
+		})
 	}
 }

@@ -45,26 +45,7 @@ func sortOptions(windows bool) []struct {
 
 // appList is the left column: the search field, the order, the count and the apps as a single-selection list box. In the search field ↑ and ↓ move the selection, Return picks the first match and Escape clears the search.
 func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) core.Node {
-	searchFocused := core.NewSignal(cx, false)
-	search := core.View{
-		OnFocusIn:  func() { searchFocused.Set(true) },
-		OnFocusOut: func() { searchFocused.Set(false) },
-		Style:      core.Style{Direction: core.Row, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(140), MinWidth: core.Pt(0)},
-		Children: []core.Node{
-			kit.Field{Placeholder: "搜索应用", Label: "搜索应用", TestID: "search", Value: s.Query.Get, Ref: searchRef,
-				OnChange: func(q string) { s.Query.Set(q) },
-				OnSubmit: func(string) { s.PickFirst() }},
-			core.Show{When: searchFocused.Get, Then: func(cx *core.Scope) core.Node {
-				always := core.KeyOptions{When: core.KeyAlways, Repeat: true}
-				cx.OnKeyWith("down", always, func() { s.Move(1) })
-				cx.OnKeyWith("up", always, func() { s.Move(-1) })
-				return core.Show{When: func() bool { return s.Query.Get() != "" }, Then: func(cx *core.Scope) core.Node {
-					cx.OnKeyWith("escape", core.KeyOptions{When: core.KeyAlways}, func() { s.Query.Set("") })
-					return nil
-				}}
-			}},
-		},
-	}
+	search := kit.SearchField{Label: "搜索应用", TestID: "search", Value: s.Query.Get, OnChange: s.Query.Set, OnSubmit: s.PickFirst, OnMove: s.Move, Ref: searchRef}
 	pal := kit.PaletteOf(cx)
 	options := sortOptions(s.Windows())
 	buttons := make([]core.Node, len(options))
@@ -95,6 +76,8 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 		},
 		Style: core.Style{Padding: core.Edges{Left: 18, Right: 18, Bottom: 8}, FontFamily: kit.FontSans, FontSize: kit.FontSmall, Color: pal.TextMuted}})
 
+	dropErr := core.View{Style: core.Style{Padding: core.Symmetric(0, 18)}, Children: []core.Node{kit.ErrorLine{Text: s.DropErr.Get, TestID: "drop-error"}}}
+
 	empty := core.NewMemo(cx, func() bool { return len(s.Visible()) == 0 })
 	rows := core.Dynamic(func(cx *core.Scope) core.Node {
 		if !empty.Get() {
@@ -113,7 +96,7 @@ func appList(cx *core.Scope, s *State, searchRef *core.Ref, narrow func() bool) 
 		})
 	})
 	return kit.Card{Clip: true, TestID: "app-list-card", Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
-		Children: []core.Node{tools, count, rows}}
+		Children: []core.Node{tools, count, dropErr, rows}}
 }
 
 // listBox is the apps as a virtualized list box of 60-point rows (base.List over Picked): a press or the keyboard picks an app, ↑ ↓ Home End and the page keys go on from the row pressed, typing a name goes to it, and Return or a double click asks to uninstall it. It lands where it was scrolled to when the page last went, and brings the picked row into view when the State asks (Reveals).

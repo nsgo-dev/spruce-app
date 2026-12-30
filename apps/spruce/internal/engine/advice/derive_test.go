@@ -38,13 +38,15 @@ func fullScan() cleanup.ScanResult {
 	trashCat.Kind = cleanup.KindTrash
 	npm := cat("dev-junk:tool-npm", cleanup.DeletePermanent, with(it("/u/.npm/_cacache", 500*mb, true), func(i *cleanup.Item) { i.Newest = now.Add(-3 * time.Hour) }))
 	npm.Command, npm.Title, npm.Description = "npm cache clean --force", "npm 缓存", "运行 npm cache clean --force，清空 npm 下载的包"
+	npm.Effect = "清空 npm 下载的包"
 	pnpm := cat("dev-junk:tool-pnpm", cleanup.DeletePermanent, it("/u/pnpm/store", 20*mb, true))
 	pnpm.Command, pnpm.Title, pnpm.Description = "pnpm store prune", "pnpm 存储", "运行 pnpm store prune，只删除没有任何项目再引用的包；实际释放的空间可能小于显示的大小"
+	pnpm.Effect = "只删除没有任何项目再引用的包；实际释放的空间可能小于显示的大小"
 	derived := cat("dev-junk:tool-xcode-derived-data", cleanup.DeletePermanent, with(it("/u/Library/Developer/Xcode/DerivedData", 17*gb, true), func(i *cleanup.Item) {
 		i.Newest = now.Add(-40*24*time.Hour - time.Hour)
 	}))
 	yarn := cat("dev-junk:tool-yarn", cleanup.DeletePermanent, it("/u/Library/Caches/Yarn/v6", 50*mb, true))
-	yarn.Description = "Yarn 下载的包，安装依赖时会重新下载"
+	yarn.Description, yarn.Effect = "Yarn 下载的包，安装依赖时会重新下载", "安装依赖时会重新下载"
 	art := func(project, name string, size int64, idle time.Duration, git cleanup.GitState, hold string) cleanup.Item {
 		i := it(filepath.Join(project, name), size, hold == "")
 		i.Project, i.Git, i.Hold, i.ModTime = project, git, hold, now.Add(-idle)
@@ -58,9 +60,9 @@ func fullScan() cleanup.ScanResult {
 			it("/u/Library/Caches/off", 4*gb, false)),
 		cat("system-junk:app-caches-running", cleanup.DeletePermanent, it("/u/Library/Caches/com.running", 3*gb, false)),
 		cat("system-junk:browser-caches", cleanup.DeletePermanent,
-			with(it("/u/Library/Caches/Google/Chrome/Default/Cache", 100*mb, true), func(i *cleanup.Item) { i.Note = "Chrome · Default" }),
-			with(it("/u/Library/Caches/Google/Chrome/Profile 1/Cache", 40*mb, true), func(i *cleanup.Item) { i.Note = "Chrome · Profile 1" }),
-			with(it("/u/Library/Caches/com.apple.Safari/WebKitCache", 30*mb, true), func(i *cleanup.Item) { i.Note = "Safari" })),
+			with(it("/u/Library/Caches/Google/Chrome/Default/Cache", 100*mb, true), func(i *cleanup.Item) { i.Note, i.Label = "Chrome · Default", "Chrome" }),
+			with(it("/u/Library/Caches/Google/Chrome/Profile 1/Cache", 40*mb, true), func(i *cleanup.Item) { i.Note, i.Label = "Chrome · Profile 1", "Chrome" }),
+			with(it("/u/Library/Caches/com.apple.Safari/WebKitCache", 30*mb, true), func(i *cleanup.Item) { i.Note, i.Label = "Safari", "Safari" })),
 		cat("system-junk:logs", cleanup.DeletePermanent, with(it("/u/Library/Logs/a.log", 50*mb, true), func(i *cleanup.Item) { i.ModTime = now.Add(-200 * 24 * time.Hour) })),
 		cat("system-junk:crash-reports", cleanup.DeletePermanent, it("/u/Library/Logs/DiagnosticReports/x.ips", 30*mb, true)),
 		cat("system-junk:incomplete-downloads", cleanup.DeleteTrash, it("/u/Downloads/big.crdownload", 120*mb, true)),
@@ -254,11 +256,14 @@ func TestDeriveOtherCards(t *testing.T) {
 	sims.Command = "xcrun simctl delete unavailable"
 	brew := cat("dev-junk:tool-homebrew", cleanup.DeletePermanent, it("/u/Library/Caches/Homebrew", 4*gb, true))
 	brew.Command, brew.Description = "brew cleanup -s --prune=all", "运行 brew cleanup -s --prune=all：删除下载缓存，以及已升级软件的旧版本"
+	brew.Effect = "删除下载缓存，以及已升级软件的旧版本"
 	gob := cat("dev-junk:tool-go-build", cleanup.DeletePermanent, it("/u/go-build", 5*gb, true))
 	gob.Command, gob.Description = "go clean -cache", "运行 go clean -cache，清空 Go 的编译缓存"
+	gob.Effect = "清空 Go 的编译缓存"
 	archives := cat("dev-junk:tool-xcode-archives", cleanup.DeleteTrash, it("/u/Archives/a", gb, true))
 	jb := cat("dev-junk:tool-jetbrains", cleanup.DeletePermanent, it("/u/JetBrains/GoLand2023.3", gb, true))
 	jb.Title, jb.Description = "JetBrains IDE 缓存", "IDE 的索引和缓存；旧版本的默认选中，每个 IDE 最新版本的默认保留"
+	jb.Effect = "每个 IDE 最新版本的默认保留"
 	unknown := cat("system-junk:something-new", cleanup.DeletePermanent, it("/u/x", 9*gb, true))
 	res := cleanup.NewResult([]cleanup.Category{logs, temps, support, sims, brew, gob, archives, jb, unknown}, now)
 	m := byID(Derive(res, Inputs{Now: now, Windows: true}))

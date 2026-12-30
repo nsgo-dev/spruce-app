@@ -108,7 +108,7 @@ func TestCells(t *testing.T) {
 }
 
 func TestRedirected(t *testing.T) {
-	const fileTypeChar, fileTypePipe = 2, 3
+	const fileTypePipe = 3
 	for _, c := range []struct {
 		handle   uintptr
 		fileType uint32
@@ -124,6 +124,27 @@ func TestRedirected(t *testing.T) {
 	} {
 		if got := redirected(c.handle, c.fileType, c.err); got != c.want {
 			t.Errorf("redirected(%#x, %d, %v) = %v, want %v", c.handle, c.fileType, c.err, got, c.want)
+		}
+	}
+}
+
+// TestStdStream covers where output goes when Spruce.exe starts without a console of its own, from a shell directly or through Spruce.com, which passes its streams down: only a stream that went nowhere or that is the parent's console moves to it, and forwarded output stays where it was sent.
+func TestStdStream(t *testing.T) {
+	nowhere := stdStream{}
+	other := stdStream{redirected: true}
+	console := stdStream{redirected: true, console: true}
+	for _, c := range []struct {
+		name        string
+		before, now stdStream
+		reopens     bool
+	}{
+		{"no handle", nowhere, nowhere, true},
+		{"pipe, file or NUL", other, other, false},
+		{"working console", console, console, false},
+		{"console passed down that needs attaching", other, console, true},
+	} {
+		if got := c.before.reopens(c.now); got != c.reopens {
+			t.Errorf("%s: reopens = %v, want %v", c.name, got, c.reopens)
 		}
 	}
 }

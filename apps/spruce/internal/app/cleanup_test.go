@@ -3,8 +3,12 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +16,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/schedule"
+	"spruce/apps/spruce/internal/host/instance"
 )
 
 type fakeScanner struct {
@@ -195,5 +200,72 @@ func TestCleanupErrorsAreChinese(t *testing.T) {
 	}
 	if len(store.appended) != 0 {
 		t.Errorf("failed cleans recorded: %+v", store.appended)
+	}
+}
+
+const (
+	unwritableText = "无法写入 Spruce 的数据文件夹，没有开始清理。请检查磁盘空间和文件夹权限。"
+	lockText       = "无法确认是否有另一个 Spruce 正在清理，请稍后再试"
+)
+
+// TestCleanRefusedOverAnUnusableLockSaysWhy: a data folder that cannot be written is told apart from any other trouble with the clean lock, and either way nothing is cleaned and the sentinel and the cause stay in the error.
+func TestCleanRefusedOverAnUnusableLockSaysWhy(t *testing.T) {
+	check := func(name string, lock schedule.LockFunc, cause error, want string) {
+		t.Helper()
+		store := &fakeStore{}
+		c := NewCleanup(store, "", slog.New(slog.DiscardHandler), schedule.NewActivity(lock))
+		s := &fakeScanner{clean: cleanup.CleanResult{Removed: 1}}
+		RegisterCleaner(c, CleanerSystemJunk, s)
+		_, err := c.CleanWith(t.Context(), CleanerSystemJunk, cleanup.CleanRequest{CategoryIDs: []string{"caches"}}, CleanOptions{}, nil)
+		if err == nil || err.Error() != want {
+			t.Errorf("%s: %v, want %q", name, err, want)
+		}
+		if !errors.Is(err, schedule.ErrLock) || !errors.Is(err, cause) {
+			t.Errorf("%s: the error lost its sentinel or its cause", name)
+		}
+		if len(s.reqs) != 0 || len(store.appended) != 0 {
+			t.Errorf("%s: a clean ran without the lock", name)
+		}
+	}
+	for cause, unwritable := range lockCauses {
+		want := lockText
+		if unwritable {
+			want = unwritableText
+		}
+		// As instance.LockFile returns it.
+		err := fmt.Errorf("instance: %w", &fs.PathError{Op: "open", Path: "clean.lock", Err: cause})
+		check(cause.Error(), func() (func() error, bool, error) { return nil, false, err }, cause, want)
+	}
+
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		return
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	check("read-only folder", func() (func() error, bool, error) { return instance.LockFile(filepath.Join(dir, "clean.lock")) }, fs.ErrPermission, unwritableText)
+}
+
+// TestCleanSaysWhenItWasNotRecorded: a clean the history could not take is still done, and says it is missing there.
+func TestCleanSaysWhenItWasNotRecorded(t *testing.T) {
+	c, store, _ := newTestCleanup(t)
+	s := &fakeScanner{clean: cleanup.CleanResult{Removed: 2, Freed: 10}}
+	RegisterCleaner(c, CleanerSystemJunk, s)
+	req := cleanup.CleanRequest{CategoryIDs: []string{"caches"}}
+	run, err := c.CleanWith(t.Context(), CleanerSystemJunk, req, CleanOptions{}, nil)
+	if err != nil || run.NotRecorded || run.RunID == "" {
+		t.Errorf("recorded clean: %+v, %v", run, err)
+	}
+	store.err = errors.New("disk full")
+	run, err = c.CleanWith(t.Context(), CleanerSystemJunk, req, CleanOptions{}, nil)
+	if err != nil || !run.NotRecorded || run.RunID != "" || run.Result.Removed != 2 {
+		t.Errorf("unrecorded clean: %+v, %v", run, err)
+	}
+	// A clean that touched nothing has nothing to record.
+	s.clean = cleanup.CleanResult{Skipped: 1}
+	if run, err := c.CleanWith(t.Context(), CleanerSystemJunk, req, CleanOptions{}, nil); err != nil || run.NotRecorded {
+		t.Errorf("empty clean: %+v, %v", run, err)
 	}
 }

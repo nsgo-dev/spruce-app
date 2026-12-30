@@ -222,6 +222,10 @@ func TestTrashToast(t *testing.T) {
 			r.Undoable, r.Failed = false, []app.SpaceFailure{{Path: "/a", Reason: "x"}}
 		}), false,
 			store.Toast{Text: movedText + restore, ViewRun: "run-1", Duration: 6 * time.Second}},
+		{"not recorded", with(moved, func(r *app.SpaceTrashResult) { r.RunID, r.NotRecorded = "", true }), true,
+			store.Toast{Text: movedText + "。这次操作没有写入历史。", Duration: 10 * time.Second}},
+		{"recycle bin, not recorded", with(moved, func(r *app.SpaceTrashResult) { r.Undoable, r.RunID, r.NotRecorded = false, "", true }), false,
+			store.Toast{Text: movedText + restore + "。这次操作没有写入历史。", Duration: 6 * time.Second}},
 	}
 	for _, c := range cases {
 		if got := TrashToast(c.res, c.undo); got != c.want {

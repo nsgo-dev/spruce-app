@@ -1,6 +1,7 @@
 package devjunk
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -330,6 +331,7 @@ func (c *Cleaner) scanTool(ctx context.Context, t *tool, exclusions []string, re
 		return err
 	}
 	cat := c.category("tool-"+t.id, t.title, t.description, t.icon, t.warning, cleanup.KindDevCache, t.deletion())
+	cat.Effect = cmp.Or(t.effect, t.description)
 	checked := map[string]bool{}
 	var roots []string
 	for i, e := range keep {
@@ -400,7 +402,7 @@ func (c *Cleaner) scanCommandTool(ctx context.Context, t *tool, exclusions []str
 		return false, nil
 	}
 	cat := c.category("tool-"+t.id, t.title, t.commandDescription, t.icon, t.warning, cleanup.KindDevCache, cleanup.DeletePermanent)
-	cat.Command = commandLabel(*t.command)
+	cat.Command, cat.Effect = commandLabel(*t.command), t.commandEffect
 	it := cleanup.NewItem(dir, info, total)
 	it.Note = note
 	it.Newest = newest
@@ -539,7 +541,8 @@ func (c *Cleaner) scanProjects(ctx context.Context, cfg settings.CleanupSettings
 		st := states[a.project]
 		it.Project = a.project
 		it.Git = st.State
-		notes := []string{projectLabel(a.root, a.project)}
+		it.Label = projectLabel(a.root, a.project)
+		notes := []string{it.Label}
 		recent := minAge > 0 && !a.active.IsZero() && now.Sub(a.active) < minAge
 		if recent {
 			notes = append(notes, fmt.Sprintf("最近 %d 天内有改动", cfg.DevArtifactMinAgeDays))

@@ -11,6 +11,7 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -28,6 +29,42 @@ func EntryLabel(e app.SpaceEntry) string {
 // IsGroup reports whether an entry stands for several folded entries, which can be neither opened nor moved.
 func IsGroup(e app.SpaceEntry) bool {
 	return e.Kind == app.SpaceOther || e.Kind == app.SpaceFiles
+}
+
+// Matching returns the entries of the folder at base that the search query finds: those whose name, or place inside base, holds it, whatever the case. Where base itself is is left out, or a word of it would find every entry; a query with a path separator is looked for in the whole path. A folded group has no name to find. Without a query it returns entries.
+func Matching(entries []app.SpaceEntry, query, base string) []app.SpaceEntry {
+	q := kit.SearchText(query)
+	if q == "" {
+		return entries
+	}
+	whole := strings.ContainsAny(q, `/\`)
+	var out []app.SpaceEntry
+	for _, e := range entries {
+		if IsGroup(e) {
+			continue
+		}
+		in := e.Path
+		if !whole {
+			if rel, err := filepath.Rel(base, e.Path); err == nil {
+				in = rel
+			}
+		}
+		if strings.Contains(strings.ToLower(e.Name), q) || strings.Contains(strings.ToLower(in), q) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// countEntries is how many of entries a search can find: all but the folded groups.
+func countEntries(entries []app.SpaceEntry) int {
+	n := 0
+	for _, e := range entries {
+		if !IsGroup(e) {
+			n++
+		}
+	}
+	return n
 }
 
 // ShareOf is part's share of whole, 0 to 1.
@@ -248,7 +285,7 @@ func TrashToast(res app.SpaceTrashResult, undo bool) store.Toast {
 	text := "已移到" + trash + " " + format.Bytes(res.Trashed)
 	failed := len(res.Failed)
 	if !undo {
-		t := store.Toast{Text: text + "，需要时可以在" + trash + "里还原", Duration: toastShort}
+		t := store.Toast{Text: store.ToastText(text+"，需要时可以在"+trash+"里还原", res.NotRecorded), Duration: toastShort}
 		if failed > 0 {
 			t.ViewRun = res.RunID
 		}
@@ -265,7 +302,7 @@ func TrashToast(res app.SpaceTrashResult, undo bool) store.Toast {
 	if res.Undoable && res.RunID != "" {
 		t.UndoRun = res.RunID
 	}
-	t.Text = text
+	t.Text = store.ToastText(text, res.NotRecorded)
 	return t
 }
 

@@ -19,6 +19,21 @@ func TestDisabledInTaskManager(t *testing.T) {
 	}
 }
 
+func TestWithLoginArg(t *testing.T) {
+	for _, c := range []struct {
+		command, want string
+		missing       bool
+	}{
+		{`"C:\Program Files\Spruce\Spruce.exe"`, `"C:\Program Files\Spruce\Spruce.exe" --login`, true},
+		{`"C:\Spruce.exe" --app-opened-at-login`, `"C:\Spruce.exe" --app-opened-at-login --login`, true},
+		{`"C:\Program Files\Spruce\Spruce.exe" --login`, `"C:\Program Files\Spruce\Spruce.exe" --login`, false},
+	} {
+		if got, missing := withLoginArg(c.command); got != c.want || missing != c.missing {
+			t.Errorf("withLoginArg(%s) = %s, %v, want %s, %v", c.command, got, missing, c.want, c.missing)
+		}
+	}
+}
+
 func TestAtLoginArg(t *testing.T) {
 	for _, c := range []struct {
 		args []string

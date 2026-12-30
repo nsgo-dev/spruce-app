@@ -21,6 +21,9 @@ func radialGlow(rx, ry core.Points, x, y core.Length, c core.Color) core.Node {
 // Render implements core.Node.
 func (b PageBackground) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
+	if p.HighContrast {
+		return b.frame(p)
+	}
 	fill := core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)}
 	base := fill
 	var glowBottom, glowTop core.Node
@@ -33,16 +36,16 @@ func (b PageBackground) Render(cx *core.Scope) core.Node {
 		glowBottom = radialGlow(700, 600, core.Pct(10), core.Pct(100), core.RGBA(0x839de0, 0.08))
 		glowTop = radialGlow(900, 600, core.Pct(80), core.Pct(0), core.RGBA(0x6fd1bb, 0.08))
 	}
+	return b.frame(p, core.View{Style: base, PointerEvents: core.PointerEventsNone}, glowBottom, glowTop)
+}
+
+// frame is the background's row of children over the plain page color and layers.
+func (b PageBackground) frame(p Palette, layers ...core.Node) core.Node {
 	// FlexShrink 1 and MinWidth 0: otherwise the row takes its children's full width, so a page that cannot be narrower than the window (a long file name in 空间透视's list) widens the main area past the window's right edge instead of being clipped by it.
 	content := core.View{Style: core.Style{Position: core.Relative, FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, MinWidth: core.Pt(0), MinHeight: core.Pt(0)}, Children: b.Children}
 	return core.View{
 		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Direction: core.Row, Background: p.BgDeep, Overflow: core.Hidden,
 			FontFamily: FontSans, Color: p.Text},
-		Children: []core.Node{
-			core.View{Style: base, PointerEvents: core.PointerEventsNone},
-			glowBottom,
-			glowTop,
-			content,
-		},
+		Children: append(layers, content),
 	}
 }

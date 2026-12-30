@@ -129,7 +129,7 @@ func TestDatabasesSkipsRunningApps(t *testing.T) {
 	scriptHealthy(f, fx.chat)
 	res := fx.run(t, f)
 	assertOutcome(t, res, taskresult.Skipped, "已优化 1 个", "Safari、邮件仍在运行", "退出后再运行一次")
-	if res.Reason != "" {
+	if res.Reason != taskresult.ReasonSkipped {
 		t.Errorf("a running app is not a permission problem: reason %q", res.Reason)
 	}
 	for _, c := range f.Calls() {
@@ -154,7 +154,11 @@ func TestDatabasesCompactIsUnchanged(t *testing.T) {
 	for _, db := range []string{fx.safari, fx.mail, fx.chat} {
 		onSQLite(f, db, statsSQL).Return("1000\n10\n", 0)
 	}
-	assertOutcome(t, fx.run(t, f), taskresult.Unchanged, "无需优化")
+	res := fx.run(t, f)
+	assertOutcome(t, res, taskresult.Unchanged, "无需优化")
+	if res.Reason != taskresult.ReasonAlreadyDone {
+		t.Errorf("reason %q", res.Reason)
+	}
 	for _, c := range f.Calls() {
 		if c.Args[len(c.Args)-1] != statsSQL {
 			t.Errorf("ran more than the page count on a compact database: %s", c.String())
@@ -203,7 +207,11 @@ func TestDatabasesSizeAndSpaceLimits(t *testing.T) {
 		fx := newDBFixture(t)
 		fx.cfg.maxBytes = 16
 		f := execxtest.New()
-		assertOutcome(t, fx.run(t, f), taskresult.Unchanged, "较大")
+		res := fx.run(t, f)
+		assertOutcome(t, res, taskresult.Unchanged, "较大")
+		if res.Reason != "" {
+			t.Errorf("reason %q of databases left uncompacted", res.Reason)
+		}
 		if len(f.Calls()) != 0 {
 			t.Errorf("queried databases over the size limit: %v", f.Calls())
 		}

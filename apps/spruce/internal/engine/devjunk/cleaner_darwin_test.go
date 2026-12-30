@@ -85,6 +85,9 @@ func TestScanAndCleanDarwin(t *testing.T) {
 	if npm == nil || len(npm.Items) != 1 || npm.Items[0].Path != npmCache || npm.Description == "" || !strings.Contains(npm.Description, "npm cache clean") {
 		t.Fatalf("npm = %+v, want one command item", npm)
 	}
+	if npm.Effect != "清空 npm 下载的包" || derived.Effect != "下次编译时会重新生成" {
+		t.Errorf("effects = %q, %q", npm.Effect, derived.Effect)
+	}
 	sims := categoryByID(res, "tool-xcode-simulators")
 	if sims == nil || len(sims.Items) != 1 || sims.Items[0].Path != devices || sims.Items[0].Note != "1 台不可用的模拟器" || sims.Size < 7000 || sims.Size >= 14000 {
 		t.Fatalf("simulators = %+v, want the one unavailable device", sims)
@@ -99,6 +102,9 @@ func TestScanAndCleanDarwin(t *testing.T) {
 	}
 	if oldItem.Note != "old" || !strings.HasPrefix(newItem.Note, "new · 最近 30 天内有改动") {
 		t.Errorf("notes = %q, %q", oldItem.Note, newItem.Note)
+	}
+	if oldItem.Label != "old" || newItem.Label != "new" {
+		t.Errorf("labels = %q, %q", oldItem.Label, newItem.Label)
 	}
 	if time.Since(oldItem.ModTime) < 80*24*time.Hour {
 		t.Errorf("old project's time = %v, want its last activity", oldItem.ModTime)

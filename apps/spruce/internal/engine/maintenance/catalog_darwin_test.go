@@ -32,6 +32,13 @@ func assertOutcome(t *testing.T, res taskresult.Result, want taskresult.Outcome,
 	if res.Message == "" {
 		t.Errorf("result has no message")
 	}
+	if res.Outcome == taskresult.Skipped && res.Reason == "" {
+		t.Errorf("skipped without a reason: %q", res.Message)
+	}
+	// The page shows the message of a result with a Reason whole, so it must not repeat its status.
+	if res.Reason != "" && (strings.HasSuffix(res.Message, "，已跳过") || strings.HasSuffix(res.Message, "，无需处理")) {
+		t.Errorf("message %q repeats its status", res.Message)
+	}
 	for _, f := range fragments {
 		if !strings.Contains(res.Message, f) {
 			t.Errorf("message %q does not contain %q", res.Message, f)

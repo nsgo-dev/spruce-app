@@ -194,7 +194,7 @@ func (d Dialog) Render(cx *core.Scope) core.Node {
 		popup: cardStyle(p, core.Symmetric(32, 40)), children: children}.render(cx)
 }
 
-// ConfirmDialog asks before an action: a title, the message (Lines, one per line, or Message) and 取消 and the confirmation. Return is the confirmation, except that Danger draws it red, focuses 取消 first and has Return do nothing, for what cannot be undone. Busy disables both buttons, Escape and Return while the action starts; Escape is 取消 otherwise.
+// ConfirmDialog asks before an action: a title, the message (Lines, one per line, or Message) and 取消 and the confirmation. Return is the confirmation, except that Danger draws it red, focuses 取消 first and has Return do nothing, for what cannot be undone. Busy disables both buttons, Escape and Return while the action starts; Escape is 取消 otherwise. BusyLine, when set, takes the place of Lines and the buttons meanwhile, for an action that takes a while and cannot be taken back.
 type ConfirmDialog struct {
 	Open                      func() bool
 	Title                     string
@@ -203,6 +203,7 @@ type ConfirmDialog struct {
 	ConfirmLabel, CancelLabel string
 	Danger                    bool
 	Busy                      func() bool
+	BusyLine                  string
 	OnConfirm, OnCancel       func()
 	ReturnFocus               *core.Ref
 	TestID                    string
@@ -221,6 +222,14 @@ func (c ConfirmDialog) Render(cx *core.Scope) core.Node {
 	message := c.Message
 	if message == nil {
 		message = core.Text{Content: strings.Join(c.Lines, "\n")}
+	}
+	if c.BusyLine != "" {
+		message = core.Text{LiveRegion: core.LiveRegionPolite, ContentFunc: func() string {
+			if busy.Get() {
+				return c.BusyLine
+			}
+			return strings.Join(c.Lines, "\n")
+		}}
 	}
 	variant := ButtonLight
 	if c.Danger {
@@ -246,13 +255,18 @@ func (c ConfirmDialog) Render(cx *core.Scope) core.Node {
 		}
 	}
 	p := PaletteOf(cx)
+	var buttons core.Node = core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Margin: core.Edges{Top: 10}}, Children: []core.Node{
+		Button{Text: cancel, Variant: ButtonGhost, Large: true, Ref: cancelRef, Disabled: busy.Get, OnPress: c.OnCancel, TestID: "confirm-cancel"},
+		Button{Text: confirm, Variant: variant, Large: true, Ref: confirmRef, Disabled: busy.Get, OnPress: c.OnConfirm, TestID: "confirm-ok"},
+	}}
+	if c.BusyLine != "" {
+		row := buttons
+		buttons = core.Show{When: func() bool { return !busy.Get() }, Then: func(*core.Scope) core.Node { return row }}
+	}
 	children := []core.Node{
 		title(p, c.Title),
 		core.View{Style: core.Style{MaxWidth: core.Pt(380), FontSize: FontSubheading, LineHeightMultiple: 1.6, Color: p.TextNavFooter}, Children: []core.Node{message}},
-		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Margin: core.Edges{Top: 10}}, Children: []core.Node{
-			Button{Text: cancel, Variant: ButtonGhost, Large: true, Ref: cancelRef, Disabled: busy.Get, OnPress: c.OnCancel, TestID: "confirm-cancel"},
-			Button{Text: confirm, Variant: variant, Large: true, Ref: confirmRef, Disabled: busy.Get, OnPress: c.OnConfirm, TestID: "confirm-ok"},
-		}},
+		buttons,
 	}
 	return layer{open: c.Open, onClose: onClose, onReturn: onReturn, label: c.Title, initial: initial, returnFocus: c.ReturnFocus, testID: c.TestID,
 		popup: cardStyle(p, core.Symmetric(32, 40)), children: children}.render(cx)

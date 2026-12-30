@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
@@ -34,7 +33,7 @@ type ProjectItem struct {
 	ItemID     string `json:"itemId"`
 }
 
-// GroupProjects groups the build output items of a merged or devjunk scan by Item.Project, largest first (then by path). Label is the first part of the items' Note, which the scan starts with the project's path relative to its root; LastActive is the items' ModTime, the project's last activity; Kinds are the build output folder names, largest first. Pure.
+// GroupProjects groups the build output items of a merged or devjunk scan by Item.Project, largest first (then by path). Label is the items' Label, the project's path relative to its root, or the project folder's name without one; LastActive is the items' ModTime, the project's last activity; Kinds are the build output folder names, largest first. Pure.
 func GroupProjects(res cleanup.ScanResult) []Project {
 	type group struct {
 		Project
@@ -49,7 +48,7 @@ func GroupProjects(res cleanup.ScanResult) []Project {
 			}
 			g := byPath[it.Project]
 			if g == nil {
-				g = &group{Project: Project{ID: cleanup.ItemID(it.Project), Path: it.Project, Label: labelOf(it), Git: it.Git, Kinds: []string{}, Items: []ProjectItem{}}, kinds: map[string]int64{}}
+				g = &group{Project: Project{ID: cleanup.ItemID(it.Project), Path: it.Project, Label: cmp.Or(it.Label, filepath.Base(it.Project)), Git: it.Git, Kinds: []string{}, Items: []ProjectItem{}}, kinds: map[string]int64{}}
 				byPath[it.Project] = g
 				out = append(out, g)
 			}
@@ -74,14 +73,6 @@ func GroupProjects(res cleanup.ScanResult) []Project {
 		projects[i] = g.Project
 	}
 	return projects
-}
-
-// labelOf is the project label the scan put first in the item's Note, or the project folder's name.
-func labelOf(it cleanup.Item) string {
-	if label, _, _ := strings.Cut(it.Note, " · "); label != "" {
-		return label
-	}
-	return filepath.Base(it.Project)
 }
 
 // kindName is how the 项目 view names a build output folder: its folder name, or the rule's folder and sub-folder (.angular/cache).

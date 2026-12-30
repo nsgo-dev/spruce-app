@@ -34,6 +34,7 @@ type fakeEngine struct {
 	cancel func()
 	apps   []string
 	set    settings.AppSettings
+	broken settings.LoadProblem
 
 	cleans   []cleanup.CleanRequest
 	opts     []app.CleanOptions
@@ -49,6 +50,8 @@ type fakeEngine struct {
 	// recovered counts RecoverInterrupted calls.
 	recovered int
 }
+
+func (f *fakeEngine) SettingsProblem() settings.LoadProblem { return f.broken }
 
 func (f *fakeEngine) RecoverInterrupted(context.Context) { f.recovered++ }
 
@@ -108,16 +111,16 @@ func item(rel string, sizeMB int64, days int, selected bool) cleanup.Item {
 func fixture() cleanup.ScanResult {
 	cleanProject, dirtyProject := path("code/web"), path("code/api")
 	built := item("code/web/node_modules", 500, 120, true)
-	built.Project, built.Git, built.Note = cleanProject, cleanup.GitClean, "web"
+	built.Project, built.Git, built.Note, built.Label = cleanProject, cleanup.GitClean, "web", "web"
 	dirty := item("code/api/node_modules", 600, 150, false)
-	dirty.Project, dirty.Git, dirty.Note, dirty.Hold = dirtyProject, cleanup.GitDirty, "api · 有未提交的改动", "项目有未提交的改动"
+	dirty.Project, dirty.Git, dirty.Note, dirty.Label, dirty.Hold = dirtyProject, cleanup.GitDirty, "api · 有未提交的改动", "api", "项目有未提交的改动"
 	oldCache, newCache := item("Library/Caches/com.old", 300, 40, true), item("Library/Caches/com.new", 200, 2, true)
 	oldCache.Dir, newCache.Dir = true, true
 	cats := []cleanup.Category{
 		{ID: "system-junk:app-caches", Title: "应用缓存", Icon: "cache", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Source: "system-junk", Items: []cleanup.Item{oldCache, newCache}},
 		{ID: "system-junk:incomplete-downloads", Title: "未完成的下载", Icon: "downloads", Kind: cleanup.KindCache, Deletion: cleanup.DeleteTrash, Source: "system-junk", Items: []cleanup.Item{item("Downloads/x.crdownload", 150, 9, true)}},
 		{ID: "system-junk:trash", Title: "废纸篓", Icon: "trash", Kind: cleanup.KindTrash, Deletion: cleanup.DeletePermanent, Source: "system-junk", Items: []cleanup.Item{}},
-		{ID: "dev-junk:tool-pnpm", Title: "pnpm 存储", Icon: "node", Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Command: "pnpm store prune", Description: "运行 pnpm store prune：删除没有项目引用的包", Source: "dev-junk", Items: []cleanup.Item{item("Library/pnpm/store", 400, 5, true)}},
+		{ID: "dev-junk:tool-pnpm", Title: "pnpm 存储", Icon: "node", Kind: cleanup.KindDevCache, Deletion: cleanup.DeletePermanent, Command: "pnpm store prune", Description: "运行 pnpm store prune：删除没有项目引用的包", Effect: "删除没有项目引用的包", Source: "dev-junk", Items: []cleanup.Item{item("Library/pnpm/store", 400, 5, true)}},
 		{ID: "dev-junk:artifact-node_modules", Title: "node_modules", Icon: "node", Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Source: "dev-junk", Items: []cleanup.Item{built, dirty}},
 		{ID: "installers:disk-images", Title: "磁盘映像", Icon: "installer", Kind: cleanup.KindInstaller, Deletion: cleanup.DeleteTrash, Source: "installers", Items: []cleanup.Item{item("Downloads/Tool.dmg", 200, 30, true)}},
 	}
@@ -945,5 +948,52 @@ func TestVersionAndHelp(t *testing.T) {
 	}
 	if h.built != 0 {
 		t.Fatal("help or version built the engine")
+	}
+}
+
+// TestNotRecordedIsSaidOnStderr: a clean or a restore the history could not take says so on stderr, and its JSON is the one of a recorded run without the run's ID.
+func TestNotRecordedIsSaidOnStderr(t *testing.T) {
+	const run = "20261115T090000Z-0001"
+	for _, tc := range []struct{ args []string }{{[]string{"clean", "--yes"}}, {[]string{"restore", run, "--yes"}}} {
+		for _, json := range []bool{false, true} {
+			args := tc.args
+			if json {
+				args = append(slices.Clone(args), "--json")
+			}
+			outputs := map[bool]string{}
+			for _, lost := range []bool{false, true} {
+				h := newHarness()
+				h.eng.scan = goldenScan()
+				h.eng.runs, h.eng.restorable, h.eng.entries = runs(), map[string]bool{run: true}, map[string]undo.Entry{run: entry()}
+				h.eng.cleanRun = app.CleanRun{Result: cleanup.CleanResult{Removed: 1, Freed: 500 * mb}, NotRecorded: lost}
+				h.eng.restoreOut = app.RestoreOutcome{Restored: 2, Bytes: 350 * mb, NotRecorded: lost}
+				code, out, errOut := h.run(t, args...)
+				if code != ExitOK || strings.Contains(errOut, app.NotRecordedText) != lost {
+					t.Errorf("%q, not recorded %v: code %d, stderr %q", args, lost, code, errOut)
+				}
+				outputs[lost] = out
+			}
+			if outputs[true] != outputs[false] {
+				t.Errorf("%q: stdout changed from\n%s\nto\n%s", args, outputs[false], outputs[true])
+			}
+		}
+	}
+}
+
+// A clean under default settings would miss the user's exclusions, so every command says it, on stderr: the output and --json stay as they are.
+func TestSettingsProblemIsSaidOnStderr(t *testing.T) {
+	for kind, want := range map[settings.LoadProblemKind]string{settings.LoadCorrupt: "/data/settings.json.corrupt-1", settings.LoadUnreadable: "无法读取设置文件"} {
+		for _, args := range [][]string{{"history"}, {"history", "--json"}} {
+			_, plain, _ := newHarness().run(t, args...)
+			h := newHarness()
+			h.eng.broken = settings.LoadProblem{Kind: kind, Copy: "/data/settings.json.corrupt-1"}
+			_, out, errOut := h.run(t, args...)
+			if out != plain {
+				t.Errorf("%s %v: stdout changed: %s", kind, args, out)
+			}
+			if !strings.Contains(errOut, want) || !strings.Contains(errOut, "排除的文件夹没有生效") {
+				t.Errorf("%s %v: stderr %q", kind, args, errOut)
+			}
+		}
 	}
 }

@@ -2,24 +2,32 @@ package settings_test
 
 import (
 	"cmp"
+	"context"
 	"errors"
+	neturl "net/url"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/updater"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/links"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/settings"
 	"spruce/apps/spruce/internal/ui/pages/settings/settingsfake"
 	"spruce/apps/spruce/internal/ui/store"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/updates"
 )
 
 const (
@@ -36,6 +44,7 @@ type page struct {
 	fakes  *storefake.Services
 	stores *store.Stores
 	shown  *core.Signal[bool]
+	root   *core.Scope
 }
 
 type options struct {
@@ -44,6 +53,12 @@ type options struct {
 	files *settingsfake.Files
 	// goos is the platform the page lays out for; "" is macOS.
 	goos string
+	// updater is what NSGo's updater knows as the app starts; nil is a development build, which has none.
+	updater *core.UpdaterState
+	// logs is the folder of the log files; "" has none.
+	logs string
+	// diagnostics makes the diagnostics export; nil hides its row.
+	diagnostics settings.Diagnostics
 	// mac runs the page in a macOS environment, where Tab moves the keyboard's focus.
 	mac bool
 }
@@ -67,10 +82,22 @@ func start(t *testing.T, o options) *page {
 	if o.mac {
 		opts = append(opts, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
 	}
+	state := core.UpdaterState{Managed: core.UpdaterDevelopment}
+	if o.updater != nil {
+		// The updater installs packages only on a platform it knows.
+		state = *o.updater
+		env := core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}
+		if o.goos == "windows" {
+			env.OS = core.OSWindows
+		}
+		opts = append(opts, nsgotest.Environment(env))
+	}
+	opts = append(opts, nsgotest.UpdaterState(state))
 	p.App = nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, o.svc.Use(o.fakes.Deps()))
-		settings.DepsKey.Provide(cx, settings.Deps{Files: o.files, GOOS: cmp.Or(o.goos, "darwin")})
-		p.shown = core.NewSignal(cx, true)
+		updates.Provide(cx)
+		settings.DepsKey.Provide(cx, settings.Deps{Files: o.files, GOOS: cmp.Or(o.goos, "darwin"), LogsDir: o.logs, Diagnostics: o.diagnostics})
+		p.shown, p.root = core.NewSignal(cx, true), cx
 		return core.Show{When: p.shown.Get, Then: func(*core.Scope) core.Node { return core.Func(settings.Page) }}
 	}, opts...)
 	p.WaitFor("id:settings-tab-general", wait)
@@ -809,6 +836,287 @@ func TestDevelopmentBuild(t *testing.T) {
 	}
 }
 
+// selfManaged is a released build that installs its updates, with the switches as nsgo.yaml's updates.automatic: false leaves them.
+var selfManaged = &core.UpdaterState{Managed: core.UpdaterSelf, ReadsManifest: true}
+
+func newerRelease(bool) core.UpdateCheck {
+	return core.UpdateCheck{App: "Spruce", Current: "0.1.0", Version: "0.5.0", URL: links.Release("0.5.0"), Download: "https://example.com/spruce-0.5.0.dmg", Size: 1000,
+		Releases: []core.UpdateRelease{{Version: "0.5.0", Page: links.Release("0.5.0"), Notes: []core.UpdateNotes{{Text: "- Faster"}}}}}
+}
+
+// status is the line under 新版本.
+func (p *page) status(want string) {
+	p.t.Helper()
+	p.WaitFor("id:updates >> text:"+want, wait)
+}
+
+// Without the updater only 检查更新… shows, and opens the newest release's page.
+func TestAboutWithoutAnUpdater(t *testing.T) {
+	for _, goos := range []string{"darwin", "windows"} {
+		p := start(t, options{goos: goos})
+		p.tab("about")
+		for _, gone := range []string{"id:auto-check", "id:auto-download", "id:install-update", "text:还没有检查过"} {
+			if p.Exists(gone) {
+				t.Errorf("%s: %s shows without an updater", goos, gone)
+			}
+		}
+		p.Press("id:check-updates")
+		if !slices.Equal(p.OpenedURLs, []string{links.LatestRelease}) || len(p.UpdateChecks) != 0 {
+			t.Errorf("%s: opened %q, checks %v", goos, p.OpenedURLs, p.UpdateChecks)
+		}
+	}
+}
+
+// Both switches are off at first, the downloads' disabled until the checks are on, and both choices last beyond the page and are not settings.json's.
+func TestUpdateSwitchesStartOffAndLast(t *testing.T) {
+	for _, goos := range []string{"darwin", "windows"} {
+		t.Run(goos, func(t *testing.T) {
+			p := start(t, options{goos: goos, updater: selfManaged})
+			p.tab("about")
+			p.status("还没有检查过")
+			if p.checked("自动检查更新") || p.checked("自动下载并在退出时安装") || len(p.UpdateChecks) != 0 {
+				t.Fatalf("a switch starts on, or a check ran: %v", p.UpdateChecks)
+			}
+			if p.Enabled("id:auto-download-switch") {
+				t.Error("the downloads can be turned on without the checks")
+			}
+			p.Press("role:switch 自动检查更新")
+			p.Press("role:switch 自动下载并在退出时安装")
+			p.tab("general")
+			p.tab("about")
+			if !p.checked("自动检查更新") || !p.checked("自动下载并在退出时安装") {
+				t.Error("a choice went with the page")
+			}
+			if n := len(p.svc.Updates()); n != 0 {
+				t.Errorf("saved %d settings", n)
+			}
+
+			p.Press("role:switch 自动检查更新")
+			if p.checked("自动检查更新") || p.Enabled("id:auto-download-switch") {
+				t.Error("turning the checks off leaves the downloads on offer")
+			}
+		})
+	}
+}
+
+// A copy that opens the new version's page downloads nothing.
+func TestNoDownloadSwitchForACopyThatOpensThePage(t *testing.T) {
+	p := start(t, options{updater: &core.UpdaterState{Managed: core.UpdaterPage, ReadsManifest: true}})
+	p.tab("about")
+	p.Find("id:auto-check")
+	if p.Exists("id:auto-download") {
+		t.Error("自动下载并在退出时安装 shows")
+	}
+}
+
+// 检查更新… checks with the automatic checks off, says so while it runs, and then when it last did.
+func TestCheckForUpdatesFromAbout(t *testing.T) {
+	p := start(t, options{updater: selfManaged})
+	p.tab("about")
+	p.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{Shown: true} }
+	p.Press("id:check-updates")
+	p.status("正在检查…")
+	if p.Enabled("id:check-updates") {
+		t.Error("检查更新… can be pressed while a check runs")
+	}
+	p.Advance(30 * time.Second)
+	p.status("还没有检查过")
+	p.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{App: "Spruce", Current: "0.1.0"} }
+	p.Press("id:check-updates")
+	p.status("上次检查：刚刚")
+	if !slices.Equal(p.UpdateChecks, []bool{false, false}) || len(p.Alerts()) != 1 || p.checked("自动检查更新") {
+		t.Errorf("checks %v, alerts %+v", p.UpdateChecks, p.Alerts())
+	}
+}
+
+// An update the user accepts shows its progress, and one that is ready 重新启动并更新, which installs it and restarts; a failure offers the release's page and leaves it ready.
+func TestUpdateDownloadInstallAndFailure(t *testing.T) {
+	for _, goos := range []string{"darwin", "windows"} {
+		t.Run(goos, func(t *testing.T) {
+			p := start(t, options{goos: goos, updater: selfManaged})
+			p.tab("about")
+			p.Update = newerRelease
+			finish := make(chan error)
+			p.DownloadUpdate = func(_ context.Context, _ core.UpdateCheck, progress func(loaded, total int64)) error {
+				progress(420, 1000)
+				return <-finish
+			}
+			failing := true
+			p.InstallPackage = func(string) error {
+				if failing {
+					return errors.New("not writable")
+				}
+				return nil
+			}
+			p.Press("id:check-updates")
+			p.status("发现新版本 0.5.0")
+			if p.Exists("id:install-update") {
+				t.Error("重新启动并更新 shows before the update is here")
+			}
+			p.Answer(0)
+			p.status("正在下载 42%")
+			if p.Enabled("id:check-updates") {
+				t.Error("检查更新… can be pressed during a download")
+			}
+			// NSGo installs what the user accepted at once: its failure is NSGo's own alert, and the update stays ready.
+			finish <- nil
+			p.status("更新已就绪")
+			p.WaitUntil(wait, func() bool { return len(p.Alerts()) == 1 })
+			p.Answer(1)
+
+			p.Press("id:install-update")
+			if got := p.WaitFor("id:updates-error", wait).Text; got != "更新没有安装成功，请到下载页面手动更新" {
+				t.Errorf("error %q", got)
+			}
+			// The failure stays for a user who was on another tab when it came.
+			p.tab("general")
+			p.tab("about")
+			p.WaitFor("id:updates-error", wait)
+			p.Press("id:open-release-page")
+			if !slices.Equal(p.OpenedURLs, []string{links.Release("0.5.0")}) || p.Restarts != 0 {
+				t.Errorf("opened %q, restarts %d", p.OpenedURLs, p.Restarts)
+			}
+
+			// Checking again leaves the failure behind, and finds the update still ready.
+			p.Advance(time.Second)
+			p.Press("id:check-updates")
+			p.WaitForGone("id:updates-error", wait)
+			p.WaitForGone("id:open-release-page", wait)
+			p.Answer(1)
+			p.status("更新已就绪")
+
+			failing = false
+			p.Press("id:install-update")
+			p.WaitUntil(wait, func() bool { return p.Restarts == 1 })
+		})
+	}
+}
+
+func TestUpdateStatusText(t *testing.T) {
+	last := wallClock.Add(-3 * time.Hour)
+	found := updater.Release{Version: "0.5.0"}
+	for _, c := range []struct {
+		st       updater.State
+		checking bool
+		want     string
+	}{
+		{updater.State{}, false, "还没有检查过"},
+		{updater.State{LastCheck: last}, false, "上次检查：3小时前"},
+		{updater.State{LastCheck: last, Available: found}, false, "发现新版本 0.5.0"},
+		{updater.State{LastCheck: last, Available: found}, true, "正在检查…"},
+		{updater.State{Available: found, Phase: updater.PhaseDownloading}, false, "正在下载"},
+		{updater.State{Available: found, Phase: updater.PhaseDownloading, Loaded: 999, Total: 1000}, false, "正在下载 99%"},
+		{updater.State{Available: found, Phase: updater.PhaseInstalling, Loaded: 1000, Total: 1000}, false, "正在安装"},
+		{updater.State{Available: found, Phase: updater.PhaseReady}, false, "更新已就绪"},
+	} {
+		if got := settings.UpdateStatusText(c.st, c.checking, wallClock); got != c.want {
+			t.Errorf("%+v, checking %v: %q, want %q", c.st, c.checking, got, c.want)
+		}
+	}
+}
+
+// The links open the website, this version's notes and a report that names the version, the system and nothing of the user's; a browser that does not open is said.
+func TestAboutLinks(t *testing.T) {
+	for goos, system := range map[string]string{"darwin": "macOS", "windows": "Windows"} {
+		p := start(t, options{goos: goos, logs: dataDir + "/logs"})
+		p.tab("about")
+		p.Press("id:link-site")
+		p.Press("id:link-release-notes")
+		p.Press("id:link-new-issue")
+		if len(p.OpenedURLs) != 3 || p.OpenedURLs[0] != links.Site || p.OpenedURLs[1] != links.Release("0.1.0") || !strings.HasPrefix(p.OpenedURLs[2], links.Issues+"/new?") {
+			t.Fatalf("%s: opened %q", goos, p.OpenedURLs)
+		}
+		home, err := os.UserHomeDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, opened := range p.OpenedURLs {
+			plain, err := neturl.QueryUnescape(opened)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, private := range []string{dataDir, "/Users/", home} {
+				if strings.Contains(plain, private) {
+					t.Errorf("%s: %q holds %q", goos, plain, private)
+				}
+			}
+		}
+		if plain, _ := neturl.QueryUnescape(p.OpenedURLs[2]); !strings.Contains(plain, "Version: 0.1.0") || !strings.Contains(plain, "OS: "+system) {
+			t.Errorf("%s: the report says %q", goos, plain)
+		}
+		p.OpenURL = func(string) bool { return false }
+		p.Press("id:link-site")
+		if got := p.WaitFor("id:about-links-error", wait).Text; got != "无法打开浏览器" {
+			t.Errorf("%s: error %q", goos, got)
+		}
+	}
+}
+
+func TestLogsRow(t *testing.T) {
+	p := start(t, options{})
+	p.tab("about")
+	if p.Exists("id:logs-dir") {
+		t.Error("日志 shows without a folder")
+	}
+	p = start(t, options{logs: dataDir + "/logs"})
+	p.tab("about")
+	p.Press("id:reveal-logs-dir")
+	p.WaitUntil(wait, func() bool { return slices.Equal(p.files.Revealed(), []string{dataDir + "/logs"}) })
+}
+
+// 查看许可全文 shows what nsgo build collected, and is not there in a build without it.
+func TestLicenceTexts(t *testing.T) {
+	p := start(t, options{})
+	p.tab("about")
+	if p.Exists("id:show-notices") {
+		t.Error("查看许可全文 shows without the texts")
+	}
+	core.SetBundledThirdPartyNotices("Third-party notices\n\nNSGo\nApache License\n")
+	defer core.SetBundledThirdPartyNotices("")
+	p = start(t, options{})
+	p.tab("about")
+	p.Press("id:show-notices")
+	p.WaitFor("id:notices-dialog >> id:notices-text", wait)
+	p.Find("id:notices-text >> text:Third-party notices")
+	p.Press("id:notices-close")
+	p.WaitForGone("id:notices-dialog", wait)
+	p.Press("id:show-notices")
+	p.WaitFor("id:notices-dialog", wait)
+	p.Key("Escape")
+	p.WaitForGone("id:notices-dialog", wait)
+}
+
+// 恢复默认设置 turns the automatic checks and downloads off once the settings are reset, and leaves them when that failed.
+func TestResetTurnsAutomaticUpdatesOff(t *testing.T) {
+	svc := settingsfake.New(dataDir)
+	svc.ResetErr = errors.New("无法恢复默认设置，详情已记录到日志")
+	p := start(t, options{svc: svc, updater: selfManaged})
+	p.tab("about")
+	p.Press("role:switch 自动检查更新")
+	p.Press("role:switch 自动下载并在退出时安装")
+	reset := func() {
+		p.tab("general")
+		p.Press("id:reset")
+		p.WaitFor("id:reset-dialog", wait)
+		p.Press("id:confirm-ok")
+	}
+	reset()
+	p.WaitFor("id:reset-error", wait)
+	p.Press("id:confirm-cancel")
+	p.WaitForGone("id:reset-dialog", wait)
+	p.tab("about")
+	if !p.checked("自动检查更新") || !p.checked("自动下载并在退出时安装") {
+		t.Fatal("a failed reset turned a switch off")
+	}
+	svc.ResetErr = nil
+	reset()
+	p.WaitForGone("id:reset-dialog", wait)
+	p.tab("about")
+	if p.checked("自动检查更新") || p.checked("自动下载并在退出时安装") {
+		t.Error("a switch is still on after the reset")
+	}
+}
+
 func TestResetRestoresTheDefaultsAfterConfirming(t *testing.T) {
 	svc := settingsfake.New(dataDir)
 	svc.Stored.History.RetentionDays = 30
@@ -996,7 +1304,7 @@ func TestGeneralTabOnMacOS(t *testing.T) {
 	if got := p.field("low-disk-threshold"); got != "20" {
 		t.Errorf("threshold shows %q", got)
 	}
-	p.Find("id:reset-row >> text:所有设置回到初始值，「登录时启动」和自动清理规则会关闭。操作历史不受影响。")
+	p.Find("id:reset-row >> text:所有设置回到初始值，排除的文件夹和查找位置会清空或恢复默认，「登录时启动」和自动清理规则会关闭。操作历史不受影响。")
 
 	// Without the menu bar, logging in opens the window.
 	p.Press("role:switch 关闭窗口后继续在菜单栏运行")
@@ -1004,15 +1312,15 @@ func TestGeneralTabOnMacOS(t *testing.T) {
 	p.WaitFor("id:launch-at-login >> text:登录系统后自动打开 Spruce。", wait)
 
 	p.Press("id:reset")
-	p.WaitFor("id:reset-dialog >> text:所有设置回到初始值，「登录时启动」和自动清理规则会关闭。操作历史不受影响。", wait)
+	p.WaitFor("id:reset-dialog >> text:所有设置回到初始值，排除的文件夹和查找位置会清空或恢复默认，「登录时启动」和自动清理规则会关闭。操作历史不受影响。", wait)
 }
 
 func TestGeneralTabOnWindows(t *testing.T) {
 	fakes := storefake.New(t.TempDir())
 	fakes.Permission = maintenance.PermissionDenied
 	p := start(t, options{goos: "windows", fakes: fakes})
-	if p.Exists("id:close-to-tray") {
-		t.Error("Windows shows 关闭窗口后继续在菜单栏运行")
+	if p.checked("关闭窗口后继续在通知区域运行") {
+		t.Error("Windows goes on running by default")
 	}
 	// Full Disk Access is macOS's; Windows has no such permission.
 	p.Settle()
@@ -1075,6 +1383,41 @@ func TestLowDiskAlertGranted(t *testing.T) {
 	if p.Exists("id:notify-denied") {
 		t.Error("notify-denied with the permission granted")
 	}
+}
+
+// 打开通知设置 stands by every setting that notifies, and coming back with the notifications allowed takes the lines away.
+func TestDeniedNotificationsLeadToTheSystemsSettings(t *testing.T) {
+	p := start(t, options{})
+	p.NotificationAnswer = core.NotificationsDenied
+	p.Press("role:switch 空间不足时提醒我")
+	p.WaitFor("id:notify-denied", wait)
+	p.Press("id:notify-denied-settings")
+	if !slices.Equal(p.PermissionSettings, []core.Permission{core.PermissionNotifications}) {
+		t.Errorf("opened %v", p.PermissionSettings)
+	}
+	for _, tab := range []string{"auto", "health"} {
+		p.tab(tab)
+		p.WaitFor("id:notify-denied", wait)
+		p.Find("id:notify-denied-settings")
+	}
+	p.SetEnvironment(core.Environment{Lifecycle: core.LifecycleInactive})
+	p.NotificationPermission = core.NotificationsGranted
+	p.SetEnvironment(core.Environment{Lifecycle: core.LifecycleActive})
+	p.WaitForGone("id:notify-denied", wait)
+}
+
+func TestHighCPUAlertAsksForNotifications(t *testing.T) {
+	p := start(t, options{})
+	p.tab("health")
+	if p.checked("启用高 CPU 提醒") {
+		p.Press("role:switch 启用高 CPU 提醒")
+		p.updates(1)
+	}
+	if p.NotificationPermission != core.NotificationsNotAsked {
+		t.Fatal("turning the alert off asked")
+	}
+	p.Press("role:switch 启用高 CPU 提醒")
+	p.WaitUntil(wait, func() bool { return p.NotificationPermission == core.NotificationsGranted })
 }
 
 func TestAutoTabRulesAndTheirStatus(t *testing.T) {
@@ -1212,10 +1555,48 @@ func TestTrayTabSwitchesAndStyles(t *testing.T) {
 func TestTrayTabOnWindows(t *testing.T) {
 	p := start(t, options{goos: "windows"})
 	p.tab("tray")
-	p.Find("id:tray-unsupported >> text:Windows 版暂不提供托盘图标设置。")
-	if p.Exists("id:section-tray-app") || len(p.Query("id:settings-tab-tray >> role:switch")) != 0 {
-		t.Error("Windows shows tray switches")
+	p.Find("id:tab-tray >> text:通知区域")
+	// The indicators and the icon's styles are the menu bar's.
+	if got := len(p.Query("id:settings-tab-tray >> role:switch")); got != 1 || p.Exists("id:tray-app-style") {
+		t.Errorf("%d switches, want the icon's alone", got)
 	}
+
+	p.tab("general")
+	p.Find("id:section-background >> text:Spruce 打开时每隔几小时检查一次")
+	p.Press("role:switch 关闭窗口后继续在通知区域运行")
+	if got := p.updates(1); !got.KeepsRunning("windows") {
+		t.Fatalf("turned on, Windows does not go on running: %+v", got.General)
+	}
+	p.WaitFor("id:launch-at-login >> text:登录系统后在通知区域安静运行，不打开窗口。", wait)
+	p.WaitForGone("id:section-background >> text:Spruce 打开时", wait)
+
+	// Without the icon it has no effect, and turning it on again brings the icon back.
+	p.tab("tray")
+	p.Press("role:switch 显示 Spruce 图标")
+	p.updates(2)
+	p.WaitFor("id:tray-app-note", wait)
+	p.tab("general")
+	if p.checked("关闭窗口后继续在通知区域运行") {
+		t.Error("it shows as on without the icon")
+	}
+	p.Press("role:switch 关闭窗口后继续在通知区域运行")
+	if got := p.updates(3); !got.KeepsRunning("windows") {
+		t.Errorf("turned on again: %+v %+v", got.General, got.Tray.App)
+	}
+}
+
+func TestDockNoteWithoutAMenuBarIcon(t *testing.T) {
+	p := start(t, options{})
+	p.tab("tray")
+	p.Find("id:tab-tray >> text:菜单栏")
+	p.Press("role:switch 显示 Spruce 图标")
+	p.Press("role:switch 显示 CPU 指示器")
+	p.updates(2)
+	if p.Exists("id:tray-app-note") {
+		t.Error("the note shows with an indicator left")
+	}
+	p.Press("role:switch 显示内存指示器")
+	p.WaitFor("id:tray-app-note", wait)
 }
 
 func TestTabsAndDeveloperGroup(t *testing.T) {
@@ -1230,5 +1611,73 @@ func TestTabsAndDeveloperGroup(t *testing.T) {
 	p.tab("cleanup")
 	if got := p.Find("id:section-dev-junk").Props.Label; got != "开发者" {
 		t.Errorf("group %q", got)
+	}
+}
+
+// Folders dragged onto a list are added with one save, as the picker's are; what is no folder, already there or over the maximum is left out, and nothing is taken while a dialog holds the window.
+func TestDroppedFoldersJoinTheirList(t *testing.T) {
+	dir := t.TempDir()
+	url := func(name string) string {
+		path := filepath.ToSlash(filepath.Join(dir, name))
+		if !strings.HasPrefix(path, "/") {
+			path = "/" + path
+		}
+		return (&neturl.URL{Scheme: "file", Path: path}).String()
+	}
+	for _, name := range []string{"a", "b", "c"} {
+		if err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p := start(t, options{})
+	p.tab("cleanup")
+	const list = "id:exclusions-drop"
+
+	p.DropFiles(list, url("file.txt"))
+	if got := p.WaitFor("id:exclusions-error", wait).Text; got != "只能添加文件夹" {
+		t.Errorf("a file: %q", got)
+	}
+	var release func()
+	p.Post(func() {
+		dialog := p.root.Child()
+		p.stores.Block.Hold(dialog)
+		release = dialog.Dispose
+	})
+	p.Settle()
+	p.DropFiles(list, url("a"))
+	p.Settle()
+	if n := len(p.svc.Updates()); n != 0 {
+		t.Fatalf("Update was called %d times for a file and a drop under a dialog", n)
+	}
+	p.Post(release)
+	p.Settle()
+
+	p.DropFiles(list, url("a"))
+	if got := p.updates(1).Cleanup.Exclusions; !slices.Equal(got, []string{"/Users/me/Keep", filepath.Join(dir, "a")}) {
+		t.Fatalf("exclusions %v", got)
+	}
+	p.WaitForGone("id:exclusions-error", wait)
+	p.WaitFor("id:exclusions-list >> role:button \"移除 "+filepath.Join(dir, "a")+"\"", wait)
+	p.DropFiles(list, url("a"))
+	if got := p.WaitFor("id:exclusions-error", wait).Text; got != "这个文件夹已经在列表中了" {
+		t.Errorf("a folder already there: %q", got)
+	}
+
+	// MaxPaths is 3 in these limits: b takes the last place, and the full list takes no more.
+	p.DropFiles(list, url("b"), url("c"))
+	if got := p.updates(2).Cleanup.Exclusions; !slices.Equal(got, []string{"/Users/me/Keep", filepath.Join(dir, "a"), filepath.Join(dir, "b")}) {
+		t.Fatalf("exclusions %v", got)
+	}
+	if got := p.WaitFor("id:exclusions-error", wait).Text; got != "列表已满，有 1 个文件夹没有添加" {
+		t.Errorf("a folder left out: %q", got)
+	}
+	p.WaitUntil(wait, func() bool { return !p.Enabled("id:exclusions-add") })
+	p.DropFiles(list, url("c"))
+	p.Settle()
+	if n := len(p.svc.Updates()); n != 2 {
+		t.Errorf("Update was called %d times once the list was full", n)
 	}
 }

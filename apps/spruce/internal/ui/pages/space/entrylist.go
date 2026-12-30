@@ -44,6 +44,8 @@ type EntryList struct {
 	Actions   EntryActions
 	Selection *base.Selection
 	Checks    bool
+	// OnSelect runs after the user changed which rows Selection holds.
+	OnSelect func()
 	// Busy draws the rows' buttons as unavailable while nothing can be moved to the Trash (Results.Busy).
 	Busy func() bool
 	// Ref is the list's, for its position and ScrollToIndex.
@@ -65,7 +67,12 @@ func (l EntryList) Render(cx *core.Scope) core.Node {
 			Count:     func() int { return len(l.Entries()) },
 			Key:       func(i int) any { return entryKey(at(i)) },
 			Selection: l.Selection,
-			RowLabel:  func(i int) string { return EntryLabel(at(i)) },
+			OnSelectionChange: func(*base.Selection) {
+				if l.OnSelect != nil {
+					l.OnSelect()
+				}
+			},
+			RowLabel: func(i int) string { return EntryLabel(at(i)) },
 			OnActivate: func(i int) {
 				if e := at(i); e.Kind == app.SpaceDir {
 					l.Actions.OnOpen(e)
@@ -77,7 +84,7 @@ func (l EntryList) Render(cx *core.Scope) core.Node {
 			EstimatedSize: rowHeight, Ref: l.Ref,
 			Style:     core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)},
 			ListStyle: core.Style{Padding: core.Symmetric(4, 0)},
-			ItemStyle: core.Style{Cursor: core.CursorDefault, Hover: &core.Style{Background: pal.SurfaceRowHover}, Selected: &core.Style{Background: core.RGBA(0x10a3c4, 0.14)}},
+			ItemStyle: core.Style{Cursor: core.CursorDefault, Hover: &core.Style{Background: pal.SurfaceRowHover}, Selected: &core.Style{Background: pal.ListSelected}},
 		}}}
 }
 

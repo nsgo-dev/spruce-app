@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "command": "projects",
+  "projects": [
+    {
+      "id": "40126734c3dc7f3b",
+      "path": "/Users/u/code/api",
+      "label": "api",
+      "lastActive": "2026-06-18T10:00:00Z",
+      "git": "dirty",
+      "hold": "项目有未提交的改动",
+      "size": 600000000,
+      "kinds": [
+        "node_modules"
+      ],
+      "items": [
+        {
+          "categoryId": "dev-junk:artifact-node_modules",
+          "itemId": "cc7b4c88cb4cee14"
+        }
+      ]
+    },
+    {
+      "id": "16647c4a977bc74b",
+      "path": "/Users/u/code/web",
+      "label": "web",
+      "lastActive": "2026-07-18T10:00:00Z",
+      "git": "clean",
+      "size": 500000000,
+      "kinds": [
+        "node_modules"
+      ],
+      "items": [
+        {
+          "categoryId": "dev-junk:artifact-node_modules",
+          "itemId": "2769c01dcef314fc"
+        }
+      ]
+    }
+  ]
+}

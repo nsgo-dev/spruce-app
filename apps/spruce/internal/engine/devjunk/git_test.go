@@ -418,21 +418,21 @@ func TestGroupProjects(t *testing.T) {
 	// Paths as a scan makes them: absolute on this OS and joined with its separator.
 	root := t.TempDir()
 	at := func(rel string) string { return filepath.Join(root, filepath.FromSlash(rel)) }
-	item := func(project, path, note string, size int64, mod time.Time, git cleanup.GitState, hold string) cleanup.Item {
-		return cleanup.Item{ID: cleanup.ItemID(path), Path: path, Size: size, ModTime: mod, Note: note, Project: project, Git: git, Hold: hold}
+	item := func(project, path, label, note string, size int64, mod time.Time, git cleanup.GitState, hold string) cleanup.Item {
+		return cleanup.Item{ID: cleanup.ItemID(path), Path: path, Size: size, ModTime: mod, Note: note, Label: label, Project: project, Git: git, Hold: hold}
 	}
 	res := cleanup.ScanResult{Categories: []cleanup.Category{
 		{ID: "dev-junk:tool-npm", Items: []cleanup.Item{{ID: "npm", Path: at("u/.npm"), Size: 1 << 30}}},
 		{ID: "dev-junk:artifact-node-modules", Items: []cleanup.Item{
-			item(at("ws/web"), at("ws/web/node_modules"), "web · 最近 30 天内有改动", 500, now.Add(-2*time.Hour), cleanup.GitClean, ""),
-			item(at("ws/apps/api"), at("ws/apps/api/node_modules"), "apps/api · 有未提交的改动", 300, now.Add(-48*time.Hour), cleanup.GitDirty, "项目有未提交的改动"),
+			item(at("ws/web"), at("ws/web/node_modules"), "web", "web · 最近 30 天内有改动", 500, now.Add(-2*time.Hour), cleanup.GitClean, ""),
+			item(at("ws/apps/api"), at("ws/apps/api/node_modules"), "apps/api", "apps/api · 有未提交的改动", 300, now.Add(-48*time.Hour), cleanup.GitDirty, "项目有未提交的改动"),
 		}},
 		{ID: "dev-junk:artifact-web-build", Items: []cleanup.Item{
-			item(at("ws/web"), at("ws/web/.next"), "web · 最近 30 天内有改动", 700, now.Add(-2*time.Hour), cleanup.GitClean, ""),
-			item(at("ws/web"), at("ws/web/.angular/cache"), "web · 最近 30 天内有改动", 10, now.Add(-2*time.Hour), cleanup.GitClean, ""),
+			item(at("ws/web"), at("ws/web/.next"), "web", "web · 最近 30 天内有改动", 700, now.Add(-2*time.Hour), cleanup.GitClean, ""),
+			item(at("ws/web"), at("ws/web/.angular/cache"), "web", "web · 最近 30 天内有改动", 10, now.Add(-2*time.Hour), cleanup.GitClean, ""),
 		}},
 		{ID: "dev-junk:artifact-rust-target-trash", Items: []cleanup.Item{
-			item(at("docs/r"), at("docs/r/target"), "", 300, now.Add(-100*24*time.Hour), cleanup.GitNone, ""),
+			item(at("docs/r"), at("docs/r/target"), "", "", 300, now.Add(-100*24*time.Hour), cleanup.GitNone, ""),
 		}},
 	}}
 	got := GroupProjects(res)
@@ -452,7 +452,7 @@ func TestGroupProjects(t *testing.T) {
 	if !web.LastActive.Equal(now.Add(-2 * time.Hour)) {
 		t.Errorf("last active %v", web.LastActive)
 	}
-	// Equal sizes sort by path; a missing note falls back to the folder name.
+	// Equal sizes sort by path; a missing label falls back to the folder name.
 	if docs.Path != at("docs/r") || api.Path != at("ws/apps/api") {
 		t.Errorf("order %s, %s", docs.Path, api.Path)
 	}

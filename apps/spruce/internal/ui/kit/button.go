@@ -42,6 +42,9 @@ func buttonStyle(p Palette, v ButtonVariant, large bool) core.Style {
 	case ButtonGhost:
 		st.MinHeight, st.Padding, st.CornerRadius = core.Pt(38), core.Symmetric(0, 18), 19
 		st.Background, st.Color = p.SurfaceButtonGhost, p.Text
+		if p.HighContrast {
+			st.BorderWidth, st.BorderColor = 1, p.BorderCard
+		}
 		st.Hover = &core.Style{Color: p.TextLinkHover}
 		st.Disabled = &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: p.Text}
 	case ButtonLight, ButtonDanger:
@@ -51,7 +54,11 @@ func buttonStyle(p Palette, v ButtonVariant, large bool) core.Style {
 		st.Hover = hoverFilled(0.92)
 		if v == ButtonDanger {
 			st.Background, st.Color = 0, p.ButtonDangerText
-			st.Gradients = []core.Gradient{GradientDanger()}
+			if p.HighContrast {
+				st.Background = p.DangerFill
+			} else {
+				st.Gradients = []core.Gradient{GradientDanger()}
+			}
 			st.Hover = hoverFilled(1.08)
 		}
 		st.Disabled = &core.Style{Opacity: core.Alpha(0.6), Cursor: core.CursorDefault}

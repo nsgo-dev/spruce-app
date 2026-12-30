@@ -79,13 +79,13 @@ const (
 // appID is nsgo.yaml's id: the login item's name.
 const appID = "ai.yldm.spruce"
 
-// env is what wire builds the app from: the user's home and data folders, the running executable, the command runner, the maintenance catalog and the log; sources, for the command line, limits the merged scans to those sources (nil: all).
+// env is what wire builds the app from: the user's home, data and log folders, the running executable, the command runner, the maintenance catalog and the log; sources, for the command line, limits the merged scans to those sources (nil: all).
 type env struct {
-	home, dataDir, exe string
-	runner             execx.Runner
-	tasks              []maintenance.TaskImpl
-	log                *slog.Logger
-	sources            []string
+	home, dataDir, logsDir, exe string
+	runner                      execx.Runner
+	tasks                       []maintenance.TaskImpl
+	log                         *slog.Logger
+	sources                     []string
 }
 
 // engine is what the app and the command line both run on: the history, the settings, the clean controller with 概览's two merged scans inside the activity gate and the undo ledger, 放回原处, the history controller, the read gate and the installed apps.
@@ -183,7 +183,7 @@ func wireEngine(e env) (engine, error) {
 
 // wire builds the engine and the controllers over it and returns what the shell and the pages read. Nothing reads or writes the user's data before first use, and nothing runs until the app starts Background.
 func wire(e env) (shell.Deps, error) {
-	permissions := app.Permissions{Runner: e.runner}
+	permissions := app.Permissions{}
 	mEnv := maintenance.Env{Runner: e.runner, Permissions: permissions, HomeDir: e.home, Log: e.log}
 	svc, err := maintenance.NewService(e.tasks, mEnv, elevate.New(e.exe, elevate.NewLauncher(e.runner)))
 	if err != nil {
@@ -265,9 +265,12 @@ func wire(e env) (shell.Deps, error) {
 		Log:           e.log,
 	})
 
+	vitalsSvc := app.NewSysinfo(vitals)
+	diagnostics := &app.Diagnostics{Version: version, Home: e.home, LogsDir: e.logsDir, Settings: settingsSvc.Get, System: vitalsSvc.Info, Log: e.log}
+
 	return shell.Deps{
 		Stores: store.Deps{Settings: settingsSvc, SettingsFeed: settingsStore, History: historySvc, Alerts: healthSvc,
-			Permissions: permissions, Locations: spaceSvc, Overview: overview},
+			Permissions: permissions, Guide: store.GuideFullDiskAccess, Locations: spaceSvc, Overview: overview},
 		Overview:    uioverview.Deps{Files: files, Home: e.home},
 		SystemJunk:  uisystemjunk.Deps{Files: files},
 		DevJunk:     uidevjunk.Deps{Files: files},
@@ -275,9 +278,9 @@ func wire(e env) (shell.Deps, error) {
 		Uninstall:   uiuninstall.Deps{Uninstall: uninstaller, Files: files},
 		Space:       uispace.Deps{Space: spaceSvc, Files: files},
 		Maintenance: uimaintenance.Deps{Maintenance: maint},
-		Health:      uihealth.Deps{Sysinfo: app.NewSysinfo(vitals), Runner: e.runner, Quit: procaction.Quit, Icon: installedApps.ProcessIcon},
+		Health:      uihealth.Deps{Sysinfo: vitalsSvc, Runner: e.runner, Quit: procaction.Quit, Icon: installedApps.ProcessIcon},
 		History:     uihistory.Deps{Catalog: maint, Files: files, Home: e.home},
-		Settings:    uisettings.Deps{Files: files, Icon: appIcon},
+		Settings:    uisettings.Deps{Files: files, Icon: appIcon, Diagnostics: diagnostics},
 		Background: []func(ctx context.Context){
 			func(ctx context.Context) { app.RecoverInterrupted(ctx, ledger, historyStore, activity, e.log) },
 			func(ctx context.Context) {
@@ -291,9 +294,20 @@ func wire(e env) (shell.Deps, error) {
 			overview.Run,
 		},
 		DataDir:  e.dataDir,
+		LogsDir:  e.logsDir,
 		Log:      e.log,
 		Activity: activity,
+
+		CleanElsewhere: cleanElsewhere(runtime.GOOS, activity),
 	}, nil
+}
+
+// cleanElsewhere is the probe for a clean of the command line that installing an update would end: the setup on Windows closes every process of the install folder, while on macOS a process goes on without its bundle.
+func cleanElsewhere(goos string, activity *schedule.Activity) func() bool {
+	if goos != "windows" {
+		return nil
+	}
+	return activity.HeldElsewhere
 }
 
 // appVersion is the version of a released build, "" for a development one.

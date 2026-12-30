@@ -12,6 +12,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -80,6 +81,8 @@ type State struct {
 	Checked     *core.Signal[map[string]bool]
 	// RevealErr is why the last 在访达中显示 failed.
 	RevealErr *core.Signal[string]
+	// DropErr is why the last app dragged onto the page was not picked.
+	DropErr *core.Signal[string]
 
 	Step *core.Signal[Step]
 	// Target is the app being uninstalled.
@@ -114,6 +117,8 @@ type State struct {
 	// undoRun is the run the done card's 撤销 puts back, "" for none; undoable are the runs this page offered 撤销 for, so putting one back reads the list again.
 	undoRun  string
 	undoable map[string]bool
+	// notRecorded is set once any run of the uninstall under way is missing from 操作历史: on Windows the uninstaller and the move of what it left are two.
+	notRecorded bool
 	// listPos is where the list was scrolled to when the page went.
 	listPos    core.ListPosition
 	hasListPos bool
@@ -140,6 +145,7 @@ func NewState(cx *core.Scope, d Deps, stores *store.Stores) *State {
 		PlanErr:      core.NewSignal(cx, ""),
 		Checked:      core.NewSignalFunc(cx, map[string]bool{}, nil),
 		RevealErr:    core.NewSignal(cx, ""),
+		DropErr:      core.NewSignal(cx, ""),
 		Step:         core.NewSignal(cx, StepIdle),
 		Target:       core.NewSignalFunc(cx, app.UninstallApp{}, nil),
 		Progress:     core.NewSignalFunc(cx, cleanup.Progress{}, nil),
@@ -177,6 +183,7 @@ func NewState(cx *core.Scope, d Deps, stores *store.Stores) *State {
 
 // Visit is called as the page shows: it reads the apps the first time, and again in the background when the list is older than staleAfter; otherwise the page shows the list it had, as it was. A picked app that ran may have been quit meanwhile, so it is looked up again (Active).
 func (s *State) Visit() {
+	s.DropErr.Set("")
 	s.Active()
 	if s.Fetching.GetUntracked() {
 		return
@@ -408,6 +415,7 @@ func (s *State) Select(id string) {
 		return
 	}
 	s.Selected.Set(id)
+	s.DropErr.Set("")
 	s.touched, s.startOnPlan = "", ""
 	s.Plan.Set(nil)
 	s.PlanErr.Set("")
@@ -562,8 +570,74 @@ func (s *State) Reveal(path string) {
 		})
 }
 
+// Can reports whether the page's command c can run on the picked app; reading it subscribes. Nothing runs while an uninstall or a dialog is up.
+func (s *State) Can(c nav.Command) bool {
+	if s.stores.Block.Blocked() || s.Step.Get() != StepIdle {
+		return false
+	}
+	switch c {
+	case nav.CommandReveal, nav.CommandCopy:
+		a, ok := s.App()
+		return ok && a.Path != ""
+	case nav.CommandTrash:
+		return s.CanUninstall()
+	}
+	return false
+}
+
+// RevealPicked shows the picked app in Finder or Explorer, as the button beside its path does.
+func (s *State) RevealPicked() {
+	if a, ok := s.picked(); ok && a.Path != "" && core.Untracked(s.cx, func() bool { return s.Can(nav.CommandReveal) }) {
+		s.Reveal(a.Path)
+	}
+}
+
+// CopyPicked puts the picked app on the clipboard as a file, through cx, the scope of the page's window.
+func (s *State) CopyPicked(cx *core.Scope) {
+	a, ok := s.picked()
+	if !ok || !core.Untracked(s.cx, func() bool { return s.Can(nav.CommandCopy) }) {
+		return
+	}
+	s.RevealErr.Set("")
+	cx.WriteClipboardFiles([]string{a.Path}, func(err error) {
+		if err != nil {
+			s.RevealErr.Set("无法拷贝「" + a.Name + "」")
+		}
+	})
+}
+
+// CanDrop reports whether an app dragged onto the page can be picked: the list is there, nothing is being uninstalled and no dialog is up.
+func (s *State) CanDrop() bool {
+	return s.Apps.Get() != nil && s.landing.Get() == nil && s.Step.Get() == StepIdle && !s.stores.Block.Blocked()
+}
+
+// Drop picks the app dragged onto the page, uris being what was dropped. It only picks it: uninstalling still takes 卸载 and its confirmation. A search that hides the app is cleared.
+func (s *State) Drop(uris []string) {
+	s.DropErr.Set("")
+	if len(uris) != 1 {
+		s.DropErr.Set("一次只能拖入一个应用")
+		return
+	}
+	i := -1
+	apps := s.Apps.GetUntracked()
+	if dir, err := core.DirectoryFromURL(uris[0]); err == nil {
+		i = appAt(apps, dir.Path)
+	}
+	if i < 0 {
+		s.DropErr.Set("没有在应用列表里找到它")
+		return
+	}
+	id := apps[i].ID
+	if !slices.ContainsFunc(s.visible.GetUntracked(), func(a app.UninstallApp) bool { return a.ID == id }) {
+		s.Query.Set("")
+	}
+	s.Select(id)
+	s.reveal()
+}
+
 // Refresh reads the apps again and, on macOS, the picked app's leftovers.
 func (s *State) Refresh() {
+	s.DropErr.Set("")
 	s.LoadApps()
 	if _, ok := s.picked(); ok {
 		s.LoadPlan()
@@ -618,6 +692,7 @@ func (s *State) Confirm() {
 		return
 	}
 	target := s.Target.GetUntracked()
+	s.notRecorded = false
 	if s.windows {
 		s.runUninstaller(target)
 		return
@@ -643,7 +718,11 @@ func (s *State) Stop() {
 	}
 }
 
+// finish shows the done card with sum, which says too when the uninstall is missing from 操作历史.
 func (s *State) finish(sum DoneSummary) {
+	if s.notRecorded {
+		sum.Lines = append(sum.Lines, app.NotRecordedText)
+	}
 	s.Summary.Set(sum)
 	s.Step.Set(StepDone)
 }
@@ -666,6 +745,8 @@ func (s *State) remove(target app.UninstallApp, req app.UninstallRequest) {
 			s.finish(FailedSummary(err.Error()))
 			return
 		}
+		s.notRecorded = s.notRecorded || out.NotRecorded
+		out.NotRecorded = s.notRecorded
 		if out.Undoable && out.RunID != "" {
 			s.undoable[out.RunID] = true
 		}
@@ -718,6 +799,7 @@ func (s *State) runUninstaller(target app.UninstallApp) {
 		func(out app.UninstallerOutcome, err error) {
 			cancel()
 			s.changed()
+			s.notRecorded = out.NotRecorded
 			switch {
 			case err != nil:
 				s.finish(FailedSummary(err.Error()))

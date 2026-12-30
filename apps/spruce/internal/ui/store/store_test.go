@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/health"
@@ -144,8 +145,9 @@ func (f *fakeSettings) Reset() (settings.AppSettings, error) {
 	return f.cur, nil
 }
 
-func (f *fakeSettings) Limits() app.SettingsLimits   { return app.SettingsLimits{MaxPaths: 200} }
-func (f *fakeSettings) About() (app.AppAbout, error) { return app.AppAbout{Version: "0.1.0"}, nil }
+func (f *fakeSettings) Limits() app.SettingsLimits    { return app.SettingsLimits{MaxPaths: 200} }
+func (f *fakeSettings) Problem() settings.LoadProblem { return settings.LoadProblem{} }
+func (f *fakeSettings) About() (app.AppAbout, error)  { return app.AppAbout{Version: "0.1.0"}, nil }
 
 type fakeFeed struct{ ch chan settings.AppSettings }
 
@@ -179,9 +181,6 @@ func (f fakeAlerts) OpenSystemMonitor(context.Context) error    { return nil }
 type fakePermissions struct{ state maintenance.PermissionState }
 
 func (f fakePermissions) FullDiskAccess() (maintenance.PermissionState, error) { return f.state, nil }
-func (f fakePermissions) GuideFullDiskAccess(context.Context) (maintenance.PermissionState, error) {
-	return maintenance.PermissionGranted, nil
-}
 
 type fakeLocations struct{}
 
@@ -383,15 +382,6 @@ func TestPermissionLocationsAndBlock(t *testing.T) {
 	if !st.Permission.Checked() {
 		t.Error("not checked after the answer")
 	}
-	var guided maintenance.PermissionState
-	st.Permission.Guide(func(s maintenance.PermissionState, err error) { guided = s })
-	if !st.Permission.Guiding() {
-		t.Error("not guiding")
-	}
-	h.until(t, func() bool { return guided != "" })
-	if st.Permission.FullDiskAccess() != maintenance.PermissionGranted || st.Permission.Guiding() {
-		t.Errorf("after the guide: %q, guiding %v", st.Permission.FullDiskAccess(), st.Permission.Guiding())
-	}
 
 	if _, ok := st.Locations.Get(); ok {
 		t.Error("locations before they were read")
@@ -410,31 +400,168 @@ func TestPermissionLocationsAndBlock(t *testing.T) {
 	}
 }
 
-// heldPermissions answers FullDiskAccess with Denied once release receives, marking answered; the guide grants at once.
+// systemPermissions answers FullDiskAccess with what the system says now, which a test changes with set.
+type systemPermissions struct {
+	mu    sync.Mutex
+	state maintenance.PermissionState
+}
+
+func (f *systemPermissions) set(st maintenance.PermissionState) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.state = st
+}
+
+func (f *systemPermissions) FullDiskAccess() (maintenance.PermissionState, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.state, nil
+}
+
+// fakeGuide is a GuideFunc that waits until the test calls end.
+type fakeGuide struct {
+	calls int
+	end   func(core.PermissionStatus)
+}
+
+func (g *fakeGuide) guide(_ *core.Scope, done func(core.PermissionStatus)) {
+	g.calls++
+	g.end = done
+}
+
+// permissionDeps are the Deps of a test of the permission alone.
+func permissionDeps(perms PermissionService, guide GuideFunc) Deps {
+	block := make(chan struct{})
+	close(block)
+	return Deps{Settings: &fakeSettings{}, SettingsFeed: fakeFeed{make(chan settings.AppSettings)}, History: fakeHistory{make(chan history.Run)},
+		Alerts: fakeAlerts{ch: make(chan []health.Alert), block: block}, Permissions: perms, Guide: guide, Locations: fakeLocations{}}
+}
+
+// As the guide ends the state is read again, and that answer counts, whatever the guide itself says; only a guide with no settings page to open is an error.
+func TestPermissionGuideAnswersWithTheStateReadAsItEnds(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		status  core.PermissionStatus
+		state   maintenance.PermissionState
+		wantErr bool
+	}{
+		{"granted", core.PermissionGranted, maintenance.PermissionGranted, false},
+		{"closed without granting", core.PermissionDenied, maintenance.PermissionDenied, false},
+		{"the guide and the check disagree", core.PermissionGranted, maintenance.PermissionDenied, false},
+		{"unavailable", core.PermissionUnavailable, maintenance.PermissionDenied, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHost(t)
+			perms, guide := &systemPermissions{state: maintenance.PermissionDenied}, &fakeGuide{}
+			st := New(h.root, t.Context(), permissionDeps(perms, guide.guide)).Permission
+			h.until(t, st.Checked)
+			var guided maintenance.PermissionState
+			var guideErr error
+			st.Guide(func(s maintenance.PermissionState, err error) { guided, guideErr = s, err })
+			if !st.Guiding() || guide.calls != 1 {
+				t.Fatalf("guiding %v after %d calls", st.Guiding(), guide.calls)
+			}
+			perms.set(tt.state)
+			guide.end(tt.status)
+			if !st.Guiding() || guided != "" {
+				t.Errorf("before the state was read again: guiding %v, answered %q", st.Guiding(), guided)
+			}
+			h.until(t, func() bool { return guided != "" })
+			if guided != tt.state || (guideErr != nil) != tt.wantErr {
+				t.Errorf("guide answered %q, %v; want %q, error %v", guided, guideErr, tt.state, tt.wantErr)
+			}
+			if got := st.FullDiskAccess(); got != tt.state || st.Guiding() {
+				t.Errorf("after the guide: %q, guiding %v", got, st.Guiding())
+			}
+		})
+	}
+}
+
+// A second call while the guide waits starts no other guide and is not answered; one after its end guides again.
+func TestPermissionGuidesOnceAtATime(t *testing.T) {
+	h := newHost(t)
+	guide := &fakeGuide{}
+	st := New(h.root, t.Context(), permissionDeps(&systemPermissions{state: maintenance.PermissionDenied}, guide.guide)).Permission
+	first, second := 0, 0
+	st.Guide(func(maintenance.PermissionState, error) { first++ })
+	st.Guide(func(maintenance.PermissionState, error) { second++ })
+	if guide.calls != 1 {
+		t.Fatalf("%d guides started, want 1", guide.calls)
+	}
+	guide.end(core.PermissionDenied)
+	h.until(t, func() bool { return !st.Guiding() })
+	if first != 1 || second != 0 {
+		t.Errorf("answered the first call %d times and the second %d, want 1 and 0", first, second)
+	}
+	st.Guide(nil)
+	if guide.calls != 2 {
+		t.Errorf("%d guides started, want 2", guide.calls)
+	}
+	guide.end(core.PermissionDenied)
+	h.until(t, func() bool { return !st.Guiding() })
+}
+
+// The app's own guide is NSGo's for Full Disk Access, and it goes on after the page whose button started it has gone.
+func TestPermissionGuideOutlivesThePage(t *testing.T) {
+	perms := &systemPermissions{state: maintenance.PermissionDenied}
+	var st *Permission
+	var page *core.Scope
+	var shown *core.Signal[bool]
+	a := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		st = New(cx, cx.Context(), permissionDeps(perms, GuideFullDiskAccess)).Permission
+		shown = core.NewSignal(cx, true)
+		return core.Show{When: shown.Get, Then: func(cx *core.Scope) core.Node {
+			page = cx
+			return core.View{}
+		}}
+	}, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
+	var guided maintenance.PermissionState
+	page.Run(func() { st.Guide(func(s maintenance.PermissionState, _ error) { guided = s }) })
+	a.Settle()
+	if a.Guide != core.PermissionFullDiskAccess {
+		t.Fatalf("guide %q, want Full Disk Access", a.Guide)
+	}
+	shown.Set(false)
+	a.Settle()
+	if a.Guide != core.PermissionFullDiskAccess {
+		t.Fatal("the guide ended with its page")
+	}
+	perms.set(maintenance.PermissionGranted)
+	a.GrantPermission(core.PermissionFullDiskAccess)
+	a.WaitUntil(5*time.Second, func() bool { return guided != "" })
+	if guided != maintenance.PermissionGranted || st.Guiding() {
+		t.Errorf("guide answered %q, guiding %v", guided, st.Guiding())
+	}
+}
+
+// heldPermissions holds its first check, which read Denied, until release receives, marking answered; later ones answer Granted at once.
 type heldPermissions struct {
+	calls    *atomic.Int32
+	started  chan struct{}
 	release  chan struct{}
 	answered *answer
 }
 
 func (f heldPermissions) FullDiskAccess() (maintenance.PermissionState, error) {
+	if f.calls.Add(1) > 1 {
+		return maintenance.PermissionGranted, nil
+	}
+	close(f.started)
 	<-f.release
 	f.answered.mark()
 	return maintenance.PermissionDenied, nil
 }
-func (f heldPermissions) GuideFullDiskAccess(context.Context) (maintenance.PermissionState, error) {
-	return maintenance.PermissionGranted, nil
-}
 
-// A check that started before the guide and answers after it read the state the guide has since changed: it does not undo the guide's answer.
+// A check that started before the guide's end and answers after it read the state the guide has since changed: it does not undo the guide's answer.
 func TestPermissionKeepsTheNewerAnswer(t *testing.T) {
 	h := newHost(t)
-	perms := heldPermissions{release: make(chan struct{}), answered: &answer{}}
-	block := make(chan struct{})
-	close(block)
-	st := New(h.root, t.Context(), Deps{Settings: &fakeSettings{}, SettingsFeed: fakeFeed{make(chan settings.AppSettings)}, History: fakeHistory{make(chan history.Run)},
-		Alerts: fakeAlerts{ch: make(chan []health.Alert), block: block}, Permissions: perms, Locations: fakeLocations{}})
+	perms := heldPermissions{calls: &atomic.Int32{}, started: make(chan struct{}), release: make(chan struct{}), answered: &answer{}}
+	guide := &fakeGuide{}
+	st := New(h.root, t.Context(), permissionDeps(perms, guide.guide))
+	<-perms.started
 	var guided maintenance.PermissionState
 	st.Permission.Guide(func(s maintenance.PermissionState, err error) { guided = s })
+	guide.end(core.PermissionGranted)
 	h.until(t, func() bool { return guided != "" })
 	if got := st.Permission.FullDiskAccess(); got != maintenance.PermissionGranted {
 		t.Fatalf("after the guide: %q", got)
@@ -446,5 +573,61 @@ func TestPermissionKeepsTheNewerAnswer(t *testing.T) {
 	}
 	if !st.Permission.Checked() {
 		t.Error("not checked")
+	}
+}
+
+// rereadSettings answers its first Update as app.Settings does once it could read the user's settings again.
+type rereadSettings struct {
+	fakeSettings
+	hold    chan struct{}
+	updates int
+}
+
+func (f *rereadSettings) Update(next settings.AppSettings) (settings.AppSettings, error) {
+	<-f.hold
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.updates++; f.updates == 1 {
+		f.cur.Cleanup.Exclusions = []string{"/keep"}
+		return f.cur, app.ErrSettingsReloaded
+	}
+	f.cur = next
+	return f.cur, nil
+}
+
+// The Saves that wait while the service reads the user's settings again were made from the defaults: storing them would lose the exclusions just read.
+func TestSettingsSavesMadeBeforeAReloadAreNotStored(t *testing.T) {
+	h := newHost(t)
+	fs := &rereadSettings{hold: make(chan struct{})}
+	fs.cur.Health.CPUThreshold = 40
+	feed := fakeFeed{make(chan settings.AppSettings, 1)}
+	feed.ch <- fs.cur
+	block := make(chan struct{})
+	close(block)
+	st := newStores(t, h, fs, fakeAlerts{ch: make(chan []health.Alert), block: block}, feed, make(chan history.Run))
+	h.until(t, st.Settings.Loaded)
+	var errs []error
+	save := func(threshold int) {
+		next := st.Settings.Value()
+		next.Health.CPUThreshold = threshold
+		st.Settings.Save(next, func(_ settings.AppSettings, err error) { errs = append(errs, err) })
+	}
+	for _, v := range []int{50, 60, 70} {
+		save(v)
+	}
+	close(fs.hold)
+	h.until(t, func() bool { return len(errs) == 3 })
+	for i, err := range errs {
+		if !errors.Is(err, app.ErrSettingsReloaded) {
+			t.Errorf("save %d: %v", i, err)
+		}
+	}
+	if got := st.Settings.Value(); fs.updates != 1 || !slices.Equal(got.Cleanup.Exclusions, []string{"/keep"}) || got.Health.CPUThreshold != 40 {
+		t.Fatalf("%d updates, value %+v", fs.updates, got)
+	}
+	save(80)
+	h.until(t, func() bool { return len(errs) == 4 })
+	if got := fs.Get(); errs[3] != nil || got.Health.CPUThreshold != 80 || !slices.Equal(got.Cleanup.Exclusions, []string{"/keep"}) {
+		t.Errorf("the next save: %v, stored %+v", errs[3], got)
 	}
 }

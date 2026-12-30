@@ -50,6 +50,8 @@ type Recommendation struct {
 	// Reason2 is an optional second line, e.g. 「2 个有未提交改动的项目没有选入」.
 	Reason2     string `json:"reason2,omitempty"`
 	Consequence string `json:"consequence"`
+	// Effect is, on a card whose Consequence starts with 「直接删除，」, the rest of it: what the deletion does, for a confirmation that says 「直接删除」 itself. "" on the other cards. It is for callers in this process and is not serialised.
+	Effect string `json:"-"`
 	// Action is that of the recommended items.
 	Action Action `json:"action"`
 	// Command is the command a command card runs, as typed in a terminal.

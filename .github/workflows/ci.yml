@@ -79,6 +79,20 @@ jobs:
             ~/AppData/Local/go-build
           key: go-${{ runner.os }}-${{ github.job }}-${{ hashFiles('go.work.sum', '**/go.sum') }}
           restore-keys: go-${{ runner.os }}-${{ github.job }}-
+      # TestRecycleOverRealCapacity checks that Windows leaves what a Recycle Bin has no room for where it is, which takes a volume with a bin small enough to overfill: a virtual disk of 200 MB whose bin keeps 20.
+      - name: Make a volume with a small Recycle Bin
+        shell: pwsh
+        run: |
+          $disk = "$env:RUNNER_TEMP\small.vhd"
+          @("create vdisk file=`"$disk`" maximum=200 type=expandable", "attach vdisk", "create partition primary", "format fs=ntfs label=spruce quick", "assign letter=X") | Set-Content "$env:RUNNER_TEMP\small.txt"
+          diskpart /s "$env:RUNNER_TEMP\small.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $guid = [regex]::Match((Get-Volume -DriveLetter X).UniqueId, '\{.+\}').Value
+          $bin = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\$guid"
+          New-Item -Path $bin -Force | Out-Null
+          New-ItemProperty -Path $bin -Name MaxCapacity -PropertyType DWord -Value 20 -Force | Out-Null
+          New-ItemProperty -Path $bin -Name NukeOnDelete -PropertyType DWord -Value 0 -Force | Out-Null
+          "SPRUCE_TEST_SMALL_VOLUME=X:\" | Out-File -FilePath $env:GITHUB_ENV -Append
       # The repository root is a Go workspace (go.work), not a module, so ./... matches nothing there: the app's folder is named.
       - name: Test
         run: go test ./apps/spruce/...
@@ -112,7 +126,9 @@ jobs:
         run: shellcheck .github/scripts/*.sh apps/spruce/scripts/*.sh
       # changelog.sh and next-version.sh run only when Release runs, where a mistake would stop a release or release the wrong thing, so their test runs on every change.
       - name: Release scripts
-        run: .github/scripts/changelog-test.sh
+        run: |
+          .github/scripts/changelog-test.sh
+          .github/scripts/updates-key-test.sh
 
   # Linux builds only the monitor. Check its dependencies through its entry point.
   vulncheck:

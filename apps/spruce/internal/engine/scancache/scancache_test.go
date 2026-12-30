@@ -95,6 +95,20 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
+// TestSavesEffectAndLabel: the cards made from a saved check say the same as those of the check itself.
+func TestSavesEffectAndLabel(t *testing.T) {
+	s, _ := open(t)
+	f := sample()
+	f.Scan.Categories[0].Effect, f.Scan.Categories[0].Items[0].Label = "安装依赖时会重新下载", "Google Chrome"
+	if err := s.Save(f); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := s.Load()
+	if !ok || err != nil || got.Scan.Categories[0].Effect != "安装依赖时会重新下载" || got.Scan.Categories[0].Items[0].Label != "Google Chrome" {
+		t.Errorf("ok %v, %v, loaded %+v", ok, err, got.Scan.Categories)
+	}
+}
+
 func TestLoadRejects(t *testing.T) {
 	for name, write := range map[string]func(path string) error{
 		"corrupt": func(p string) error { return os.WriteFile(p, []byte("{"), 0o600) },

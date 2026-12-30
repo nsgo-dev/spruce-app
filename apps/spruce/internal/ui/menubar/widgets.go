@@ -37,6 +37,17 @@ type indicatorColors struct {
 }
 
 func colorsFor(pal kit.Palette) indicatorColors {
+	c := indicatorColorsOf(pal)
+	if pal.HighContrast {
+		c.memAvail, c.gaugeTrack, c.cardBg, c.cardBorder, c.divider = pal.MeterTrack, pal.MeterTrack, pal.SurfaceCard, pal.BorderCard, pal.BorderSubtle
+		c.cpuUser, c.coreWarm, c.memWired = pal.ChartCPU, pal.ChartCPU, pal.ChartCPU
+		c.netDown, c.netUp, c.diskRead, c.diskWrite = pal.ChartNetDown, pal.ChartNetUp, pal.ChartDiskRead, pal.ChartDiskWrite
+		c.badgeOKBg, c.badgeOKFg, c.badgeWarn, c.badgeCrit = pal.BadgeBg, pal.PressureNormal, pal.Warning, pal.Danger
+	}
+	return c
+}
+
+func indicatorColorsOf(pal kit.Palette) indicatorColors {
 	if pal.Dark {
 		return indicatorColors{
 			cpuUser:    pal.Accent,

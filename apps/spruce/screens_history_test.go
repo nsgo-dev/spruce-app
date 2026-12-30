@@ -67,7 +67,7 @@ func TestScreensHistory(t *testing.T) {
 	a.Screenshot("history-idle")
 }
 
-// TestScreensHistoryFilled shows runs of several kinds over two days with two rows open, a filter, the clear dialog and the empty page after it.
+// TestScreensHistoryFilled shows runs of several kinds over two days with two rows open, a filter, a search, the clear dialog and the empty page after it.
 func TestScreensHistoryFilled(t *testing.T) {
 	fakes := storefake.New(t.TempDir())
 	fakes.Runs = mixedRuns()
@@ -82,6 +82,12 @@ func TestScreensHistoryFilled(t *testing.T) {
 	a.WaitForGone("id:run-m3", 10*time.Second)
 	a.Screenshot("history-filtered")
 	a.Press("id:chip-all")
+	a.WaitFor("id:run-m3", 10*time.Second)
+
+	a.Type("id:history-search", "xcode")
+	a.WaitUntil(10*time.Second, func() bool { return a.Find("id:history-count").Text == "显示 2 / 6 项" })
+	a.Screenshot("history-search")
+	a.Clear("id:history-search")
 	a.WaitFor("id:run-m3", 10*time.Second)
 
 	a.Press("id:clear-history")

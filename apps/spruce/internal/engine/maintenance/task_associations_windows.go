@@ -89,7 +89,7 @@ func winAssociationsTask(sys *winSystem) TaskImpl {
 		Run: func(_ context.Context, env Env) taskresult.Result {
 			exts, err := sys.registry.SubKeyNames(winHKCU, winFileExtsPath)
 			if errors.Is(err, fs.ErrNotExist) {
-				return taskresult.Result{Outcome: taskresult.Unchanged, Message: "没有发现失效的「打开方式」记录", Detail: `HKCU\` + winFileExtsPath + " does not exist"}
+				return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "没有发现失效的「打开方式」记录", Detail: `HKCU\` + winFileExtsPath + " does not exist"}
 			}
 			if err != nil {
 				return taskresult.Result{Outcome: taskresult.Failed, Message: "无法读取「打开方式」记录", Detail: err.Error()}
@@ -106,7 +106,7 @@ func winAssociationsTask(sys *winSystem) TaskImpl {
 				mruUpdates = append(mruUpdates, list...)
 			}
 			if len(stale) == 0 {
-				return taskresult.Result{Outcome: taskresult.Unchanged, Message: "没有发现失效的「打开方式」记录", Detail: fmt.Sprintf("checked %d extensions", len(exts))}
+				return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "没有发现失效的「打开方式」记录", Detail: fmt.Sprintf("checked %d extensions", len(exts))}
 			}
 			return winRemoveStale(sys, env, stale, mruUpdates)
 		},

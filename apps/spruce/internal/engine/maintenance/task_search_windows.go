@@ -93,13 +93,13 @@ func winSearchVerdict(info winServiceInfo, uptime time.Duration) *taskresult.Res
 	detail := fmt.Sprintf("WSearch state %d, start type %s", info.State, winStartTypeName(info))
 	switch {
 	case info.StartType == mgr.StartDisabled:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Message: "Windows 搜索服务已被禁用，未做改动；需要时可在「服务」里把它设为自动启动", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "Windows 搜索服务已被禁用，未做改动；需要时可在「服务」里把它设为自动启动", Detail: detail}
 	case info.State == svc.Running:
-		return &taskresult.Result{Outcome: taskresult.Unchanged, Message: "Windows 搜索服务运行正常", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "Windows 搜索服务运行正常", Detail: detail}
 	case info.State == svc.StartPending || info.State == svc.ContinuePending:
-		return &taskresult.Result{Outcome: taskresult.Unchanged, Message: "Windows 搜索服务正在启动", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "Windows 搜索服务正在启动", Detail: detail}
 	case info.State == svc.StopPending:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Message: "Windows 搜索服务正在停止，请稍后再运行一次", Detail: detail}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "Windows 搜索服务正在停止，请稍后再运行一次", Detail: detail}
 	case info.State != svc.Stopped:
 		return &taskresult.Result{Outcome: taskresult.Unchanged, Message: "Windows 搜索服务已暂停，未做改动", Detail: detail}
 	case info.StartType != mgr.StartAutomatic:
@@ -128,7 +128,7 @@ func winWaitForSearch(ctx context.Context, sys *winSystem, before string) taskre
 		}
 		select {
 		case <-ctx.Done():
-			return taskresult.Result{Outcome: taskresult.Skipped, Message: "维护已中断，Windows 搜索服务可能仍在启动", Detail: before + "; " + ctx.Err().Error()}
+			return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断，Windows 搜索服务可能仍在启动", Detail: before + "; " + ctx.Err().Error()}
 		case <-deadline.C:
 			return taskresult.Result{Outcome: taskresult.Failed, Message: "Windows 搜索服务没有在预期时间内启动", Detail: fmt.Sprintf("%s; still in state %d after %s", before, info.State, sys.startTimeout)}
 		case <-tick.C:

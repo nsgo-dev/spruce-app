@@ -56,13 +56,21 @@ func (t *Toasts) Dismiss() {
 	t.current.Set(next)
 }
 
+// ToastText is text, what a run did, followed by a sentence when the run is missing from 操作历史 (notRecorded).
+func ToastText(text string, notRecorded bool) string {
+	if notRecorded {
+		return text + "。" + app.NotRecordedText + "。"
+	}
+	return text
+}
+
 // UndoneToast is the toast after a 撤销, from the toast or 应用卸载's done card: all put back, some put back with 查看 to read why the rest was not, or the error.
 func UndoneToast(out app.RestoreOutcome, err error) Toast {
 	switch {
 	case err != nil:
 		return Toast{Text: err.Error(), Duration: 6 * time.Second}
 	case out.Failed == 0:
-		return Toast{Text: fmt.Sprintf("已放回原处 %d 项", out.Restored), Duration: 6 * time.Second}
+		return Toast{Text: ToastText(fmt.Sprintf("已放回原处 %d 项", out.Restored), out.NotRecorded), Duration: 6 * time.Second}
 	}
-	return Toast{Text: fmt.Sprintf("已放回 %d 项，%d 项没能放回", out.Restored, out.Failed), ViewRun: out.RunID, Duration: 10 * time.Second}
+	return Toast{Text: ToastText(fmt.Sprintf("已放回 %d 项，%d 项没能放回", out.Restored, out.Failed), out.NotRecorded), ViewRun: out.RunID, Duration: 10 * time.Second}
 }

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -290,6 +291,31 @@ func TestSpaceTrashRefusals(t *testing.T) {
 	}
 }
 
+// TestSpaceTrashSaysWhatTheRecycleBinDidNotTake: an entry the Recycle Bin cannot take stays in the tree with the reason.
+func TestSpaceTrashSaysWhatTheRecycleBinDidNotTake(t *testing.T) {
+	f := newSpaceFixture(t)
+	sum := f.scan(t)
+	film, clip := filepath.Join(f.data, "videos", "film.mov"), filepath.Join(f.data, "videos", "clip.mov")
+	f.bin.fail = map[string]error{
+		film: fmt.Errorf("trash: move: %w", trash.ErrDoesNotFit),
+		clip: fmt.Errorf("trash: move: %w", trash.ErrDeleted),
+	}
+	res, err := f.svc.Trash(t.Context(), sum.ScanID, []string{film, clip})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reasons := map[string]string{}
+	for _, fl := range res.Failed {
+		reasons[fl.Path] = fl.Reason
+	}
+	if reasons[film] != "回收站放不下，没有移动" || reasons[clip] != "没有放进回收站，被 Windows 直接删除了" {
+		t.Errorf("failures %+v", res.Failed)
+	}
+	if res.Items != 0 || res.Trashed != 0 || res.Root.Size != sum.Root.Size {
+		t.Errorf("result %+v", res)
+	}
+}
+
 func TestSpaceTopLevelOfHomeIsLocked(t *testing.T) {
 	f := newSpaceFixture(t)
 	sum, err := f.svc.Scan(t.Context(), f.home, nil)
@@ -389,5 +415,20 @@ func TestSpaceStartupDisk(t *testing.T) {
 	f.svc.startup = func() (space.Volume, error) { return space.Volume{}, errors.New("boom") }
 	if _, err := f.svc.StartupDisk(t.Context()); err == nil {
 		t.Error("no error from an unreadable disk")
+	}
+}
+
+// TestSpaceTrashSaysWhenItWasNotRecorded: a move the history could not take is still done, and says it is missing there.
+func TestSpaceTrashSaysWhenItWasNotRecorded(t *testing.T) {
+	f := newSpaceFixture(t)
+	sum := f.scan(t)
+	res, err := f.svc.Trash(t.Context(), sum.ScanID, []string{filepath.Join(f.data, "videos", "film.mov")})
+	if err != nil || res.NotRecorded || res.RunID == "" {
+		t.Errorf("recorded move %+v, %v", res, err)
+	}
+	f.store.err = errors.New("disk full")
+	res, err = f.svc.Trash(t.Context(), sum.ScanID, []string{filepath.Join(f.data, "videos", "clip.mov")})
+	if err != nil || !res.NotRecorded || res.RunID != "" || res.Items != 1 {
+		t.Errorf("unrecorded move %+v, %v", res, err)
 	}
 }

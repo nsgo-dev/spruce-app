@@ -10,8 +10,8 @@ Spruce is a Go desktop disk cleaner and system maintenance application for macOS
 | `apps/spruce/internal/engine/` | Headless scanning, cleaning, uninstall, maintenance, health, space analysis, growth snapshots, undo ledger, history and settings |
 | `apps/spruce/internal/app/` | Application controllers coordinating engine operations, activity locking, read gates and history recording |
 | `apps/spruce/internal/cli/` | Command-line interface, JSON output and exit codes over the shared engine |
-| `apps/spruce/internal/host/` | OS integration: data directory, single-instance lock/socket, login item, Full Disk Access check and folder read gate |
-| `apps/spruce/internal/ui/` | NSGo window shell, menu bar, notifications, pages, shared design system (`kit`) and app stores |
+| `apps/spruce/internal/host/` | OS integration: data directory, single-instance lock/socket, login item, Full Disk Access check, folder read gate and log file |
+| `apps/spruce/internal/ui/` | NSGo window shell, menus, menu bar and notification area, notifications, update checks, pages, shared design system (`kit`) and app stores |
 | `apps/spruce/scripts/` | Local acceptance check (`check.sh`) |
 | `apps/site/` | Product website source and build configuration |
 | `docs/assets/` | Shared app icon and screenshots referenced by READMEs and the website |
@@ -34,17 +34,23 @@ Spruce is a Go desktop disk cleaner and system maintenance application for macOS
 
 **Monitoring.** All monitor pages share a bounded, in-memory sample history. Connection details and sleep requests are queried on demand. Address lookups require an explicit click. The inspector targets one process by PID, start time and executable. Only a confirmed foreground request can reach `procaction`, which checks ownership and identity again without elevation. Background alerts remain passive.
 
-**Startup and mode dispatch.** `main.go` inspects arguments before initializing NSGo. An elevated child executes only allowlisted admin maintenance task IDs and exits. A CLI invocation skips the single-instance lock, wires only the engine via `wireEngine`, and runs against `clean.lock`. A GUI launch acquires the single-instance lock (signaling an existing instance to focus if present), wires controllers and UI via `wire`, and starts background goroutines for crash recovery, health monitoring, settings propagation and scheduled Overview checks.
+**Startup and mode dispatch.** `main.go` inspects arguments before initializing NSGo. An elevated child executes only allowlisted admin maintenance task IDs and exits. A CLI invocation skips the single-instance lock, wires only the engine via `wireEngine`, and runs against `clean.lock`. A GUI launch acquires the single-instance lock (signaling an existing instance to focus if present; on Windows NSGo itself hands a second launch to the first), wires controllers and UI via `wire`, and starts background goroutines for crash recovery, health monitoring, settings propagation and scheduled Overview checks.
 
 **Overview checks and automatic rules.** On launch, Overview renders `overview-cache.json` for display only while running a fresh check. Scheduled background checks run under power, thermal and CPU guards. On macOS, enabled automatic rules execute after a background check, only move items to the Trash, skip items previously restored by the user, and record every run in history.
 
 **Cleaning, undo and crash recovery.** Every clean acquires `schedule.Activity`, journals progress into `undo/`, re-checks each target and appends a run record to `history.jsonl`. On macOS, Trash moves support immediate undo and 30-day restore without overwriting existing paths. If a clean is interrupted by quit, crash or signal, `RecoverInterrupted` reconciles the journal into history on the next start.
 
+**Leaving.** The window's close button, the menus, the system and an update all pass one quit gate in `internal/ui/shell`, which asks during a clean and leaves only after its current item is done or a time limit passes. Closing the window keeps the app running when it has a menu bar or notification area icon and the user chose so.
+
+**Updates.** Releases carry a manifest signed with the organization's key; the app checks it with the public key in `nsgo.yaml` through NSGo's updater. Nothing is checked, downloaded or installed until the user asks or turns it on, and an update waits for a running clean, including one from the command line.
+
+**Troubleshooting.** The log goes to the system's log folder, never into the data folder. After an unexpected exit the next start offers the crash report. Crash reports and the diagnostics export stay on the computer until the user sends them, and the export writes the home folder as `~`.
+
 **Elevated maintenance.** Admin tasks relaunch the same executable with the elevation flag via `elevate.ProcessElevator`. The parent passes only allowlisted task IDs and collects structured results, asking for administrator rights at most once per run.
 
 ## Data and state
 
-Persistent state lives in `~/Library/Application Support/Spruce` on macOS and `%AppData%\Spruce` on Windows. Directories use mode `0700` and files use `0600`; writes replace files atomically or append JSON lines so crashes leave no partial files, and corrupt or incompatible files are ignored and replaced on next save.
+Persistent state lives in `~/Library/Application Support/Spruce` on macOS and `%AppData%\Spruce` on Windows. Directories use mode `0700` and files use `0600`; writes replace files atomically or append JSON lines so crashes leave no partial files, and corrupt or incompatible files are ignored and replaced on next save. Settings hold the exclusions, so a corrupt settings file is copied beside itself first and the user is told, and one that cannot be read is never replaced.
 
 | Path | Purpose | Primary writer |
 | --- | --- | --- |

@@ -38,7 +38,7 @@ func Page(cx *core.Scope) core.Node {
 		})
 	}
 	// The menu's 重新检查 (Cmd+R) scans the location of the results again.
-	nav.UseCommands(cx, nav.Commands{Refresh: s.Rescan, Busy: func() bool { return s.Current.Get() == nil || s.Scanning.Get() != nil }})
+	nav.UseCommands(cx, commands(s))
 	// Back (Escape) stops a scan; the results take it first to go up a folder (resultsView).
 	cx.OnBackPress(func() bool {
 		if s.Scanning.GetUntracked() == nil {
@@ -81,6 +81,11 @@ func Page(cx *core.Scope) core.Node {
 	})
 
 	return kit.Page{TestID: "space-page", Header: kit.PageHeader{Route: nav.Space, Actions: []core.Node{actions}}, Children: []core.Node{body}, Footer: footer}
+}
+
+// commands are the page's commands in any phase; the results add theirs (resultsView).
+func commands(s *State) nav.Commands {
+	return nav.Commands{Refresh: s.Rescan, Busy: func() bool { return s.Current.Get() == nil || s.Scanning.Get() != nil }}
 }
 
 // scanningView takes the page's place while a scan of a new location runs: the ring, which fills against the disk's used space for a disk and spins for a folder (a walk cannot know its length in advance), the files and space counted so far, the folder being read and 停止 (Escape too).
@@ -235,7 +240,7 @@ func rescanningBar(s *State, summary func() app.SpaceSummary) core.Node {
 	}
 }
 
-// resultsView is one scan's results: the banner for folders it could not read, the 空间分布 and 大文件 tabs with what they show, the notices, and the confirmation before a move to the Trash that cannot be undone from Spruce (Windows) or is easy to make by mistake. Back (Escape, Cmd+[), Backspace and Cmd+↑ go up a folder; Cmd+Backspace moves what is chosen to the Trash.
+// resultsView is one scan's results: the banner for folders it could not read, the 空间分布 and 大文件 tabs with what they show, the notices, and the confirmation before a move to the Trash that cannot be undone from Spruce (Windows) or is easy to make by mistake. Back (Escape, Cmd+[), Backspace and Cmd+↑ go up a folder; Cmd+Backspace, or Delete on Windows, moves what is chosen to the Trash. A folder dragged onto the results is scanned.
 func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) core.Node {
 	stores := store.Use(cx)
 	navigator := nav.Use(cx)
@@ -263,13 +268,40 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 	}
 	cx.OnBackPress(func() bool { return free() && r.page.Scanning.GetUntracked() == nil && r.Up() })
 	cx.OnKeyWith("backspace", core.KeyOptions{When: core.KeyNotEditing}, up)
-	cx.OnKey("mod+up", up)
-	cx.OnKey("mod+backspace", func() {
+	trashChosen := func() {
 		if free() {
 			*opener = core.Ref{}
 			r.RequestTrash(r.Selected()...)
 		}
-	})
+	}
+	// The application menu's items with these shortcuts take them once it has them; while such an item is disabled the keys still come here, which says why an entry cannot be moved.
+	cx.OnKeyWith("mod+up", core.KeyOptions{YieldsToMenu: true}, up)
+	cx.OnKeyWith("mod+backspace", core.KeyOptions{YieldsToMenu: true}, trashChosen)
+	if core.Untracked(cx, cx.Env().OS) == core.OSWindows {
+		cx.OnKeyWith("delete", core.KeyOptions{When: core.KeyNotEditing}, trashChosen)
+	}
+
+	mapSearch, largeSearch := new(core.Ref), new(core.Ref)
+	run := func(fn func()) func() {
+		return func() {
+			if free() {
+				fn()
+			}
+		}
+	}
+	cmds := commands(r.page)
+	cmds.Find = func() {
+		if r.Tab.GetUntracked() == TabLarge {
+			largeSearch.Focus()
+			return
+		}
+		mapSearch.Focus()
+	}
+	cmds.Open, cmds.Reveal, cmds.Up, cmds.Trash, cmds.SelectAll = run(r.OpenChosen), run(r.RevealChosen), up, trashChosen, run(r.SelectAll)
+	cmds.Preview = run(func() { r.Preview(r.ChosenRows()...) })
+	cmds.Copy = run(func() { r.Copy(r.ChosenRows()...) })
+	cmds.Can = func(c nav.Command) bool { return free() && r.Can(c) }
+	nav.UseCommands(cx, cmds)
 
 	tabs := kit.Tabs[Tab]{Label: "查看方式", Value: r.Tab.Get, OnChange: r.SetTab,
 		Options: []kit.Option[Tab]{{Value: TabMap, Label: "空间分布", TestID: "tab-map"}, {Value: TabLarge, Label: "大文件", TestID: "tab-large"}}}
@@ -285,7 +317,7 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 	// A tab's panel fades in as it shows and takes the height the page leaves it.
 	panel := core.Style{FlexGrow: 1, FlexShrink: core.NoShrink}
 	mapPanel := core.Show{When: func() bool { return r.Tab.Get() == TabMap }, Then: func(cx *core.Scope) core.Node {
-		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{mapView(cx, r, actions)}}
+		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{mapView(cx, r, actions, mapSearch)}}
 	}}
 	largePanel := core.Show{When: func() bool { return r.Tab.Get() == TabLarge }, Then: func(cx *core.Scope) core.Node {
 		settings := func() {
@@ -293,7 +325,7 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 				navigator.GoSettings(nav.SettingsCleanup)
 			}
 		}
-		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{largeView(cx, r, actions, summary, settings)}}
+		return kit.Appear{Entrance: kit.EnterFade, Style: panel, Children: []core.Node{largeView(cx, r, actions, summary, settings, largeSearch)}}
 	}}
 
 	trash := format.TrashName()
@@ -308,7 +340,7 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 		}}}
 
 	// While the location is scanned again, the results that are about to change fade back.
-	return core.View{TestID: "space-results", Busy: func() bool { return r.Trashing.Get() || r.page.InPlace() },
+	return dropToScan(cx, r.page, r.Trashing.Get).On(cx, core.View{TestID: "space-results", Busy: func() bool { return r.Trashing.Get() || r.page.InPlace() },
 		StyleFunc: func() core.Style {
 			st := core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 14, Transition: core.Transition{Duration: 200 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionOpacity}}
 			if r.page.InPlace() {
@@ -319,11 +351,29 @@ func resultsView(cx *core.Scope, r *Results, summary func() app.SpaceSummary) co
 		Children: []core.Node{
 			core.Show{When: func() bool { return summary().Denied > 0 }, Then: func(cx *core.Scope) core.Node { return deniedBanner(cx, summary, r.page.Rescan) }},
 			tabs, noticeErr, revealErr, mapPanel, largePanel, confirm,
-		}}
+		}})
 }
 
-// mapView is the 空间分布 tab: the path to the open folder, then the folder's treemap beside the list of its children.
-func mapView(cx *core.Scope, r *Results, actions EntryActions) core.Node {
+// searched is a list under the search field that filters it: the field, how many of the total entries the search leaves, and list, or the line that says it left none. A press that chooses a row takes the keyboard from the field (EntryList.OnSelect), or the keys that move the row to the Trash would edit the search.
+func searched(cx *core.Scope, label, testID string, query *core.Signal[string], ref *core.Ref, shown func() []app.SpaceEntry, total func() int, list core.Node) core.Node {
+	searching := func() bool { return kit.SearchText(query.Get()) != "" }
+	none := core.NewMemo(cx, func() bool { return searching() && len(shown()) == 0 })
+	return core.Group{
+		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 10, Right: 14, Bottom: 6, Left: 14}},
+			Children: []core.Node{
+				kit.SearchField{Label: label, TestID: testID + "-search", Value: query.Get, OnChange: query.Set, Ref: ref},
+				core.Show{When: searching, Then: func(cx *core.Scope) core.Node {
+					return core.Text{TestID: testID + "-shown", LiveRegion: core.LiveRegionPolite, ContentFunc: func() string { return kit.ShownText(len(shown()), total()) },
+						Style: core.Style{FlexShrink: core.NoShrink, FontFamily: kit.FontSans, FontSize: kit.FontSmall, FontVariant: core.FontTabularNums, Color: kit.PaletteOf(cx).TextMuted}}
+				}},
+			}},
+		core.Show{When: none.Get, Then: func(*core.Scope) core.Node { return kit.NoMatches{TestID: testID + "-no-matches"} },
+			Else: func(*core.Scope) core.Node { return list }},
+	}
+}
+
+// mapView is the 空间分布 tab: the path to the open folder, then the folder's treemap beside the list of its children, which its search field filters; the map always shows the whole folder.
+func mapView(cx *core.Scope, r *Results, actions EntryActions, search *core.Ref) core.Node {
 	listing := func() app.SpaceListing {
 		if l := r.Listing.Get(); l != nil {
 			return *l
@@ -367,8 +417,9 @@ func mapView(cx *core.Scope, r *Results, actions EntryActions) core.Node {
 					core.View{TestID: "space-list-box",
 						Style: core.Style{MinWidth: core.Pt(0), MinHeight: core.Pt(0), CornerRadius: kit.RadiusCard, Background: pal.SurfaceCard, BorderWidth: 1, BorderColor: pal.BorderCard,
 							Overflow: core.Hidden},
-						Children: []core.Node{EntryList{Label: func() string { return folderName() + " 的内容" }, Entries: children, Detail: DetailShare,
-							Total: total, Actions: actions, Selection: r.Cursor, Busy: r.Busy, Ref: r.List, TestID: "space-list"}}},
+						Children: []core.Node{searched(cx, "搜索这个文件夹", "space-list", r.MapQuery, search, r.children.Get, func() int { return countEntries(children()) },
+							EntryList{Label: func() string { return folderName() + " 的内容" }, Entries: r.children.Get, Detail: DetailShare,
+								Total: total, Actions: actions, Selection: r.Cursor, OnSelect: search.Blur, Busy: r.Busy, Ref: r.List, TestID: "space-list"})}},
 				}}
 		}},
 	}}
@@ -406,8 +457,8 @@ func breadcrumb(pal kit.Palette, r *Results, listing func() app.SpaceListing) co
 		}}
 }
 
-// largeView is the 大文件 tab: what it lists, with a link to 设置 where its size is set (settings), and the files, largest first, any number of them chosen to move together.
-func largeView(cx *core.Scope, r *Results, actions EntryActions, summary func() app.SpaceSummary, settings func()) core.Node {
+// largeView is the 大文件 tab: what it lists, with a link to 设置 where its size is set (settings), and the files, largest first, any number of them chosen to move together, under the search field that filters them.
+func largeView(cx *core.Scope, r *Results, actions EntryActions, summary func() app.SpaceSummary, settings func(), search *core.Ref) core.Node {
 	pal := kit.PaletteOf(cx)
 	large := func() []app.SpaceEntry { return r.Large.Get() }
 	note := core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, Color: pal.TextMuted}
@@ -424,13 +475,14 @@ func largeView(cx *core.Scope, r *Results, actions EntryActions, summary func() 
 		core.Show{When: func() bool { l := large(); return l != nil && len(l) == 0 }, Then: func(*core.Scope) core.Node {
 			return kit.EmptyState{Title: "没有找到大文件", Description: "这里没有达到这个大小的文件", Tone: kit.ToneCyan, TestID: "space-large-empty"}
 		}},
-		core.Show{When: func() bool { return len(large()) > 0 }, Then: func(*core.Scope) core.Node {
+		core.Show{When: func() bool { return len(large()) > 0 }, Then: func(cx *core.Scope) core.Node {
 			// The list's card is as tall as its rows, up to the height the page leaves it (a height of 0 to grow from, as the map's row), where it scrolls.
 			return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, FlexBasis: core.Pt(0), Height: core.Pt(0), MinHeight: core.Pt(340)},
 				Children: []core.Node{core.View{Style: core.Style{MaxHeight: core.Pct(100), CornerRadius: kit.RadiusCard,
 					Background: pal.SurfaceCard, BorderWidth: 1, BorderColor: pal.BorderCard, Overflow: core.Hidden},
-					Children: []core.Node{EntryList{Label: func() string { return "大文件" }, Entries: large, Detail: DetailLocation,
-						Actions: actions, Selection: r.Chosen, Checks: true, Busy: r.Busy, TestID: "space-large"}}}}}
+					Children: []core.Node{searched(cx, "搜索大文件", "space-large", r.LargeQuery, search, r.large.Get, func() int { return len(large()) },
+						EntryList{Label: func() string { return "大文件" }, Entries: r.large.Get, Detail: DetailLocation,
+							Actions: actions, Selection: r.Chosen, Checks: true, OnSelect: func() { search.Blur(); r.dropLocked() }, Busy: r.Busy, TestID: "space-large"})}}}}
 		}},
 	}}
 }

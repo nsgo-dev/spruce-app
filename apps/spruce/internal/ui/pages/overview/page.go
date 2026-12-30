@@ -100,6 +100,26 @@ type page struct {
 	// autoSeen is the automatic run told already: 概览 tells one once per app (seenAuto).
 	autoSeen *core.Signal[time.Time]
 	reduce   func() bool
+	// muted is where the user turned on something that notifies while the system lets no notification of Spruce through: lowDiskOffer or a card's ID, "" for nowhere.
+	muted *core.Signal[string]
+}
+
+// lowDiskOffer is page.muted for 开启提醒 in the disk row.
+const lowDiskOffer = "\x00low-disk"
+
+// askToNotify asks for the notifications what the user turned on at where sends; the system prompts only the first time.
+func (p *page) askToNotify(where string) {
+	p.cx.RequestNotificationPermission(func(got core.NotificationPermission) {
+		p.muted.Set("")
+		if got == core.NotificationsDenied {
+			p.muted.Set(where)
+		}
+	})
+}
+
+// mutedLine says at where that what was turned on cannot notify.
+func (p *page) mutedLine(where, text string) core.Node {
+	return shared.NotifyBlocked{Text: text, When: func() bool { return p.muted.Get() == where }, TestID: "notify-blocked"}
 }
 
 // seenAuto is, by the app's store.Overview, the automatic run 概览 told: a page opened again does not tell it again.
@@ -359,7 +379,17 @@ func Page(cx *core.Scope) core.Node {
 	p := &page{cx: cx, ctx: cx.Context(), stores: stores, ov: stores.Overview, nav: nav.Use(cx), deps: DepsKey.Use(cx), kept: k, choice: cleanflow.UseKept(cx),
 		ref: new(core.Ref), active: core.NewSignal(cx, ""), checkErr: core.NewSignal(cx, ""), more: k.more, focus: core.NewSignal(cx, ""),
 		held: core.NewSignalFunc(cx, map[string]heldCard{}, nil), dialog: core.NewSignal[*kit.ConfirmDialog](cx, nil), now: core.NewSignal(cx, cx.WallTime()),
-		reduce: cx.Env().ReduceMotion}
+		reduce: cx.Env().ReduceMotion, muted: core.NewSignal(cx, "")}
+	// Spruce may have been let through in the system's settings meanwhile.
+	shared.OnReturn(cx, func() {
+		if p.muted.Get() != "" {
+			cx.NotificationPermission(func(got core.NotificationPermission) {
+				if got == core.NotificationsGranted {
+					p.muted.Set("")
+				}
+			})
+		}
+	})
 	seen, _ := seenAuto.Load(p.ov)
 	at, _ := seen.(time.Time)
 	p.autoSeen = core.NewSignal(cx, at)
@@ -789,12 +819,12 @@ func diskRow(cx *core.Scope, p *page) core.Node {
 						next := p.stores.Settings.Value()
 						next.General.LowDiskAlert = true
 						p.stores.Settings.Save(next, nil)
-						// The user asked for it: the system's prompt, the first time, comes with that.
-						cx.RequestNotificationPermission(nil)
+						p.askToNotify(lowDiskOffer)
 					}})
 				v.TestID = "low-disk-offer"
 				return v
 			}},
+			p.mutedLine(lowDiskOffer, "提醒已开启，但系统没有允许 Spruce 发送通知"),
 		}}
 	}}
 }

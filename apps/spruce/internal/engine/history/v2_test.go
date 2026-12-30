@@ -10,7 +10,8 @@ import (
 // TestV2FieldsRoundTrip: the fields of automatic runs, undo and restores are written and read back, and a line from before them reads with them empty.
 func TestV2FieldsRoundTrip(t *testing.T) {
 	s, path := open(t)
-	auto := Run{ID: "auto-1", Kind: KindAuto, StartedAt: base, EndedAt: base, Rule: "app-caches",
+	lines := []Line{{Text: "已移到废纸篓：~/a.mov", Path: "/Users/me/a.mov", Moved: true}, {Text: "另有 1 项未能处理"}}
+	auto := Run{Lines: lines, ID: "auto-1", Kind: KindAuto, StartedAt: base, EndedAt: base, Rule: "app-caches",
 		Summary: &Totals{Trashed: 4200, Items: 3}, Undo: &UndoInfo{Items: 3, Bytes: 4200}, Details: []string{"旧的应用缓存：3 项"}}
 	restore := Run{ID: "restore-1", Kind: KindRestore, StartedAt: base, EndedAt: base, RestoreOf: "auto-1", Summary: &Totals{Items: 3}}
 	for _, r := range []Run{auto, restore} {
@@ -44,6 +45,9 @@ func TestV2FieldsRoundTrip(t *testing.T) {
 	if !reflect.DeepEqual(runs[1].RestoreOf, "auto-1") || runs[1].Kind != KindRestore {
 		t.Errorf("restore %+v", runs[1])
 	}
+	if !reflect.DeepEqual(runs[2].Lines, lines) || runs[0].Lines != nil || runs[1].Lines != nil {
+		t.Errorf("lines %+v, %+v, %+v", runs[2].Lines, runs[1].Lines, runs[0].Lines)
+	}
 	if got := runs[2]; got.Rule != "app-caches" || got.Undo == nil || *got.Undo != (UndoInfo{Items: 3, Bytes: 4200}) {
 		t.Errorf("auto %+v", got)
 	}
@@ -51,7 +55,7 @@ func TestV2FieldsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), `"undo":{"items":3,"bytes":4200}`) || !strings.Contains(string(data), `"restoreOf":"auto-1"`) {
+	if !strings.Contains(string(data), `"undo":{"items":3,"bytes":4200}`) || !strings.Contains(string(data), `"restoreOf":"auto-1"`) || strings.Count(string(data), `"lines":`) != 1 {
 		t.Errorf("file %s", data)
 	}
 }

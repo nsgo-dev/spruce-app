@@ -50,7 +50,7 @@ func winClearThumbnails(ctx context.Context, sys *winSystem, volume string) task
 	case err != nil:
 		return taskresult.Result{Outcome: taskresult.Failed, Message: "未能清除缩略图缓存", Detail: detail + "; " + err.Error()}
 	case p.empty:
-		return taskresult.Result{Outcome: taskresult.Unchanged, Message: "没有需要清除的缩略图缓存", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "没有需要清除的缩略图缓存", Detail: detail}
 	}
 	return taskresult.Result{Outcome: taskresult.Applied, Message: "已清除缩略图缓存，资源管理器会按需重新生成", Detail: detail}
 }

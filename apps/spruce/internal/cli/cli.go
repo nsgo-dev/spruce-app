@@ -46,6 +46,8 @@ type Engine interface {
 	InstalledApps(ctx context.Context) ([]string, error)
 	// Settings are the user's current settings.
 	Settings() settings.AppSettings
+	// SettingsProblem says why the stored settings, and with them the exclusions, do not apply.
+	SettingsProblem() settings.LoadProblem
 	// Clean cleans req from the last Scan through app.Cleanup.CleanWith, recorded as opts says.
 	Clean(ctx context.Context, req cleanup.CleanRequest, opts app.CleanOptions, progress func(cleanup.Progress)) (app.CleanRun, error)
 	// History lists up to limit recorded runs, newest first.
@@ -203,7 +205,17 @@ func (r *run) engine(sources []string) (Engine, error) {
 	if r.d.Engine == nil {
 		return nil, errors.New("命令行没有接入引擎")
 	}
-	return r.d.Engine(sources)
+	eng, err := r.d.Engine(sources)
+	if err != nil {
+		return nil, err
+	}
+	switch p := eng.SettingsProblem(); p.Kind {
+	case settings.LoadCorrupt:
+		r.note("设置文件已损坏，已改用默认设置，排除的文件夹没有生效。原文件已另存为 %s", p.Copy)
+	case settings.LoadUnreadable:
+		r.note("无法读取设置文件，已改用默认设置，排除的文件夹没有生效。")
+	}
+	return eng, nil
 }
 
 // note writes a line for the user to stderr, in text and JSON mode alike.

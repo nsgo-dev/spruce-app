@@ -227,6 +227,23 @@ func (a *Activity) Cleaning() bool {
 	return a.cleans > 0
 }
 
+// HeldElsewhere reports whether another process holds the clean lock. It takes the lock and lets it go at once, unless this process holds it, and answers false when it cannot tell.
+func (a *Activity) HeldElsewhere() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.holders > 0 || a.lock == nil {
+		return false
+	}
+	release, held, err := a.lock()
+	if err != nil {
+		return false
+	}
+	if held {
+		_ = release()
+	}
+	return !held
+}
+
 // Shutdown ends every clean and background context (each clean stops after its current item and still records what it did) and refuses new ones; main calls it after nsgo.Run returns.
 func (a *Activity) Shutdown() { a.stop() }
 

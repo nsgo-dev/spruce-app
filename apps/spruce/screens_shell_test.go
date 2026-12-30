@@ -20,7 +20,7 @@ import (
 )
 
 // shellScreensApp starts the shell on fakes on start, with 概览 stopped and 系统垃圾 idle, and activity as the clean gate (nil for none), and returns the stores, so a test can show a toast.
-func shellScreensApp(t *testing.T, start nav.Route, activity *schedule.Activity) (*nsgotest.App, *showing) {
+func shellScreensApp(t *testing.T, start nav.Route, activity *schedule.Activity, opts ...nsgotest.Option) (*nsgotest.App, *showing) {
 	t.Helper()
 	fakes := storefake.New(t.TempDir())
 	fakes.Locations = app.SpaceLocations{Volumes: []app.SpaceVolume{{Path: "/", Name: "Macintosh HD", Total: 994_660_000_000, Free: 128_400_000_000, Startup: true}}}
@@ -32,12 +32,12 @@ func shellScreensApp(t *testing.T, start nav.Route, activity *schedule.Activity)
 	a := nsgotest.StartApp(t, func(cx *core.Scope) {
 		shell.App(d)(cx)
 		stores.Stores, stores.app = store.Use(cx), cx
-	}, nsgotest.Size(1280, 820), wallNow)
+	}, append([]nsgotest.Option{nsgotest.Size(1280, 820), wallNow}, opts...)...)
 	a.WaitFor("id:sidebar", 10*time.Second)
 	return a, stores
 }
 
-// TestScreensShell shows the sidebar on 概览, a drill-down view with its link back and its parent lit, the undo toast, and the question before quitting during a clean.
+// TestScreensShell shows the sidebar on 概览, a drill-down view with its link back and its parent lit, the undo toast, and the question before quitting during a clean, before and after 停止并退出.
 func TestScreensShell(t *testing.T) {
 	a, stores := shellScreensApp(t, "", nil)
 	a.WaitFor("id:check-start", 10*time.Second)
@@ -58,12 +58,16 @@ func TestScreensShell(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer end()
-	q, _ := shellScreensApp(t, "", activity)
+	// Only a desktop system asks an app to quit.
+	q, _ := shellScreensApp(t, "", activity, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
 	q.WaitFor("id:check-start", 10*time.Second)
 	q.ChooseMenu("Spruce", "退出 Spruce")
 	q.WaitFor("id:quit-confirm", 10*time.Second)
 	q.Advance(time.Second)
 	q.Screenshot("quit-confirm")
+	q.Press("id:confirm-ok")
+	q.WaitForGone("id:confirm-ok", 10*time.Second)
+	q.Screenshot("quit-stopping")
 }
 
 // TestScreensAppearance captures the app in both light and dark appearances via the Settings appearance control.
@@ -92,6 +96,23 @@ func TestScreensAppearance(t *testing.T) {
 	a.WaitFor("id:check-start", 10*time.Second)
 	a.Advance(300 * time.Millisecond)
 	a.Screenshot("overview-dark")
+}
+
+// TestScreensContrast captures the app while the system asks for more contrast, in both appearances.
+func TestScreensContrast(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		name := map[bool]string{false: "light", true: "dark"}[dark]
+		a, stores := shellScreensApp(t, "", nil, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Dark: dark, IncreaseContrast: true}))
+		a.WaitFor("id:check-start", 10*time.Second)
+		stores.show(store.Toast{Text: "已移到废纸篓 3.1 GB", UndoRun: "run-1", ViewRun: "run-1", Duration: time.Hour})
+		a.WaitFor("id:toast", 10*time.Second)
+		a.Advance(300 * time.Millisecond)
+		a.Screenshot("contrast-overview-" + name)
+		a.Press("id:nav-settings")
+		a.WaitFor("id:appearance-light", 10*time.Second)
+		a.Advance(300 * time.Millisecond)
+		a.Screenshot("contrast-settings-" + name)
+	}
 }
 
 // showing is the stores with the app's scope, to change them on the engine goroutine as a page would.

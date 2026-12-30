@@ -242,12 +242,12 @@ func (r *run) runElevated(tasks []TaskImpl) {
 	switch {
 	case err != nil && r.ctx.Err() != nil:
 		for _, t := range tasks {
-			r.finished(t, taskresult.Result{Outcome: taskresult.Skipped, Message: StoppedUncertain, Detail: err.Error()}, 0)
+			r.finished(t, taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonUncertain, Message: StoppedUncertain, Detail: err.Error()}, 0)
 		}
 		return
 	case errors.Is(err, elevate.ErrCancelled):
 		for _, t := range tasks {
-			r.finished(t, taskresult.Result{Outcome: taskresult.Skipped, Message: "已取消管理员授权，未执行", Detail: err.Error()}, 0)
+			r.finished(t, taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "已取消管理员授权，未执行", Detail: err.Error()}, 0)
 		}
 		return
 	case err != nil:
@@ -268,11 +268,11 @@ const StoppedUncertain = "已停止，无法确认是否执行"
 
 // MayStillRun reports whether r is an admin task stopped while its batch may still be running as root, so running it again at once could run it twice side by side.
 func MayStillRun(r taskresult.Result) bool {
-	return r.Outcome == taskresult.Skipped && r.Message == StoppedUncertain
+	return r.Outcome == taskresult.Skipped && r.Reason == taskresult.ReasonUncertain
 }
 
 func interrupted() taskresult.Result {
-	return taskresult.Result{Outcome: taskresult.Skipped, Message: "维护已中断，未执行", Detail: context.Canceled.Error()}
+	return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断，未执行", Detail: context.Canceled.Error()}
 }
 
 // ElevatedHandler returns the elevate.Handler that the elevated child runs: it executes the requested NeedsAdmin tasks of tasks with env (whose Elevated is forced true and HomeDir and Permissions cleared). An ID that is unknown or names a task without NeedsAdmin yields a Failed result instead of running anything.

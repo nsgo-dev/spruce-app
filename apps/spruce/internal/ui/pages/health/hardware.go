@@ -311,10 +311,7 @@ func GPUPage(cx *core.Scope) core.Node {
 				kit.Text("当前系统暂未提供 GPU 实时利用率数据。", kit.FontBody, kit.Regular, pal.TextMuted),
 			}}
 		}
-		tint := core.RGB(0xf472b6)
-		if !pal.Dark {
-			tint = core.RGB(0xdb2777)
-		}
+		tint := pal.ChartGPU
 		return kit.Card{
 			Padding: core.Symmetric(20, 22),
 			Gap:     16,
