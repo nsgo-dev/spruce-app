@@ -33,7 +33,11 @@ func TestLanguage(t *testing.T) {
 		{"", map[string]string{"LANG": "C"}, "en"},
 		{"", map[string]string{"LANG": "C.UTF-8"}, "en"},
 		{"", map[string]string{"LANG": "POSIX"}, "en"},
-		{"", map[string]string{"LANG": "ja_JP.UTF-8"}, "en"},
+		{"", map[string]string{"LANG": "ja_JP.UTF-8"}, "ja"},
+		{"", map[string]string{"LANG": "ko_KR.UTF-8"}, "ko"},
+		{"", map[string]string{"LANG": "zh_TW.UTF-8"}, "zh-Hant"},
+		{"", map[string]string{"LANG": "zh_HK.UTF-8"}, "zh-Hant"},
+		{"", map[string]string{"LANG": "fr_FR.UTF-8"}, "en"},
 		{"", nil, systemLanguage()},
 	} {
 		if got := Language(c.setting, func(name string) string { return c.env[name] }); got != c.want {

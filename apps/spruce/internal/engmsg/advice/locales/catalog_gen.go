@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -269,6 +269,98 @@ Can't tell whether another Spruce is cleaning. Will check later
 Can't tell the power status. Will check later
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+ゴミ箱
+ごみ箱
+ダウンロード
+デスクトップ
+書類
+ドキュメント
+項目をゴミ箱に移動します。必要なら元に戻せます。
+項目をごみ箱に移動します。必要ならごみ箱から復元できます。
+項目をすぐに削除します。
+古いインストーラ
+ダウンロード内のインストーラ
+完了していないダウンロード
+アプリのキャッシュ
+次にアプリを開いたときに再生成されます。初回は少し遅くなることがあります
+ブラウザのキャッシュ
+ブラウザのページ、スクリプト、グラフィックスのキャッシュ
+Cookie、履歴、ログイン情報には触れません。初回はページが開くのが少し遅くなります
+ログとクラッシュレポート
+ログとエラーレポート
+問題を調べるときにだけ役立つものです
+一時ファイル
+使用中のファイルは自動的にスキップします
+Xcodeのビルドキャッシュ
+今日ビルドしました
+次回のビルドは遅くなり、Xcodeがプロジェクトのインデックスを作成し直します
+デバイスサポートファイル
+これらのバージョンを搭載したデバイスを接続すると、再びコピーされます
+利用できないシミュレータ
+ダウンロードしたパッケージと、アップグレード済みソフトウェアの古いバージョン
+使っていないプロジェクトのビルド成果物
+node_modulesやtargetなどのフォルダをすぐに削除します。次に依存関係をインストールするかビルドしたときに再生成されます。
+そのほかの小さな項目
+どれも必要なときに再生成されます
+キャッシュは必要なときに再生成されますが、ログは再生成されません
+アプリの古いキャッシュ
+バッテリーで動作中です。電源に接続したらチェックします
+低電力モードがオンです。あとでチェックします
+コンピュータが少し熱くなっています。あとでチェックします
+コンピュータの負荷が高くなっています。あとでチェックします
+クリーンアップ中です。完了したらチェックします
+別のSpruceがクリーンアップ中かどうかを確認できません。あとでチェックします
+電源の状態を確認できません。あとでチェックします
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+휴지통
+휴지통
+다운로드
+데스크탑
+문서
+문서
+항목을 휴지통으로 옮깁니다. 필요하면 원래 위치로 되돌려 놓을 수 있습니다.
+항목을 휴지통으로 옮깁니다. 필요하면 휴지통에서 복원할 수 있습니다.
+항목을 즉시 삭제합니다.
+오래된 설치 파일
+다운로드 폴더의 설치 파일
+완료되지 않은 다운로드
+앱 캐시
+앱을 다음에 열 때 다시 만들어지며, 처음에는 조금 느릴 수 있습니다
+브라우저 캐시
+브라우저의 페이지, 스크립트, 그래픽 캐시
+쿠키, 방문 기록, 로그인 정보는 건드리지 않습니다. 페이지를 처음 열 때 조금 느려집니다
+로그 및 충돌 보고서
+로그 및 오류 보고서
+문제를 해결할 때만 쓸모가 있습니다
+임시 파일
+사용 중인 파일은 자동으로 건너뜁니다
+Xcode 빌드 캐시
+오늘 빌드함
+다음 빌드가 느려지고, Xcode가 프로젝트를 다시 색인합니다
+기기 지원 파일
+이 버전을 실행하는 기기를 연결하면 다시 복사됩니다
+사용할 수 없는 시뮬레이터
+다운로드한 패키지와 업그레이드한 소프트웨어의 이전 버전
+쓰지 않는 프로젝트의 빌드 산출물
+node_modules, target 등의 폴더를 즉시 삭제합니다. 다음에 의존성을 설치하거나 빌드할 때 다시 만들어집니다.
+그 외 작은 파일
+모두 필요할 때 다시 만들어집니다
+캐시는 필요할 때 다시 만들어지지만 로그는 다시 만들어지지 않습니다
+오래된 앱 캐시
+배터리로 작동 중입니다. 전원에 연결되면 확인합니다
+저전력 모드가 켜져 있습니다. 나중에 확인합니다
+컴퓨터가 조금 뜨겁습니다. 나중에 확인합니다
+컴퓨터가 바쁩니다. 나중에 확인합니다
+정리 중입니다. 끝나면 확인합니다
+다른 Spruce가 정리 중인지 확인할 수 없습니다. 나중에 확인합니다
+전원 상태를 확인할 수 없습니다. 나중에 확인합니다
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 废纸篓
@@ -315,14 +407,66 @@ Xcode 编译缓存
 无法确认电源状态，稍后再检查
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+垃圾桶
+資源回收筒
+下載項目
+桌面
+文件
+文件
+移到垃圾桶，需要時可以放回原處
+移到資源回收筒，需要時可以從資源回收筒還原
+永久刪除
+舊安裝檔
+下載項目裡的安裝檔
+未完成的下載項目
+App 快取
+App 下次打開時會重新產生，第一次可能稍慢
+瀏覽器快取
+瀏覽器的網頁、指令碼和圖形快取
+不會動到 Cookie、瀏覽記錄和登入資訊；網頁第一次打開時會稍慢
+記錄檔和當機報告
+記錄檔和錯誤報告
+只有在排查問題時才用得到
+暫存檔
+正在使用的檔案會自動略過
+Xcode 編譯快取
+今天編譯過
+下次編譯會比較慢，Xcode 會重新建立索引
+裝置支援檔案
+再次連接使用這些系統版本的裝置時會重新複製
+無法使用的模擬器
+下載的套件和已升級軟體的舊版本
+閒置專案的建置產物
+永久刪除 node_modules、target 等資料夾，下次安裝相依套件或建置時會重新產生
+其他小項目
+需要時都會重新產生
+快取會在需要時重新產生，記錄檔不會
+舊的 App 快取
+正在使用電池，接上電源後再檢查
+低耗電模式已開啟，稍後再檢查
+電腦有點熱，稍後再檢查
+電腦正在忙碌，稍後再檢查
+正在清理，完成後再檢查
+無法確認是否有另一個 Spruce 正在清理，稍後再檢查
+無法確認電源狀態，稍後再檢查
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -672,8 +816,14 @@ func (msgs Messages) DeletesEffect(effect string) string {
 		switch lang {
 		case "", "en":
 			return "Deletes the items immediately. " + msgs.arg(effect) + "."
+		case "ja":
+			return "項目をすぐに削除します。" + effect + "。"
+		case "ko":
+			return "항목을 즉시 삭제합니다. " + effect + "."
 		case "zh-Hans":
 			return "直接删除，" + effect
+		case "zh-Hant":
+			return "永久刪除，" + effect
 		}
 	}
 }
@@ -717,8 +867,14 @@ func (msgs Messages) Runs(command string) string {
 		switch lang {
 		case "", "en":
 			return "Runs " + msgs.arg(command) + "."
+		case "ja":
+			return "「" + command + "」を実行します。"
+		case "ko":
+			return command + " 명령을 실행합니다."
 		case "zh-Hans":
 			return "运行 " + command
+		case "zh-Hant":
+			return "執行 " + command
 		}
 	}
 }
@@ -764,8 +920,14 @@ func (msgs Messages) RunsEffect(command string, effect string) string {
 		switch lang {
 		case "", "en":
 			return "Runs " + msgs.arg(command) + ". " + msgs.arg(effect) + "."
+		case "ja":
+			return "「" + command + "」を実行します。" + effect + "。"
+		case "ko":
+			return command + " 명령을 실행합니다. " + effect + "."
 		case "zh-Hans":
 			return "运行 " + command + "，" + effect
+		case "zh-Hant":
+			return "執行 " + command + "，" + effect
 		}
 	}
 }
@@ -809,8 +971,14 @@ func (msgs Messages) RunsSlowerBuild(command string) string {
 		switch lang {
 		case "", "en":
 			return "Runs " + msgs.arg(command) + ". The next build is slower."
+		case "ja":
+			return "「" + command + "」を実行します。次回のビルドは遅くなります。"
+		case "ko":
+			return command + " 명령을 실행합니다. 다음 빌드가 느려집니다."
 		case "zh-Hans":
 			return "运行 " + command + "，下次编译会慢一些"
+		case "zh-Hant":
+			return "執行 " + command + "，下次編譯會比較慢"
 		}
 	}
 }
@@ -856,8 +1024,14 @@ func (msgs Messages) RunsEffectSlowerBuild(command string, effect string) string
 		switch lang {
 		case "", "en":
 			return "Runs " + msgs.arg(command) + ". " + msgs.arg(effect) + ". The next build is slower."
+		case "ja":
+			return "「" + command + "」を実行します。" + effect + "。次回のビルドは遅くなります。"
+		case "ko":
+			return command + " 명령을 실행합니다. " + effect + ". 다음 빌드가 느려집니다."
 		case "zh-Hans":
 			return "运行 " + command + "，" + effect + "，下次编译会慢一些"
+		case "zh-Hant":
+			return "執行 " + command + "，" + effect + "，下次編譯會比較慢"
 		}
 	}
 }
@@ -932,8 +1106,14 @@ func (msgs Messages) InstallersInstalled(n int) string {
 				b.WriteString(" installers of apps you already have")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のインストーラ。アプリはインストール済みです"
+		case "ko":
+			return "설치 파일 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 앱은 이미 설치됨"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个安装包，对应的应用都已装好"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個安裝檔，對應的 App 都已裝好"
 		}
 	}
 }
@@ -990,8 +1170,14 @@ func (msgs Messages) InstallersInstalledIn(n int, folders string) string {
 			b.WriteString(", in ")
 			b.WriteString(msgs.arg(folders))
 			return b.String()
+		case "ja":
+			return folders + "に" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のインストーラ。アプリはインストール済みです"
+		case "ko":
+			return folders + "에 있는 설치 파일 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 앱은 이미 설치됨"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个安装包，对应的应用都已装好，在" + folders + "里"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個安裝檔，對應的 App 都已裝好（" + folders + "）"
 		}
 	}
 }
@@ -1044,8 +1230,14 @@ func (msgs Messages) InstallersOld(n int) string {
 				b.WriteString(" installers, all downloaded more than 7 days ago")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のインストーラ。7日より前にダウンロードされています"
+		case "ko":
+			return "설치 파일 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 다운로드한 지 7일 넘게 지남"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个安装包，都下载超过 7 天了"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個安裝檔，都是 7 天以前下載的"
 		}
 	}
 }
@@ -1102,8 +1294,14 @@ func (msgs Messages) InstallersOldIn(n int, folders string) string {
 			b.WriteString(", in ")
 			b.WriteString(msgs.arg(folders))
 			return b.String()
+		case "ja":
+			return folders + "に" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のインストーラ。7日より前にダウンロードされています"
+		case "ko":
+			return folders + "에 있는 설치 파일 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 다운로드한 지 7일 넘게 지남"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个安装包，都下载超过 7 天了，在" + folders + "里"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個安裝檔，都是 7 天以前下載的（" + folders + "）"
 		}
 	}
 }
@@ -1165,8 +1363,14 @@ func (msgs Messages) IncompleteReason(n int) string {
 				b.WriteString(" temporary files left by interrupted downloads, unchanged for more than 1 day")
 			}
 			return b.String()
+		case "ja":
+			return "ダウンロードの中断によって残された" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個の一時ファイル。1日を超えて変更されていません"
+		case "ko":
+			return "중단된 다운로드가 남긴 임시 파일 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 1일 넘게 변경되지 않음"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个下载中断后留下的临时文件，超过 1 天没有变化"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個下載中斷後留下的暫存檔，超過 1 天沒有變更"
 		}
 	}
 }
@@ -1212,8 +1416,14 @@ func (msgs Messages) IncompleteConsequence(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Moves these downloads, which can no longer be resumed, to the " + msgs.arg(trash) + "."
+		case "ja":
+			return "再開できなくなったこれらのダウンロードを" + trash + "に移動します。"
+		case "ko":
+			return "더 이상 이어받을 수 없는 이 다운로드를 " + trash + "으로 옮깁니다."
 		case "zh-Hans":
 			return "这些下载已经无法继续，移到" + trash
+		case "zh-Hant":
+			return "這些下載已經無法繼續，會移到" + trash
 		}
 	}
 }
@@ -1279,8 +1489,14 @@ func (msgs Messages) AppCachesReason(n int, largest string) string {
 			b.WriteString("; the largest is ")
 			b.WriteString(msgs.arg(largest))
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のアプリのキャッシュ。最大は" + largest + "です"
+		case "ko":
+			return "앱 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개의 캐시, 가장 큰 캐시: " + largest
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个应用的缓存，最大的是 " + largest
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個 App 的快取，最大的是 " + largest
 		}
 	}
 }
@@ -1342,8 +1558,14 @@ func (msgs Messages) BrowserCachesReason(browsers string) string {
 		switch lang {
 		case "", "en":
 			return "Page, script, and graphics caches of " + msgs.arg(browsers)
+		case "ja":
+			return browsers + "のページ、スクリプト、グラフィックスのキャッシュ"
+		case "ko":
+			return browsers + "의 페이지, 스크립트, 그래픽 캐시"
 		case "zh-Hans":
 			return browsers + "的网页、脚本和图形缓存"
+		case "zh-Hant":
+			return browsers + " 的網頁、指令碼和圖形快取"
 		}
 	}
 }
@@ -1430,8 +1652,14 @@ func (msgs Messages) LogsReason(n int, time_ string) string {
 				b.WriteString(msgs.arg(time_))
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のファイル。最も古いものは" + time_ + "です"
+		case "ko":
+			return "파일 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 가장 오래된 파일: " + time_
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个文件，最早的来自 " + time_
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個檔案，最早的來自 " + time_
 		}
 	}
 }
@@ -1484,8 +1712,14 @@ func (msgs Messages) LogsReasonNoTime(n int) string {
 				b.WriteString(" files")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のファイル"
+		case "ko":
+			return "파일 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个文件"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個檔案"
 		}
 	}
 }
@@ -1554,8 +1788,14 @@ func (msgs Messages) TempFilesReason(n int) string {
 				b.WriteString(" items, all unchanged for more than 24 hours")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "項目。24時間を超えて変更されていません"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 모두 24시간 넘게 변경되지 않음"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 项，都超过 24 小时没有改动"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 項，都超過 24 小時沒有變更"
 		}
 	}
 }
@@ -1634,8 +1874,14 @@ func (msgs Messages) DerivedDataReason(days int) string {
 				b.WriteString(" days")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日間ビルドしていません"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일 동안 빌드 안 함"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天没编译过"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天沒編譯過"
 		}
 	}
 }
@@ -1707,8 +1953,14 @@ func (msgs Messages) DeviceSupportReason(n int) string {
 			}
 			b.WriteString("; the latest of each platform is kept")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個の古いシステムバージョン。各プラットフォームの最新バージョンは残します"
+		case "ko":
+			return "이전 시스템 버전 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 플랫폼별 최신 버전은 보관됨"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个旧系统版本，每个平台最新的版本会保留"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個舊系統版本，每個平台最新的版本會保留"
 		}
 	}
 }
@@ -1770,8 +2022,14 @@ func (msgs Messages) SimulatorsReason(note string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(note) + "; their system runtime no longer exists, so they can't start"
+		case "ja":
+			return note + "。システムランタイムがなくなったため、起動できません"
+		case "ko":
+			return note + ", 시스템 런타임이 더 이상 없어 시작할 수 없음"
 		case "zh-Hans":
 			return note + "，系统运行时已不存在，无法再启动"
+		case "zh-Hant":
+			return note + "，系統執行環境已不存在，無法再啟動"
 		}
 	}
 }
@@ -1817,8 +2075,14 @@ func (msgs Messages) SimulatorsConsequence(command string) string {
 		switch lang {
 		case "", "en":
 			return "Runs " + msgs.arg(command) + ". What it deletes can't be recovered."
+		case "ja":
+			return "「" + command + "」を実行します。削除されたものは復元できません。"
+		case "ko":
+			return command + " 명령을 실행합니다. 삭제한 항목은 복구할 수 없습니다."
 		case "zh-Hans":
 			return "运行 " + command + "，删除后无法恢复"
+		case "zh-Hant":
+			return "執行 " + command + "，刪除後無法復原"
 		}
 	}
 }
@@ -1882,8 +2146,14 @@ func (msgs Messages) ToolReason(n int, time_ string) string {
 			b.WriteString("; last used: ")
 			b.WriteString(msgs.arg(time_))
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "項目。最終使用：" + time_
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 마지막 사용: " + time_
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 项，最近一次使用在 " + time_
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 項，最近一次使用：" + time_
 		}
 	}
 }
@@ -1927,8 +2197,14 @@ func (msgs Messages) ToolCommandReason(time_ string) string {
 		switch lang {
 		case "", "en":
 			return "Last used: " + msgs.arg(time_)
+		case "ja":
+			return "最終使用：" + time_
+		case "ko":
+			return "마지막 사용: " + time_
 		case "zh-Hans":
 			return "最近一次使用在 " + time_
+		case "zh-Hant":
+			return "最近一次使用：" + time_
 		}
 	}
 }
@@ -2003,8 +2279,14 @@ func (msgs Messages) ProjectsReasonIdle(n int, days int, largest string) string 
 			b.WriteString("; the largest is ")
 			b.WriteString(msgs.arg(largest))
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日を超えて変更されていない" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のプロジェクト。最大は" + largest + "です"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일 넘게 변경되지 않은 프로젝트 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개, 가장 큰 프로젝트: " + largest
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个项目超过 " + i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天没有改动，最大的是 " + largest
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個專案超過 " + i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天沒有變更，最大的是 " + largest
 		}
 	}
 }
@@ -2062,8 +2344,14 @@ func (msgs Messages) ProjectsReason(n int, largest string) string {
 			b.WriteString("; the largest is ")
 			b.WriteString(msgs.arg(largest))
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のプロジェクトのビルド成果物。最大は" + largest + "です"
+		case "ko":
+			return "프로젝트 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개의 빌드 산출물, 가장 큰 프로젝트: " + largest
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个项目的构建产物，最大的是 " + largest
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個專案的建置產物，最大的是 " + largest
 		}
 	}
 }
@@ -2116,8 +2404,14 @@ func (msgs Messages) ProjectsDirty(n int) string {
 				b.WriteString(" projects with uncommitted changes aren't included")
 			}
 			return b.String()
+		case "ja":
+			return "未コミットの変更がある" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のプロジェクトは含まれていません"
+		case "ko":
+			return "커밋하지 않은 변경이 있는 프로젝트 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개는 포함되지 않음"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个有未提交改动的项目没有选入"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個有未提交變更的專案沒有列入"
 		}
 	}
 }
@@ -2183,8 +2477,14 @@ func (msgs Messages) ProjectsConsequencePartlyMac(n int) string {
 			}
 			b.WriteString(".")
 			return b.String()
+		case "ja":
+			return "node_modulesやtargetなどのフォルダをすぐに削除します。次に依存関係をインストールするかビルドしたときに再生成されます。そのうち「書類」または「デスクトップ」にある" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個は、削除せずゴミ箱に移動します。"
+		case "ko":
+			return "node_modules, target 등의 폴더를 즉시 삭제합니다. 다음에 의존성을 설치하거나 빌드할 때 다시 만들어집니다. 이 중 문서나 데스크탑에 있는 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개는 삭제하지 않고 휴지통으로 옮깁니다."
 		case "zh-Hans":
 			return "直接删除 node_modules、target 等文件夹，下次安装依赖或构建时会重新生成，其中 " + i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个在文稿或桌面里的会移到废纸篓"
+		case "zh-Hant":
+			return "永久刪除 node_modules、target 等資料夾，下次安裝相依套件或建置時會重新產生；其中 " + i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個在文件或桌面裡的會改為移到垃圾桶"
 		}
 	}
 }
@@ -2241,8 +2541,14 @@ func (msgs Messages) ProjectsConsequencePartlyWindows(n int) string {
 			}
 			b.WriteString(".")
 			return b.String()
+		case "ja":
+			return "node_modulesやtargetなどのフォルダをすぐに削除します。次に依存関係をインストールするかビルドしたときに再生成されます。そのうち「ドキュメント」または「デスクトップ」にある" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個は、削除せずごみ箱に移動します。"
+		case "ko":
+			return "node_modules, target 등의 폴더를 즉시 삭제합니다. 다음에 의존성을 설치하거나 빌드할 때 다시 만들어집니다. 이 중 문서나 바탕 화면에 있는 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개는 삭제하지 않고 휴지통으로 옮깁니다."
 		case "zh-Hans":
 			return "直接删除 node_modules、target 等文件夹，下次安装依赖或构建时会重新生成，其中 " + i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个在文档或桌面里的会移到回收站"
+		case "zh-Hant":
+			return "永久刪除 node_modules、target 等資料夾，下次安裝相依套件或建置時會重新產生；其中 " + i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個在文件或桌面裡的會改為移到資源回收筒"
 		}
 	}
 }
@@ -2304,8 +2610,14 @@ func (msgs Messages) SmallReason(n int) string {
 				b.WriteString(" kinds of caches and logs, each under 100 MB")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "種類のキャッシュとログ。それぞれ100 MB未満です"
+		case "ko":
+			return "캐시와 로그 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "종류, 각각 100 MB 미만"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 类缓存和日志，每类都不到 100 MB"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 類快取和記錄檔，每類都不到 100 MB"
 		}
 	}
 }
@@ -2367,8 +2679,14 @@ func (msgs Messages) SmallMixed(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Deletes caches immediately; they are created again when needed. Moves the rest to the " + msgs.arg(trash) + "."
+		case "ja":
+			return "キャッシュをすぐに削除します。キャッシュは必要なときに再生成されます。残りは" + trash + "に移動します。"
+		case "ko":
+			return "캐시는 즉시 삭제하며, 필요할 때 다시 만들어집니다. 나머지는 " + trash + "으로 옮깁니다."
 		case "zh-Hans":
 			return "缓存直接删除，会在需要时重新生成；其余移到" + trash
+		case "zh-Hant":
+			return "快取會永久刪除，需要時會重新產生；其餘移到" + trash
 		}
 	}
 }
@@ -2412,8 +2730,14 @@ func (msgs Messages) SmallMixedLogs(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Deletes caches and logs immediately; caches are created again when needed. Moves the rest to the " + msgs.arg(trash) + "."
+		case "ja":
+			return "キャッシュとログをすぐに削除します。キャッシュは必要なときに再生成されます。残りは" + trash + "に移動します。"
+		case "ko":
+			return "캐시와 로그는 즉시 삭제하며, 캐시는 필요할 때 다시 만들어집니다. 나머지는 " + trash + "으로 옮깁니다."
 		case "zh-Hans":
 			return "缓存和日志直接删除，缓存会在需要时重新生成；其余移到" + trash
+		case "zh-Hant":
+			return "快取和記錄檔會永久刪除，快取會在需要時重新產生；其餘移到" + trash
 		}
 	}
 }

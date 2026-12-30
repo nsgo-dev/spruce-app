@@ -66,7 +66,7 @@ export const languages: readonly Language[] = [
 export const sourceLang: LangCode = "en";
 
 // appLangs are the languages of the app's interface, as the structured data names them.
-export const appLangs = ["en", "zh-Hans"] as const;
+export const appLangs = ["en", "zh-Hans", "zh-Hant", "ja", "ko"] as const;
 
 export function language(code: LangCode): Language {
   const l = languages.find((x) => x.code === code);

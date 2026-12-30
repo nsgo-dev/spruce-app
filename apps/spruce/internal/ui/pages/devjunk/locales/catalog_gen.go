@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -172,6 +172,56 @@ The developer tool caches are already clean.
 ", "
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+プロジェクト
+ツールのキャッシュ
+プロジェクトを絞り込む
+すべて
+未コミットの変更あり
+並べ替え
+サイズ
+最近の作業
+未コミットの変更あり
+ビルド成果物にバージョン管理ファイルあり
+Gitの状態は不明
+Gitリポジトリではありません
+このプロジェクトには未コミットの変更があります。クリーンアップの前に、変更をコミットするか破棄してください。
+ビルド成果物のフォルダに、バージョン管理されているファイルがあります。削除すると、リポジトリに変更が残ります。
+プロジェクトフォルダがまだ設定されていないため、開発ツールのキャッシュだけをチェックしました。
+設定を開く
+プロジェクトフォルダが設定されていないため、プロジェクトのビルド成果物は検索していません。
+プロジェクトフォルダにビルド成果物は見つかりませんでした。
+開発ツールのキャッシュは見つかりませんでした
+クリーンアップが必要な開発ツールのキャッシュはありません。
+、
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+프로젝트
+도구 캐시
+프로젝트 필터
+모두
+커밋하지 않은 변경
+정렬 기준
+크기
+최근 활동
+커밋하지 않은 변경
+빌드 산출물에 버전 관리 중인 파일 있음
+Git 상태 알 수 없음
+Git 저장소 아님
+이 프로젝트에 커밋하지 않은 변경이 있습니다. 정리하기 전에 커밋하거나 폐기하세요.
+빌드 산출물 폴더에 버전 관리 중인 파일이 있습니다. 삭제하면 저장소에 변경이 생깁니다.
+아직 설정한 프로젝트 폴더가 없어 개발 도구 캐시만 확인했습니다.
+설정으로 이동
+설정한 프로젝트 폴더가 없어 프로젝트의 빌드 산출물을 찾지 않았습니다.
+프로젝트 폴더에서 빌드 산출물을 찾지 못했습니다.
+개발 도구 캐시를 찾지 못했습니다
+개발 도구 캐시가 이미 깨끗합니다.
+", "
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 项目
@@ -197,14 +247,45 @@ var textsZhHans = i18n.NewTextLines(`
 、
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+專案
+工具快取
+篩選專案
+全部
+有未提交的變更
+排序方式
+大小
+最近活動
+有未提交的變更
+建置產物裡有納入版本控制的檔案
+無法確定 Git 狀態
+不是 Git 儲存庫
+這個專案有未提交的變更。請先提交或捨棄變更再清理。
+建置產物資料夾裡有納入版本控制的檔案，刪除後儲存庫會出現變更。
+還沒有設定專案資料夾，因此只檢查了開發工具的快取。
+前往設定
+沒有設定專案資料夾，因此 Spruce 沒有尋找專案的建置產物。
+專案資料夾裡沒有找到建置產物。
+沒有找到開發工具的快取
+開發工具的快取已經很乾淨了。
+、
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -428,8 +509,14 @@ func (msgs Messages) ProjectsSelected(count int) string {
 				b.WriteString(" projects")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個のプロジェクト"
+		case "ko":
+			return "프로젝트 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个项目"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個專案"
 		}
 	}
 }
@@ -485,8 +572,14 @@ func (msgs Messages) ProjectsSummary(count int, size string) string {
 			b.WriteString(msgs.arg(size))
 			b.WriteString(" in total")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個のプロジェクト、合計" + size
+		case "ko":
+			return "프로젝트 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개, 총 " + size
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个项目，共 " + size
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個專案，共 " + size
 		}
 	}
 }
@@ -554,8 +647,14 @@ func (msgs Messages) FilterIdle(days int) string {
 				b.WriteString(" days")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日を超えて未使用"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일 넘게 쓰지 않음"
 		case "zh-Hans":
 			return "闲置超过 " + i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天"
+		case "zh-Hant":
+			return "閒置超過 " + i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天"
 		}
 	}
 }
@@ -675,8 +774,14 @@ func (msgs Messages) ProjectItems(name string) string {
 		switch lang {
 		case "", "en":
 			return "Build output of " + msgs.arg(name)
+		case "ja":
+			return name + "のビルド成果物"
+		case "ko":
+			return name + "의 빌드 산출물"
 		case "zh-Hans":
 			return name + "的构建产物"
+		case "zh-Hant":
+			return "「" + name + "」的建置產物"
 		}
 	}
 }
@@ -784,8 +889,14 @@ func (msgs Messages) ConfirmSummary(count int, size string) string {
 			b.WriteString(msgs.arg(size))
 			b.WriteString(" in total.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目（合計" + size + "）をクリーンアップします。"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개, 총 " + size + "를 정리합니다."
 		case "zh-Hans":
 			return "将清理 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项，共 " + size + "。"
+		case "zh-Hant":
+			return "將清理 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項，共 " + size + "。"
 		}
 	}
 }
@@ -840,8 +951,14 @@ func (msgs Messages) ConfirmProjects(count int, names string) string {
 			b.WriteString(": ")
 			b.WriteString(msgs.arg(names))
 			return b.String()
+		case "ja":
+			return "プロジェクト：" + names
+		case "ko":
+			return "프로젝트: " + names
 		case "zh-Hans":
 			return "项目：" + names
+		case "zh-Hant":
+			return "專案：" + names
 		}
 	}
 }
@@ -887,8 +1004,14 @@ func (msgs Messages) ConfirmProjectsMore(count int, names string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(count))) + " projects, including " + msgs.arg(names)
+		case "ja":
+			return "プロジェクト：" + names + "など" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個"
+		case "ko":
+			return "프로젝트: " + names + " 등 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return "项目：" + names + " 等 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个"
+		case "zh-Hant":
+			return "專案：" + names + " 等 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個"
 		}
 	}
 }
@@ -946,8 +1069,14 @@ func (msgs Messages) ConfirmCommands(count int, commands string) string {
 			b.WriteString(": ")
 			b.WriteString(msgs.arg(commands))
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個のクリーンアップコマンドを実行：" + commands
+		case "ko":
+			return "정리 명령 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개 실행: " + commands
 		case "zh-Hans":
 			return "运行 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个清理命令：" + commands
+		case "zh-Hant":
+			return "執行 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個清理指令：" + commands
 		}
 	}
 }
@@ -1002,8 +1131,14 @@ func (msgs Messages) ConfirmPermanent(count int) string {
 			}
 			b.WriteString(" can't be recovered.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を完全に削除します。復元できません。"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 영구 삭제합니다. 복구할 수 없습니다."
 		case "zh-Hans":
 			return "永久删除 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项，无法恢复"
+		case "zh-Hant":
+			return "永久刪除 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項，無法復原"
 		}
 	}
 }
@@ -1064,8 +1199,14 @@ func (msgs Messages) ConfirmTrash(count int, trash string) string {
 			}
 			b.WriteString(" can be put back.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を" + trash + "に移動します。元に戻せます。"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 " + trash + "으로 옮깁니다. 원래 위치로 되돌려 놓을 수 있습니다."
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项移到" + trash + "，可以放回"
+		case "zh-Hant":
+			return "將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項移到" + trash + "，可以放回原處"
 		}
 	}
 }
@@ -1118,8 +1259,14 @@ func (msgs Messages) OverlayItems(count int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return "共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return "共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項"
 		}
 	}
 }
@@ -1173,8 +1320,14 @@ func (msgs Messages) OverlayItemsCommand(count int) string {
 			}
 			b.WriteString(". If you stop, the command that is running finishes first.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目。停止しても、実行中のコマンドは最後まで実行されます。"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개. 중지해도 실행 중인 명령은 끝까지 실행됩니다."
 		case "zh-Hans":
 			return "共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项；停止后，正在运行的命令会先完成"
+		case "zh-Hant":
+			return "共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項；停止後，正在執行的指令會先完成"
 		}
 	}
 }
@@ -1227,8 +1380,14 @@ func (msgs Messages) Denied(count int) string {
 			}
 			b.WriteString(", so the results may be incomplete.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "か所を読み取る権限がないため、結果が不完全な可能性があります。"
+		case "ko":
+			return "Spruce에 위치 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "곳을 읽을 권한이 없어 결과가 완전하지 않을 수 있습니다."
 		case "zh-Hans":
 			return "有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个位置没有权限读取，结果可能不完整。"
+		case "zh-Hant":
+			return "有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個位置沒有讀取權限，結果可能不完整。"
 		}
 	}
 }

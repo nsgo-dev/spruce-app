@@ -27,7 +27,7 @@ import (
 
 // The language the user chose applies at once, over the system's, and one this build does not ship leaves the system's.
 func TestTheChosenLanguageApplies(t *testing.T) {
-	for stored, want := range map[string]string{enginesettings.LanguageSystem: "zh-Hans", enginesettings.LanguageEnglish: "en", enginesettings.LanguageKorean: "zh-Hans"} {
+	for stored, want := range map[string]string{enginesettings.LanguageSystem: "zh-Hans", enginesettings.LanguageEnglish: "en", enginesettings.LanguageKorean: "ko"} {
 		fakes := storefake.New(t.TempDir())
 		fakes.Settings.General.Language = stored
 		var scope *core.Scope

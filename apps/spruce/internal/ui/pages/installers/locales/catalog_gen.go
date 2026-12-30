@@ -13,8 +13,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -113,6 +113,32 @@ Installers you clean are moved to the Trash and can be put back at any time.
 Installers you clean are moved to the Recycle Bin and can be put back at any time.
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+見つかったインストーラ
+インストーラは見つかりませんでした
+これらのフォルダに古いインストーラやディスクイメージはありません。
+検索するフォルダがまだありません。「設定」で追加できます。
+設定を開く
+下のフォルダとその1階層下のサブフォルダで、.dmg、.pkg、.iso、.xipファイルと、インストーラと思われる.zipファイルを探します。
+下のフォルダとその1階層下のサブフォルダで、.exe、.msi、.msix、.appxのインストーラと.isoイメージを探します。
+クリーンアップしたインストーラはゴミ箱に移動され、いつでも元に戻せます。
+クリーンアップしたインストーラはごみ箱に移動され、いつでも元に戻せます。
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+찾은 설치 파일
+설치 파일을 찾지 못했습니다
+이 폴더에는 오래된 설치 파일이나 디스크 이미지가 없습니다.
+아직 검색할 폴더가 없습니다. 설정에서 추가할 수 있습니다.
+설정으로 이동
+아래 폴더와 바로 아래 하위 폴더에서 .dmg, .pkg, .iso, .xip 파일과 설치 파일로 보이는 .zip 파일을 찾습니다.
+아래 폴더와 바로 아래 하위 폴더에서 .exe, .msi, .msix, .appx 설치 프로그램과 .iso 이미지를 찾습니다.
+정리한 설치 파일은 휴지통으로 옮겨지며 언제든지 원래 위치로 되돌려 놓을 수 있습니다.
+정리한 설치 파일은 휴지통으로 옮겨지며 언제든지 원래 위치로 되돌려 놓을 수 있습니다.
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 找到的安装包
@@ -126,14 +152,33 @@ var textsZhHans = i18n.NewTextLines(`
 清理的安装包会移到回收站，可以随时放回。
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+找到的安裝檔
+沒有找到安裝檔
+這些資料夾裡沒有舊的安裝檔或磁碟映像檔。
+還沒有要搜尋的資料夾，可以在「設定」中加入。
+前往設定
+在下列資料夾和它們的下一層子資料夾裡尋找 .dmg、.pkg、.iso、.xip 檔案，以及像安裝檔的 .zip 檔案。
+在下列資料夾和它們的下一層子資料夾裡尋找 .exe、.msi、.msix、.appx 安裝檔和 .iso 映像檔。
+清理的安裝檔會移到垃圾桶，可以隨時放回原處。
+清理的安裝檔會移到資源回收筒，可以隨時還原。
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -363,8 +408,14 @@ func (msgs Messages) NoticeMac(trashLine string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(trashLine) + " Installers downloaded in the last 7 days and ones still mounted aren't selected by default."
+		case "ja":
+			return trashLine + "過去7日間にダウンロードしたものと、マウントされたままのものは、デフォルトでは選択されません。"
+		case "ko":
+			return trashLine + " 최근 7일 동안 다운로드했거나 아직 마운트되어 있는 설치 파일은 기본적으로 선택되지 않습니다."
 		case "zh-Hans":
 			return trashLine + "最近 7 天内下载的和仍在挂载的默认不选。"
+		case "zh-Hant":
+			return trashLine + "最近 7 天內下載的和仍掛載中的安裝檔預設不選取。"
 		}
 	}
 }
@@ -408,8 +459,14 @@ func (msgs Messages) NoticeWindows(trashLine string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(trashLine) + " Installers downloaded in the last 7 days aren't selected by default."
+		case "ja":
+			return trashLine + "過去7日間にダウンロードしたものは、デフォルトでは選択されません。"
+		case "ko":
+			return trashLine + " 최근 7일 동안 다운로드한 설치 파일은 기본적으로 선택되지 않습니다."
 		case "zh-Hans":
 			return trashLine + "最近 7 天内下载的默认不选。"
+		case "zh-Hant":
+			return trashLine + "最近 7 天內下載的安裝檔預設不選取。"
 		}
 	}
 }

@@ -13,8 +13,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -196,6 +196,92 @@ Settings
 Adjust reminders, what is cleaned, excluded folders and the history
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+アプリと容量
+パフォーマンス
+ハードウェア
+概要
+Spruceがバックグラウンドで定期的にチェックし、安心して解放できる容量をお知らせします
+システムジャンク
+アプリのキャッシュ、ログ、一時ファイルをクリーンアップします。書類や写真には触れません
+開発者
+開発ツールのキャッシュとプロジェクトのビルド成果物です。ほとんどは必要なときに再ダウンロードまたは再生成されます
+インストーラ
+インストール後に使っていないインストーラとディスクイメージを探します
+アンインストール
+アプリと、アプリが残すキャッシュや設定をまとめて削除します
+スペースレンズ
+何がディスク容量を使っているかを確認できます
+メンテナンス
+システムを軽く手入れします。書類や写真には触れません
+ヘルスモニタ
+CPU、メモリ、ディスク、ネットワーク、バッテリーの状況をリアルタイムで表示し、リソースを多く使っているプロセスを見つけます
+プロセス
+使用状況、履歴、親子関係を、アプリ別またはプロセス別にリアルタイムで表示します
+接続
+このコンピュータのプロセスのネットワークエンドポイント、サービス、通信量
+CPU
+プロセッサのリアルタイムの負荷、各コアの負荷、CPUを多く使っているプロセス
+メモリ
+物理メモリの内訳、メモリプレッシャー、スワップ、メモリを多く使っているプロセス
+GPU
+グラフィックスプロセッサのリアルタイムの使用率と、使用中のGPUメモリ
+ディスク
+システムボリュームの使用容量と、リアルタイムの読み書き速度
+ネットワーク
+リアルタイムのダウンロード速度とアップロード速度
+エネルギー
+バッテリーの状態と劣化の度合い、エネルギーを多く使っているプロセス
+履歴
+Spruceが行ったすべてのメンテナンス、クリーンアップ、アンインストール
+設定
+通知、クリーンアップの対象、除外するフォルダ、履歴を調整します
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+앱 및 공간
+성능
+하드웨어
+개요
+Spruce가 백그라운드에서 정기적으로 확인해 안심하고 확보할 수 있는 공간을 알려 줍니다
+시스템 정크
+문서나 사진은 건드리지 않고 앱 캐시, 로그, 임시 파일을 정리합니다
+개발자
+개발 도구의 캐시와 프로젝트의 빌드 산출물입니다. 대부분 필요할 때 다시 다운로드되거나 만들어집니다
+설치 파일
+설치한 뒤로 쓰지 않은 설치 파일과 디스크 이미지를 찾습니다
+앱 제거
+앱이 남긴 캐시와 설정까지 함께 제거합니다
+공간 렌즈
+무엇이 디스크 공간을 차지하고 있는지 살펴보세요
+유지 관리
+문서나 사진은 건드리지 않고 시스템을 가볍게 관리합니다
+상태 모니터
+CPU, 메모리, 디스크, 네트워크, 배터리 사용 현황을 실시간으로 보고 리소스를 가장 많이 쓰는 프로세스를 찾습니다
+프로세스
+실시간 사용량, 기록, 상위 및 하위 프로세스를 앱별 또는 프로세스별로 봅니다
+연결
+이 컴퓨터에 있는 프로세스의 네트워크 엔드포인트, 서비스, 트래픽을 봅니다
+CPU
+실시간 프로세서 부하, 코어별 부하, CPU를 가장 많이 쓰는 프로세스
+메모리
+실제 메모리 용도, 메모리 압력, 스왑, 메모리를 가장 많이 쓰는 프로세스
+GPU
+실시간 그래픽 프로세서 사용량과 사용 중인 그래픽 메모리
+디스크
+시스템 볼륨의 사용 공간과 실시간 읽기 및 쓰기 속도
+네트워크
+실시간 다운로드 및 업로드 속도
+에너지
+배터리 상태, 배터리 성능 상태, 에너지를 가장 많이 쓰는 프로세스
+작업 기록
+Spruce가 실행한 모든 유지 관리, 정리, 앱 제거
+설정
+알림, 정리 대상, 제외할 폴더, 작업 기록을 조정합니다
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 应用与空间
@@ -239,14 +325,63 @@ Spruce 做过的每一次维护、清理和卸载
 调整提醒、清理范围、排除的文件夹和历史记录
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+App 與空間
+效能
+硬體
+總覽
+Spruce 會在背景定期檢查，告訴你哪些空間可以放心釋放
+系統垃圾
+清理 App 快取、記錄檔和暫存檔，不會動到你的文件和照片
+開發者
+開發工具的快取和專案裡的建置產物，大多會在需要時重新下載或產生
+安裝檔
+找出安裝後就沒再用過的安裝檔和磁碟映像檔
+解除安裝 App
+連同 App 留下的快取和設定一起移除
+空間透視
+看看磁碟空間都被什麼佔用了
+維護
+為系統做簡單的保養，不會動到你的文件和照片
+健康監測
+即時查看 CPU、記憶體、磁碟、網路和電池，找出最耗資源的處理程序
+處理程序
+依 App 或處理程序查看即時用量、歷程和父子關係
+連線
+這台電腦上各處理程序的網路端點、服務和流量
+CPU
+即時處理器負載、各核心的負載和 CPU 用量最高的處理程序
+記憶體
+實體記憶體的用途、記憶體壓力、交換空間和記憶體用量最高的處理程序
+GPU
+圖形處理器的即時使用率和使用中的 GPU 記憶體
+磁碟
+系統磁碟的已用空間和即時讀寫速度
+網路
+即時下載和上傳速度
+能源
+電池狀態、電池健康度和最耗能的處理程序
+操作記錄
+Spruce 做過的每一次維護、清理和解除安裝
+設定
+調整提醒、清理範圍、排除的資料夾和操作記錄
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }

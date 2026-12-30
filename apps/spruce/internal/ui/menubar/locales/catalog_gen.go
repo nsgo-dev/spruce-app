@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -244,6 +244,104 @@ Apps with the most network traffic
 No speeds measured yet
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+CPU
+メモリ
+ネットワーク
+温度
+ディスク
+ヘルスモニタを開く
+このインジケータを隠す
+メニューバーの設定…
+Spruceを終了
+ヘルスモニタを表示
+インジケータの設定
+高負荷
+稼働中
+安定
+プロセッサ
+ユーザー
+システム
+コアの負荷
+負荷（1/5/15分）
+稼働時間
+使用量の多いプロセス
+プロセスを取得中…
+読み取り中…
+メモリ
+プレッシャー正常
+プレッシャー高め
+プレッシャー深刻
+アプリ
+確保済み
+圧縮
+キャッシュ
+使用可能
+スワップ
+ネットワークの通信速度
+リアルタイム
+↓ ダウンロード
+↑ アップロード
+システムディスク
+読み取り
+書き込み
+最高温度
+温度センサーの値がありません
+読み書きの多いアプリ
+通信量の多いアプリ
+速度はまだ測定されていません
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+CPU
+메모리
+네트워크
+온도
+디스크
+상태 모니터 열기
+이 표시기 가리기
+메뉴 막대 설정…
+Spruce 종료
+상태 모니터 보기
+표시기 설정
+부하 높음
+활발
+안정
+프로세서
+사용자
+시스템
+코어 부하
+부하(1/5/15분)
+가동 시간
+사용량이 많은 프로세스
+프로세스 정보 수집 중…
+읽는 중…
+메모리
+압력 정상
+압력 높음
+압력 심각
+앱
+와이어드
+압축됨
+캐시됨
+사용 가능
+스왑
+네트워크 처리량
+실시간
+↓ 다운로드
+↑ 업로드
+시스템 디스크
+읽기
+쓰기
+최고 온도
+온도 센서 값 없음
+디스크 읽기/쓰기가 가장 많은 앱
+네트워크 트래픽이 가장 많은 앱
+아직 측정된 속도 없음
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 CPU
@@ -293,14 +391,69 @@ App
 暂无速率数据
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+CPU
+記憶體
+網路
+溫度
+磁碟
+打開健康監測
+隱藏這個指示器
+選單列設定…
+結束 Spruce
+查看健康監測
+指示器設定
+高負載
+活躍
+平穩
+處理器
+使用者
+系統
+核心負載
+負載（1/5/15 分鐘）
+已運作
+用量最高的處理程序
+正在收集處理程序…
+正在讀取…
+記憶體
+壓力正常
+壓力偏高
+壓力嚴重
+App
+系統核心
+已壓縮
+快取
+可用
+交換空間
+網路流量
+即時
+↓ 下載
+↑ 上傳
+系統磁碟
+讀取
+寫入
+最高溫度
+沒有溫度感測器的讀數
+磁碟讀寫量最高的 App
+網路流量最高的 App
+還沒有測得速度
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -536,7 +689,13 @@ func (msgs Messages) Tooltip(indicator string) string {
 		switch lang {
 		case "", "en":
 			return "Spruce · " + msgs.arg(indicator)
+		case "ja":
+			return "Spruce · " + indicator
+		case "ko":
+			return "Spruce · " + indicator
 		case "zh-Hans":
+			return "Spruce · " + indicator
+		case "zh-Hant":
 			return "Spruce · " + indicator
 		}
 	}
@@ -581,7 +740,13 @@ func (msgs Messages) TitleCPU(percent string) string {
 		switch lang {
 		case "", "en":
 			return "CPU " + msgs.arg(percent) + "%"
+		case "ja":
+			return "CPU " + percent + "%"
+		case "ko":
+			return "CPU " + percent + "%"
 		case "zh-Hans":
+			return "CPU " + percent + "%"
+		case "zh-Hant":
 			return "CPU " + percent + "%"
 		}
 	}
@@ -626,8 +791,14 @@ func (msgs Messages) TitleMemory(percent string) string {
 		switch lang {
 		case "", "en":
 			return "Memory " + msgs.arg(percent) + "%"
+		case "ja":
+			return "メモリ " + percent + "%"
+		case "ko":
+			return "메모리 " + percent + "%"
 		case "zh-Hans":
 			return "内存 " + percent + "%"
+		case "zh-Hant":
+			return "記憶體 " + percent + "%"
 		}
 	}
 }
@@ -671,8 +842,14 @@ func (msgs Messages) TitleNetwork(rate string) string {
 		switch lang {
 		case "", "en":
 			return "Network " + msgs.arg(rate)
+		case "ja":
+			return "通信 " + rate
+		case "ko":
+			return "네트워크 " + rate
 		case "zh-Hans":
 			return "网络 " + rate
+		case "zh-Hant":
+			return "網路 " + rate
 		}
 	}
 }
@@ -718,8 +895,14 @@ func (msgs Messages) TitleTemperature(temperature string) string {
 		switch lang {
 		case "", "en":
 			return "Temp " + msgs.arg(temperature)
+		case "ja":
+			return "温度 " + temperature
+		case "ko":
+			return "온도 " + temperature
 		case "zh-Hans":
 			return "温度 " + temperature
+		case "zh-Hant":
+			return "溫度 " + temperature
 		}
 	}
 }
@@ -763,8 +946,14 @@ func (msgs Messages) TitleDisk(rate string) string {
 		switch lang {
 		case "", "en":
 			return "Disk " + msgs.arg(rate)
+		case "ja":
+			return "ディスク " + rate
+		case "ko":
+			return "디스크 " + rate
 		case "zh-Hans":
 			return "磁盘 " + rate
+		case "zh-Hant":
+			return "磁碟 " + rate
 		}
 	}
 }
@@ -919,8 +1108,14 @@ func (msgs Messages) CoreGroups(efficiency string, performance string) string {
 		switch lang {
 		case "", "en":
 			return "Efficiency " + msgs.arg(efficiency) + "% · Performance " + msgs.arg(performance) + "%"
+		case "ja":
+			return "高効率 " + efficiency + "% · 高性能 " + performance + "%"
+		case "ko":
+			return "효율 " + efficiency + "% · 성능 " + performance + "%"
 		case "zh-Hans":
 			return "能效 " + efficiency + "% · 性能 " + performance + "%"
+		case "zh-Hant":
+			return "節能 " + efficiency + "% · 效能 " + performance + "%"
 		}
 	}
 }
@@ -971,8 +1166,14 @@ func (msgs Messages) CoreCount(n int) string {
 				b.WriteString(" logical cores")
 			}
 			return b.String()
+		case "ja":
+			return "論理コア" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個"
+		case "ko":
+			return "논리 코어 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 逻辑核心"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個邏輯核心"
 		}
 	}
 }
@@ -1044,8 +1245,14 @@ func (msgs Messages) UptimeDays(days int, hours int) string {
 			b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(hours))))
 			b.WriteString(" hr")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日" + i18n.FormatNumberSkeleton("ja", float64(hours), "group-off") + "時間"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일 " + i18n.FormatNumberSkeleton("ko", float64(hours), "group-off") + "시간"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + "天 " + i18n.FormatNumberSkeleton("zh-Hans", float64(hours), "group-off") + "小时"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天 " + i18n.FormatNumberSkeleton("zh-Hant", float64(hours), "group-off") + " 小時"
 		}
 	}
 }
@@ -1089,8 +1296,14 @@ func (msgs Messages) UptimeHours(hours int, minutes int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(hours))) + " hr " + msgs.arg(i18n.FormatNumber("en", float64(minutes))) + " min"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(hours), "group-off") + "時間" + i18n.FormatNumberSkeleton("ja", float64(minutes), "group-off") + "分"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(hours), "group-off") + "시간 " + i18n.FormatNumberSkeleton("ko", float64(minutes), "group-off") + "분"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(hours), "group-off") + "小时 " + i18n.FormatNumberSkeleton("zh-Hans", float64(minutes), "group-off") + "分钟"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(hours), "group-off") + " 小時 " + i18n.FormatNumberSkeleton("zh-Hant", float64(minutes), "group-off") + " 分"
 		}
 	}
 }
@@ -1132,8 +1345,14 @@ func (msgs Messages) UptimeMinutes(minutes int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(minutes))) + " min"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(minutes), "group-off") + "分"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(minutes), "group-off") + "분"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(minutes), "group-off") + " 分钟"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(minutes), "group-off") + " 分鐘"
 		}
 	}
 }
@@ -1317,7 +1536,13 @@ func (msgs Messages) DiskFreeUnit(unit string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(unit) + " free"
+		case "ja":
+			return unit + " 空き"
+		case "ko":
+			return unit + " 남음"
 		case "zh-Hans":
+			return unit + " 可用"
+		case "zh-Hant":
 			return unit + " 可用"
 		}
 	}
@@ -1362,8 +1587,14 @@ func (msgs Messages) DiskUsed(used string, total string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(used) + " used of " + msgs.arg(total)
+		case "ja":
+			return total + "中" + used + "使用"
+		case "ko":
+			return total + " 중 " + used + " 사용"
 		case "zh-Hans":
 			return "已用 " + used + " / 共 " + total
+		case "zh-Hant":
+			return "已用 " + used + "，共 " + total
 		}
 	}
 }

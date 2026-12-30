@@ -30,7 +30,7 @@
   <img src="docs/assets/overview-ready.png" alt="Spruce overview showing reclaimable space and recommendation cards">
 </p>
 
-The app and its command line are in English and Simplified Chinese. They follow the system language unless you choose one in Settings → General.
+The app and its command line are in English, Simplified Chinese, Traditional Chinese, Japanese and Korean. They follow the system language unless you choose one in Settings → General.
 
 ## Features
 

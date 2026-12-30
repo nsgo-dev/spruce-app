@@ -30,12 +30,12 @@
   <img src="../../docs/assets/overview-ready.png" alt="Spruce 概覽：顯示可釋放空間與清理建議卡片">
 </p>
 
-應用程式和命令列支援英文與簡體中文，預設跟隨系統語言，也可以在「设置 → 通用」選擇。下方引用的標籤對應簡體中文介面。
+應用程式和命令列支援英文、簡體中文、繁體中文、日文與韓文，預設跟隨系統語言，也可以在「設定 → 一般」選擇。
 
 ## 功能
 
 - **概覽與清理建議。** 啟動時與背景自動檢查系統垃圾、開發者檔案與安裝套件，直接提供附帶原因與後果的建議卡片，而非冗長的核取方塊清單。
-- **復原與操作紀錄（macOS）。** 移至垃圾桶後可於提示列立即復原，或在「操作历史」中還原 30 天內仍在垃圾桶的項目，且不會覆蓋原位置既有檔案。
+- **復原與操作紀錄（macOS）。** 移至垃圾桶後可於提示列立即復原，或在「操作記錄」中還原 30 天內仍在垃圾桶的項目，且不會覆蓋原位置既有檔案。
 - **空間透視與成長追蹤。** 以樹狀圖與最大檔案清單檢視任意資料夾空間占用，並每日記錄主要位置快照（保留 90 天），追蹤 24 小時、7 天與 30 天變化。
 - **開發者清理。** 偵測閒置專案建置產物（Node、Rust、Maven、Gradle、Python、.NET、SwiftPM、Flutter 等）並核查 Git 狀態；工具快取（Xcode、Homebrew、npm、Cargo 等）優先呼叫工具內建指令。
 - **系統垃圾與應用程式移除。** 清理應用程式與瀏覽器快取、紀錄與當機報告，不碰觸 Cookie 與登入資料。移除應用程式時可勾選殘留檔案（macOS 移至垃圾桶；Windows 執行原解除安裝程式後將殘留移至資源回收筒）。
@@ -81,7 +81,7 @@ Windows（PowerShell）：
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-每個版本皆附 `checksums.txt`。可在「设置 → 关于」檢查更新，也可重新執行安裝腳本或下載新版。自動檢查預設關閉；檢查時只向 GitHub 查詢最新版本，不傳送任何磁碟資訊。macOS 的完全磁碟存取權限為選用，僅在最佳化 Safari/郵件/訊息資料庫、讀取垃圾桶、尋找部分應用殘留及容器大小快照時需要。
+每個版本皆附 `checksums.txt`。可在「設定 → 關於」檢查更新，也可重新執行安裝腳本或下載新版。自動檢查預設關閉；檢查時只向 GitHub 查詢最新版本，不傳送任何磁碟資訊。macOS 的完全磁碟存取權限為選用，僅在最佳化 Safari/郵件/訊息資料庫、讀取垃圾桶、尋找部分應用殘留及容器大小快照時需要。
 
 ## 命令列
 
@@ -118,4 +118,4 @@ make check  # 執行完整 CI 驗收檢查（apps/spruce/scripts/check.sh）
 
 ## 授權條款
 
-[MIT](../../LICENSE)。內建 Inter 字型採用 SIL Open Font License 1.1（[Inter-LICENSE.txt](../../apps/spruce/resources/fonts/Inter-LICENSE.txt)）。第三方函式庫授權與聲明可於應用程式內「设置 → 关于 → 开源许可」查閱，並隨安裝套件附於 `THIRD_PARTY_NOTICES.txt`。
+[MIT](../../LICENSE)。內建 Inter 字型採用 SIL Open Font License 1.1（[Inter-LICENSE.txt](../../apps/spruce/resources/fonts/Inter-LICENSE.txt)）。第三方函式庫授權與聲明可於應用程式內「設定 → 關於 → 開放原始碼授權」查閱，並隨安裝套件附於 `THIRD_PARTY_NOTICES.txt`。

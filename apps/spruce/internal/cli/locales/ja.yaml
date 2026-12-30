@@ -1,0 +1,187 @@
+# Errors and notes.
+errorLine: "spruce: {message}"
+usageHint: "使い方を見るには、「{command}」を実行してください。"
+missingCommand: "コマンドがありません"
+unknownCommand: "不明なコマンド：{command}"
+noSuchCommand: "{command}というコマンドはありません"
+extraArgument: "余分な引数：{argument}"
+unknownFlag: "不明なオプション：{flag}"
+flagNeedsValue: "オプション{flag}には値が必要です"
+badFlagValue: "オプションの値が無効です：{detail}"
+badAge: "期間{value}を認識できません。12h、30d、2wのように指定してください"
+ageTooLong: "期間{value}は長すぎます"
+unknownSource: "不明なソース：{source}。指定できるのは{sources}です"
+idSeparator: "、"
+unknownCard: "不明な提案：{id}。現在の提案は「spruce recommendations」で確認できます"
+unknownCategory: "不明なカテゴリ：{id}。カテゴリは「spruce scan」の表示どおり「ソース:カテゴリ」の形で指定してください"
+categoryOutside: "カテゴリ{id}は、--sourceで指定したソースに含まれていません"
+yesAndDryRun: "--yesと--dry-runは同時に使えません"
+badLimit: "--limitには1から{max, number, ::group-off}までの値を指定してください"
+missingRecord: "記録IDがありません。「spruce history」でIDを確認できます"
+noRecord: "記録{id}は見つかりませんでした"
+noRoot: "spruceをsudoで実行しないでください。クリーンアップの対象は現在のユーザーのファイルだけです"
+interrupted: "中断されました"
+busy: "Spruceがクリーンアップ中です。あとでもう一度お試しください"
+noEngine: "コマンドラインがエンジンに接続されていません"
+writeFailed: "結果を書き出せませんでした：{error}"
+settingsCorrupt: "設定ファイルが壊れています。代わりにデフォルトの設定を使用しており、除外するフォルダの設定は有効になっていません。元のファイルは{path}として保存しました"
+settingsUnreadable: "設定ファイルを読み取れませんでした。代わりにデフォルトの設定を使用しており、除外するフォルダの設定は有効になっていません。"
+sourceFailed: "{source}を最後までチェックできませんでした：{reason}"
+denied: "{count, number, ::group-off}か所を読み取る権限がないため、結果が不完全な可能性があります"
+deniedTerminal: "{count, number, ::group-off}か所を読み取る権限がないため、結果が不完全な可能性があります。ターミナルで実行した場合、権限はターミナルアプリのものになります。「プライバシーとセキュリティ」→「フルディスクアクセス」で、お使いのターミナルアプリを追加できます"
+notFound: "今回のチェックでは見つかりませんでした：{ids}"
+notCleaned: "クリーンアップは行っていません。実行するには--yesを付けてください"
+notRestored: "項目は元に戻していません。元に戻すには--yesを付けてください"
+restoreUnavailable: "このコンピュータでは項目を元に戻せません。{trash}からご自分で復元できます"
+restoreExpired: "この記録の項目はもう元に戻せません"
+# Progress, on one line that is rewritten.
+checking: "チェック中…"
+checkingPercent: "チェック中… {percent, number}%"
+cleaning: "クリーンアップ中…"
+cleaningProgress: "クリーンアップ中… {total, number, ::group-off}項目中{done, number, ::group-off}項目を処理"
+# Table heads, a word or two each.
+columnCategory: "カテゴリ"
+columnName: "名前"
+columnSize: "サイズ"
+columnItems: "項目数"
+columnRecommendation: "提案"
+columnTitle: "タイトル"
+columnAction: "操作"
+columnReason: "理由"
+columnProject: "プロジェクト"
+columnLastActive: "最後の作業"
+columnBuildOutput: "ビルド成果物"
+columnNote: "備考"
+columnRecord: "記録"
+columnTime: "日時"
+columnType: "種類"
+columnSummary: "概略"
+columnRestore: "元に戻す"
+canRestore: "可能"
+# What the commands say.
+sourceSystemJunk: "システムジャンク"
+sourceDevJunk: "開発者"
+sourceInstallers: "インストーラ"
+nothingFound: "クリーンアップできるものは見つかりませんでした"
+nothingToClean: "クリーンアップするものはありません"
+scanTotal: "合計{size}、{count, number, ::group-off}項目"
+headline: "{size}を安心して解放できます。{count, number, ::group-off}件の提案"
+twoReasons: "{first}。{second}"
+actionTrash: "{trash}に移動"
+actionDelete: "完全に削除"
+actionCommand: "「{command}」を実行"
+actionMixed: "一部取り消し不可"
+deletionPermanent: "完全に削除、取り消し不可"
+deletionEmptyTrash: "{trash}を空にする、復元不可"
+plan: "{count, number, ::group-off}項目（合計{size}）をクリーンアップします"
+planTrash: "{count, number, ::group-off}項目（合計{size}）をクリーンアップします。そのうち{trashed}は{trash}に移動します"
+planCategory: "{title}（{id}）· {deletion} · {count, number, ::group-off}項目 · {size}"
+more: "ほか{count, number, ::group-off}項目"
+held: "{count, number, ::group-off}項目はクリーンアップされません："
+itemReason: "{path}：{reason}"
+cleaned: "{count, number, ::group-off}項目をクリーンアップしました{failed, plural, =0 {} other {が、{failed, number, ::group-off}項目は処理できませんでした}}"
+cleanedFreed: "{count, number, ::group-off}項目をクリーンアップし、{freed}を解放しました{failed, plural, =0 {} other {が、{failed, number, ::group-off}項目は処理できませんでした}}"
+cleanedTrashed: "{count, number, ::group-off}項目をクリーンアップし、{trashed}を{trash}に移動しました{failed, plural, =0 {} other {が、{failed, number, ::group-off}項目は処理できませんでした}}"
+cleanedFreedTrashed: "{count, number, ::group-off}項目をクリーンアップし、{freed}を解放し、{trashed}を{trash}に移動しました{failed, plural, =0 {} other {が、{failed, number, ::group-off}項目は処理できませんでした}}"
+moreFailed: "ほかに{count, number, ::group-off}項目を処理できませんでした"
+cleanStopped: "クリーンアップは途中で停止しました。残りの項目は変更されていません"
+recorded: "履歴に記録しました：{id}"
+restoreHint: "必要なら「spruce restore {id}」で項目を元に戻せます（{count, number, ::group-off}項目）"
+noProjectFolders: "プロジェクトフォルダが設定されていません。Spruceの「設定」→「クリーンアップ」で追加できます"
+noBuildOutput: "プロジェクトフォルダにビルド成果物は見つかりませんでした"
+gitClean: "変更なし"
+gitDirty: "未コミットの変更あり"
+gitNone: "Gitリポジトリではありません"
+gitUnknown: "判定できません"
+noRecords: "まだ記録がありません"
+kindSmartScan: "提案されたクリーンアップ"
+kindAuto: "自動クリーンアップ"
+kindUninstall: "アンインストール"
+kindSpace: "スペースレンズ"
+kindMaintenance: "メンテナンス"
+kindRestore: "元に戻す"
+kindOther: "そのほかの操作"
+maintenanceSummary: "{count, number, ::group-off}件のメンテナンスタスク"
+restoreSummary: "{count, number, ::group-off}項目（{size}）を元に戻しました{failed, plural, =0 {} other {が、{failed, number, ::group-off}項目は元に戻せませんでした}}"
+summary: "{count, number, ::group-off}項目{failed, plural, =0 {} other {、{failed, number, ::group-off}項目は処理できませんでした}}"
+summaryFreed: "{freed}を解放、{count, number, ::group-off}項目{failed, plural, =0 {} other {、{failed, number, ::group-off}項目は処理できませんでした}}"
+summaryTrashed: "{trashed}を{trash}に移動、{count, number, ::group-off}項目{failed, plural, =0 {} other {、{failed, number, ::group-off}項目は処理できませんでした}}"
+summaryFreedTrashed: "{freed}を解放、{trashed}を{trash}に移動、{count, number, ::group-off}項目{failed, plural, =0 {} other {、{failed, number, ::group-off}項目は処理できませんでした}}"
+restorePlan: "{count, number, ::group-off}項目（合計{size}）を元に戻します"
+restored: "{count, number, ::group-off}項目（{size}）を元に戻しました"
+restoredPartly: "{count, number, ::group-off}項目を元に戻しました。{failed, number, ::group-off}項目は元に戻せませんでした"
+development: "Spruce開発バージョン"
+# The help. Commands, flags and IDs stay as they are; the descriptions after them line up.
+help: |
+  使い方：spruce <コマンド> [オプション]
+
+  コマンド：
+    scan             クリーンアップできるものをチェックし、カテゴリ、サイズ、項目数を表示
+    recommendations  チェックしてから提案を一覧表示（listでも同じ）
+    clean            提案またはカテゴリを指定してクリーンアップ。削除するのは--yesを付けたときだけ
+    projects         プロジェクトのビルド成果物とGitの状態を一覧表示
+    history          履歴を一覧表示
+    restore          クリーンアップで{trash}に移動した項目を元に戻す（macOS）
+    help             ヘルプを表示。「spruce help <コマンド>」でコマンドの使い方を表示
+    version          バージョンを表示
+
+  clean --yesとrestore --yes以外のコマンドが、ファイルを削除または変更することはありません。historyとrestoreは、途中でSpruceが終了したクリーンアップがあれば、最初にそれを記録します。
+  help以外のコマンドには--jsonを付けられます。標準出力にJSONオブジェクトを1つ書き出します。
+
+  終了コード：0 成功（処理するものがない場合とドライランを含む）、1 失敗、2 使い方の誤り、3 一部完了、4 Spruceがクリーンアップ中、130 中断。
+helpScan: |
+  使い方：spruce scan [--source <ソース>]... [--json]
+
+  システムジャンク、開発者ジャンク、インストーラのうちクリーンアップできるものをチェックし、カテゴリごとのサイズと項目数を一覧表示します。読み取るだけで、何も削除しません。
+
+    --source <ソース>  このソースだけをチェック：system-junk、dev-junk、installersのいずれか。繰り返し指定可
+    --json             JSONを出力
+helpRecommendations: |
+  使い方：spruce recommendations [--json]
+
+  チェックしてから、提案のID、タイトル、サイズ、操作、理由を一覧表示します。IDは「spruce clean」に指定できます。読み取るだけで、何も削除しません。
+
+    --json  JSONを出力
+helpClean: |
+  使い方：spruce clean [<提案ID>...] [--category <カテゴリID>]... [--source <ソース>]... [--older-than <期間>] [--yes | --dry-run] [--json]
+
+  チェックしてから、次の規則で項目を選び、計画を一覧表示します。クリーンアップするのは--yesを付けたときだけで、付けなければドライランになります。
+
+    <提案ID>                 この提案の項目をクリーンアップ（「spruce recommendations」で確認）。コマンドの実行が必要な提案も含む
+    --category <カテゴリID>  このカテゴリのすべての項目をクリーンアップ（「spruce scan」で確認）。繰り返し指定可
+    --source <ソース>        このソースだけをチェック：system-junk、dev-junk、installersのいずれか。繰り返し指定可
+    --older-than <期間>      少なくともこの期間変更されていない項目だけをクリーンアップ。例：12h、30d、2w
+    --yes                    クリーンアップを実行
+    --dry-run                計画を表示するだけで、クリーンアップしない（--yesを付けない場合と同じ）
+    --json                   JSONを出力
+
+  提案もカテゴリも指定しない場合は、コマンドの実行が必要ない提案をすべて選びます。クリーンアップでは、アプリと同じ確認をすべて行います：除外する場所、削除直前の各項目の再確認、未コミットの変更があるプロジェクト。これらに該当する項目は、どのように指定してもクリーンアップされません。クリーンアップは履歴に記録されます。{restore, select, yes {{trash}に移動した項目は「spruce restore」で元に戻せます。} other {}}
+helpProjects: |
+  使い方：spruce projects [--json]
+
+  プロジェクトフォルダをチェックし、各プロジェクトのビルド成果物、サイズ、最後の作業、Gitの状態を一覧表示します。読み取るだけで、何も削除しません。
+
+    --json  JSONを出力
+helpHistory: |
+  使い方：spruce history [--limit <件数>] [--json]
+
+  最近の記録を一覧表示し、そのうちどれをまだ元に戻せるかを示します。途中でSpruceが終了したクリーンアップがあれば、最初にそれを記録します。ファイルは変更しません。
+
+    --limit <件数>  表示する記録の最大数。デフォルトは20、最大500
+    --json          JSONを出力
+helpRestore: |
+  使い方：spruce restore <記録ID> [--yes] [--json]
+
+  クリーンアップで{trash}に移動した項目のうち、まだ元に戻せるものを一覧表示します。元に戻すのは--yesを付けたときだけです。一覧表示の前に、途中でSpruceが終了したクリーンアップがあれば記録します。上書きは一切行わず、元の場所に同じ名前の項目がすでにある場合は元に戻しません。macOSでのみ利用できます。
+
+    <記録ID>  「spruce history」に表示される記録
+    --yes     項目を元に戻す
+    --json    JSONを出力
+helpVersion: |
+  使い方：spruce version [--json]
+
+  Spruceのバージョンを表示します。
+helpHelp: |
+  使い方：spruce help [<コマンド>]
+
+  ヘルプを表示します。

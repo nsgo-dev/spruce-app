@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -168,6 +168,64 @@ Unavailable
 Failed
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+メンテナンスタスク
+選択中
+推定所要時間
+0分
+1分未満
+実行
+システムをメンテナンス中…
+システムをメンテナンス中
+準備中…
+停止中…
+一部のタスクには管理者権限が必要です。システムが表示する認証ウィンドウで許可してください
+Safariとメールのデータベースを最適化するには「フルディスクアクセス」が必要です
+フルディスクアクセスが許可されました。もう一度実行するとデータベースを最適化できます
+メンテナンスが完了しました
+メンテナンスが中断されました
+メンテナンスは完了していません
+メンテナンスは実行されませんでした
+メンテナンスは途中で停止しました。実行されなかったタスクによるシステムの変更はありません
+未完了のタスクを再実行
+完了
+一部完了
+処理不要
+スキップ
+利用不可
+失敗
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+유지 관리 작업
+선택됨
+예상 시간
+0분
+1분 미만
+실행
+시스템 유지 관리 중…
+시스템 유지 관리 중
+준비 중…
+중지 중…
+일부 작업에는 관리자 권한이 필요합니다. 시스템에서 표시하는 승인 창에서 승인하세요
+Safari와 Mail의 데이터베이스를 최적화하려면 전체 디스크 접근 권한이 필요합니다
+전체 디스크 접근 권한이 허용되었습니다. 데이터베이스를 최적화하려면 다시 실행하세요
+유지 관리 완료
+유지 관리 중단됨
+유지 관리를 완료하지 못함
+유지 관리가 실행되지 않음
+유지 관리가 도중에 중지되었습니다. 실행되지 않은 작업은 시스템을 변경하지 않습니다
+완료되지 않은 작업 다시 실행
+완료
+일부 완료
+할 일 없음
+건너뜀
+사용할 수 없음
+실패
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 维护任务
@@ -197,14 +255,49 @@ var textsZhHans = i18n.NewTextLines(`
 失败
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+維護任務
+已選取
+預估時間
+0 分鐘
+不到 1 分鐘
+執行
+正在維護系統…
+正在維護系統
+正在準備…
+正在停止…
+部分任務需要管理者權限，請在系統顯示的授權視窗中確認
+需要「完全取用磁碟」權限才能最佳化 Safari 和郵件的資料庫
+已取得「完全取用磁碟」權限，再執行一次即可最佳化資料庫
+維護完成
+維護已中斷
+維護未完成
+維護沒有執行
+維護中途停止，沒有執行的任務不會變更系統
+重新執行未完成的任務
+已完成
+部分完成
+不需處理
+已略過
+無法使用
+失敗
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -400,8 +493,14 @@ func (msgs Messages) Tasks(count int) string {
 				b.WriteString(" tasks")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumber("ja", float64(count)) + "件"
+		case "ko":
+			return "작업 " + i18n.FormatNumber("ko", float64(count)) + "개"
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(count)) + " 项"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(count)) + " 項"
 		}
 	}
 }
@@ -466,8 +565,14 @@ func (msgs Messages) EstimateAbout(minutes int) string {
 		switch lang {
 		case "", "en":
 			return "About " + msgs.arg(i18n.FormatNumber("en", float64(minutes))) + " min"
+		case "ja":
+			return "約" + i18n.FormatNumber("ja", float64(minutes)) + "分"
+		case "ko":
+			return "약 " + i18n.FormatNumber("ko", float64(minutes)) + "분"
 		case "zh-Hans":
 			return "约 " + i18n.FormatNumber("zh-Hans", float64(minutes)) + " 分钟"
+		case "zh-Hant":
+			return "約 " + i18n.FormatNumber("zh-Hant", float64(minutes)) + " 分鐘"
 		}
 	}
 }
@@ -544,8 +649,14 @@ func (msgs Messages) RunningSub(count int) string {
 			}
 			b.WriteString(". Your documents and photos aren't touched")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumber("ja", float64(count)) + "件のタスク。書類や写真には触れません"
+		case "ko":
+			return "작업 " + i18n.FormatNumber("ko", float64(count)) + "개. 문서와 사진은 건드리지 않습니다"
 		case "zh-Hans":
 			return "共 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 项任务，不会动你的文档和照片"
+		case "zh-Hant":
+			return "共 " + i18n.FormatNumber("zh-Hant", float64(count)) + " 項任務，不會動到你的文件和照片"
 		}
 	}
 }
@@ -600,8 +711,14 @@ func (msgs Messages) RunningLive(count int) string {
 			}
 			b.WriteString(" in total")
 			return b.String()
+		case "ja":
+			return "システムをメンテナンス中…全部で" + i18n.FormatNumber("ja", float64(count)) + "件のタスク"
+		case "ko":
+			return "시스템 유지 관리 중… 총 작업 " + i18n.FormatNumber("ko", float64(count)) + "개"
 		case "zh-Hans":
 			return "正在维护系统…，共 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 项任务"
+		case "zh-Hant":
+			return "正在維護系統…共 " + i18n.FormatNumber("zh-Hant", float64(count)) + " 項任務"
 		}
 	}
 }
@@ -647,8 +764,14 @@ func (msgs Messages) RunningTask(task string, done int, total int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(task) + " · " + msgs.arg(i18n.FormatNumber("en", float64(done))) + " of " + msgs.arg(i18n.FormatNumber("en", float64(total))) + " done"
+		case "ja":
+			return task + " · " + i18n.FormatNumber("ja", float64(total)) + "件中" + i18n.FormatNumber("ja", float64(done)) + "件完了"
+		case "ko":
+			return task + " · " + i18n.FormatNumber("ko", float64(total)) + "개 중 " + i18n.FormatNumber("ko", float64(done)) + "개 완료"
 		case "zh-Hans":
 			return task + " · 已完成 " + i18n.FormatNumber("zh-Hans", float64(done)) + "/" + i18n.FormatNumber("zh-Hans", float64(total))
+		case "zh-Hant":
+			return task + " · 已完成 " + i18n.FormatNumber("zh-Hant", float64(done)) + "/" + i18n.FormatNumber("zh-Hant", float64(total))
 		}
 	}
 }

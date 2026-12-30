@@ -3,22 +3,331 @@
 package locales
 
 import (
+	baselocales "github.com/nsgo-dev/nsgo/base/locales"
 	"github.com/nsgo-dev/nsgo/core"
+	desktoplocales "github.com/nsgo-dev/nsgo/desktop/locales"
 	"github.com/nsgo-dev/nsgo/i18n"
+	updaterlocales "github.com/nsgo-dev/nsgo/updater/locales"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // The catalog's languages are the app's: those it shows.
 func init() {
 	i18n.SetApp(Catalog)
+}
+
+// The messages this package supplies to others.
+func init() {
+	baselocales.Supply("ko", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "모두 펼치기",
+			"diffStage":                 "스테이지",
+			"diffDiscardChanges":        "변경 사항 폐기…",
+			"collapseMerge":             "병합 접기",
+			"expandMerge":               "병합 펼치기",
+			"colorHue":                  "색조",
+			"colorAlpha":                "불투명도",
+			"colorSaturationBrightness": "채도 및 밝기",
+			"colorHex":                  "16진수 색상",
+			"colorEyeDropper":           "화면에서 색상 선택",
+			"colorFormat":               "색상 형식",
+			"colorCopy":                 "색상 복사",
+			"colorRed":                  "빨강",
+			"colorGreen":                "초록",
+			"colorBlue":                 "파랑",
+			"colorHueDegrees":           "색조(도)",
+			"colorSaturationPercent":    "채도(퍼센트)",
+			"colorBrightnessPercent":    "밝기(퍼센트)",
+			"colorLightnessPercent":     "명도(퍼센트)",
+			"colorOpacityPercent":       "불투명도(퍼센트)",
+			"calendarPrevious":          "이전 달",
+			"calendarNext":              "다음 달",
+			"listClear":                 "지우기",
+			"listNothingFound":          "찾은 항목 없음",
+			"listSearch":                "검색",
+			"commandSearch":             "명령 검색",
+			"commandSearchPlaceholder":  "명령 검색…",
+			"commandNoMatches":          "일치하는 명령 없음",
+			"commandLoading":            "불러오는 중…",
+			"commandList":               "명령",
+			"breadcrumbsMore":           "더 보기",
+			"sheetGrabber":              "시트 크기",
+			"emojiPicker":               "이모티콘 선택기",
+			"emojiSearch":               "이모티콘 검색",
+			"emojiSearchPlaceholder":    "이모티콘 검색…",
+			"emojiNoMatches":            "일치하는 이모티콘 없음",
+			"emojiCategories":           "이모티콘 카테고리",
+			"emojiSkinTone":             "피부색",
+			"emojiSkinToneDefault":      "기본 피부색",
+			"emojiSkinToneLight":        "밝은 피부색",
+			"emojiSkinToneMediumLight":  "약간 밝은 피부색",
+			"emojiSkinToneMedium":       "중간 피부색",
+			"emojiSkinToneMediumDark":   "약간 어두운 피부색",
+			"emojiSkinToneDark":         "어두운 피부색",
+			"emojiCategoryRecent":       "최근 사용",
+			"emojiCategorySmileys":      "스마일리 및 감정",
+			"emojiCategoryPeople":       "사람 및 신체",
+			"emojiCategoryAnimals":      "동물 및 자연",
+			"emojiCategoryFood":         "음식 및 음료",
+			"emojiCategoryTravel":       "여행 및 장소",
+			"emojiCategoryActivities":   "활동",
+			"emojiCategoryObjects":      "사물",
+			"emojiCategorySymbols":      "기호",
+			"emojiCategoryFlags":        "깃발",
+			"editCut":                   "오려두기",
+			"editCopy":                  "복사",
+			"editPaste":                 "붙여넣기",
+			"editSelectAll":             "모두 선택",
+			"splitViewShowSidebar":      "사이드바 보기",
+			"splitViewHideSidebar":      "사이드바 가리기",
+			"richEditorDetails":         "세부 정보",
+			"richEditorMoveBlock":       "드래그하여 블록 이동",
+			"resizeHandle":              "크기 조절",
+		},
+		SortBy: func(column string) string {
+			return column + " 기준으로 정렬"
+		},
+		DiffUnchangedLines: func(n int) string {
+			return "변경되지 않은 줄 " + i18n.FormatNumber("ko", float64(n)) + "개"
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ko"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ko"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ko"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		CalendarWeekdayName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ko"), d, i18n.DateOptions{Skeleton: "EEEE"})
+		},
+		CalendarDay: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ko"), d, i18n.DateOptions{Skeleton: "yMMMMEEEEd"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			return "노드 " + i18n.FormatNumber("ko", float64(nodes)) + "개, 엣지 " + i18n.FormatNumber("ko", float64(edges)) + "개"
+		},
+		RatingValue: func(value string, max_ int) string {
+			return "별 " + i18n.FormatNumber("ko", float64(max_)) + "개 중 " + value + "개"
+		},
+		ListResults: func(n int) string {
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("결과 없음")
+			default:
+				switch i18n.Cardinal("ko", float64(n)) {
+				default:
+					b.WriteString("결과 ")
+					b.WriteString(i18n.FormatNumber("ko", float64(n)))
+					b.WriteString("개")
+				}
+			}
+			return b.String()
+		},
+		ResizeColumn: func(column string) string {
+			return column + " 크기 조절"
+		},
+		EditorFoldLine: func(line int) string {
+			return i18n.FormatNumber("ko", float64(line)) + "번째 줄 접기"
+		},
+		EditorUnfoldLine: func(line int) string {
+			return i18n.FormatNumber("ko", float64(line)) + "번째 줄 펼치기"
+		},
+	})
+	desktoplocales.Supply("ko", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                    "편집",
+			"window":                  "윈도우",
+			"about":                   "정보",
+			"hide":                    "가리기",
+			"hideOthers":              "기타 가리기",
+			"showAll":                 "모두 보기",
+			"quit":                    "종료",
+			"undo":                    "실행 취소",
+			"redo":                    "실행 복귀",
+			"cut":                     "오려두기",
+			"copy":                    "복사",
+			"paste":                   "붙여넣기",
+			"delete":                  "삭제",
+			"selectAll":               "모두 선택",
+			"minimize":                "최소화",
+			"zoom":                    "확대/축소",
+			"toggleFullScreen":        "전체 화면 전환",
+			"enterFullScreen":         "전체 화면 시작",
+			"exitFullScreen":          "전체 화면 종료",
+			"close":                   "닫기",
+			"cancel":                  "취소",
+			"ok":                      "확인",
+			"scanCode":                "코드 스캔",
+			"takePhoto":               "사진 찍기",
+			"guideDragHint":           "드래그",
+			"guidePickerCopy":         "앱 경로 복사",
+			"guidePickerCopied":       "복사됨",
+			"guidePickerFailed":       "복사 실패",
+			"guidePickerPaste":        "선택 창에서 ⇧⌘G를 누르고 붙여넣으세요.",
+			"permissionAccessibility": "손쉬운 사용",
+			"permissionDeviceControl": "기기 제어 및 데이터 접근",
+			"permissionSystemAndAppProtectionOverride": "시스템 및 앱 보호 기능 오버라이드",
+			"permissionScreenRecording":                "화면 기록",
+			"permissionScreenAudioRecording":           "화면 및 시스템 오디오 녹음",
+			"permissionInputMonitoring":                "입력 모니터링",
+			"permissionFullDiskAccess":                 "전체 디스크 접근 권한",
+			"permissionAppManagement":                  "앱 관리",
+			"permissionDeveloperTools":                 "개발자 도구",
+			"permissionBluetooth":                      "Bluetooth",
+			"permissionMediaLibrary":                   "미디어 및 Apple Music",
+			"authSessionDone":                          "이 페이지를 닫고 앱으로 돌아가도 됩니다.",
+			"pasteAndMatchStyle":                       "붙여넣고 스타일 일치",
+			"startSpeaking":                            "말하기 시작",
+			"stopSpeaking":                             "말하기 중단",
+			"bringAllToFront":                          "모두 앞으로 가져오기",
+			"checkForUpdates":                          "업데이트 확인…",
+			"services":                                 "서비스",
+			"help":                                     "도움말",
+			"file":                                     "파일",
+			"view":                                     "보기",
+			"speech":                                   "말하기",
+			"roleLink":                                 "링크",
+			"roleTab":                                  "탭",
+			"roleTabPanel":                             "탭 패널",
+			"roleSearchBox":                            "검색 상자",
+			"roleStatus":                               "상태",
+			"roleMenu":                                 "메뉴",
+			"roleMenuItem":                             "메뉴 항목",
+			"roleDialog":                               "대화 상자",
+			"roleAlert":                                "경고",
+			"roleTable":                                "표",
+			"roleGrid":                                 "격자",
+			"roleRow":                                  "행",
+			"roleColumnHeader":                         "열 머리글",
+			"roleCell":                                 "셀",
+			"roleTreeGrid":                             "트리 격자",
+			"roleRowHeader":                            "행 머리글",
+			"roleSpinButton":                           "스핀 버튼",
+			"roleListBox":                              "목록 상자",
+			"roleOption":                               "옵션",
+			"roleComboBox":                             "콤보 상자",
+			"roleGroup":                                "그룹",
+			"roleRegion":                               "영역",
+			"roleNavigation":                           "탐색",
+			"roleTree":                                 "트리",
+			"roleTreeItem":                             "트리 항목",
+			"roleToolbar":                              "도구 막대",
+			"statePartiallyChecked":                    "일부 선택됨",
+			"stateExpanded":                            "펼쳐짐",
+			"stateCollapsed":                           "접힘",
+			"statePressed":                             "눌림",
+			"stateBusy":                                "처리 중",
+			"stateCurrent":                             "현재",
+			"stateCurrentPage":                         "현재 페이지",
+			"stateCurrentStep":                         "현재 단계",
+			"stateCurrentLocation":                     "현재 위치",
+			"stateCurrentDate":                         "현재 날짜",
+			"stateCurrentTime":                         "현재 시간",
+			"spokenSeparator":                          ", ",
+			"keyEnter":                                 "Enter",
+			"keyEscape":                                "Esc",
+			"keyTab":                                   "Tab",
+			"keyBackspace":                             "Backspace",
+			"keyDelete":                                "Del",
+			"keyHome":                                  "Home",
+			"keyEnd":                                   "End",
+			"keyPageUp":                                "PgUp",
+			"keyPageDown":                              "PgDn",
+			"keySpace":                                 "스페이스",
+		},
+		AboutApp: func(app string) string {
+			return app + "에 관하여"
+		},
+		HideApp: func(app string) string {
+			return app + " 가리기"
+		},
+		QuitApp: func(app string) string {
+			return app + " 종료"
+		},
+		GuideDrag: func(app string, permission string) string {
+			return permission + " 항목을 허용하려면 " + app + " 앱을 위의 목록으로 드래그하세요."
+		},
+		GuidePickerAccessibility: func(app string) string {
+			return "시스템 및 앱 보호 기능 오버라이드에서 +를 클릭하세요. 최근 요청에서 " + app + " 앱을 선택하거나 앱 선택…을 클릭하세요"
+		},
+		GuidePickerAppManagement: func(app string) string {
+			return "앱 관리에서 " + app + " 앱을 켜세요. 목록에 없으면 +를 클릭하여 추가하세요."
+		},
+		GuidePickerBluetooth: func(app string) string {
+			return "Bluetooth에서 " + app + " 앱을 켜세요. 목록에 없으면 +를 클릭하여 추가하세요."
+		},
+		GuidePickerDeveloperTools: func(app string) string {
+			return "개발자 도구에서 " + app + " 앱을 켜세요. 목록에 없으면 +를 클릭하여 추가하세요."
+		},
+		GuidePickerFullDiskAccess: func(app string) string {
+			return "필요하면 전체 디스크 접근 권한을 여세요. " + app + " 앱을 선택하거나 +를 클릭하여 추가하세요."
+		},
+		GuidePickerInputMonitoring: func(app string) string {
+			return "입력 모니터링에서 " + app + " 앱을 켜세요. 목록에 없으면 +를 클릭하여 추가하세요."
+		},
+		GuidePickerMediaLibrary: func(app string) string {
+			return "미디어 및 Apple Music에서 " + app + " 앱을 켜세요. 목록에 없으면 +를 클릭하여 추가하세요."
+		},
+		GuidePickerScreenRecording: func(app string) string {
+			return "화면을 기록하려면 위쪽 목록에서 " + app + " 앱을 켜세요. 추가하려면 위쪽 +를 사용하세요."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "제목 수준 " + level
+		},
+		StateLevel: func(level string) string {
+			return "수준 " + level
+		},
+	})
+	updaterlocales.Supply("ko", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "업데이트",
+			"later":              "나중에",
+			"upToDate":           "최신 버전입니다",
+			"updateError":        "업데이트를 확인할 수 없습니다",
+			"updateErrorMessage": "업데이트를 확인하는 중에 문제가 발생했습니다. 나중에 다시 시도하세요.",
+			"installError":       "업데이트를 설치할 수 없습니다",
+			"openPage":           "페이지 열기",
+			"ok":                 "확인",
+			"updateDevelopment":  "개발 빌드입니다. 자동으로 업데이트되지 않습니다.",
+			"updateChannel":      "이 빌드는 이 앱이 아니라 배포 채널을 통해 업데이트됩니다.",
+		},
+		UpdateAvailable: func(app string) string {
+			return app + "의 새 버전을 사용할 수 있습니다"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " 버전을 사용할 수 있습니다. 현재 버전은 " + current + "입니다."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return app + "의 새 빌드가 준비되었습니다. 사용하려면 다시 시작하세요."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " 버전이 현재 사용할 수 있는 최신 버전입니다."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return app + " " + version + " 버전을 다운로드하거나 설치할 수 없습니다. 대신 해당 페이지에서 받을 수 있습니다."
+		},
+		UpdateStore: func(store string) string {
+			return "이 앱은 " + store + "에서 설치했으며, 업데이트도 " + store + "에서 관리합니다."
+		},
+	})
 }
 
 // Messages say the messages in one language, their times in the hour
@@ -133,6 +442,38 @@ just now
 Less than 1 sec
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+Spruce
+クリーンアップできるインストーラと、完了していないダウンロードを探します。
+デスクトップにある、もう必要のないインストーラを探します。
+選択したフォルダが使用している容量を計算します。
+選択したフォルダが使用している容量を計算します。
+選択したフォルダが使用している容量を計算します。
+ゴミ箱
+ごみ箱
+Finder
+エクスプローラー
+たった今
+1秒未満
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+Spruce
+정리할 수 있는 설치 파일과 완료되지 않은 다운로드를 찾습니다.
+데스크탑에서 더 이상 필요하지 않은 설치 파일을 찾습니다.
+선택한 폴더가 차지하는 공간을 계산합니다.
+선택한 폴더가 차지하는 공간을 계산합니다.
+선택한 폴더가 차지하는 공간을 계산합니다.
+휴지통
+휴지통
+Finder
+파일 탐색기
+방금 전
+1초 미만
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 Spruce
@@ -149,14 +490,36 @@ Spruce
 不到 1 秒
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+Spruce
+尋找可以清理的安裝檔和未完成的下載項目。
+尋找桌面上不再需要的安裝檔。
+計算你選擇的資料夾佔用多少空間。
+計算你選擇的資料夾佔用多少空間。
+計算你選擇的資料夾佔用多少空間。
+垃圾桶
+資源回收筒
+Finder
+檔案總管
+剛剛
+不到 1 秒
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -443,8 +806,14 @@ func (msgs Messages) DurationSeconds(seconds int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(seconds))) + " sec"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(seconds)) + "秒"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(seconds)) + "초"
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(seconds)) + " 秒"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(seconds)) + " 秒"
 		}
 	}
 }
@@ -488,8 +857,14 @@ func (msgs Messages) DurationMinutes(minutes int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(minutes))) + " min"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(minutes)) + "分"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(minutes)) + "분"
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(minutes)) + " 分钟"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(minutes)) + " 分鐘"
 		}
 	}
 }
@@ -535,8 +910,14 @@ func (msgs Messages) DurationMinutesSeconds(minutes int, seconds int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(minutes))) + " min " + msgs.arg(i18n.FormatNumber("en", float64(seconds))) + " sec"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(minutes)) + "分" + i18n.FormatNumber("ja", float64(seconds)) + "秒"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(minutes)) + "분 " + i18n.FormatNumber("ko", float64(seconds)) + "초"
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(minutes)) + " 分 " + i18n.FormatNumber("zh-Hans", float64(seconds)) + " 秒"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(minutes)) + " 分 " + i18n.FormatNumber("zh-Hant", float64(seconds)) + " 秒"
 		}
 	}
 }
@@ -580,8 +961,14 @@ func (msgs Messages) DurationHours(hours int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(hours))) + " hr"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(hours)) + "時間"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(hours)) + "시간"
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(hours)) + " 小时"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(hours)) + " 小時"
 		}
 	}
 }
@@ -627,8 +1014,22 @@ func (msgs Messages) DurationHoursMinutes(hours int, minutes int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(hours))) + " hr " + msgs.arg(i18n.FormatNumber("en", float64(minutes))) + " min"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(hours)) + "時間" + i18n.FormatNumber("ja", float64(minutes)) + "分"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(hours)) + "시간 " + i18n.FormatNumber("ko", float64(minutes)) + "분"
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(hours)) + " 小时 " + i18n.FormatNumber("zh-Hans", float64(minutes)) + " 分"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(hours)) + " 小時 " + i18n.FormatNumber("zh-Hant", float64(minutes)) + " 分"
 		}
 	}
+}
+
+// dated is lang with the hour cycle the user set, which times take.
+func (msgs Messages) dated(lang string) string {
+	if msgs.hc == "" {
+		return lang
+	}
+	return lang + "-u-hc-" + msgs.hc
 }

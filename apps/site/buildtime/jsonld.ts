@@ -44,7 +44,7 @@ export const softwareApplicationSchema = z.strictObject({
   downloadUrl: z.literal(latestURL),
   license: z.literal(licenseURL),
   screenshot: imageObjectSchema,
-  // inLanguage is the app's interface language, Simplified Chinese only, whatever the page's language.
+  // inLanguage is every language of the app's interface, whatever the page's language.
   inLanguage: z.array(z.enum(appLangs)).length(appLangs.length),
   author: ref,
   publisher: ref,

@@ -15,8 +15,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -563,6 +563,272 @@ The process has changed, so the action was canceled
 The action failed. Check who owns the process, your permissions, or the state of its window.
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+読み取り中…
+取得できません
+測定中…
+データなし
+システムからデータが得られないか、アクセスが拒否されました
+再試行
+システムの状態を読み取れませんでした
+、
+1分未満
+メニューバーの表示項目
+すべてのプロセス
+メモリ
+ディスク
+ネットワーク
+バッテリー
+システム
+メモリプレッシャー
+正常
+高め
+深刻
+使用済みメモリ
+スワップ
+ページファイル
+システムディスクの使用量
+読み書き速度：取得できません
+ダウンロード
+アップロード
+GPUメモリの使用量
+充電中
+バッテリーで動作中
+充電完了
+電源に接続中（充電していません）
+充電残量
+残量
+充放電回数
+充放電回数
+最大容量
+状態
+バッテリーの状態
+ビルド
+モデル
+稼働時間
+起動日時
+通知の設定を読み取り中…
+高CPU使用率の通知はオフです
+設定でオンにする
+しきい値を変更
+高CPU使用率の通知の設定
+プロセス
+プロセス
+メモリ
+CPU使用率の上位
+メモリ使用量の上位
+CPUを多く使っているプロセス
+メモリを多く使っているプロセス
+アクティビティモニタで開く
+タスク マネージャーで開く
+アクティビティモニタを開けませんでした
+タスク マネージャーを開けませんでした
+CPUはプロセッサコア1個を基準に計算します。アクティビティモニタと同じく、100%はコア1個をすべて使っている状態です。システムプロセスの一部のデータは取得できないことがあります。終了できるのはご自分のプロセスだけで、「プロセス」ページで確認のうえ終了します。
+CPUはプロセッサコア1個を基準に計算します。100%はコア1個をすべて使っている状態です。タスク マネージャーはすべてのコアを基準にするため、より低い値が表示されます。保護されたシステムプロセスのCPU使用率は読み取れません。終了できるのはご自分のプロセスだけで、「プロセス」ページで確認のうえ終了します。
+合計
+使用済み
+ユーザー
+システム
+システム負荷
+CPU温度
+論理コア
+合計
+使用可能
+GPUの状態を読み取り中…
+このシステムでは、GPUの現在の使用率を取得できません。
+グラフィックスプロセッサ
+使用中のGPUメモリ
+GPUメモリ
+割り当て済みのGPUメモリ
+共有GPUメモリ
+空き容量
+読み取り速度
+書き込み速度
+↓ 現在のダウンロード
+↑ 現在のアップロード
+すべての接続を表示
+バッテリーとエネルギーの状態を読み取り中…
+内蔵バッテリーが見つかりません（デスクトップコンピュータ、または外部電源で動作中のコンピュータ）。
+マウント中のボリューム
+ネットワークインターフェイス
+アプリ別 · CPU
+アプリ別 · メモリ
+アプリ別 · ディスクの読み取り
+アプリ別 · ディスクの書き込み
+アプリ別 · エネルギー使用量
+アプリ別 · 通信量
+電力と温度
+システムの入力電力
+バッテリーの充電/放電
+スリープを妨げているもの
+スリープを妨げているものは見つかりませんでした
+接続を検索
+アプリ、PID、アドレス、プロトコル、サービスで検索
+不明
+ホスト名を調べる
+システムのDNSでこのアドレスの名前を調べます
+検索中…
+ホスト名なし
+サービスはポートから推測しています。「ホスト名を調べる」を使うと、アドレスがシステムのDNSに送信されます。
+プロセスを検索
+プロセス、PID、パスで検索
+個別に表示
+アプリ別にまとめる
+名前
+読み取り
+書き込み
+該当なし
+前へ
+次へ
+CPUは論理コア1個を基準に計算します。システムプロセスの一部のデータは読み取れません。
+CPUは論理コア1個を基準に計算します。システムプロセスの一部のデータは読み取れません。読み書き速度には、ほかのデバイスとのI/Oも含まれます。
+折りたたむ
+プロセスは終了したか、読み取れません
+プロセスを終了
+プロセスを終了しますか？
+プロセスの終了を要求しました
+強制終了
+強制終了しますか？
+強制終了を要求しました
+対象は、現在のユーザーのこのプロセスだけです。保存していない作業は失われる可能性があります。
+プロセスが変わったため、操作をキャンセルしました
+操作に失敗しました。プロセスの所有者、権限、ウィンドウの状態を確認してください。
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+읽는 중…
+읽을 수 없음
+측정 중…
+데이터 없음
+시스템에서 데이터를 제공하지 않았거나 접근이 거부되었습니다
+다시 시도
+시스템 상태를 읽을 수 없습니다
+", "
+1분 미만
+메뉴 막대 표시기
+모든 프로세스
+메모리
+디스크
+네트워크
+배터리
+시스템
+메모리 압력
+정상
+높음
+심각
+사용된 메모리
+스왑
+페이지 파일
+사용된 시스템 디스크
+읽기 및 쓰기 속도: 읽을 수 없음
+다운로드
+업로드
+사용 중인 GPU 메모리
+충전 중
+배터리로 작동 중
+충전 완료
+전원에 연결됨, 충전 중 아님
+배터리 잔량
+배터리
+사이클 수
+사이클 수
+성능 최대치
+상태
+배터리 성능 상태
+빌드
+모델
+가동 시간
+시작 시각
+알림 설정 읽는 중…
+높은 CPU 사용량 알림이 꺼져 있습니다
+설정에서 켜기
+기준값 변경
+높은 CPU 사용량 알림 설정
+프로세스
+프로세스
+메모리
+CPU 사용량 상위
+메모리 사용량 상위
+CPU를 가장 많이 쓰는 프로세스
+메모리를 가장 많이 쓰는 프로세스
+활성 상태 보기에서 열기
+작업 관리자에서 열기
+활성 상태 보기를 열 수 없습니다
+작업 관리자를 열 수 없습니다
+CPU는 프로세서 코어 하나를 기준으로 계산합니다. 활성 상태 보기와 마찬가지로 100%는 코어 하나를 모두 쓰는 것입니다. 시스템 프로세스의 일부 데이터는 읽지 못할 수 있습니다. 본인의 프로세스만 종료할 수 있으며, ‘프로세스’ 페이지에서 확인한 후에 종료됩니다.
+CPU는 프로세서 코어 하나를 기준으로 계산합니다. 100%는 코어 하나를 모두 쓰는 것입니다. 작업 관리자는 모든 코어를 기준으로 계산하므로 값이 더 낮습니다. 보호된 시스템 프로세스의 CPU 사용량은 읽을 수 없습니다. 본인의 프로세스만 종료할 수 있으며, ‘프로세스’ 페이지에서 확인한 후에 종료됩니다.
+전체
+사용됨
+사용자
+시스템
+시스템 부하
+CPU 온도
+논리 코어
+전체
+사용 가능
+GPU 상태 읽는 중…
+이 시스템은 GPU의 현재 사용량을 알려 주지 않습니다.
+그래픽 프로세서
+사용 중인 GPU 메모리
+GPU 메모리
+할당된 GPU 메모리
+공유 GPU 메모리
+남은 공간
+읽기 속도
+쓰기 속도
+↓ 현재 다운로드
+↑ 현재 업로드
+모든 연결 보기
+배터리 및 에너지 상태 읽는 중…
+내장 배터리를 찾지 못했습니다(데스크톱 컴퓨터이거나 외부 전원을 사용하는 컴퓨터).
+마운트된 볼륨
+네트워크 인터페이스
+앱별 · CPU
+앱별 · 메모리
+앱별 · 디스크 읽기
+앱별 · 디스크 쓰기
+앱별 · 에너지 사용량
+앱별 · 네트워크 트래픽
+전력 및 온도
+시스템 입력
+배터리 충전 또는 방전
+잠자기 방지
+잠자기를 방지하는 프로그램을 찾지 못했습니다
+연결 검색
+앱, PID, 주소, 프로토콜 또는 서비스로 검색
+알 수 없음
+호스트 이름 조회
+시스템의 DNS로 이 주소의 이름을 조회합니다
+조회 중…
+호스트 이름 없음
+서비스는 포트를 바탕으로 추정합니다. ‘호스트 이름 조회’를 누르면 주소를 시스템의 DNS로 보냅니다.
+프로세스 검색
+프로세스, PID 또는 경로로 검색
+따로 표시
+앱별로 묶기
+이름
+읽기
+쓰기
+일치하는 항목 없음
+이전
+다음
+CPU는 논리 코어 하나를 기준으로 계산합니다. 시스템 프로세스의 일부 데이터는 읽을 수 없습니다.
+CPU는 논리 코어 하나를 기준으로 계산합니다. 시스템 프로세스의 일부 데이터는 읽을 수 없습니다. 읽기 및 쓰기 속도에는 다른 장치와의 I/O가 포함됩니다.
+접기
+프로세스가 종료되었거나 읽을 수 없습니다
+프로세스 종료
+프로세스를 종료할까요?
+프로세스 종료 요청을 보냄
+강제 종료
+강제 종료할까요?
+강제 종료 요청을 보냄
+현재 사용자의 이 프로세스에만 영향을 줍니다. 저장하지 않은 작업이 손실될 수 있습니다.
+프로세스가 바뀌어 동작이 취소되었습니다
+동작에 실패했습니다. 프로세스의 소유자, 권한 또는 창의 상태를 확인하세요.
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 正在读取…
@@ -696,14 +962,153 @@ CPU 按单个逻辑核心计算。部分系统进程的数据无法读取。读�
 操作失败，请检查进程归属、权限或窗口状态。
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+正在讀取…
+無法讀取
+正在測量…
+沒有資料
+系統沒有提供資料，或沒有讀取權限
+重試
+無法讀取系統狀態
+、
+不到 1 分鐘
+選單列指示器
+所有處理程序
+記憶體
+磁碟
+網路
+電池
+系統
+記憶體壓力
+正常
+偏高
+嚴重
+已用記憶體
+交換空間
+分頁檔
+系統磁碟已用
+讀寫速度：無法讀取
+下載
+上傳
+使用中的 GPU 記憶體
+正在充電
+正在使用電池
+已充飽
+已接上電源，未充電
+電量
+電量
+循環次數
+循環次數
+最大容量
+狀態
+電池健康度
+組建編號
+型號
+已運作
+啟動時間
+正在讀取提醒設定…
+高 CPU 提醒已關閉
+前往設定開啟
+調整門檻
+高 CPU 提醒設定
+處理程序
+處理程序
+記憶體
+CPU 用量最高
+記憶體用量最高
+CPU 用量最高的處理程序
+記憶體用量最高的處理程序
+在活動監視器中打開
+在工作管理員中打開
+無法打開活動監視器
+無法打開工作管理員
+CPU 以單一處理器核心計算，100% 表示用滿一個核心，和活動監視器相同。系統處理程序的部分資料可能無法讀取。你只能在「處理程序」頁面結束自己的處理程序，並且需要先確認。
+CPU 以單一處理器核心計算，100% 表示用滿一個核心；工作管理員以全部核心計算，因此數值較低。無法讀取受保護的系統處理程序的 CPU 使用率。你只能在「處理程序」頁面結束自己的處理程序，並且需要先確認。
+總計
+已用
+使用者
+系統
+系統負載
+CPU 溫度
+邏輯核心
+總容量
+可用
+正在讀取 GPU 狀態…
+這個系統沒有提供 GPU 目前的使用率。
+圖形處理器
+使用中的 GPU 記憶體
+GPU 記憶體
+已配置的 GPU 記憶體
+共用 GPU 記憶體
+可用
+讀取速度
+寫入速度
+↓ 即時下載
+↑ 即時上傳
+查看所有連線
+正在讀取電池和能源狀態…
+沒有找到內建電池（桌上型電腦，或使用外接電源的電腦）。
+已掛載的磁碟區
+網路介面
+依 App · CPU
+依 App · 記憶體
+依 App · 磁碟讀取
+依 App · 磁碟寫入
+依 App · 耗能
+依 App · 網路流量
+功率和溫度
+系統輸入
+電池充放電
+防止睡眠
+沒有找到防止睡眠的程式
+搜尋連線
+依 App、PID、位址、通訊協定或服務搜尋
+不明
+查詢主機名稱
+用系統 DNS 查詢這個位址的名稱
+正在查詢…
+沒有主機名稱
+服務是依連接埠推測的。「查詢主機名稱」會將該位址傳送給系統 DNS。
+搜尋處理程序
+依處理程序、PID 或路徑搜尋
+分開顯示
+依 App 分組
+名稱
+讀取
+寫入
+沒有符合的項目
+上一頁
+下一頁
+CPU 以單一邏輯核心計算。部分系統處理程序的資料無法讀取。
+CPU 以單一邏輯核心計算。部分系統處理程序的資料無法讀取。讀寫速度包含其他裝置的 I/O。
+收合
+處理程序已結束或無法讀取
+結束處理程序
+結束處理程序？
+已送出結束處理程序的要求
+強制結束
+強制結束？
+已送出強制結束的要求
+只會影響目前使用者的這個處理程序。尚未儲存的工作可能會遺失。
+處理程序已改變，操作已取消
+操作失敗。請檢查處理程序的擁有者、你的權限或它的視窗狀態。
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -1105,8 +1510,14 @@ func (msgs Messages) DurationMinutes(minutes int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(minutes))) + " min"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(minutes), "group-off") + "分"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(minutes), "group-off") + "분"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(minutes), "group-off") + " 分钟"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(minutes), "group-off") + " 分鐘"
 		}
 	}
 }
@@ -1148,8 +1559,14 @@ func (msgs Messages) DurationHours(hours int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(hours))) + " hr"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(hours), "group-off") + "時間"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(hours), "group-off") + "시간"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(hours), "group-off") + " 小时"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(hours), "group-off") + " 小時"
 		}
 	}
 }
@@ -1193,8 +1610,14 @@ func (msgs Messages) DurationHoursMinutes(hours int, minutes int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(hours))) + " hr " + msgs.arg(i18n.FormatNumber("en", float64(minutes))) + " min"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(hours), "group-off") + "時間" + i18n.FormatNumberSkeleton("ja", float64(minutes), "group-off") + "分"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(hours), "group-off") + "시간 " + i18n.FormatNumberSkeleton("ko", float64(minutes), "group-off") + "분"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(hours), "group-off") + " 小时 " + i18n.FormatNumberSkeleton("zh-Hans", float64(minutes), "group-off") + " 分钟"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(hours), "group-off") + " 小時 " + i18n.FormatNumberSkeleton("zh-Hant", float64(minutes), "group-off") + " 分"
 		}
 	}
 }
@@ -1245,8 +1668,14 @@ func (msgs Messages) DurationDays(days int) string {
 				b.WriteString(" days")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天"
 		}
 	}
 }
@@ -1302,8 +1731,14 @@ func (msgs Messages) DurationDaysHours(days int, hours int) string {
 			b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(hours))))
 			b.WriteString(" hr")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日" + i18n.FormatNumberSkeleton("ja", float64(hours), "group-off") + "時間"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일 " + i18n.FormatNumberSkeleton("ko", float64(hours), "group-off") + "시간"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天 " + i18n.FormatNumberSkeleton("zh-Hans", float64(hours), "group-off") + " 小时"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天 " + i18n.FormatNumberSkeleton("zh-Hant", float64(hours), "group-off") + " 小時"
 		}
 	}
 }
@@ -1347,7 +1782,13 @@ func (msgs Messages) BootTime(date string, time_ string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(date) + ", " + msgs.arg(time_)
+		case "ja":
+			return date + " " + time_
+		case "ko":
+			return date + " " + time_
 		case "zh-Hans":
+			return date + " " + time_
+		case "zh-Hant":
 			return date + " " + time_
 		}
 	}
@@ -1392,8 +1833,14 @@ func (msgs Messages) DashboardUpdated(time_ time.Time) string {
 		switch lang {
 		case "", "en":
 			return "Last 2 minutes   ·   " + msgs.arg(i18n.FormatDate(msgs.dated("en"), time_, i18n.DateOptions{Time: i18n.MediumStyle}))
+		case "ja":
+			return "過去2分間   ·   " + i18n.FormatDate(msgs.dated("ja"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
+		case "ko":
+			return "최근 2분   ·   " + i18n.FormatDate(msgs.dated("ko"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
 		case "zh-Hans":
 			return "最近 2 分钟   ·   " + i18n.FormatDate(msgs.dated("zh-Hans"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
+		case "zh-Hant":
+			return "最近 2 分鐘   ·   " + i18n.FormatDate(msgs.dated("zh-Hant"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
 		}
 	}
 }
@@ -1453,8 +1900,14 @@ func (msgs Messages) CardDetails(page string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(page) + " details"
+		case "ja":
+			return page + "の詳細"
+		case "ko":
+			return page + " 세부 정보"
 		case "zh-Hans":
 			return page + "详情"
+		case "zh-Hant":
+			return "「" + page + "」的詳細資料"
 		}
 	}
 }
@@ -1535,8 +1988,14 @@ func (msgs Messages) CoresUse(list string) string {
 		switch lang {
 		case "", "en":
 			return "Use of each core: " + msgs.arg(list)
+		case "ja":
+			return "各コアの使用率：" + list
+		case "ko":
+			return "코어별 사용량: " + list
 		case "zh-Hans":
 			return "各核心占用：" + list
+		case "zh-Hant":
+			return "各核心使用率：" + list
 		}
 	}
 }
@@ -1580,8 +2039,14 @@ func (msgs Messages) Load(averages string) string {
 		switch lang {
 		case "", "en":
 			return "Load " + msgs.arg(averages)
+		case "ja":
+			return "負荷 " + averages
+		case "ko":
+			return "부하 " + averages
 		case "zh-Hans":
 			return "负载 " + averages
+		case "zh-Hant":
+			return "負載 " + averages
 		}
 	}
 }
@@ -1625,8 +2090,14 @@ func (msgs Messages) CpuUser(percent string) string {
 		switch lang {
 		case "", "en":
 			return "User " + msgs.arg(percent)
+		case "ja":
+			return "ユーザー " + percent
+		case "ko":
+			return "사용자 " + percent
 		case "zh-Hans":
 			return "用户 " + percent
+		case "zh-Hant":
+			return "使用者 " + percent
 		}
 	}
 }
@@ -1670,8 +2141,14 @@ func (msgs Messages) CpuSystem(percent string) string {
 		switch lang {
 		case "", "en":
 			return "System " + msgs.arg(percent)
+		case "ja":
+			return "システム " + percent
+		case "ko":
+			return "시스템 " + percent
 		case "zh-Hans":
 			return "系统 " + percent
+		case "zh-Hant":
+			return "系統 " + percent
 		}
 	}
 }
@@ -1717,7 +2194,13 @@ func (msgs Messages) UsedOfTotal(used string, total string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(used) + " used of " + msgs.arg(total)
+		case "ja":
+			return total + "中" + used + "使用"
+		case "ko":
+			return total + " 중 " + used + " 사용"
 		case "zh-Hans":
+			return "已用 " + used + "，共 " + total
+		case "zh-Hant":
 			return "已用 " + used + "，共 " + total
 		}
 	}
@@ -1762,7 +2245,13 @@ func (msgs Messages) UsedSize(used string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(used) + " used"
+		case "ja":
+			return used + "使用"
+		case "ko":
+			return used + " 사용"
 		case "zh-Hans":
+			return "已用 " + used
+		case "zh-Hant":
 			return "已用 " + used
 		}
 	}
@@ -1807,7 +2296,13 @@ func (msgs Messages) AvailableSize(size string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(size) + " available"
+		case "ja":
+			return size + "空き"
+		case "ko":
+			return size + " 남음"
 		case "zh-Hans":
+			return size + " 可用"
+		case "zh-Hant":
 			return size + " 可用"
 		}
 	}
@@ -1852,7 +2347,13 @@ func (msgs Messages) VolumeSpace(free string, total string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(free) + " available  /  " + msgs.arg(total)
+		case "ja":
+			return "空き " + free + "  /  " + total
+		case "ko":
+			return free + " 남음  /  " + total
 		case "zh-Hans":
+			return free + " 可用  /  " + total
+		case "zh-Hant":
 			return free + " 可用  /  " + total
 		}
 	}
@@ -1938,7 +2439,13 @@ func (msgs Messages) MemoryApp(size string) string {
 		switch lang {
 		case "", "en":
 			return "App " + msgs.arg(size)
+		case "ja":
+			return "アプリ " + size
+		case "ko":
+			return "앱 " + size
 		case "zh-Hans":
+			return "App " + size
+		case "zh-Hant":
 			return "App " + size
 		}
 	}
@@ -1983,8 +2490,14 @@ func (msgs Messages) MemoryWired(size string) string {
 		switch lang {
 		case "", "en":
 			return "Wired " + msgs.arg(size)
+		case "ja":
+			return "確保済み " + size
+		case "ko":
+			return "와이어드 " + size
 		case "zh-Hans":
 			return "不可换出 " + size
+		case "zh-Hant":
+			return "系統核心 " + size
 		}
 	}
 }
@@ -2026,8 +2539,14 @@ func (msgs Messages) MemoryCompressed(size string) string {
 		switch lang {
 		case "", "en":
 			return "Compressed " + msgs.arg(size)
+		case "ja":
+			return "圧縮 " + size
+		case "ko":
+			return "압축됨 " + size
 		case "zh-Hans":
 			return "压缩 " + size
+		case "zh-Hant":
+			return "已壓縮 " + size
 		}
 	}
 }
@@ -2069,8 +2588,14 @@ func (msgs Messages) MemoryCached(size string) string {
 		switch lang {
 		case "", "en":
 			return "Cached " + msgs.arg(size)
+		case "ja":
+			return "キャッシュ " + size
+		case "ko":
+			return "캐시됨 " + size
 		case "zh-Hans":
 			return "缓存 " + size
+		case "zh-Hant":
+			return "快取 " + size
 		}
 	}
 }
@@ -2139,8 +2664,14 @@ func (msgs Messages) ReadRate(rate string) string {
 		switch lang {
 		case "", "en":
 			return "Read " + msgs.arg(rate)
+		case "ja":
+			return "読み取り " + rate
+		case "ko":
+			return "읽기 " + rate
 		case "zh-Hans":
 			return "读取 " + rate
+		case "zh-Hant":
+			return "讀取 " + rate
 		}
 	}
 }
@@ -2184,8 +2715,14 @@ func (msgs Messages) WriteRate(rate string) string {
 		switch lang {
 		case "", "en":
 			return "Write " + msgs.arg(rate)
+		case "ja":
+			return "書き込み " + rate
+		case "ko":
+			return "쓰기 " + rate
 		case "zh-Hans":
 			return "写入 " + rate
+		case "zh-Hant":
+			return "寫入 " + rate
 		}
 	}
 }
@@ -2252,8 +2789,14 @@ func (msgs Messages) DownloadRate(rate string) string {
 		switch lang {
 		case "", "en":
 			return "Download " + msgs.arg(rate)
+		case "ja":
+			return "ダウンロード " + rate
+		case "ko":
+			return "다운로드 " + rate
 		case "zh-Hans":
 			return "下载 " + rate
+		case "zh-Hant":
+			return "下載 " + rate
 		}
 	}
 }
@@ -2295,8 +2838,14 @@ func (msgs Messages) UploadRate(rate string) string {
 		switch lang {
 		case "", "en":
 			return "Upload " + msgs.arg(rate)
+		case "ja":
+			return "アップロード " + rate
+		case "ko":
+			return "업로드 " + rate
 		case "zh-Hans":
 			return "上传 " + rate
+		case "zh-Hant":
+			return "上傳 " + rate
 		}
 	}
 }
@@ -2373,8 +2922,14 @@ func (msgs Messages) BatteryTimeLeft(time_ string) string {
 		switch lang {
 		case "", "en":
 			return "About " + msgs.arg(time_) + " left"
+		case "ja":
+			return "残り約" + time_
+		case "ko":
+			return "약 " + time_ + " 남음"
 		case "zh-Hans":
 			return "剩余约 " + time_
+		case "zh-Hant":
+			return "約剩 " + time_
 		}
 	}
 }
@@ -2416,8 +2971,14 @@ func (msgs Messages) BatteryTimeToFull(time_ string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(time_) + " until full"
+		case "ja":
+			return "充電完了まで" + time_
+		case "ko":
+			return "완충까지 " + time_
 		case "zh-Hans":
 			return "充满还需 " + time_
+		case "zh-Hant":
+			return time_ + "後充飽"
 		}
 	}
 }
@@ -2498,8 +3059,14 @@ func (msgs Messages) BatteryCyclesValue(count int) string {
 				b.WriteString(" cycles")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "回"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "회"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 次"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 次"
 		}
 	}
 }
@@ -2550,8 +3117,14 @@ func (msgs Messages) BatteryCapacityValue(percent string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(percent) + " of design capacity"
+		case "ja":
+			return "設計容量の" + percent
+		case "ko":
+			return "설계 용량의 " + percent
 		case "zh-Hans":
 			return percent + "（相对设计容量）"
+		case "zh-Hant":
+			return "設計容量的 " + percent
 		}
 	}
 }
@@ -2652,8 +3225,14 @@ func (msgs Messages) CoresPhysical(cores int) string {
 				b.WriteString(" cores")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(cores), "group-off") + "コア"
+		case "ko":
+			return "코어 " + i18n.FormatNumberSkeleton("ko", float64(cores), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(cores), "group-off") + " 核"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(cores), "group-off") + " 核心"
 		}
 	}
 }
@@ -2715,8 +3294,14 @@ func (msgs Messages) CoresThreads(cores int, threads int) string {
 				b.WriteString(" threads")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(cores), "group-off") + "コア、" + i18n.FormatNumberSkeleton("ja", float64(threads), "group-off") + "スレッド"
+		case "ko":
+			return "코어 " + i18n.FormatNumberSkeleton("ko", float64(cores), "group-off") + "개, 스레드 " + i18n.FormatNumberSkeleton("ko", float64(threads), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(cores), "group-off") + " 核 " + i18n.FormatNumberSkeleton("zh-Hans", float64(threads), "group-off") + " 线程"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(cores), "group-off") + " 核心，" + i18n.FormatNumberSkeleton("zh-Hant", float64(threads), "group-off") + " 執行緒"
 		}
 	}
 }
@@ -2774,8 +3359,14 @@ func (msgs Messages) CoresKinds(cores int, performance int, efficiency int) stri
 			b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(efficiency))))
 			b.WriteString(" efficiency)")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(cores), "group-off") + "コア（高性能" + i18n.FormatNumberSkeleton("ja", float64(performance), "group-off") + " + 高効率" + i18n.FormatNumberSkeleton("ja", float64(efficiency), "group-off") + "）"
+		case "ko":
+			return "코어 " + i18n.FormatNumberSkeleton("ko", float64(cores), "group-off") + "개(성능 " + i18n.FormatNumberSkeleton("ko", float64(performance), "group-off") + "개 + 효율 " + i18n.FormatNumberSkeleton("ko", float64(efficiency), "group-off") + "개)"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(cores), "group-off") + " 核（" + i18n.FormatNumberSkeleton("zh-Hans", float64(performance), "group-off") + " 性能核 + " + i18n.FormatNumberSkeleton("zh-Hans", float64(efficiency), "group-off") + " 能效核）"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(cores), "group-off") + " 核心（" + i18n.FormatNumberSkeleton("zh-Hant", float64(performance), "group-off") + " 效能 + " + i18n.FormatNumberSkeleton("zh-Hant", float64(efficiency), "group-off") + " 節能）"
 		}
 	}
 }
@@ -2841,8 +3432,14 @@ func (msgs Messages) CoresKindsThreads(cores int, performance int, efficiency in
 				b.WriteString(" threads")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(cores), "group-off") + "コア（高性能" + i18n.FormatNumberSkeleton("ja", float64(performance), "group-off") + " + 高効率" + i18n.FormatNumberSkeleton("ja", float64(efficiency), "group-off") + "）、" + i18n.FormatNumberSkeleton("ja", float64(threads), "group-off") + "スレッド"
+		case "ko":
+			return "코어 " + i18n.FormatNumberSkeleton("ko", float64(cores), "group-off") + "개(성능 " + i18n.FormatNumberSkeleton("ko", float64(performance), "group-off") + "개 + 효율 " + i18n.FormatNumberSkeleton("ko", float64(efficiency), "group-off") + "개), 스레드 " + i18n.FormatNumberSkeleton("ko", float64(threads), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(cores), "group-off") + " 核（" + i18n.FormatNumberSkeleton("zh-Hans", float64(performance), "group-off") + " 性能核 + " + i18n.FormatNumberSkeleton("zh-Hans", float64(efficiency), "group-off") + " 能效核） " + i18n.FormatNumberSkeleton("zh-Hans", float64(threads), "group-off") + " 线程"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(cores), "group-off") + " 核心（" + i18n.FormatNumberSkeleton("zh-Hant", float64(performance), "group-off") + " 效能 + " + i18n.FormatNumberSkeleton("zh-Hant", float64(efficiency), "group-off") + " 節能），" + i18n.FormatNumberSkeleton("zh-Hant", float64(threads), "group-off") + " 執行緒"
 		}
 	}
 }
@@ -2893,8 +3490,14 @@ func (msgs Messages) CoresThreadsOnly(threads int) string {
 				b.WriteString(" threads")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(threads), "group-off") + "スレッド"
+		case "ko":
+			return "스레드 " + i18n.FormatNumberSkeleton("ko", float64(threads), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(threads), "group-off") + " 线程"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(threads), "group-off") + " 執行緒"
 		}
 	}
 }
@@ -2964,8 +3567,14 @@ func (msgs Messages) AlertOn(threshold int, minutes int) string {
 				b.WriteString(" minutes")
 			}
 			return b.String()
+		case "ja":
+			return "高CPU使用率の通知：1つのプロセスが" + i18n.FormatNumberSkeleton("ja", float64(minutes), "group-off") + "分間、CPUを" + i18n.FormatNumberSkeleton("ja", float64(threshold), "group-off") + "%を超えて使用したとき"
+		case "ko":
+			return "높은 CPU 사용량 알림: 프로세스 하나가 " + i18n.FormatNumberSkeleton("ko", float64(minutes), "group-off") + "분 동안 CPU를 " + i18n.FormatNumberSkeleton("ko", float64(threshold), "group-off") + "% 넘게 사용할 때"
 		case "zh-Hans":
 			return "高 CPU 提醒：单个进程持续 " + i18n.FormatNumberSkeleton("zh-Hans", float64(minutes), "group-off") + " 分钟占用超过 " + i18n.FormatNumberSkeleton("zh-Hans", float64(threshold), "group-off") + "% CPU 时提醒"
+		case "zh-Hant":
+			return "高 CPU 提醒：單一處理程序的 CPU 使用率超過 " + i18n.FormatNumberSkeleton("zh-Hant", float64(threshold), "group-off") + "% 並持續 " + i18n.FormatNumberSkeleton("zh-Hant", float64(minutes), "group-off") + " 分鐘時提醒"
 		}
 	}
 }
@@ -3087,7 +3696,13 @@ func (msgs Messages) ProcessName(name string, pid string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(name) + ", PID " + msgs.arg(pid)
+		case "ja":
+			return name + "、PID " + pid
+		case "ko":
+			return name + ", PID " + pid
 		case "zh-Hans":
+			return name + "，PID " + pid
+		case "zh-Hant":
 			return name + "，PID " + pid
 		}
 	}
@@ -3231,7 +3846,13 @@ func (msgs Messages) CoreName(number string) string {
 		switch lang {
 		case "", "en":
 			return "Core " + msgs.arg(number)
+		case "ja":
+			return "コア" + number
+		case "ko":
+			return "코어 " + number
 		case "zh-Hans":
+			return "核心 " + number
+		case "zh-Hant":
 			return "核心 " + number
 		}
 	}
@@ -3276,8 +3897,14 @@ func (msgs Messages) CorePerformance(number string) string {
 		switch lang {
 		case "", "en":
 			return "P-core " + msgs.arg(number)
+		case "ja":
+			return "Pコア" + number
+		case "ko":
+			return "성능 " + number
 		case "zh-Hans":
 			return "性能核 " + number
+		case "zh-Hant":
+			return "效能 " + number
 		}
 	}
 }
@@ -3321,8 +3948,14 @@ func (msgs Messages) CoreEfficiency(number string) string {
 		switch lang {
 		case "", "en":
 			return "E-core " + msgs.arg(number)
+		case "ja":
+			return "Eコア" + number
+		case "ko":
+			return "효율 " + number
 		case "zh-Hans":
 			return "能效核 " + number
+		case "zh-Hant":
+			return "節能 " + number
 		}
 	}
 }
@@ -3382,8 +4015,14 @@ func (msgs Messages) MemoryStall(percent string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(percent) + "% of the last 10 seconds was spent waiting for memory"
+		case "ja":
+			return "過去10秒間のうち" + percent + "%はメモリの待ち時間でした"
+		case "ko":
+			return "최근 10초 중 " + percent + "%를 메모리를 기다리는 데 썼습니다"
 		case "zh-Hans":
 			return "10 秒内等待内存的时间占比 " + percent + "%"
+		case "zh-Hant":
+			return "最近 10 秒有 " + percent + "% 的時間在等待記憶體"
 		}
 	}
 }
@@ -3503,8 +4142,14 @@ func (msgs Messages) DiskOpenSpace(page string) string {
 		switch lang {
 		case "", "en":
 			return "Open " + msgs.arg(page)
+		case "ja":
+			return page + "を開く"
+		case "ko":
+			return page + " 열기"
 		case "zh-Hans":
 			return "打开" + page
+		case "zh-Hant":
+			return "打開" + page
 		}
 	}
 }
@@ -3601,8 +4246,14 @@ func (msgs Messages) InterfaceTotals(name string, received string, sent string) 
 		switch lang {
 		case "", "en":
 			return msgs.arg(name) + "  ·  Received " + msgs.arg(received) + "  ·  Sent " + msgs.arg(sent)
+		case "ja":
+			return name + "  ·  受信 " + received + "  ·  送信 " + sent
+		case "ko":
+			return name + "  ·  받음 " + received + "  ·  보냄 " + sent
 		case "zh-Hans":
 			return name + "  ·  已接收 " + received + "  ·  已发送 " + sent
+		case "zh-Hant":
+			return name + "  ·  已接收 " + received + "  ·  已傳送 " + sent
 		}
 	}
 }
@@ -3853,8 +4504,14 @@ func (msgs Messages) ProcessCount(count int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項"
 		}
 	}
 }
@@ -3944,8 +4601,14 @@ func (msgs Messages) InspectorMemory(size string) string {
 		switch lang {
 		case "", "en":
 			return "Memory   " + msgs.arg(size)
+		case "ja":
+			return "メモリ   " + size
+		case "ko":
+			return "메모리   " + size
 		case "zh-Hans":
 			return "内存   " + size
+		case "zh-Hant":
+			return "記憶體   " + size
 		}
 	}
 }
@@ -3996,8 +4659,14 @@ func (msgs Messages) InspectorParent(name string, pid string) string {
 		switch lang {
 		case "", "en":
 			return "Parent process · " + msgs.arg(name) + " (" + msgs.arg(pid) + ")"
+		case "ja":
+			return "親プロセス · " + name + " (" + pid + ")"
+		case "ko":
+			return "상위 프로세스 · " + name + " (" + pid + ")"
 		case "zh-Hans":
 			return "父进程 · " + name + " (" + pid + ")"
+		case "zh-Hant":
+			return "父處理程序 · " + name + " (" + pid + ")"
 		}
 	}
 }
@@ -4041,8 +4710,14 @@ func (msgs Messages) InspectorChild(name string, pid string) string {
 		switch lang {
 		case "", "en":
 			return "Child process · " + msgs.arg(name) + " (" + msgs.arg(pid) + ")"
+		case "ja":
+			return "子プロセス · " + name + " (" + pid + ")"
+		case "ko":
+			return "하위 프로세스 · " + name + " (" + pid + ")"
 		case "zh-Hans":
 			return "子进程 · " + name + " (" + pid + ")"
+		case "zh-Hant":
+			return "子處理程序 · " + name + " (" + pid + ")"
 		}
 	}
 }
@@ -4088,8 +4763,14 @@ func (msgs Messages) InspectorStarted(time_ string, path string) string {
 		switch lang {
 		case "", "en":
 			return "Started " + msgs.arg(time_) + "  ·  " + msgs.arg(path)
+		case "ja":
+			return "開始 " + time_ + "  ·  " + path
+		case "ko":
+			return time_ + "에 시작  ·  " + path
 		case "zh-Hans":
 			return "启动于 " + time_ + "  ·  " + path
+		case "zh-Hant":
+			return "啟動於 " + time_ + "  ·  " + path
 		}
 	}
 }

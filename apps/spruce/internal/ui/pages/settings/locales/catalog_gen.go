@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -582,6 +582,312 @@ Export diagnostics?
 This saves the Spruce version, system information, your settings, and recent logs and crash reports. They may contain file paths and app names. The file is saved only to the location you choose and isn't uploaded.
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+設定のカテゴリ
+一般
+メニューバー
+通知領域
+自動ルール
+クリーンアップ
+ヘルスモニタ
+履歴
+情報
+システムに合わせる
+外観
+ライトまたはダークの外観を使うか、システムに合わせます。
+ライト
+ダーク
+言語
+ログイン時にSpruceを開く
+サインイン後、ウィンドウを開かずに通知領域で静かに動作します。
+ログイン後、ウィンドウを開かずにメニューバーで静かに動作します。
+ログイン後、Spruceを自動的に開きます。
+ログイン項目を開く
+ウィンドウを閉じても通知領域で動作を続ける
+Spruceはバックグラウンドで定期的にチェックし、空き容量が少なくなると通知します。
+ウィンドウを閉じてもメニューバーで動作を続ける
+Spruceはバックグラウンドで定期的にチェックし、空き容量が少なくなると通知します。オフにすると、ウィンドウを閉じたときにSpruceが終了します。
+バックグラウンドのチェック
+バックグラウンドで定期的にチェック
+解放できる容量を数時間ごとにチェックします。電源に接続中で、コンピュータの負荷が高くないときだけ実行します。読み取るだけで、何も削除しません。
+Spruceを開いている間、解放できる容量を数時間ごとにチェックします。電源に接続中で、コンピュータの負荷が高くないときだけ実行します。読み取るだけで、何も削除しません。
+通知
+空き容量が少なくなったら通知
+システムディスクの空き容量が下の値を下回ると通知します。
+通知のしきい値
+通知がオフになっています。システムの設定でSpruceからの通知を許可できます
+アクセス権
+フルディスクアクセス
+許可済み
+未許可
+不要
+判定できません
+アクセスを許可
+許可を待っています…
+システム設定を開けませんでした
+チェック中…
+デフォルトの設定に戻す
+すべての設定が初期値に戻ります。除外するフォルダと検索する場所のリストは空になるかデフォルトに戻り、「ログイン時にSpruceを開く」と自動クリーンアップのルールはオフになります。履歴には影響しません。
+デフォルトに戻す…
+デフォルトに戻す
+デフォルトの設定に戻しますか？
+デフォルトに戻す
+Spruceのアイコン
+Spruceのアイコンを表示
+通知領域にSpruceのアイコンを表示します。空き容量の確認、すぐに行うチェック、ウィンドウを開く操作ができます。
+メニューバーにSpruceのメインアイコンを表示します。空き容量の確認、すぐに行うチェック、ウィンドウを開く操作ができます。
+通知領域にアイコンがない場合、ウィンドウを閉じるとSpruceは終了します。
+メニューバーにアイコンがない場合、SpruceはDockに残ります。
+スタイル
+アイコンのみ
+アイコンと空き容量
+空き容量のみ
+アイコンと値
+値のみ
+グラフ
+カラードット
+CPUインジケータを表示
+CPUの使用率をメニューバーにリアルタイムで表示します。クリックするとコアとプロセスを確認できます。
+メモリ
+メモリインジケータを表示
+メモリの使用量をメニューバーに表示します。クリックすると、メモリの内訳と使用しているプロセスを確認できます。
+ネットワーク
+ネットワークインジケータを表示
+アップロードとダウンロードの速度をメニューバーにリアルタイムで表示します。
+温度
+温度インジケータを表示
+センサーの最高温度と過去1分間の変化をメニューバーに表示します。
+ディスク
+ディスクインジケータを表示
+ディスクの読み書き速度と空き容量をメニューバーに表示します。
+Windows版では、自動クリーンアップはまだ利用できません。項目がごみ箱に入りきらない場合、Windowsは完全に削除するかどうかを確認します。そのため、コンピュータの前に誰もいない状態では、項目が必ずごみ箱に移動されることをSpruceは保証できません。
+ルール
+通知
+週ごとのまとめ
+自動でクリーンアップした容量を毎週月曜日にお知らせします。
+まだ実行されていません。次回のバックグラウンドのチェック時に実行します
+該当する項目はチェック後に表示されます
+すべてのクリーンアップ機能
+除外するフォルダ
+どのクリーンアップ機能も、これらの場所にあるものを削除しません。
+プロジェクトフォルダ
+これらのフォルダで、プロジェクトのビルド成果物を探します。
+未使用とみなす日数
+この日数を超えて変更されていないプロジェクトのビルド成果物だけを表示します。
+検索する場所
+これらのフォルダとその直下のサブフォルダで、インストーラとディスクイメージを探します。
+大きなファイルのサイズ
+このサイズ以上のファイルを大きなファイルとして扱います。
+フォルダを追加…
+選択中…
+フォルダはまだ追加されていません
+このフォルダはすでにリストにあります
+フォルダを選択するウィンドウを開けませんでした
+追加できるのはフォルダだけです
+重複したパスや不完全なパスをリストから外しました
+高CPU使用率の通知
+CPU使用率が高いときに通知
+プロセスが長時間CPUを多く使っているときに通知します。通知するだけで、プロセスは終了しません。
+プロセッサコア1個を基準に計算します。100%はコア1個分、200%はコア2個分をすべて使っている状態です。
+継続時間
+プロセスがしきい値を超えた状態がこの時間続いたときだけ通知します。
+保存する日数
+これより古い履歴は自動的に削除されます。
+履歴を保存する日数を減らしますか？
+記録を削除
+履歴を消去
+履歴をすべて削除します。復元できません。
+履歴を消去…
+オンに調整しました
+オフに調整しました
+開発バージョン
+ディスクのクリーンアップとシステムのメンテナンスを行うデスクトップツール。
+Webサイト
+リリースノート
+問題を報告
+ブラウザを開けませんでした
+アップデート
+新しいバージョン
+アップデートを確認…
+ダウンロード中
+インストール中
+アップデートの準備ができました
+まだ確認していません
+アップデートはインストールされませんでした。ダウンロードページから手動でアップデートしてください
+ダウンロードページを開く
+再起動してアップデート
+アップデートを自動的に確認
+新しいバージョンがあるかを1日に1回GitHubに問い合わせます。データはアップロードしません。
+自動的にダウンロードし、終了時にインストール
+データフォルダ
+ログ
+プライバシー
+設定と履歴はこのコンピュータにのみ保存され、アップロードされません
+アップデートの確認時にはGitHubに接続します。
+オープンソースライセンス
+ライセンスの全文を表示
+閉じる
+診断情報
+問題を報告するときに添付できます。
+書き出す…
+診断情報を書き出しますか？
+Spruceのバージョン、システム情報、設定、最近のログとクラッシュレポートを保存します。ファイルのパスやアプリの名前が含まれることがあります。ファイルは選択した場所にのみ保存され、アップロードされません。
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+설정 카테고리
+일반
+메뉴 막대
+알림 영역
+자동 정리
+정리
+상태 모니터
+작업 기록
+정보
+시스템 설정 따르기
+화면 모드
+라이트 또는 다크 화면 모드를 사용하거나 시스템 설정을 따릅니다.
+라이트
+다크
+언어
+로그인 시 Spruce 열기
+로그인하면 창을 열지 않고 알림 영역에서 조용히 실행됩니다.
+로그인하면 창을 열지 않고 메뉴 막대에서 조용히 실행됩니다.
+로그인하면 Spruce를 자동으로 엽니다.
+로그인 항목 열기
+창을 닫은 후에도 알림 영역에서 계속 실행
+Spruce가 백그라운드에서 정기적으로 확인하고 공간이 부족하면 알려 줍니다.
+창을 닫은 후에도 메뉴 막대에서 계속 실행
+Spruce가 백그라운드에서 정기적으로 확인하고 공간이 부족하면 알려 줍니다. 이 설정을 끄면 창을 닫을 때 Spruce가 종료됩니다.
+백그라운드 확인
+백그라운드에서 정기적으로 확인
+확보할 수 있는 공간을 몇 시간마다 확인합니다. 컴퓨터가 전원에 연결되어 있고 바쁘지 않을 때만 실행되며, 읽기만 할 뿐 아무것도 삭제하지 않습니다.
+Spruce가 열려 있는 동안 확보할 수 있는 공간을 몇 시간마다 확인합니다. 컴퓨터가 전원에 연결되어 있고 바쁘지 않을 때만 실행되며, 읽기만 할 뿐 아무것도 삭제하지 않습니다.
+알림
+공간이 부족하면 알리기
+시스템 디스크의 남은 공간이 아래 값보다 적어지면 알림을 보냅니다.
+알림 기준값
+알림이 꺼져 있습니다. 시스템 설정에서 Spruce의 알림을 허용할 수 있습니다
+권한
+전체 디스크 접근 권한
+허용됨
+허용되지 않음
+필요 없음
+알 수 없음
+접근 허용
+허용 대기 중…
+시스템 설정을 열 수 없습니다
+확인 중…
+기본 설정 복원
+모든 설정이 처음 값으로 돌아가고, 제외할 폴더 목록과 검색 위치 목록이 비워지거나 기본값으로 복원되며, ‘로그인 시 Spruce 열기’와 자동 정리 규칙이 꺼집니다. 작업 기록에는 영향을 주지 않습니다.
+기본 설정 복원…
+기본 설정 복원
+기본 설정을 복원할까요?
+기본 설정 복원
+Spruce 아이콘
+Spruce 아이콘 표시
+알림 영역에 Spruce 아이콘을 표시합니다. 남은 공간을 보고, 바로 확인하고, 창을 빠르게 열 수 있습니다.
+메뉴 막대에 Spruce 기본 아이콘을 표시합니다. 남은 공간을 보고, 바로 확인하고, 창을 빠르게 열 수 있습니다.
+알림 영역에 아이콘이 없으면 창을 닫을 때 Spruce가 종료됩니다.
+메뉴 막대에 아이콘이 없으면 Spruce가 Dock에 남아 있습니다.
+스타일
+아이콘만
+아이콘 및 공간
+공간만
+아이콘 및 값
+값만
+그래프
+색상 점
+CPU 표시기 표시
+메뉴 막대에 실시간 CPU 사용량을 표시합니다. 클릭하면 코어와 프로세스를 볼 수 있습니다.
+메모리
+메모리 표시기 표시
+메뉴 막대에 메모리 사용량을 표시합니다. 클릭하면 메모리의 용도와 메모리를 쓰는 프로세스를 볼 수 있습니다.
+네트워크
+네트워크 표시기 표시
+메뉴 막대에 실시간 업로드 및 다운로드 속도를 표시합니다.
+온도
+온도 표시기 표시
+메뉴 막대에 센서의 최고 온도와 최근 1분 동안의 변화를 표시합니다.
+디스크
+디스크 표시기 표시
+메뉴 막대에 디스크 읽기 및 쓰기 속도와 남은 공간을 표시합니다.
+자동 정리는 아직 Windows에서 사용할 수 없습니다. 항목을 휴지통에 담을 수 없으면 Windows가 영구 삭제할지 묻기 때문에, 컴퓨터 앞에 아무도 없으면 Spruce는 항목이 휴지통으로만 옮겨진다고 보장할 수 없습니다.
+규칙
+알림
+주간 요약
+자동으로 정리한 용량을 매주 월요일에 알려 줍니다.
+아직 실행되지 않았습니다. 다음 백그라운드 확인 때 실행됩니다
+확인을 마치면 조건에 맞는 항목이 표시됩니다
+모든 정리 기능
+제외할 폴더
+어떤 정리 기능도 이 위치에서는 아무것도 삭제하지 않습니다.
+프로젝트 폴더
+이 폴더에서 프로젝트의 빌드 산출물을 찾습니다.
+쓰지 않은 최소 일수
+이 일수보다 오래 변경되지 않은 프로젝트의 빌드 산출물만 나열합니다.
+검색 위치
+이 폴더와 바로 아래 하위 폴더에서 설치 파일과 디스크 이미지를 찾습니다.
+큰 파일 크기
+이 크기 이상인 파일을 큰 파일로 봅니다.
+폴더 추가…
+선택 중…
+아직 추가한 폴더가 없습니다
+이 폴더는 이미 목록에 있습니다
+폴더 선택 창을 열 수 없습니다
+폴더만 추가할 수 있습니다
+중복되거나 완전하지 않은 경로를 목록에서 제거했습니다
+높은 CPU 사용량 알림
+CPU 사용량이 높으면 알리기
+프로세스가 오랫동안 CPU를 많이 사용하면 알려 줍니다. 알리기만 하며 프로세스를 종료하지 않습니다.
+프로세서 코어 하나를 기준으로 계산합니다. 100%는 코어 하나, 200%는 코어 두 개를 모두 쓰는 것입니다.
+지속 시간
+프로세스가 이 시간 동안 계속 기준값을 넘을 때만 알려 줍니다.
+보관 일수
+이보다 오래된 작업 기록은 자동으로 삭제됩니다.
+작업 기록 보관 일수를 줄일까요?
+기록 삭제
+작업 기록 지우기
+작업 기록을 모두 삭제하며 복구할 수 없습니다.
+작업 기록 지우기…
+켬으로 조정됨
+끔으로 조정됨
+개발 버전
+디스크를 정리하고 시스템을 관리하는 데스크톱 도구입니다.
+웹사이트
+릴리스 노트
+문제 신고
+브라우저를 열 수 없습니다
+업데이트
+새 버전
+업데이트 확인…
+다운로드 중
+설치 중
+업데이트가 준비되었습니다
+아직 확인하지 않음
+업데이트가 설치되지 않았습니다. 다운로드 페이지로 이동해 직접 업데이트하세요
+다운로드 페이지 열기
+다시 시작하고 업데이트
+자동으로 업데이트 확인
+하루에 한 번 GitHub에 새 버전을 문의하며, 데이터를 업로드하지 않습니다.
+자동으로 다운로드하고 종료할 때 설치
+데이터 폴더
+로그
+개인정보 보호
+설정과 작업 기록은 이 컴퓨터에만 저장되며 업로드되지 않습니다
+업데이트를 확인할 때 GitHub에 연결합니다.
+오픈 소스 라이선스
+라이선스 전문 보기
+닫기
+진단 정보
+문제를 신고할 때 첨부할 수 있습니다.
+내보내기…
+진단 정보를 내보낼까요?
+Spruce 버전, 시스템 정보, 설정, 최근 로그와 충돌 보고서를 저장합니다. 파일 경로와 앱 이름이 포함될 수 있습니다. 파일은 선택한 위치에만 저장되며 업로드되지 않습니다.
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 设置分类
@@ -735,14 +1041,173 @@ Windows 版暂不提供自动清理。Windows 在回收站放不下某个项目�
 会保存 Spruce 的版本、系统信息、设置、最近的日志和崩溃报告。其中可能包含文件路径和应用名称。文件只保存到你选择的位置，不会上传。
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+設定類別
+一般
+選單列
+通知區域
+自動清理
+清理
+健康監測
+操作記錄
+關於
+跟隨系統
+外觀
+使用淺色或深色外觀，或跟隨系統。
+淺色
+深色
+語言
+登入時打開 Spruce
+登入後在通知區域安靜執行，不會打開視窗。
+登入後在選單列安靜執行，不會打開視窗。
+登入後自動打開 Spruce。
+打開登入項目
+關閉視窗後繼續在通知區域執行
+Spruce 會在背景定期檢查，並在空間不足時提醒你。
+關閉視窗後繼續在選單列執行
+Spruce 會在背景定期檢查，並在空間不足時提醒你。關閉這個選項後，關閉視窗就會結束 Spruce。
+背景檢查
+在背景定期檢查
+每隔幾小時檢查一次可以釋放的空間。只在電腦接上電源且不忙碌時進行，只會讀取，不會刪除任何東西。
+Spruce 打開時，每隔幾小時檢查一次可以釋放的空間。只在電腦接上電源且不忙碌時進行，只會讀取，不會刪除任何東西。
+提醒
+空間不足時提醒我
+系統磁碟的可用空間低於下方的值時傳送通知。
+提醒門檻
+通知已關閉，你可以在系統的設定中允許 Spruce 傳送通知
+權限
+完全取用磁碟
+已授權
+未授權
+不需要
+無法確定
+授予權限
+正在等待授權…
+無法打開系統設定
+正在檢查…
+還原預設值
+所有設定都會回到初始值，排除的資料夾會清空，搜尋位置會還原預設值，「登入時打開 Spruce」和自動清理規則會關閉。操作記錄不受影響。
+還原預設值…
+還原預設值
+還原預設值？
+還原預設值
+Spruce 圖示
+顯示 Spruce 圖示
+在通知區域顯示 Spruce 圖示，可以查看可用空間、立即檢查和快速打開視窗。
+在選單列顯示 Spruce 主圖示，可以查看可用空間、立即檢查和快速打開視窗。
+通知區域沒有圖示時，關閉視窗就會結束 Spruce。
+選單列沒有圖示時，Spruce 會留在 Dock 中。
+樣式
+僅圖示
+圖示和空間
+僅空間
+圖示和數值
+僅數值
+圖表
+彩色圓點
+顯示 CPU 指示器
+在選單列顯示即時 CPU 使用率。按一下可以查看核心和處理程序。
+記憶體
+顯示記憶體指示器
+在選單列顯示記憶體用量。按一下可以查看記憶體的用途和使用記憶體的處理程序。
+網路
+顯示網路指示器
+在選單列顯示即時上傳和下載速度。
+溫度
+顯示溫度指示器
+在選單列顯示感測器的最高溫度，以及最近一分鐘的變化。
+磁碟
+顯示磁碟指示器
+在選單列顯示磁碟讀寫速度和可用空間。
+Windows 版目前還沒有自動清理。資源回收筒放不下某個項目時，Windows 會詢問是否永久刪除，因此電腦前沒有人時，Spruce 無法保證項目只會移到資源回收筒。
+規則
+通知
+每週摘要
+每週一告訴你自動清理了多少。
+還沒有執行過，下次背景檢查時執行
+檢查後會顯示符合條件的項目
+所有清理功能
+排除的資料夾
+任何清理功能都不會刪除這些位置裡的任何東西。
+專案資料夾
+在這些資料夾裡尋找專案的建置產物。
+最少閒置天數
+專案超過這個天數沒有變更，才會列出它的建置產物。
+搜尋位置
+在這些資料夾和它們的下一層子資料夾裡尋找安裝檔和磁碟映像檔。
+大型檔案大小
+達到這個大小的檔案會視為大型檔案。
+加入資料夾…
+正在選擇…
+還沒有加入資料夾
+這個資料夾已經在清單中
+無法打開選擇資料夾的視窗
+只能加入資料夾
+已從清單中移除重複或不完整的路徑
+高 CPU 提醒
+CPU 使用率過高時提醒我
+有處理程序長時間佔用大量 CPU 時提醒你。只會提醒，不會結束處理程序。
+以單一處理器核心計算：100% 是用滿一個核心，200% 是用滿兩個核心。
+持續時間
+處理程序持續超過門檻這麼久才會提醒。
+保留天數
+更早的操作記錄會自動刪除。
+縮短操作記錄的保留天數？
+刪除記錄
+清除操作記錄
+刪除全部操作記錄，無法復原。
+清除操作記錄…
+已調整為開啟
+已調整為關閉
+開發版本
+清理磁碟、維護系統的桌面工具。
+官方網站
+版本說明
+回報問題
+無法打開瀏覽器
+更新
+新版本
+檢查更新…
+正在下載
+正在安裝
+更新已準備就緒
+還沒有檢查過
+更新沒有安裝，請前往下載頁面手動更新
+打開下載頁面
+重新啟動並更新
+自動檢查更新
+每天向 GitHub 查詢一次新版本，不會上傳任何資料。
+自動下載，並在結束 Spruce 時安裝
+資料目錄
+記錄檔
+隱私權
+設定和操作記錄只儲存在這台電腦上，不會上傳
+檢查更新時會連線到 GitHub。
+開放原始碼授權
+查看授權全文
+關閉
+診斷資訊
+回報問題時可以附上。
+匯出…
+匯出診斷資訊？
+會儲存 Spruce 的版本、系統資訊、你的設定，以及最近的記錄檔和當機報告。其中可能包含檔案路徑和 App 名稱。檔案只會儲存到你選擇的位置，不會上傳。
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -1284,8 +1749,14 @@ func (msgs Messages) FullDiskAccessDescription(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Needed to optimize the Safari and Mail databases, read the " + msgs.arg(trash) + " and find leftover files of some apps."
+		case "ja":
+			return "Safariとメールのデータベースの最適化、" + trash + "の読み取り、一部のアプリが残したファイルの検索に必要です。"
+		case "ko":
+			return "Safari와 Mail의 데이터베이스를 최적화하고, " + trash + "을 읽고, 일부 앱의 남은 파일을 찾는 데 필요합니다."
 		case "zh-Hans":
 			return "优化 Safari 和邮件的数据库、读取" + trash + "和查找部分应用的残留文件时需要这项权限。"
+		case "zh-Hant":
+			return "最佳化 Safari 和郵件的資料庫、讀取" + trash + "，以及尋找部分 App 的殘留檔案時需要。"
 		}
 	}
 }
@@ -1650,8 +2121,14 @@ func (msgs Messages) AutoIntro(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Automatic cleanup only moves files to the " + msgs.arg(trash) + ". It never runs commands and never deletes anything permanently. Every run is recorded in the history, and items can be put back until the " + msgs.arg(trash) + " is emptied. It runs only while the computer is plugged in and not busy. Items you put back aren't cleaned automatically again."
+		case "ja":
+			return "自動クリーンアップは、ファイルを" + trash + "に移動するだけです。コマンドを実行することも、完全に削除することもありません。実行のたびに履歴に記録され、" + trash + "を空にするまでは項目を元に戻せます。電源に接続中で、コンピュータの負荷が高くないときだけ実行します。元に戻した項目が再び自動でクリーンアップされることはありません。"
+		case "ko":
+			return "자동 정리는 파일을 " + trash + "으로 옮기기만 합니다. 명령을 실행하지 않으며 아무것도 영구 삭제하지 않습니다. 실행할 때마다 작업 기록에 저장되고, " + trash + "을 비우기 전까지 항목을 원래 위치로 되돌려 놓을 수 있습니다. 컴퓨터가 전원에 연결되어 있고 바쁘지 않을 때만 실행됩니다. 되돌려 놓은 항목은 다시 자동으로 정리하지 않습니다."
 		case "zh-Hans":
 			return "自动清理只会把文件移到" + trash + "，不会运行命令，也不会直接删除。每次运行都会记在操作历史里，在清空" + trash + "之前可以放回原处。只在接通电源、电脑不忙时运行。你放回原处的项目不会再被自动清理。"
+		case "zh-Hant":
+			return "自動清理只會將檔案移到" + trash + "，絕不會執行指令，也絕不會永久刪除任何東西。每次執行都會寫入操作記錄，在清空" + trash + "之前都可以放回原處。只在電腦接上電源且不忙碌時執行。你放回原處的項目不會再被自動清理。"
 		}
 	}
 }
@@ -1729,8 +2206,14 @@ func (msgs Messages) RuleAppCachesDescription(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Every week, moves app caches that haven't changed for 30 days to the " + msgs.arg(trash) + ". Caches of running apps are left alone."
+		case "ja":
+			return "毎週、アプリのキャッシュのうち、30日間変更されていないものを" + trash + "に移動します。起動中のアプリのキャッシュには触れません。"
+		case "ko":
+			return "30일 동안 변경되지 않은 앱 캐시를 매주 " + trash + "으로 옮깁니다. 실행 중인 앱의 캐시는 건드리지 않습니다."
 		case "zh-Hans":
 			return "每周把 30 天没有改动的应用缓存移到" + trash + "。正在运行的应用的缓存不会处理。"
+		case "zh-Hant":
+			return "每週將 30 天沒有變更的 App 快取移到" + trash + "。不會處理執行中 App 的快取。"
 		}
 	}
 }
@@ -1774,8 +2257,14 @@ func (msgs Messages) RuleInstallersDescription(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Every day, moves installers and disk images (.dmg, .pkg) in Downloads that are more than 7 days old and whose app is already installed to the " + msgs.arg(trash) + ". Archives, system images and files in other folders are left alone, as are those that are mounted or for which Spruce can't tell whether they are mounted."
+		case "ja":
+			return "毎日、「ダウンロード」に入ってから7日を超え、アプリがすでにインストールされているインストーラとディスクイメージ（.dmg、.pkg）を" + trash + "に移動します。圧縮ファイル、システムイメージ、ほかのフォルダにあるものには触れません。マウント中のイメージや、マウントされているか確認できないイメージにも触れません。"
+		case "ko":
+			return "다운로드 폴더에 있는 설치 파일과 디스크 이미지(.dmg, .pkg) 중 7일이 넘었고 앱이 이미 설치된 것을 매일 " + trash + "으로 옮깁니다. 압축 파일, 시스템 이미지, 다른 폴더의 파일은 건드리지 않으며, 마운트되어 있거나 마운트 여부를 확인할 수 없는 것도 건드리지 않습니다."
 		case "zh-Hans":
 			return "每天把「下载」里超过 7 天、对应的应用已经装好的安装包和磁盘映像（.dmg、.pkg）移到" + trash + "。压缩包、系统映像和其他文件夹里的不会处理，正在挂载或无法确认是否挂载的也不会处理。"
+		case "zh-Hant":
+			return "每天將「下載項目」裡超過 7 天、對應的 App 已經裝好的安裝檔和磁碟映像檔（.dmg、.pkg）移到" + trash + "。不會處理壓縮檔、系統映像檔和其他資料夾裡的檔案，也不會處理已掛載或無法確認是否掛載的映像檔。"
 		}
 	}
 }
@@ -1819,8 +2308,14 @@ func (msgs Messages) RuleBuildOutputDescription(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Every week, moves build output such as node_modules and target in projects that haven't changed for 90 days to the " + msgs.arg(trash) + ". Projects with uncommitted changes, with a Git status that can't be determined, or with files under version control in the build output folder are left alone. Projects that aren't Git repositories are judged by the time of their last change."
+		case "ja":
+			return "毎週、90日間変更されていないプロジェクトのビルド成果物（node_modulesやtargetなど）を" + trash + "に移動します。未コミットの変更があるプロジェクト、Gitの状態を判定できないプロジェクト、ビルド成果物のフォルダにバージョン管理されているファイルがあるプロジェクトには触れません。Gitリポジトリではないプロジェクトは、最後に変更された日時で判断します。"
+		case "ko":
+			return "90일 동안 변경되지 않은 프로젝트의 node_modules, target 등 빌드 산출물을 매주 " + trash + "으로 옮깁니다. 커밋하지 않은 변경이 있거나, Git 상태를 확인할 수 없거나, 빌드 산출물 폴더에 버전 관리 중인 파일이 있는 프로젝트는 건드리지 않습니다. Git 저장소가 아닌 프로젝트는 마지막 변경 시간을 기준으로 판단합니다."
 		case "zh-Hans":
 			return "每周把 90 天没有改动的项目里的 node_modules、target 等构建产物移到" + trash + "。有未提交改动、无法确定 Git 状态，或构建产物文件夹里有纳入版本控制的文件的项目不会处理；不是 Git 仓库的项目按最后改动时间判断。"
+		case "zh-Hant":
+			return "每週將 90 天沒有變更的專案裡的 node_modules、target 等建置產物移到" + trash + "。不會處理有未提交的變更、無法確定 Git 狀態，或建置產物資料夾裡有納入版本控制的檔案的專案；不是 Git 儲存庫的專案以最後變更時間判斷。"
 		}
 	}
 }
@@ -1864,8 +2359,14 @@ func (msgs Messages) RuleIncompleteDownloadsDescription(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Every day, moves unfinished downloads that haven't changed for more than 7 days to the " + msgs.arg(trash) + "."
+		case "ja":
+			return "毎日、完了していないダウンロードのうち、7日を超えて変更されていないものを" + trash + "に移動します。"
+		case "ko":
+			return "완료되지 않은 다운로드 중 7일 넘게 변경되지 않은 것을 매일 " + trash + "으로 옮깁니다."
 		case "zh-Hans":
 			return "每天把超过 7 天没有变化的未完成下载移到" + trash + "。"
+		case "zh-Hant":
+			return "每天將超過 7 天沒有變更的未完成下載項目移到" + trash + "。"
 		}
 	}
 }
@@ -1911,8 +2412,14 @@ func (msgs Messages) RuleLastRun(when string, size string, trash string) string 
 		switch lang {
 		case "", "en":
 			return "Last run: " + msgs.arg(when) + ", moved " + msgs.arg(size) + " to the " + msgs.arg(trash)
+		case "ja":
+			return "前回の実行：" + when + "、" + size + "を" + trash + "に移動"
+		case "ko":
+			return "마지막 실행: " + when + ", " + size + "를 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "上次运行：" + when + "，移到" + trash + " " + size
+		case "zh-Hant":
+			return "上次執行：" + when + "，將 " + size + " 移到" + trash
 		}
 	}
 }
@@ -1985,8 +2492,14 @@ func (msgs Messages) RuleMatching(count int, size string) string {
 				b.WriteString(msgs.arg(size))
 			}
 			return b.String()
+		case "ja":
+			return "現在該当するもの：" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目、" + size
+		case "ko":
+			return "지금 조건에 맞는 항목: " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개, " + size
 		case "zh-Hans":
 			return "现在符合条件的：" + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项，" + size
+		case "zh-Hant":
+			return "目前符合條件：" + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項，" + size
 		}
 	}
 }
@@ -2134,7 +2647,13 @@ func (msgs Messages) FolderRemove(path string) string {
 		switch lang {
 		case "", "en":
 			return "Remove " + msgs.arg(path)
+		case "ja":
+			return path + "をリストから外す"
+		case "ko":
+			return "목록에서 " + path + " 제거"
 		case "zh-Hans":
+			return "移除 " + path
+		case "zh-Hant":
 			return "移除 " + path
 		}
 	}
@@ -2195,8 +2714,14 @@ func (msgs Messages) FolderListFull(count int) string {
 				b.WriteString(" folders weren't added")
 			}
 			return b.String()
+		case "ja":
+			return "リストがいっぱいです。" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個のフォルダは追加されませんでした"
+		case "ko":
+			return "목록이 가득 찼습니다. 폴더 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 추가하지 않았습니다"
 		case "zh-Hans":
 			return "列表已满，有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个文件夹没有添加"
+		case "zh-Hant":
+			return "清單已滿，有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個資料夾沒有加入"
 		}
 	}
 }
@@ -2261,8 +2786,14 @@ func (msgs Messages) FolderMaximum(count int) string {
 				b.WriteString(" folders at most")
 			}
 			return b.String()
+		case "ja":
+			return "最大" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個"
+		case "ko":
+			return "최대 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return "最多 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return "最多 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個資料夾"
 		}
 	}
 }
@@ -2355,8 +2886,14 @@ func (msgs Messages) Minutes(count int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(count))) + " min"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "分"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "분"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 分钟"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 分鐘"
 		}
 	}
 }
@@ -2454,8 +2991,14 @@ func (msgs Messages) RetentionMessage(days int, records int, trash string) strin
 				b.WriteString(" can no longer be put back from the history either.")
 			}
 			return b.String()
+		case "ja":
+			return "過去" + i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日分だけを残します。それより古い" + i18n.FormatNumberSkeleton("ja", float64(records), "group-off") + "件の履歴はすぐに削除され、復元できません。その記録で" + trash + "に移動した項目も、履歴から元に戻せなくなります。"
+		case "ko":
+			return "최근 " + i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일의 기록만 보관됩니다. 더 오래된 작업 기록 " + i18n.FormatNumberSkeleton("ko", float64(records), "group-off") + "개는 즉시 삭제되며 복구할 수 없습니다. 이 기록에서 " + trash + "으로 옮긴 항목도 더 이상 작업 기록에서 원래 위치로 되돌려 놓을 수 없습니다."
 		case "zh-Hans":
 			return "只保留最近 " + i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天，更早的 " + i18n.FormatNumberSkeleton("zh-Hans", float64(records), "group-off") + " 条操作记录会立即删除，无法恢复。这些记录中移到" + trash + "的项目也不能再在操作历史里放回原处。"
+		case "zh-Hant":
+			return "只會保留最近 " + i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天，更早的 " + i18n.FormatNumberSkeleton("zh-Hant", float64(records), "group-off") + " 筆操作記錄會立即刪除，無法復原。這些記錄中移到" + trash + "的項目，也無法再從操作記錄放回原處。"
 		}
 	}
 }
@@ -2515,8 +3058,14 @@ func (msgs Messages) RetentionMessageUncounted(days int, trash string) string {
 			b.WriteString(msgs.arg(trash))
 			b.WriteString(" can no longer be put back from the history either.")
 			return b.String()
+		case "ja":
+			return "過去" + i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日分だけを残します。それより古い履歴はすぐに削除され、復元できません。その記録で" + trash + "に移動した項目も、履歴から元に戻せなくなります。"
+		case "ko":
+			return "최근 " + i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일의 기록만 보관됩니다. 더 오래된 작업 기록은 즉시 삭제되며 복구할 수 없습니다. 이 기록에서 " + trash + "으로 옮긴 항목도 더 이상 작업 기록에서 원래 위치로 되돌려 놓을 수 없습니다."
 		case "zh-Hans":
 			return "只保留最近 " + i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天，更早的操作记录会立即删除，无法恢复。这些记录中移到" + trash + "的项目也不能再在操作历史里放回原处。"
+		case "zh-Hant":
+			return "只會保留最近 " + i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天，更早的操作記錄會立即刪除，無法復原。這些記錄中移到" + trash + "的項目，也無法再從操作記錄放回原處。"
 		}
 	}
 }
@@ -2588,7 +3137,13 @@ func (msgs Messages) DaysUnit(count int) string {
 				b.WriteString("days")
 			}
 			return b.String()
+		case "ja":
+			return "日"
+		case "ko":
+			return "일"
 		case "zh-Hans":
+			return "天"
+		case "zh-Hant":
 			return "天"
 		}
 	}
@@ -2640,8 +3195,14 @@ func (msgs Messages) DaysValue(count int) string {
 				b.WriteString(" days")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "日"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "일"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 天"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 天"
 		}
 	}
 }
@@ -2685,8 +3246,14 @@ func (msgs Messages) RangeError(min_ int, max_ int) string {
 		switch lang {
 		case "", "en":
 			return "Enter a whole number from " + msgs.arg(i18n.FormatNumberSkeleton("en", float64(min_), "group-off")) + " to " + msgs.arg(i18n.FormatNumberSkeleton("en", float64(max_), "group-off"))
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(min_), "group-off") + "から" + i18n.FormatNumberSkeleton("ja", float64(max_), "group-off") + "までの整数を入力してください"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(min_), "group-off") + "~" + i18n.FormatNumberSkeleton("ko", float64(max_), "group-off") + " 사이의 정수를 입력하세요"
 		case "zh-Hans":
 			return "请输入 " + i18n.FormatNumberSkeleton("zh-Hans", float64(min_), "group-off") + " 到 " + i18n.FormatNumberSkeleton("zh-Hans", float64(max_), "group-off") + " 之间的整数"
+		case "zh-Hant":
+			return "請輸入 " + i18n.FormatNumberSkeleton("zh-Hant", float64(min_), "group-off") + " 到 " + i18n.FormatNumberSkeleton("zh-Hant", float64(max_), "group-off") + " 之間的整數"
 		}
 	}
 }
@@ -2730,8 +3297,14 @@ func (msgs Messages) AdjustedTo(value string) string {
 		switch lang {
 		case "", "en":
 			return "Adjusted to " + msgs.arg(value)
+		case "ja":
+			return value + "に調整しました"
+		case "ko":
+			return "다음 값으로 조정됨: " + value
 		case "zh-Hans":
 			return "已调整为 " + value
+		case "zh-Hant":
+			return "已調整為 " + value
 		}
 	}
 }
@@ -2791,7 +3364,13 @@ func (msgs Messages) AboutVersion(version string) string {
 		switch lang {
 		case "", "en":
 			return "Version " + msgs.arg(version)
+		case "ja":
+			return "バージョン" + version
+		case "ko":
+			return "버전 " + version
 		case "zh-Hans":
+			return "版本 " + version
+		case "zh-Hant":
 			return "版本 " + version
 		}
 	}
@@ -2910,8 +3489,14 @@ func (msgs Messages) UpdateDownloadingPercent(percent int) string {
 		switch lang {
 		case "", "en":
 			return "Downloading " + msgs.arg(i18n.FormatNumber("en", float64(percent))) + "%"
+		case "ja":
+			return "ダウンロード中 " + i18n.FormatNumber("ja", float64(percent)) + "%"
+		case "ko":
+			return "다운로드 중 " + i18n.FormatNumber("ko", float64(percent)) + "%"
 		case "zh-Hans":
 			return "正在下载 " + i18n.FormatNumber("zh-Hans", float64(percent)) + "%"
+		case "zh-Hant":
+			return "正在下載 " + i18n.FormatNumber("zh-Hant", float64(percent)) + "%"
 		}
 	}
 }
@@ -2967,8 +3552,14 @@ func (msgs Messages) UpdateFound(version string) string {
 		switch lang {
 		case "", "en":
 			return "Version " + msgs.arg(version) + " is available"
+		case "ja":
+			return "バージョン" + version + "が利用可能です"
+		case "ko":
+			return version + " 버전을 사용할 수 있습니다"
 		case "zh-Hans":
 			return "发现新版本 " + version
+		case "zh-Hant":
+			return "有新版本 " + version
 		}
 	}
 }
@@ -3019,8 +3610,14 @@ func (msgs Messages) UpdateLastChecked(when string) string {
 		switch lang {
 		case "", "en":
 			return "Last checked: " + msgs.arg(when)
+		case "ja":
+			return "前回の確認：" + when
+		case "ko":
+			return "마지막 확인: " + when
 		case "zh-Hans":
 			return "上次检查：" + when
+		case "zh-Hant":
+			return "上次檢查：" + when
 		}
 	}
 }
@@ -3122,8 +3719,23 @@ func (msgs Messages) ShowInFileManager(fileManager string) string {
 		switch lang {
 		case "", "en":
 			return "Show in " + msgs.arg(fileManager)
+		case "ja":
+			return fileManager + "で表示"
+		case "ko":
+			return fileManager + "에서 보기"
 		case "zh-Hans":
 			return "在" + fileManager + "中显示"
+		case "zh-Hant":
+			var b strings.Builder
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中顯示")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中顯示")
+			}
+			return b.String()
 		}
 	}
 }
@@ -3209,8 +3821,14 @@ func (msgs Messages) FontName(name string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(name) + " font"
+		case "ja":
+			return name + "フォント"
+		case "ko":
+			return name + " 서체"
 		case "zh-Hans":
 			return name + " 字体"
+		case "zh-Hant":
+			return name + " 字型"
 		}
 	}
 }
@@ -3266,8 +3884,14 @@ func (msgs Messages) DiagnosticsSaved(path string) string {
 		switch lang {
 		case "", "en":
 			return "Saved to " + msgs.arg(path)
+		case "ja":
+			return path + "に保存しました"
+		case "ko":
+			return "저장 위치: " + path
 		case "zh-Hans":
 			return "已保存到 " + path
+		case "zh-Hant":
+			return "已儲存到 " + path
 		}
 	}
 }
@@ -3334,8 +3958,14 @@ func (msgs Messages) DiagnosticsFailed(reason string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn’t save the diagnostics: " + msgs.arg(reason)
+		case "ja":
+			return "診断情報を保存できませんでした：" + reason
+		case "ko":
+			return "진단 정보를 저장할 수 없음: " + reason
 		case "zh-Hans":
 			return "没能保存诊断信息：" + reason
+		case "zh-Hant":
+			return "無法儲存診斷資訊：" + reason
 		}
 	}
 }

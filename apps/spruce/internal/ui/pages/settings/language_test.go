@@ -66,7 +66,7 @@ func TestTheLanguageChangesInPlace(t *testing.T) {
 
 // Every tab speaks English, down to what assistive technology reads. The names of other pages, which package nav writes, and of the languages are not this page's.
 func TestEveryTabInEnglish(t *testing.T) {
-	theirs := map[string]bool{"简体中文": true, nav.DevJunk.TitleIn("en"): true, nav.Installers.TitleIn("en"): true, nav.Space.TitleIn("en"): true}
+	theirs := map[string]bool{"简体中文": true, "繁體中文": true, "日本語": true, "한국어": true, nav.DevJunk.TitleIn("en"): true, nav.Installers.TitleIn("en"): true, nav.Space.TitleIn("en"): true}
 	for _, goos := range []string{"darwin", "windows"} {
 		p := start(t, options{goos: goos, updater: selfManaged, logs: dataDir + "/logs", diagnostics: &exporter{}})
 		p.speak("en")
