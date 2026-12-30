@@ -145,6 +145,8 @@ type SpaceTrashResult struct {
 	Undoable bool `json:"undoable"`
 	// NotUndoable counts the moves the system put outside the Trash folders Spruce can put back from (iCloud Drive, for one).
 	NotUndoable int `json:"notUndoable"`
+	// NotRecorded is set when the move could not be written to the history.
+	NotRecorded bool `json:"-"`
 }
 
 // Space is the controller of the 空间透视 page. It keeps the last scan's tree, so the page opens one folder at a time without scanning again; moving an entry to the Trash corrects the sizes above it in place.
@@ -494,8 +496,12 @@ func (s *Space) Trash(ctx context.Context, scanID string, paths []string) (Space
 	} else if s.ledger != nil && trash.CanRestore() {
 		res.NotUndoable = len(moves)
 	}
-	if s.record(runID, started, res, moved, info) {
-		res.RunID = runID
+	if res.Items+len(res.Failed) > 0 {
+		if s.record(runID, started, res, moved, info) {
+			res.RunID = runID
+		} else {
+			res.NotRecorded = true
+		}
 	}
 	return res, nil
 }
@@ -528,6 +534,11 @@ func (s *Space) trashReason(err error) string {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return "已经不存在了"
+	case errors.Is(err, trash.ErrDoesNotFit):
+		return cleanup.ReasonDoesNotFit
+	case errors.Is(err, trash.ErrDeleted):
+		s.log.Warn("the Recycle Bin did not keep an item", "err", err)
+		return cleanup.ReasonDeleted
 	case errors.Is(err, fs.ErrPermission):
 		return "没有权限移动这个项目"
 	case errors.Is(err, context.Canceled):
@@ -537,25 +548,22 @@ func (s *Space) trashReason(err error) string {
 	return "没能移到" + binName() + "，详情已记录到日志"
 }
 
-// record writes the move to the history as runID, with what the ledger kept (info): what went to the Trash and what stayed. It reports whether a run was recorded.
+// record writes the move to the history as runID, with what the ledger kept (info): what went to the Trash and what stayed. It reports whether that worked.
 func (s *Space) record(runID string, started time.Time, res SpaceTrashResult, moved []string, info *history.UndoInfo) bool {
-	if res.Items == 0 && len(res.Failed) == 0 {
-		return false
-	}
-	var lines []string
+	var lines []history.Line
 	for i, p := range moved {
 		if i == maxDetailFailures {
-			lines = append(lines, fmt.Sprintf("另有 %d 项已移到%s", len(moved)-maxDetailFailures, binName()))
+			lines = append(lines, history.Line{Text: fmt.Sprintf("另有 %d 项已移到%s", len(moved)-maxDetailFailures, binName())})
 			break
 		}
-		lines = append(lines, "已移到"+binName()+"："+spaceShortPath(s.home, p))
+		lines = append(lines, history.Line{Text: "已移到" + binName() + "：" + spaceShortPath(s.home, p), Path: p, Moved: true})
 	}
 	for i, f := range res.Failed {
 		if i == maxDetailFailures {
-			lines = append(lines, fmt.Sprintf("另有 %d 项未能处理", len(res.Failed)-maxDetailFailures))
+			lines = append(lines, history.Line{Text: fmt.Sprintf("另有 %d 项未能处理", len(res.Failed)-maxDetailFailures)})
 			break
 		}
-		lines = append(lines, spaceShortPath(s.home, f.Path)+"："+f.Reason)
+		lines = append(lines, history.Line{Text: spaceShortPath(s.home, f.Path) + "：" + f.Reason, Path: f.Path})
 	}
 	run := history.Run{
 		ID:        runID,
@@ -563,7 +571,8 @@ func (s *Space) record(runID string, started time.Time, res SpaceTrashResult, mo
 		StartedAt: started,
 		EndedAt:   time.Now(),
 		Summary:   &history.Totals{Trashed: res.Trashed, Items: res.Items, Failed: len(res.Failed)},
-		Details:   lines,
+		Details:   history.Texts(lines),
+		Lines:     lines,
 		Undo:      info,
 	}
 	if err := s.history.Append(run); err != nil {

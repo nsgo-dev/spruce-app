@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "command": "restore",
+  "restore": {
+    "runId": "20261115T090000Z-0001",
+    "items": 2,
+    "bytes": 350000000,
+    "moves": [
+      {
+        "path": "/Users/u/Downloads/Tool.dmg",
+        "size": 200000000,
+        "dir": false
+      },
+      {
+        "path": "/Users/u/Downloads/x.crdownload",
+        "size": 150000000,
+        "dir": false
+      }
+    ]
+  }
+}

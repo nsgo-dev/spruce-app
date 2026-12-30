@@ -57,8 +57,7 @@ Spruce supports macOS (Apple silicon and Intel) and Windows (x64 and arm64). Lin
 
 Windows currently omits features that rely on unattended or reversible macOS flows:
 
-- no tray icon (closing the window quits Spruce);
-- background checks and low-space alerts run only while the window is open;
+- closing the window quits Spruce, and with it background checks and low-space alerts, unless you turn on staying in the notification area in Settings;
 - Recycle Bin moves require confirmation and have no in-app undo or `spruce restore`;
 - no automatic cleaning rules or weekly summary.
 
@@ -67,7 +66,7 @@ Windows currently omits features that rely on unattended or reversible macOS flo
 Download packages from [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) or [spruce.yldm.ai](https://spruce.yldm.ai):
 
 - **macOS:** `spruce-<version>-macos-arm64.dmg` (Apple silicon) or `spruce-<version>-macos-x64.dmg` (Intel), signed with a Developer ID and notarized by Apple. Drag Spruce to Applications.
-- **Windows:** `spruce-<version>-windows-x64-setup.exe` or `spruce-<version>-windows-arm64-setup.exe` (per-user installer; not yet code-signed, so SmartScreen may require More info -> Run anyway).
+- **Windows:** `spruce-<version>-windows-x64-setup.exe` or `spruce-<version>-windows-arm64-setup.exe` (per-user installer, code-signed; SmartScreen may still ask about a new version, then choose More info -> Run anyway).
 - **Linux** The monitor is available for x64 and arm64 on [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) as an AppImage, Debian package (`.deb`) or Arch package (`.pkg.tar.gz`).
 
 Or install via the release script, which verifies `.sha256` before installing. On macOS:
@@ -82,11 +81,11 @@ On Windows (PowerShell):
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-Each release includes `checksums.txt`. Spruce does not self-update; re-run the installer or download the new release. Full Disk Access on macOS is optional and only needed for Safari/Mail/Messages database optimization, reading the Trash, some app leftovers and container size snapshots.
+Each release includes `checksums.txt`. Check for updates in 设置 → 关于 (Settings → About), re-run the installer or download the new release. Automatic checks are off by default; a check asks GitHub for the latest release and sends nothing about your disk. Full Disk Access on macOS is optional and only needed for Safari/Mail/Messages database optimization, reading the Trash, some app leftovers and container size snapshots.
 
 ## Command line
 
-Invoke the same executable: `Spruce.app/Contents/MacOS/Spruce <command>` on macOS, or `Spruce.exe <command>` on Windows. Only `clean --yes` and `restore --yes` modify files.
+Invoke the same executable: `Spruce.app/Contents/MacOS/Spruce <command>` on macOS, or `Spruce.com <command>` on Windows, which waits in the console for `Spruce.exe`. Only `clean --yes` and `restore --yes` modify files.
 
 | Command | Description |
 | --- | --- |
@@ -100,7 +99,7 @@ Invoke the same executable: `Spruce.app/Contents/MacOS/Spruce <command>` on macO
 
 Pass `--json` (all commands except `help`) for a single JSON object on stdout with logs on stderr. Exit codes: `0` success, `1` failure, `2` usage error, `3` partial completion, `4` busy (another clean is running), `130` interrupted.
 
-The CLI shares a clean lock with the app, stops cleanly on Ctrl+C/SIGTERM/SIGHUP, and refuses to run as root on macOS. On macOS, grant Full Disk Access to your terminal for complete scans; on Windows, use `start /wait Spruce.exe ...` in `cmd.exe` or set UTF-8 output encoding in PowerShell before piping.
+The CLI shares a clean lock with the app, stops cleanly on Ctrl+C/SIGTERM/SIGHUP, and refuses to run as root on macOS. On macOS, grant Full Disk Access to your terminal for complete scans; on Windows, set UTF-8 output encoding in PowerShell before piping.
 
 ## Development
 

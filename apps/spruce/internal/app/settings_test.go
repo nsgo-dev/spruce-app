@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -183,5 +185,39 @@ func TestSettingsAbout(t *testing.T) {
 	s := NewSettings(newSettingsStore(t), &fakeLogin{}, slog.New(slog.DiscardHandler), "1.2.3", dir)
 	if a, err := s.About(); err != nil || a != (AppAbout{Version: "1.2.3", DataDir: dir}) {
 		t.Errorf("About = %+v, %v", a, err)
+	}
+}
+
+func TestSettingsSaveOverAnUnreadableFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	st, err := settings.Open(path, dir, func() settings.AppSettings { return settings.Defaults(dir) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewSettings(st, &fakeLogin{}, slog.New(slog.DiscardHandler), "", dir)
+	if p := s.Problem(); p.Kind != settings.LoadUnreadable {
+		t.Fatalf("problem %+v", p)
+	}
+	if _, err := s.Update(s.Get()); err == nil || !strings.Contains(err.Error(), "没有保存") {
+		t.Errorf("Update = %v", err)
+	}
+	if _, err := s.Reset(); err == nil || !strings.Contains(err.Error(), "没有保存") {
+		t.Errorf("Reset = %v", err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Update(s.Get()); !errors.Is(err, ErrSettingsReloaded) {
+		t.Errorf("Update once it can be read = %v", err)
+	}
+	if _, err := s.Update(s.Get()); err != nil {
+		t.Errorf("the next Update = %v", err)
 	}
 }

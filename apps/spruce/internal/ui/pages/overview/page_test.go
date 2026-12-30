@@ -59,7 +59,7 @@ func scan() cleanup.ScanResult {
 	trash.Kind, trash.Warning = cleanup.KindTrash, "清空后无法恢复，默认不选"
 	npm := category("dev-junk:tool-npm", "npm 缓存", "运行 npm cache clean --force，清空 npm 下载的包", "node", cleanup.DeletePermanent,
 		item(home+"/.npm/_cacache", 1340*mb, true, 3*24*time.Hour))
-	npm.Command = "npm cache clean --force"
+	npm.Command, npm.Effect = "npm cache clean --force", "清空 npm 下载的包"
 	running := category("system-junk:app-caches-running", "正在运行的应用的缓存", "这些应用正在运行", "cache", cleanup.DeletePermanent,
 		item(home+"/Library/Caches/com.running", 300*mb, false, time.Hour))
 	running.Warning = "这些应用正在运行，建议先退出再清理"
@@ -524,6 +524,25 @@ func TestDenied(t *testing.T) {
 	p.WaitUntil(wait, func() bool { return p.checks() == 1 })
 }
 
+// 开启提醒 says when the system lets no notification through, until it does.
+func TestLowDiskAlertThatCannotNotify(t *testing.T) {
+	st := ready()
+	st.Disk = &app.DiskState{Volume: "Macintosh HD", Free: 12 * gb, Total: 500 * gb, Low: true}
+	p := open(t, st)
+	p.NotificationAnswer = core.NotificationsDenied
+	p.WaitFor("id:low-disk-offer", wait)
+	p.Press("id:low-disk-offer >> text:开启提醒")
+	p.waitText("id:notify-blocked", "提醒已开启，但系统没有允许 Spruce 发送通知")
+	p.Press("id:notify-blocked-settings")
+	if len(p.PermissionSettings) != 1 {
+		t.Errorf("opened %v", p.PermissionSettings)
+	}
+	p.SetEnvironment(core.Environment{Lifecycle: core.LifecycleInactive})
+	p.NotificationPermission = core.NotificationsGranted
+	p.SetEnvironment(core.Environment{Lifecycle: core.LifecycleActive})
+	p.WaitForGone("id:notify-blocked", wait)
+}
+
 // State I: a low disk changes the conclusion, links to 空间透视 and offers the alert, which turns the setting on.
 func TestLowDisk(t *testing.T) {
 	st := ready()
@@ -538,6 +557,9 @@ func TestLowDisk(t *testing.T) {
 	p.Press("id:low-disk-offer >> text:开启提醒")
 	p.WaitUntil(wait, func() bool { return p.stores.Settings.Value().General.LowDiskAlert })
 	p.WaitForGone("id:low-disk-offer", wait)
+	if p.Exists("id:notify-blocked") {
+		t.Error("says the notifications are blocked while they are allowed")
+	}
 	p.Press("id:disk-low >> role:link")
 	if p.nav.Current() != nav.Space {
 		t.Errorf("看看是什么占用了空间 went to %q", p.nav.Current())

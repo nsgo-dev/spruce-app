@@ -264,3 +264,6 @@ func (f *Files) Reveal(_ context.Context, path string) error {
 	f.revealed = append(f.revealed, path)
 	return f.RevealErr
 }
+
+// Problem implements store.SettingsService: the settings were read.
+func (s *Settings) Problem() settings.LoadProblem { return settings.LoadProblem{} }

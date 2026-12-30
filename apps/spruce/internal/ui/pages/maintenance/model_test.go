@@ -47,6 +47,53 @@ func TestTaskLines(t *testing.T) {
 	}
 }
 
+// TestEveryStatus: each sentence the tasks end with is shown whole beside its status, the same whether the result carries a Reason or is a record from before they did.
+func TestEveryStatus(t *testing.T) {
+	for _, c := range []struct {
+		outcome taskresult.Outcome
+		reason  taskresult.Reason
+		msg     string
+		status  string
+	}{
+		{taskresult.Unchanged, taskresult.ReasonAlreadyDone, "应用数据库已经很紧凑，无需优化", "无需处理"},
+		{taskresult.Unchanged, taskresult.ReasonAlreadyDone, "没有找到需要优化的应用数据库", "无需处理"},
+		{taskresult.Unchanged, taskresult.ReasonAlreadyDone, "Spotlight 索引正常，无需修复", "无需处理"},
+		{taskresult.Unchanged, taskresult.ReasonAlreadyDone, "没有发现失效的「打开方式」记录", "无需处理"},
+		{taskresult.Unchanged, taskresult.ReasonAlreadyDone, "没有需要清除的缩略图缓存", "无需处理"},
+		{taskresult.Unchanged, taskresult.ReasonAlreadyDone, "Windows 搜索服务运行正常", "无需处理"},
+		{taskresult.Unchanged, taskresult.ReasonAlreadyDone, "Windows 搜索服务正在启动", "无需处理"},
+		{taskresult.Skipped, taskresult.ReasonSkipped, "VPN 已连接，为避免断线已跳过；断开 VPN 后再运行一次", "已跳过"},
+		{taskresult.Skipped, taskresult.ReasonSkipped, "无法确认 VPN 是否已连接，为避免断线已跳过", "已跳过"},
+		{taskresult.Skipped, taskresult.ReasonSkipped, "Safari 仍在运行，已跳过；退出后再运行一次", "已跳过"},
+		{taskresult.Skipped, taskresult.ReasonSkipped, "Safari 的数据库正被占用，已跳过；稍后再运行一次", "已跳过"},
+		{taskresult.Skipped, taskresult.ReasonSkipped, "磁盘空间不足，未优化 Safari 的数据库", "已跳过"},
+		{taskresult.Skipped, taskresult.ReasonSkipped, "Spotlight 索引状态正在变化，未做改动；稍后再运行一次", "已跳过"},
+		{taskresult.Skipped, taskresult.ReasonSkipped, "Windows 搜索服务正在停止，请稍后再运行一次", "已跳过"},
+		{taskresult.Skipped, taskresult.ReasonSkipped, "维护已中断，未执行", "已跳过"},
+		{taskresult.Skipped, taskresult.ReasonSkipped, "已取消管理员授权，未执行", "已跳过"},
+		{taskresult.Skipped, taskresult.ReasonUncertain, enginemaint.StoppedUncertain, "已跳过"},
+		{taskresult.Applied, "", "已刷新 DNS 缓存", "已完成"},
+		{taskresult.Failed, "", "刷新失败", "失败"},
+	} {
+		if !c.reason.Valid() {
+			t.Errorf("reason %q is not valid", c.reason)
+		}
+		for _, reason := range []taskresult.Reason{c.reason, ""} {
+			res := r("dns", c.outcome, c.msg)
+			res.Reason = reason
+			if l := TaskLines([]taskresult.Result{res}, nil)[0]; l.Status != c.status || l.Message != c.msg {
+				t.Errorf("reason %q: %q | %q, want %q | %q", reason, l.Status, l.Message, c.status, c.msg)
+			}
+		}
+	}
+	// Only a record without a Reason has an ending taken off: one with it is shown as the task wrote it.
+	res := r("dns", taskresult.Skipped, "Safari 仍在运行，已跳过")
+	res.Reason = taskresult.ReasonSkipped
+	if l := TaskLines([]taskresult.Result{res}, nil)[0]; l.Message != res.Message {
+		t.Errorf("message with a reason %q", l.Message)
+	}
+}
+
 func TestStatusLabels(t *testing.T) {
 	for o, want := range map[taskresult.Outcome]string{taskresult.Unchanged: "无需处理", taskresult.Failed: "失败", "odd": "odd"} {
 		if got := StatusLabel(taskresult.Result{Outcome: o}); got != want {
@@ -58,8 +105,10 @@ func TestStatusLabels(t *testing.T) {
 func TestUnfinished(t *testing.T) {
 	partial := r("b", taskresult.Applied, "另有 2 个未能清除")
 	partial.Partial = true
+	uncertain := r("g", taskresult.Skipped, enginemaint.StoppedUncertain)
+	uncertain.Reason = taskresult.ReasonUncertain
 	got := Unfinished([]taskresult.Result{r("a", taskresult.Applied, "好"), partial, r("c", taskresult.Unchanged, ""), r("d", taskresult.Skipped, "取消"),
-		r("e", taskresult.Unavailable, "没有"), r("f", taskresult.Failed, "坏"), r("g", taskresult.Skipped, enginemaint.StoppedUncertain)})
+		r("e", taskresult.Unavailable, "没有"), r("f", taskresult.Failed, "坏"), uncertain})
 	if !reflect.DeepEqual(got, []string{"b", "d", "f"}) {
 		t.Errorf("Unfinished = %q", got)
 	}

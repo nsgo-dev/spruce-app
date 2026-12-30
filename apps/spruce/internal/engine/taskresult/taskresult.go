@@ -38,12 +38,18 @@ type Reason string
 const (
 	// ReasonFullDiskAccess marks a result that is Skipped because the app lacks Full Disk Access (macOS). The page offers 去授权 only for results with this reason.
 	ReasonFullDiskAccess Reason = "fullDiskAccess"
+	// ReasonAlreadyDone marks a result that is Unchanged because what the task would do was already done, e.g. every database was compact.
+	ReasonAlreadyDone Reason = "alreadyDone"
+	// ReasonSkipped marks a result that is Skipped because the task left things alone: something was in its way (an open app, a VPN), or the run was refused or stopped.
+	ReasonSkipped Reason = "skipped"
+	// ReasonUncertain marks a result that is Skipped of an admin task that was stopped once it may have started as root, so nobody knows whether it ran or still runs.
+	ReasonUncertain Reason = "uncertain"
 )
 
 // Valid reports whether r is empty or one of the declared reasons.
 func (r Reason) Valid() bool {
 	switch r {
-	case "", ReasonFullDiskAccess:
+	case "", ReasonFullDiskAccess, ReasonAlreadyDone, ReasonSkipped, ReasonUncertain:
 		return true
 	}
 	return false
@@ -55,11 +61,11 @@ type Result struct {
 	TaskID string `json:"taskId"`
 	// Outcome is how the task ended.
 	Outcome Outcome `json:"outcome"`
-	// Message is a short user-facing sentence in Simplified Chinese, shown in the UI and in the history, e.g. "已刷新 DNS 缓存" or "Safari 仍在运行，已跳过".
+	// Message is a short user-facing sentence in Simplified Chinese, shown in the UI and in the history, e.g. "已刷新 DNS 缓存" or "Safari 仍在运行，已跳过；退出后再运行一次".
 	Message string `json:"message"`
 	// Partial marks an Applied result whose task left part of its work undone or needs a follow-up from the user (files held open, a registry value that could not be changed, a database too large to compact, an icon cache that takes effect only after logging out). Message explains what is left. It is never set on other outcomes.
 	Partial bool `json:"partial,omitempty"`
-	// Reason, when set, is the machine-readable cause of the outcome, e.g. ReasonFullDiskAccess.
+	// Reason, when set, is the machine-readable cause of the outcome, e.g. ReasonFullDiskAccess. The page shows the Message of a result with a Reason as it is, so that Message does not end in 「，」 and the name of the outcome the page shows beside it.
 	Reason Reason `json:"reason,omitempty"`
 	// Detail is technical context for diagnostics (command, exit code, stderr excerpt). It is never shown as the primary text.
 	Detail string `json:"detail,omitempty"`

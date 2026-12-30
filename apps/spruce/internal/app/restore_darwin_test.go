@@ -436,6 +436,9 @@ func TestRestoreRecordsWhatCouldNotComeBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := filepath.Join("~", "Downloads", "gone.dmg") + "：已从废纸篓清除，无法放回"
+	if out.NotRecorded {
+		t.Error("a recorded restore says it was not")
+	}
 	if out.Restored != 1 || out.Failed != 1 || !slices.Equal(out.Reasons, []string{want}) {
 		t.Errorf("outcome %+v", out)
 	}
@@ -443,10 +446,35 @@ func TestRestoreRecordsWhatCouldNotComeBack(t *testing.T) {
 	if !slices.Equal(rec.Details, []string{want}) || rec.Summary.Failed != 1 {
 		t.Errorf("restore run %+v", rec)
 	}
+	checkLines(t, rec, []history.Line{{Text: want, Path: filepath.Join(home, "Downloads", "gone.dmg")}})
 	// It tried every item, so the run no longer offers 放回原处 (2.11), though one item could not come back.
 	h := NewHistory(store, l, slog.New(slog.DiscardHandler))
 	if got := h.Restorable(store.appended, time.Now()); got[run.RunID] {
 		t.Errorf("the run is still offered after a restore that tried everything: %v", got)
+	}
+}
+
+// TestRestoreSaysWhenItWasNotRecorded: a restore the history could not take still put the items back, and says it is missing there.
+func TestRestoreSaysWhenItWasNotRecorded(t *testing.T) {
+	home, bin, l := trashHome(t)
+	root := filepath.Join(home, "Downloads")
+	s := newExecCleaner(t, root, &binDeleter{bin: bin}, []string{"a.dmg"}, nil)
+	store := &fakeStore{}
+	c := NewCleanup(store, home, slog.New(slog.DiscardHandler), schedule.NewActivity(nil))
+	SetLedger(c, l)
+	RegisterCleaner(c, CleanerInstallers, s)
+	run, err := c.CleanWith(t.Context(), CleanerInstallers, cleanup.CleanRequest{CategoryIDs: []string{"installers"}}, CleanOptions{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.err = errors.New("disk full")
+	r := NewRestore(l, trash.SystemRestorer(), store, schedule.NewActivity(nil), home, slog.New(slog.DiscardHandler))
+	out, err := r.Run(t.Context(), run.RunID)
+	if err != nil || out.Restored != 1 || !out.NotRecorded || out.RunID != "" {
+		t.Errorf("outcome %+v, %v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "a.dmg")); err != nil {
+		t.Errorf("the item is not back: %v", err)
 	}
 }
 

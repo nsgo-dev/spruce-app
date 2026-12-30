@@ -46,12 +46,32 @@ type Run struct {
 	Summary *Totals `json:"summary,omitempty"`
 	// Details are human-readable lines in Simplified Chinese, e.g. "系统缓存：已清理 34 项" or "无法删除 ~/Library/Caches/x：文件正在使用，已跳过".
 	Details []string `json:"details,omitempty"`
+	// Lines are the same lines with the path each names, for the page to act on without reading the text; Details stays beside them for older builds and for scripts. Runs recorded before Lines existed have only Details.
+	Lines []Line `json:"lines,omitempty"`
 	// Rule is the automatic rule of a KindAuto run (rules.ID as a string).
 	Rule string `json:"rule,omitempty"`
 	// Undo is what the undo ledger holds for this run when it was recorded; nil when nothing can be put back. The store has no update, so it is settled before Append.
 	Undo *UndoInfo `json:"undo,omitempty"`
 	// RestoreOf is the run a KindRestore run put back.
 	RestoreOf string `json:"restoreOf,omitempty"`
+}
+
+// Line is one of a Run's Details with the file or folder it names.
+type Line struct {
+	Text string `json:"text"`
+	// Path is the whole path the line names, "" when it names none.
+	Path string `json:"path,omitempty"`
+	// Moved is set when Path is where the item was before it went to the Trash.
+	Moved bool `json:"moved,omitempty"`
+}
+
+// Texts returns the text of each line, as Details holds them; nil for none.
+func Texts(lines []Line) []string {
+	var out []string
+	for _, l := range lines {
+		out = append(out, l.Text)
+	}
+	return out
 }
 
 // UndoInfo is what a run moved to the Trash that the undo ledger can put back.

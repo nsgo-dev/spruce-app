@@ -56,6 +56,29 @@ func TestReturnDoesNotConfirmWhileBusy(t *testing.T) {
 	}
 }
 
+// While Busy, BusyLine stands where the lines and the buttons were, and Escape does nothing.
+func TestBusyLineReplacesTheButtons(t *testing.T) {
+	cancels := 0
+	a := dialogApp(t, "id:confirm-ok", func(open *core.Signal[bool]) core.Node {
+		return core.Func(func(cx *core.Scope) core.Node {
+			started := core.NewSignal(cx, false)
+			return kit.ConfirmDialog{Open: open.Get, Title: "正在清理", Danger: true, Lines: []string{"现在退出"}, Busy: started.Get, BusyLine: "正在停止…",
+				OnConfirm: func() { started.Set(true) }, OnCancel: func() { cancels++ }}
+		})
+	})
+	a.Find("text:现在退出")
+	a.Press("id:confirm-ok")
+	a.WaitForGone("id:confirm-ok", 5*time.Second)
+	a.Find("text:正在停止…")
+	if a.Exists("id:confirm-cancel") || a.Exists("text:现在退出") {
+		t.Error("the question is still there")
+	}
+	a.Key("escape")
+	if cancels != 0 {
+		t.Errorf("Escape cancelled %d times", cancels)
+	}
+}
+
 func TestReturnNeverConfirmsADangerDialog(t *testing.T) {
 	confirms := 0
 	a := dialogApp(t, "id:confirm-ok", func(open *core.Signal[bool]) core.Node {

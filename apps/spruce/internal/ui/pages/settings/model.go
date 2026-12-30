@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/updater"
+
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
@@ -33,6 +35,15 @@ var (
 	FieldKeepInTray = Field[bool]{
 		Get: func(s settings.AppSettings) bool { return s.General.KeepInTray },
 		Put: func(s settings.AppSettings, v bool) settings.AppSettings { s.General.KeepInTray = v; return s },
+	}
+	// FieldKeepInNotificationArea is on only while it has an effect: it needs the icon, which turning it on shows.
+	FieldKeepInNotificationArea = Field[bool]{
+		Get: func(s settings.AppSettings) bool { return s.KeepsRunning("windows") },
+		Put: func(s settings.AppSettings, v bool) settings.AppSettings {
+			s.General.KeepInNotificationArea = v
+			s.Tray.App.Enabled = s.Tray.App.Enabled || v
+			return s
+		},
 	}
 	FieldBackgroundEnabled = Field[bool]{
 		Get: func(s settings.AppSettings) bool { return s.Background.Enabled },
@@ -286,6 +297,38 @@ func Version(v string) string {
 		v = "开发版"
 	}
 	return "版本 " + v
+}
+
+// UpdateStatusText is the line under 新版本: what the updater is doing (checking says a check is under way), the version it found, else when it last checked.
+func UpdateStatusText(st updater.State, checking bool, now time.Time) string {
+	switch {
+	case st.Phase == updater.PhaseDownloading && st.Total > 0:
+		return "正在下载 " + strconv.Itoa(int(st.Fraction()*100)) + "%"
+	case st.Phase == updater.PhaseDownloading:
+		return "正在下载"
+	case st.Phase == updater.PhaseInstalling:
+		return "正在安装"
+	case checking:
+		return "正在检查…"
+	case st.Phase == updater.PhaseReady:
+		return "更新已就绪"
+	case st.Available.Version != "":
+		return "发现新版本 " + st.Available.Version
+	case st.LastCheck.IsZero():
+		return "还没有检查过"
+	}
+	return "上次检查：" + format.RelativeTime(st.LastCheck, now)
+}
+
+// SystemName is how a problem report names goos.
+func SystemName(goos string) string {
+	switch goos {
+	case "darwin":
+		return "macOS"
+	case "windows":
+		return "Windows"
+	}
+	return goos
 }
 
 // PermissionText is how the 权限 section names a Full Disk Access state.

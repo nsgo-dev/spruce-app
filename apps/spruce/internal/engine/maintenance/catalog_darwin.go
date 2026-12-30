@@ -57,7 +57,7 @@ func toolMissing(err error) bool {
 func commandFailure(msg string, cmd execx.Command, err error) taskresult.Result {
 	switch {
 	case errors.Is(err, context.Canceled):
-		return taskresult.Result{Outcome: taskresult.Skipped, Message: "维护已中断，未执行", Detail: err.Error()}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断，未执行", Detail: err.Error()}
 	case toolMissing(err):
 		return taskresult.Result{Outcome: taskresult.Unavailable, Message: "这台 Mac 缺少所需的系统工具，无法执行", Detail: fmt.Sprintf("%s: %v", cmd.Name, err)}
 	}

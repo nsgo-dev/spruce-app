@@ -67,7 +67,7 @@ export function Download() {
                     {t("dlWinArm")}
                   </a>
                 </p>
-                <p className="note">{t("dlWinUnsigned")}</p>
+                <p className="note">{t("dlWinSmartScreen")}</p>
                 <p>{t("dlWinScript")}</p>
                 <CodeBlock text={windowsInstallCommand} prompt="PS>" />
                 <p className="fine">{t("dlWinLimits")}</p>

@@ -91,13 +91,16 @@ func treemapCell(cx *core.Scope, pal kit.Palette, cell func() Cell[app.SpaceEntr
 			TextShadowColor: pal.CellTextShadow, TextShadowOffset: core.Point{Y: 1}, TextShadowRadius: 2,
 			// A cell whose share changes (a move to the Trash) slides and resizes to its new place.
 			Transition: core.Transition{Duration: 260 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionLayout | core.TransitionBackground}}
-		if group {
+		switch {
+		case group:
 			st.Background, st.BorderWidth, st.BorderColor, st.BorderStyle = pal.CellGroup, 1, pal.CellGroupBorder, core.BorderDashed
 			st.Color = pal.Text
 			if !pal.Dark {
 				st.TextShadowColor = 0
 			}
-		} else {
+		case pal.HighContrast:
+			st.Background, st.BorderWidth, st.BorderColor, st.Color = pal.SurfaceCard, 1, pal.CellEdge, pal.Text
+		default:
 			st.Gradients = []core.Gradient{cellGradient(index(), pal.Dark)}
 			st.Shadows = []core.BoxShadow{{Spread: 1, Color: pal.CellEdge, Inset: true}}
 		}

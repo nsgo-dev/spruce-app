@@ -2,18 +2,30 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/engine/elevate"
+	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/host/loginitem"
+	"spruce/apps/spruce/internal/ui/shell"
 )
 
 // TestMain hands the main thread to the platform under go tool nsgo test -target; headless it only runs the tests.
@@ -131,4 +143,102 @@ func TestInterruptChild(t *testing.T) {
 	<-ctx.Done()
 	fmt.Println("cancelled")
 	time.Sleep(10 * time.Second)
+}
+
+// TestEndWaitsOnlyForAnAppThatRan: a second copy, or an errand of the installer's, returns from nsgo.Run without the app function having run, and must not wait for background work that never started.
+func TestEndWaitsOnlyForAnAppThatRan(t *testing.T) {
+	newSession := func() *session {
+		s := &session{log: slog.New(slog.DiscardHandler)}
+		s.app(shell.Deps{Activity: schedule.NewActivity(nil), Background: []func(context.Context){func(context.Context) {}}})
+		return s
+	}
+	const grace = 300 * time.Millisecond
+	start := time.Now()
+	newSession().end(time.Minute, time.Minute)
+	// Nothing wired at all, as on Windows.
+	(&session{log: slog.New(slog.DiscardHandler)}).end(time.Minute, time.Minute)
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("waited %v for an app that never ran", d)
+	}
+
+	ran := newSession()
+	ran.ran.Store(true)
+	start = time.Now()
+	ran.end(time.Minute, grace)
+	if d := time.Since(start); d < grace {
+		t.Errorf("waited %v for background work still running, want %v", d, grace)
+	}
+}
+
+// openEnv is an env whose data folder, like os.UserConfigDir's, lies in a temporary folder.
+func openEnv(t *testing.T) env {
+	t.Helper()
+	base := t.TempDir()
+	t.Setenv("HOME", base)
+	t.Setenv("USERPROFILE", base)
+	t.Setenv("AppData", filepath.Join(base, "AppData"))
+	e, err := locate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(e.dataDir, base) {
+		t.Fatalf("data folder %s outside the test's %s", e.dataDir, base)
+	}
+	e.runner, e.tasks, e.log = execx.OSRunner{}, maintenance.PlatformTasks(), slog.New(slog.DiscardHandler)
+	return e
+}
+
+// TestNothingIsMadeBeforeTheAppFunctionRuns: finding the folders and building the app function leaves no trace, since an uninstaller's run of Spruce gets no further.
+func TestNothingIsMadeBeforeTheAppFunctionRuns(t *testing.T) {
+	e := openEnv(t)
+	_ = (&session{log: e.log}).open(e)
+	if _, err := os.Lstat(e.dataDir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the data folder is there: %v", err)
+	}
+}
+
+// TestOpenShowsAnUnusableDataFolder: the app function that makes the data folder shows the failure in the window instead of the app, and leaves end nothing to wait for.
+func TestOpenShowsAnUnusableDataFolder(t *testing.T) {
+	e := openEnv(t)
+	if err := os.MkdirAll(filepath.Dir(e.dataDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(e.dataDir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	s := &session{log: slog.New(slog.NewTextHandler(&logged, nil))}
+	a := nsgotest.StartApp(t, s.open(e), nsgotest.Size(1280, 820))
+	a.WaitFor("id:startup-failure", 10*time.Second)
+	a.Find("text:无法使用数据文件夹：" + e.dataDir + "。请检查磁盘空间和文件夹权限。")
+	if s.ran.Load() {
+		t.Error("the app counts as run")
+	}
+	if !strings.Contains(logged.String(), "level=ERROR msg=start") {
+		t.Errorf("log %q", logged.String())
+	}
+}
+
+func TestUIFailuresAreLogged(t *testing.T) {
+	var logged bytes.Buffer
+	s := &session{log: slog.New(slog.NewTextHandler(&logged, nil))}
+	s.uiFailed(fmt.Errorf("mount: %w", &core.PanicError{Value: "boom", Stack: []byte("goroutine 1 [running]")}))
+	s.uiFailed(errors.New("no window"))
+	for _, want := range []string{`panic=boom stack="goroutine 1 [running]"`, `err="no window"`} {
+		if !strings.Contains(logged.String(), want) {
+			t.Errorf("the log lacks %s: %s", want, logged.String())
+		}
+	}
+}
+
+// TestOnlyWindowsUpdatesWaitForTheCommandLine: only the setup there ends other processes.
+func TestOnlyWindowsUpdatesWaitForTheCommandLine(t *testing.T) {
+	free := func() (func() error, bool, error) { return func() error { return nil }, true, nil }
+	held := func() (func() error, bool, error) { return nil, false, nil }
+	if cleanElsewhere("darwin", schedule.NewActivity(held)) != nil {
+		t.Error("macOS waits for the command line")
+	}
+	if !cleanElsewhere("windows", schedule.NewActivity(held))() || cleanElsewhere("windows", schedule.NewActivity(free))() {
+		t.Error("the probe does not follow the clean lock")
+	}
 }

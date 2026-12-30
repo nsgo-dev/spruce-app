@@ -1,8 +1,10 @@
 package history
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -247,6 +249,40 @@ func TestRestoreSummaryNoteAndToast(t *testing.T) {
 	}
 	if text, view, d := RestoreToast(app.RestoreOutcome{RunID: "x", Restored: 1, Failed: 2}); text != "已放回 1 项，2 项没能放回" || view != "x" || d != 10*time.Second {
 		t.Errorf("toast %q %q %v", text, view, d)
+	}
+	for out, want := range map[int]string{0: "已放回原处 1 项。这次操作没有写入历史。", 2: "已放回 1 项，2 项没能放回。这次操作没有写入历史。"} {
+		if text, view, _ := RestoreToast(app.RestoreOutcome{Restored: 1, Failed: out, NotRecorded: true}); text != want || view != "" {
+			t.Errorf("not recorded: toast %q %q, want %q", text, view, want)
+		}
+	}
+}
+
+// TestRunLines: a run shows the paths its Lines were recorded with, whatever their text reads like; one from before Lines existed has them read from its Details.
+func TestRunLines(t *testing.T) {
+	home := filepath.Join(string(filepath.Separator)+"Users", "me")
+	in := func(rel string) string { return filepath.Join(home, filepath.FromSlash(rel)) }
+	recorded := []enginehist.Line{
+		{Text: "系统缓存：已清理 34 项"},
+		{Text: "~/Caches/a：b：没有权限删除", Path: in("Caches/a：b")},
+		{Text: "已移到废纸篓：~/Movies/a.mov", Path: in("Movies/a.mov"), Moved: true},
+	}
+	run := enginehist.Run{ID: "new", Details: enginehist.Texts(recorded), Lines: recorded}
+	if got := RunLines(run, home); !slices.Equal(got, recorded) {
+		t.Errorf("recorded lines %+v", got)
+	}
+
+	var old enginehist.Run
+	line := `{"id":"old","kind":"space","startedAt":"2026-11-14T00:00:00Z","endedAt":"2026-11-14T00:00:00Z","results":null,"details":["已移到废纸篓：~/Movies/a.mov","~/Movies/b.mov：没有权限移动这个项目","另有 3 项未能处理"]}`
+	if err := json.Unmarshal([]byte(line), &old); err != nil {
+		t.Fatal(err)
+	}
+	want := []enginehist.Line{
+		{Text: "已移到废纸篓：~/Movies/a.mov", Path: in("Movies/a.mov"), Moved: true},
+		{Text: "~/Movies/b.mov：没有权限移动这个项目", Path: in("Movies/b.mov")},
+		{Text: "另有 3 项未能处理"},
+	}
+	if got := RunLines(old, home); !slices.Equal(got, want) {
+		t.Errorf("lines of an old run %+v", got)
 	}
 }
 

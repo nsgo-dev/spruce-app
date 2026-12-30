@@ -42,6 +42,12 @@ const (
 	reasonChanged  = "扫描后发生了变化，已跳过"
 )
 
+// The reasons for an item that did not reach the Recycle Bin: ReasonDoesNotFit for one left in place (trash.ErrDoesNotFit), ReasonDeleted for one Windows deleted all the same (trash.ErrDeleted).
+const (
+	ReasonDoesNotFit = "回收站放不下，没有移动"
+	ReasonDeleted    = "没有放进回收站，被 Windows 直接删除了"
+)
+
 // ReasonNoEmptyTrash is what a clean in ModeTrashOnly says about the Trash category, which it never empties.
 func ReasonNoEmptyTrash() string {
 	if runtime.GOOS == "windows" {
@@ -419,6 +425,10 @@ func reasonFor(err error) string {
 	switch {
 	case errors.Is(err, fsx.ErrProtected), errors.Is(err, fsx.ErrOutsideRoots), errors.Is(err, fsx.ErrNotAbsolute):
 		return "位于受保护的位置，已跳过"
+	case errors.Is(err, trash.ErrDoesNotFit):
+		return ReasonDoesNotFit
+	case errors.Is(err, trash.ErrDeleted):
+		return ReasonDeleted
 	case errors.Is(err, fs.ErrPermission):
 		return "没有权限删除"
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):

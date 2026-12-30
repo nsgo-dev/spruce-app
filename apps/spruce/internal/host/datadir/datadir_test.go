@@ -1,25 +1,69 @@
 package datadir
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-func TestInCreatesTheFolder(t *testing.T) {
+// configDir points os.UserConfigDir into a temporary folder and returns it.
+func configDir(t *testing.T) string {
+	t.Helper()
 	base := t.TempDir()
-	dir, err := in(base)
+	t.Setenv("HOME", base)
+	t.Setenv("AppData", base)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestPathCreatesNothing(t *testing.T) {
+	base := configDir(t)
+	dir, err := Path()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if dir != filepath.Join(base, "Spruce") {
 		t.Errorf("dir = %q", dir)
 	}
+	if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Path made the folder: %v", err)
+	}
+}
+
+func TestEnsureCreatesTheFolder(t *testing.T) {
+	configDir(t)
+	want, err := Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := Ensure()
+	if err != nil || dir != want {
+		t.Fatalf("Ensure = %q, %v; want %q", dir, err, want)
+	}
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		t.Fatalf("folder not created: %v", err)
 	}
 	// A second call finds it.
-	if again, err := in(base); err != nil || again != dir {
+	if again, err := Ensure(); err != nil || again != dir {
 		t.Errorf("second call = %q, %v", again, err)
+	}
+}
+
+func TestEnsureFailsWhereNoFolderFits(t *testing.T) {
+	base := configDir(t)
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "Spruce"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := Ensure(); err == nil {
+		t.Errorf("Ensure = %q over a file", dir)
 	}
 }

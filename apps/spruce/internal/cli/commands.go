@@ -307,6 +307,9 @@ func (r *run) clean(args []string) int {
 	} else {
 		r.printResult(out)
 	}
+	if run.NotRecorded {
+		r.note(app.NotRecordedText)
+	}
 	return r.done(partial || held || len(run.Result.Failed) > 0 || run.Result.Interrupted)
 }
 
@@ -661,6 +664,9 @@ func (r *run) putBack(eng Engine, runID string) int {
 	out, err := eng.Restore(r.ctx, runID)
 	if err != nil {
 		return r.fail(err)
+	}
+	if out.NotRecorded {
+		defer r.note(app.NotRecordedText)
 	}
 	if r.json {
 		r.writeJSON(output{Restored: &out})

@@ -75,7 +75,7 @@ describe("page body", () => {
 
       // The Windows tab says its installers are not code-signed, and each tab has its install command.
       const win = section(html, 'id="panel-win"', "</section>");
-      expect(text(win)).toContain(strings["dlWinUnsigned"]);
+      expect(text(win)).toContain(strings["dlWinSmartScreen"]);
       const commands = [...html.matchAll(/<div class="code"><pre><code>([\s\S]*?)<\/code><\/pre>/g)].map((m) => text(m[1] ?? "").replace(/^(\$|PS>) /, ""));
       expect(commands).toEqual([macInstallCommand, windowsInstallCommand]);
 

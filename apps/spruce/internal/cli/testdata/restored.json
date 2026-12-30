@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "command": "restore",
+  "restored": {
+    "runId": "20261115T100000Z-0009",
+    "restored": 1,
+    "failed": 1,
+    "bytes": 200000000,
+    "reasons": [
+      "~/Downloads/x.crdownload：原位置已有同名项目"
+    ]
+  }
+}

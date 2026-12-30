@@ -93,6 +93,14 @@ func trashSentence(in Inputs) string {
 	return "移到废纸篓，需要时可以放回原处"
 }
 
+// deletes words a card whose items are deleted for good: effect is what that does.
+func (c *card) deletes(effect string) {
+	c.rec.Consequence, c.rec.Effect = "直接删除", effect
+	if effect != "" {
+		c.rec.Consequence += "，" + effect
+	}
+}
+
 func binName(in Inputs) string {
 	if in.Windows {
 		return "回收站"
@@ -184,14 +192,13 @@ func buildIncomplete(c *card, in Inputs) {
 func buildAppCaches(c *card, _ Inputs) {
 	c.rec.Title = "应用缓存"
 	c.rec.Reason = fmt.Sprintf("%d 个应用的缓存，最大的是 %s", len(c.items), filepath.Base(c.largest().Path))
-	c.rec.Consequence = "直接删除，应用下次打开时会重新生成，第一次可能稍慢"
+	c.deletes("应用下次打开时会重新生成，第一次可能稍慢")
 }
 
 func buildBrowserCaches(c *card, _ Inputs) {
 	var names []string
 	for _, p := range c.items {
-		name, _, _ := strings.Cut(p.item.Note, " · ")
-		if name = strings.TrimSpace(name); name != "" && !slices.Contains(names, name) {
+		if name := p.item.Label; name != "" && !slices.Contains(names, name) {
 			names = append(names, name)
 		}
 	}
@@ -201,7 +208,7 @@ func buildBrowserCaches(c *card, _ Inputs) {
 	}
 	c.rec.Title = "浏览器缓存"
 	c.rec.Reason = who + "的网页、脚本和图形缓存"
-	c.rec.Consequence = "直接删除，不会动 Cookie、历史记录和登录信息；网页第一次打开会慢一点"
+	c.deletes("不会动 Cookie、历史记录和登录信息；网页第一次打开会慢一点")
 }
 
 func buildLogs(c *card, in Inputs) {
@@ -221,13 +228,13 @@ func buildLogs(c *card, in Inputs) {
 		c.rec.Reason = fmt.Sprintf("%d 个文件，最早的来自 %s", len(c.items), timeToken)
 		c.rec.ReasonTime, c.rec.ReasonTimeKind = oldest.ModTime, TimeDate
 	}
-	c.rec.Consequence = "直接删除，只在排查问题时用得到"
+	c.deletes("只在排查问题时用得到")
 }
 
 func buildTempFiles(c *card, _ Inputs) {
 	c.rec.Title = "临时文件"
 	c.rec.Reason = fmt.Sprintf("%d 项，都超过 24 小时没有改动", len(c.items))
-	c.rec.Consequence = "直接删除，正在使用的文件会自动跳过"
+	c.deletes("正在使用的文件会自动跳过")
 }
 
 func buildDerivedData(c *card, in Inputs) {
@@ -237,13 +244,13 @@ func buildDerivedData(c *card, in Inputs) {
 	} else {
 		c.rec.Reason = fmt.Sprintf("%d 天没编译过", d)
 	}
-	c.rec.Consequence = "直接删除，下次编译会慢一些，Xcode 会重新建立索引"
+	c.deletes("下次编译会慢一些，Xcode 会重新建立索引")
 }
 
 func buildDeviceSupport(c *card, _ Inputs) {
 	c.rec.Title = "设备支持文件"
 	c.rec.Reason = fmt.Sprintf("%d 个旧系统版本，每个平台最新的版本会保留", len(c.items))
-	c.rec.Consequence = "直接删除，再次连接这些系统版本的真机时会重新复制"
+	c.deletes("再次连接这些系统版本的真机时会重新复制")
 }
 
 func buildSimulators(c *card, _ Inputs) {
@@ -267,7 +274,10 @@ func buildTool(c *card, in Inputs) {
 			c.rec.Reason = "最近一次使用在 " + timeToken
 			c.rec.ReasonTime, c.rec.ReasonTimeKind = c.rec.Newest, TimeRelative
 		}
-		c.rec.Consequence = "运行 " + cat.Command + "，" + commandEffect(cat.Description)
+		c.rec.Consequence = "运行 " + cat.Command
+		if cat.Effect != "" {
+			c.rec.Consequence += "，" + cat.Effect
+		}
 		if c.rec.ID == "tool-go-build" {
 			c.rec.Consequence += "，下次编译会慢一些"
 		}
@@ -279,24 +289,7 @@ func buildTool(c *card, in Inputs) {
 		c.rec.Consequence = trashSentence(in)
 		return
 	}
-	_, rest, ok := strings.Cut(cat.Description, "，")
-	if !ok {
-		rest = cat.Description
-	}
-	c.rec.Consequence = "直接删除，" + rest
-}
-
-// commandEffect is what a command category's description says the command does: the part after 「：」, else after the 「运行 …，」 it starts with.
-func commandEffect(desc string) string {
-	if _, rest, ok := strings.Cut(desc, "："); ok {
-		return rest
-	}
-	if strings.HasPrefix(desc, "运行") {
-		if _, rest, ok := strings.Cut(desc, "，"); ok {
-			return rest
-		}
-	}
-	return desc
+	c.deletes(cat.Effect)
 }
 
 func buildProjects(c *card, in Inputs) {
@@ -363,11 +356,11 @@ func buildSmall(c *card, in Inputs) {
 	case c.rec.Action == ActionTrash:
 		c.rec.Consequence = trashSentence(in)
 	case c.rec.Action == ActionDelete && onlyLogs:
-		c.rec.Consequence = "直接删除，只在排查问题时用得到"
+		c.deletes("只在排查问题时用得到")
 	case c.rec.Action == ActionDelete && logs:
-		c.rec.Consequence = "直接删除，缓存会在需要时重新生成，日志不会"
+		c.deletes("缓存会在需要时重新生成，日志不会")
 	case c.rec.Action == ActionDelete:
-		c.rec.Consequence = "直接删除，都会在需要时重新生成"
+		c.deletes("都会在需要时重新生成")
 	case logs:
 		c.rec.Consequence = "缓存和日志直接删除，缓存会在需要时重新生成；其余移到" + binName(in)
 	default:

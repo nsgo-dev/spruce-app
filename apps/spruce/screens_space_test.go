@@ -19,7 +19,7 @@ import (
 	"spruce/apps/spruce/internal/ui/store/storefake"
 )
 
-// TestScreensSpace shows the 空间透视 page before a scan, scanning a disk and a folder, with the results of a home folder of 302 cells, scanning them again in place, on the 大文件 tab with files chosen, and asking before a move to the Trash, for comparison with the design.
+// TestScreensSpace shows the 空间透视 page before a scan, scanning a disk and a folder, with the results of a home folder of 302 cells, the list searched, scanning them again in place, on the 大文件 tab with files chosen and searched, and asking before a move to the Trash, for comparison with the design.
 func TestScreensSpace(t *testing.T) {
 	const wait = 10 * time.Second
 	svc := spacefake.Crowded(time.Now().Add(-3 * time.Minute))
@@ -90,6 +90,14 @@ func TestScreensSpace(t *testing.T) {
 	a.WaitUntil(wait, func() bool { return len(a.Query("id:treemap >> role:button")) > 20 })
 	a.Screenshot("space-results")
 
+	a.Type("id:space-list-search", "folder-02")
+	a.WaitUntil(wait, func() bool {
+		return a.Exists("id:space-list-shown") && a.Find("id:space-list-shown").Text == "显示 8 / 300 项"
+	})
+	a.Screenshot("space-search")
+	a.Clear("id:space-list-search")
+	a.WaitForGone("id:space-list-shown", wait)
+
 	// 重新扫描 keeps the results, dimmed, with the scan's progress in the action bar.
 	a.Press("id:rescan")
 	a.WaitUntil(wait, func() bool {
@@ -110,6 +118,9 @@ func TestScreensSpace(t *testing.T) {
 	a.Press(`role:checkbox "选择 data.bin"`)
 	a.WaitFor("id:trash-chosen", wait)
 	a.Screenshot("space-large-chosen")
+	a.Type("id:space-large-search", "data")
+	a.WaitFor(`id:page-footer >> text:"1 项"`, wait)
+	a.Screenshot("space-large-search")
 	a.Press("id:tab-map")
 	a.WaitFor("id:treemap", wait)
 

@@ -152,14 +152,14 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 		case advice.ActionDelete:
 			d = confirmDialog(DeleteConfirm(r, n, size))
 		case advice.ActionCommand:
-			command, description := r.Command, ""
+			command, effect := r.Command, ""
 			for _, c := range cardCategories(scan(), r) {
 				if c.Command != "" {
-					command, description = c.Command, c.Description
+					command, effect = c.Command, c.Effect
 					break
 				}
 			}
-			d = confirmDialog(CommandConfirm(command, description, size))
+			d = confirmDialog(CommandConfirm(command, effect, size))
 		case advice.ActionMixed:
 			d = cleanflow.CleanPlanDialog(cardCategories(scan(), r), sel.Sel)
 		default:
@@ -213,8 +213,8 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 				next := p.stores.Settings.Value()
 				next.Automation = WithRule(next.Automation, r.Rule)
 				p.stores.Settings.Save(next, nil)
-				// Turning a rule on is the user's action: the notification prompt (for the weekly summary) comes with it, the first time.
-				cx.RequestNotificationPermission(nil)
+				// The weekly summary notifies of what the rule did.
+				p.askToNotify(id)
 			})
 		}}
 	}}
@@ -227,7 +227,7 @@ func recCard(cx *core.Scope, p *page, rec func() advice.Recommendation, index fu
 		}
 		return core.Func(func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 12, RowGap: 6}, Children: []core.Node{
-				actButton, autoLink,
+				actButton, autoLink, p.mutedLine(id, "自动清理已开启，但系统没有允许 Spruce 发送通知"),
 				core.Show{When: func() bool { return p.kept.failedOf(id).n > 0 && !busy() }, Then: func(*core.Scope) core.Node {
 					return failedLine(pal, p, id)
 				}},

@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// Files reveals the data folder in Finder or Explorer: *app.Files.
+// Files reveals the data and log folders in Finder or Explorer: *app.Files.
 type Files interface {
 	Reveal(ctx context.Context, path string) error
 }
@@ -18,6 +18,10 @@ type Deps struct {
 	Files Files
 	// Icon is the app's icon as a PNG, which 关于 shows; without it 关于 shows the page's tile.
 	Icon []byte
+	// LogsDir is the folder of the log files, which 关于 reveals; "" hides its row.
+	LogsDir string
+	// Diagnostics makes the export of 诊断信息; nil hides its row.
+	Diagnostics Diagnostics
 	// GOOS is the platform the page lays out for, runtime.GOOS when "": Windows has no menu bar icon to stay in and no automatic rules. Tests set it to see the other platform's page.
 	GOOS string
 	// NotificationPermission answers whether Spruce may send notifications, asking the user first when ask is set: the scope's NotificationPermission and RequestNotificationPermission when nil. Screen tests on a real platform replace it, so no system prompt shows.

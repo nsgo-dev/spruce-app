@@ -15,6 +15,7 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/space"
 	"spruce/apps/spruce/internal/ui/pages/systemjunk"
 	"spruce/apps/spruce/internal/ui/pages/uninstall"
+	"spruce/apps/spruce/internal/ui/updates"
 )
 
 // pages are the page components by route.
@@ -39,6 +40,7 @@ func init() {
 // providePages gives each page its Deps and makes what it keeps beyond one showing (each package's Provide), in cx, the app's own scope.
 func providePages(cx *core.Scope, d Deps) {
 	cleanflow.Provide(cx)
+	updates.Provide(cx)
 	overview.Provide(cx, d.Overview)
 	systemjunk.Provide(cx, d.SystemJunk)
 	devjunk.Provide(cx, d.DevJunk)

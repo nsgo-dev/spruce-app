@@ -12,7 +12,7 @@ import (
 
 // Errors of Restorer.Restore. Match them with errors.Is; the returned error names the paths.
 var (
-	// ErrRestoreUnsupported is returned where Spruce cannot put items back (Windows: the shell does not say where an item went in the Recycle Bin).
+	// ErrRestoreUnsupported is returned where Spruce cannot put items back (Windows).
 	ErrRestoreUnsupported = errors.New("trash: restoring is not supported on this platform")
 	// ErrGone is returned when the item is no longer in the Trash (emptied, put back by hand, or its volume is not mounted). It matches fs.ErrNotExist.
 	ErrGone = fmt.Errorf("trash: the item is no longer in the Trash: %w", fs.ErrNotExist)

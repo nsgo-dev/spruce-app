@@ -23,13 +23,15 @@ type Services struct {
 
 	Settings settings.AppSettings
 	Runs     []history.Run
+	// Problem is why Settings are the defaults; saving clears it.
+	Problem settings.LoadProblem
 	// Alerts is the first answer; Alert sends later lists.
 	Alerts []health.Alert
-	// Permission is what FullDiskAccess answers, Guided what the guide ends with, GuideErr its error.
+	// Permission is what FullDiskAccess answers, Guided what it answers once the guide has ended; GuideErr, when set, makes the guide answer that System Settings is unavailable and leaves Permission as it was.
 	Permission maintenance.PermissionState
 	Guided     maintenance.PermissionState
 	GuideErr   error
-	// GuideRelease, when set, holds the guide until it receives; CheckRelease holds every FullDiskAccess check the same way.
+	// GuideRelease, when set, keeps the guide waiting until it receives; CheckRelease holds every FullDiskAccess check the same way.
 	GuideRelease chan struct{}
 	CheckRelease chan struct{}
 	// MonitorErr is what OpenSystemMonitor returns; Monitors counts its calls.
@@ -60,7 +62,7 @@ func New(home string) *Services {
 // Deps returns the fakes as store.Deps.
 func (s *Services) Deps() store.Deps {
 	d := store.Deps{Settings: settingsSvc{s}, SettingsFeed: settingsSvc{s}, History: historySvc{s}, Alerts: alertSvc{s},
-		Permissions: permissionSvc{s}, Locations: locationSvc{s}}
+		Permissions: permissionSvc{s}, Guide: s.guide, Locations: locationSvc{s}}
 	if s.Overview != nil {
 		d.Overview = s.Overview
 	}
@@ -116,7 +118,7 @@ func (f settingsSvc) Get() settings.AppSettings {
 
 func (f settingsSvc) Update(next settings.AppSettings) (settings.AppSettings, error) {
 	f.s.mu.Lock()
-	f.s.Settings = next
+	f.s.Settings, f.s.Problem = next, settings.LoadProblem{}
 	f.s.mu.Unlock()
 	return next, nil
 }
@@ -136,6 +138,12 @@ func (f settingsSvc) Limits() app.SettingsLimits {
 }
 
 func (f settingsSvc) About() (app.AppAbout, error) { return app.AppAbout{Version: "0.1.0"}, nil }
+
+func (f settingsSvc) Problem() settings.LoadProblem {
+	f.s.mu.Lock()
+	defer f.s.mu.Unlock()
+	return f.s.Problem
+}
 
 func (f settingsSvc) Subscribe() (<-chan settings.AppSettings, func()) {
 	f.s.settingsCh <- f.Get()
@@ -227,24 +235,28 @@ func (f permissionSvc) FullDiskAccess() (maintenance.PermissionState, error) {
 	return f.s.Permission, nil
 }
 
-func (f permissionSvc) GuideFullDiskAccess(ctx context.Context) (maintenance.PermissionState, error) {
-	f.s.mu.Lock()
-	f.s.Guides++
-	release := f.s.GuideRelease
-	f.s.mu.Unlock()
-	if release != nil {
-		select {
-		case <-release:
-		case <-ctx.Done():
+// guide is the store.GuideFunc: it never opens System Settings.
+func (s *Services) guide(cx *core.Scope, done func(core.PermissionStatus)) {
+	s.mu.Lock()
+	s.Guides++
+	release := s.GuideRelease
+	s.mu.Unlock()
+	go func() {
+		if release != nil {
+			<-release
 		}
-	}
-	f.s.mu.Lock()
-	defer f.s.mu.Unlock()
-	if f.s.GuideErr != nil {
-		return f.s.Permission, f.s.GuideErr
-	}
-	f.s.Permission = f.s.Guided
-	return f.s.Guided, nil
+		s.mu.Lock()
+		status := core.PermissionUnavailable
+		if s.GuideErr == nil {
+			s.Permission = s.Guided
+			status = core.PermissionDenied
+			if s.Guided == maintenance.PermissionGranted {
+				status = core.PermissionGranted
+			}
+		}
+		s.mu.Unlock()
+		cx.Post(func() { done(status) })
+	}()
 }
 
 type locationSvc struct{ s *Services }

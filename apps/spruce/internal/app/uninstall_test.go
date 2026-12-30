@@ -266,3 +266,27 @@ func TestUninstallErrors(t *testing.T) {
 		t.Errorf("cancelled err = %v", err)
 	}
 }
+
+// TestUninstallSaysWhenItWasNotRecorded: a removal or an uninstaller's run the history could not take is still done, and says it is missing there.
+func TestUninstallSaysWhenItWasNotRecorded(t *testing.T) {
+	eng := &fakeUninstallEngine{runner: uninstall.UninstallerResult{App: "Foo", Removed: true, Waited: true},
+		result: uninstall.Result{App: "Foo", BundleRemoved: true, Clean: cleanup.CleanResult{Removed: 1, Trashed: 10}}}
+	u, store, _ := newTestUninstall(t, eng)
+	for _, tc := range []struct {
+		err  error
+		want bool
+	}{{nil, false}, {errors.New("disk full"), true}} {
+		store.err = tc.err
+		if out, err := u.Remove(t.Context(), UninstallRequest{AppID: "a"}, nil); err != nil || out.NotRecorded != tc.want || !out.BundleRemoved || out.RunID == "" {
+			t.Errorf("history error %v: removal %+v, %v", tc.err, out, err)
+		}
+		if out, err := u.RunUninstaller(t.Context(), "a", nil); err != nil || out.NotRecorded != tc.want || !out.Removed {
+			t.Errorf("history error %v: uninstaller %+v, %v", tc.err, out, err)
+		}
+	}
+	// A removal that did nothing has nothing to record.
+	eng.result = uninstall.Result{App: "Foo"}
+	if out, err := u.Remove(t.Context(), UninstallRequest{AppID: "a"}, nil); err != nil || out.NotRecorded {
+		t.Errorf("empty removal %+v, %v", out, err)
+	}
+}

@@ -117,11 +117,11 @@ func readSpotlightState(ctx context.Context, runner execx.Runner) (spotlightStat
 func spotlightVerdict(state spotlightState, text string) *taskresult.Result {
 	switch state {
 	case spotlightEnabled:
-		return &taskresult.Result{Outcome: taskresult.Unchanged, Message: "Spotlight 索引正常，无需修复", Detail: text}
+		return &taskresult.Result{Outcome: taskresult.Unchanged, Reason: taskresult.ReasonAlreadyDone, Message: "Spotlight 索引正常，无需修复", Detail: text}
 	case spotlightDisabled:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Message: "Spotlight 索引已被关闭（可能是你手动关闭的），未做改动；需要时可在「系统设置 › Spotlight」里重新开启", Detail: text}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "Spotlight 索引已被关闭（可能是你手动关闭的），未做改动；需要时可在「系统设置 › Spotlight」里重新开启", Detail: text}
 	case spotlightTransient:
-		return &taskresult.Result{Outcome: taskresult.Skipped, Message: "Spotlight 索引状态正在变化，未做改动；稍后再运行一次", Detail: text}
+		return &taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "Spotlight 索引状态正在变化，未做改动；稍后再运行一次", Detail: text}
 	}
 	return nil
 }

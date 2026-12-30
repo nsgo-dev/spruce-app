@@ -53,7 +53,7 @@ func devArtifacts() []cleanup.Category {
 		if recent {
 			note += " · 最近 30 天内有改动"
 		}
-		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Dir: true, Project: project, Git: git, Hold: hold, Note: note,
+		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Dir: true, Project: project, Git: git, Hold: hold, Note: note, Label: project[len(root)+1:],
 			Selected: hold == "" && !recent && (git == cleanup.GitClean || git == cleanup.GitNone)}
 	}
 	ws, dev := devJunkRoots[0], devJunkRoots[1]

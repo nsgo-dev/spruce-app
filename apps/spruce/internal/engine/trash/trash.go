@@ -2,6 +2,7 @@ package trash
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path/filepath"
@@ -10,15 +11,21 @@ import (
 // ErrNoAccess is returned (wrapped) when the Trash cannot be read or emptied for lack of permission (Full Disk Access on macOS). It matches fs.ErrPermission.
 var ErrNoAccess = fmt.Errorf("trash: no access to the Trash: %w", fs.ErrPermission)
 
+// ErrDoesNotFit is returned (wrapped) for an item the Recycle Bin may not keep, which Windows would delete for good: one larger than the bin, on a volume without one or whose bin's size cannot be read, or any when the user has the bin switched off. The item stays where it is.
+var ErrDoesNotFit = errors.New("trash: the Recycle Bin cannot take the item")
+
+// ErrDeleted is returned (wrapped) when Windows reports that it deleted an item for good although it was told to recycle it. The checks before the move are there so this does not happen; if it does, the item must not be reported as recycled.
+var ErrDeleted = errors.New("trash: Windows deleted the item instead of moving it to the Recycle Bin")
+
 // Outcome is what happened to one path given to MoveToTrash.
 type Outcome struct {
 	// Path is the path as given.
 	Path string
-	// TrashedPath is where the item now is, when the system says (macOS); empty otherwise.
+	// TrashedPath is where the item now is, when the system says; empty otherwise.
 	TrashedPath string
-	// Dev and Ino identify the item at TrashedPath (macOS: uint64(Stat_t.Dev) and Stat_t.Ino of an os.Lstat right after the move); zero otherwise or when it could not be read.
+	// Dev and Ino identify the item at TrashedPath (macOS: uint64(Stat_t.Dev) and Stat_t.Ino of an os.Lstat right after the move; Windows: the volume serial number and file index); zero otherwise or when it could not be read.
 	Dev, Ino uint64
-	// Err is nil when the item is in the Trash. A missing item matches fs.ErrNotExist, a batch cut short by ctx matches its error.
+	// Err is nil when the item is in the Trash. A missing item matches fs.ErrNotExist, one the Recycle Bin cannot take ErrDoesNotFit, a batch cut short by ctx matches its error.
 	Err error
 }
 

@@ -3,6 +3,7 @@ package uninstall
 import (
 	"github.com/nsgo-dev/nsgo/core"
 
+	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -13,4 +14,10 @@ var stateKey = core.NewKey[*State]("spruce.uninstall.state", nil)
 func Provide(cx *core.Scope, d Deps) {
 	DepsKey.Provide(cx, d)
 	stateKey.Provide(cx, NewState(cx, d, store.Use(cx)))
+}
+
+// Removing returns how far the uninstall that runs has gone, and whether one does; reading it subscribes. cx is under the scope Provide was given.
+func Removing(cx *core.Scope) (cleanup.Progress, bool) {
+	s := stateKey.Use(cx)
+	return s.Progress.Get(), s.Step.Get() == StepRemoving
 }

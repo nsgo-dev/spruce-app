@@ -145,8 +145,10 @@ type tool struct {
 	id          string
 	title       string
 	description string
-	icon        string
-	warning     string
+	// effect is what deleting the items does (cleanup.Category.Effect); "" means description says it whole.
+	effect  string
+	icon    string
+	warning string
 	// selected is whether the category starts checked.
 	selected bool
 	// trash moves the items to the Trash instead of deleting them.
@@ -157,8 +159,9 @@ type tool struct {
 
 	// command, when set, cleans the tool as one item by running it; the item is the first of dirs.
 	command *execx.Command
-	// commandDescription replaces description when the command is used.
+	// commandDescription and commandEffect replace description and effect when the command is used.
 	commandDescription string
+	commandEffect      string
 	// commandOnly: without the command (or when an exclusion lies inside its folder) the tool is not offered.
 	commandOnly bool
 	// simulators marks the unavailable-simulators tool, which measures the devices simctl reports.
@@ -219,6 +222,7 @@ func catalog(e env, l located) []*tool {
 		add(&tool{
 			id: "xcode-derived-data", title: "Xcode 编译缓存", icon: "xcode", selected: true,
 			description: "DerivedData 里的编译中间文件和索引，下次编译时会重新生成",
+			effect:      "下次编译时会重新生成",
 			dirs:        dirs(filepath.Join(xcode, "DerivedData")),
 		})
 		add(&tool{
@@ -230,28 +234,34 @@ func catalog(e env, l located) []*tool {
 		add(&tool{
 			id: "xcode-device-support", title: "设备支持文件", icon: "simulator", selected: true,
 			description: "连接真机调试时复制的系统符号，再次连接时会重新复制；每个平台最新的版本默认保留",
+			effect:      "再次连接时会重新复制；每个平台最新的版本默认保留",
 			list:        func(*tool) ([]entry, error) { return listDeviceSupport(xcode) },
 		})
 		add(&tool{
 			id: "xcode-simulators", title: "不可用的模拟器", icon: "simulator", selected: true, simulators: true, commandOnly: true,
 			commandDescription: "运行 xcrun simctl delete unavailable，删除系统运行时已不存在、无法再启动的模拟器",
+			commandEffect:      "删除系统运行时已不存在、无法再启动的模拟器",
 			dirs:               dirs(filepath.Join(home, "Library", "Developer", "CoreSimulator", "Devices")),
 			command:            simctlCommand(l),
 		})
 		add(&tool{
 			id: "simulator-caches", title: "模拟器缓存", icon: "simulator", selected: true,
 			description: "模拟器的系统库缓存，启动模拟器时会重新生成",
+			effect:      "启动模拟器时会重新生成",
 			dirs:        dirs(filepath.Join(home, "Library", "Developer", "CoreSimulator", "Caches")),
 		})
 		add(&tool{
 			id: "xcode-cache", title: "Xcode 缓存", icon: "xcode", selected: true,
 			description: "Xcode 和 xcodebuild 自己的缓存，会自动重新生成",
+			effect:      "会自动重新生成",
 			dirs:        dirs(filepath.Join(e.caches(), "com.apple.dt.Xcode"), filepath.Join(e.caches(), "com.apple.dt.xcodebuild")),
 		})
 		add(&tool{
 			id: "homebrew", title: "Homebrew 缓存", icon: "package", selected: true,
 			description:        "Homebrew 下载的安装包，重新安装时会再下载",
+			effect:             "重新安装时会再下载",
 			commandDescription: "运行 brew cleanup -s --prune=all：删除下载缓存，以及已升级软件的旧版本",
+			commandEffect:      "删除下载缓存，以及已升级软件的旧版本",
 			dirs:               dirs(firstNonEmpty(l.brewCache, filepath.Join(e.caches(), "Homebrew"))),
 			command:            e.commandFor(l, "brew", "cleanup", "-s", "--prune=all"),
 		})
@@ -264,34 +274,41 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "npm", title: "npm 缓存", icon: "node", selected: true,
 		description:        "npm 下载的包，安装依赖时会重新下载",
+		effect:             "安装依赖时会重新下载",
 		commandDescription: "运行 npm cache clean --force，清空 npm 下载的包",
+		commandEffect:      "清空 npm 下载的包",
 		dirs:               dirs(npmCache),
 		command:            e.commandFor(l, "npm", "cache", "clean", "--force"),
 	})
 	add(&tool{
 		id: "yarn", title: "Yarn 缓存", icon: "node", selected: true,
 		description: "Yarn 下载的包，安装依赖时会重新下载",
+		effect:      "安装依赖时会重新下载",
 		dirs:        dirs(e.pick(filepath.Join(e.caches(), "Yarn"), filepath.Join(e.localAppData(), "Yarn", "Cache"))),
 	})
 	add(&tool{
 		id: "pnpm", title: "pnpm 存储", icon: "node", selected: true, commandOnly: true,
 		commandDescription: "运行 pnpm store prune，只删除没有任何项目再引用的包；实际释放的空间可能小于显示的大小",
+		commandEffect:      "只删除没有任何项目再引用的包；实际释放的空间可能小于显示的大小",
 		dirs:               dirs(l.pnpmStore),
 		command:            e.commandFor(l, "pnpm", "store", "prune"),
 	})
 	add(&tool{
 		id: "pnpm-cache", title: "pnpm 元数据缓存", icon: "node", selected: true,
 		description: "pnpm 下载的包信息，安装依赖时会重新获取",
+		effect:      "安装依赖时会重新获取",
 		dirs:        dirs(e.pick(filepath.Join(e.caches(), "pnpm"), filepath.Join(e.localAppData(), "pnpm-cache"))),
 	})
 	add(&tool{
 		id: "bun", title: "Bun 缓存", icon: "package", selected: true,
 		description: "Bun 下载的包，安装依赖时会重新下载",
+		effect:      "安装依赖时会重新下载",
 		dirs:        dirs(filepath.Join(e.profile(), ".bun", "install", "cache")),
 	})
 	add(&tool{
 		id: "node-gyp", title: "node-gyp 缓存", icon: "node", selected: true,
 		description: "编译原生 Node 模块用的头文件，需要时会重新下载",
+		effect:      "需要时会重新下载",
 		dirs:        dirs(e.pick(filepath.Join(e.caches(), "node-gyp"), filepath.Join(e.localAppData(), "node-gyp", "Cache"))),
 	})
 	add(&tool{
@@ -309,21 +326,25 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "electron", title: "Electron 缓存", icon: "package", selected: true,
 		description: "下载的 Electron 程序包，打包时会重新下载",
+		effect:      "打包时会重新下载",
 		dirs:        dirs(e.pick(filepath.Join(e.caches(), "electron"), filepath.Join(e.localAppData(), "electron", "Cache"))),
 	})
 	add(&tool{
 		id: "electron-builder", title: "electron-builder 缓存", icon: "build", selected: true,
 		description: "electron-builder 下载的打包工具，打包时会重新下载",
+		effect:      "打包时会重新下载",
 		dirs:        dirs(e.pick(filepath.Join(e.caches(), "electron-builder"), filepath.Join(e.localAppData(), "electron-builder", "Cache"))),
 	})
 	add(&tool{
 		id: "typescript", title: "TypeScript 缓存", icon: "cache", selected: true,
 		description: "编辑器自动下载的类型定义，需要时会重新下载",
+		effect:      "需要时会重新下载",
 		dirs:        dirs(e.pick(filepath.Join(e.caches(), "typescript"), filepath.Join(e.localAppData(), "Microsoft", "TypeScript"))),
 	})
 	add(&tool{
 		id: "deno", title: "Deno 缓存", icon: "package", selected: true,
 		description: "Deno 下载的模块和编译缓存，运行时会重新生成",
+		effect:      "运行时会重新生成",
 		dirs:        dirs(e.pick(filepath.Join(e.caches(), "deno"), filepath.Join(e.localAppData(), "deno"))),
 	})
 
@@ -331,13 +352,16 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "go-build", title: "Go 编译缓存", icon: "build", selected: true,
 		description:        "Go 的编译缓存，下次编译时会重新生成",
+		effect:             "下次编译时会重新生成",
 		commandDescription: "运行 go clean -cache，清空 Go 的编译缓存",
+		commandEffect:      "清空 Go 的编译缓存",
 		dirs:               dirs(goCache),
 		command:            e.commandFor(l, "go", "clean", "-cache"),
 	})
 	add(&tool{
 		id: "go-mod", title: "Go 模块缓存", icon: "package", commandOnly: true,
 		commandDescription: "运行 go clean -modcache，删除下载的全部 Go 模块",
+		commandEffect:      "删除下载的全部 Go 模块",
 		warning:            "删除后构建时要重新下载全部 Go 依赖",
 		dirs:               dirs(l.goModCache),
 		command:            e.commandFor(l, "go", "clean", "-modcache"),
@@ -346,6 +370,7 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "go-tools", title: "Go 工具缓存", icon: "build", selected: true,
 		description: "gopls、goimports、golangci-lint 和 staticcheck 的分析缓存，用到时会重新生成",
+		effect:      "用到时会重新生成",
 		dirs:        dirs(e.userCache("gopls"), e.userCache("go"), e.userCache("goimports"), e.userCache("golangci-lint"), e.userCache("staticcheck")),
 	})
 
@@ -353,6 +378,7 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "cargo", title: "Cargo 缓存", icon: "package", selected: true,
 		description: "Cargo 下载的 crate 压缩包和解压后的源码，构建时会重新下载；Git 依赖的检出默认不选",
+		effect:      "构建时会重新下载；Git 依赖的检出默认不选",
 		dirs: []cacheDir{
 			{path: filepath.Join(cargo, "registry", "cache")},
 			{path: filepath.Join(cargo, "registry", "src")},
@@ -363,6 +389,7 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "rust-tools", title: "Rust 工具缓存", icon: "build", selected: true,
 		description: "sccache 的编译缓存和 rust-analyzer 的缓存，用到时会重新生成",
+		effect:      "用到时会重新生成",
 		dirs:        dirs(e.pick(filepath.Join(e.caches(), "Mozilla.sccache"), filepath.Join(e.localAppData(), "Mozilla", "sccache")), e.userCache("rust-analyzer")),
 	})
 
@@ -373,7 +400,9 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "pip", title: "pip 缓存", icon: "package", selected: true,
 		description:        "pip 下载的包和编译好的 wheel，安装时会重新下载",
+		effect:             "安装时会重新下载",
 		commandDescription: "运行 pip cache purge，清空 pip 的下载缓存",
+		commandEffect:      "清空 pip 的下载缓存",
 		dirs:               dirs(e.pick(filepath.Join(e.caches(), "pip"), filepath.Join(e.localAppData(), "pip", "Cache"))),
 		command:            e.commandFor(l, pipName, "cache", "purge"),
 	})
@@ -381,12 +410,14 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "uv", title: "uv 缓存", icon: "package", selected: true,
 		description: "uv 下载的 Python 包，安装时会重新下载",
+		effect:      "安装时会重新下载",
 		dirs:        dirs(e.pick(filepath.Join(home, ".cache", "uv"), filepath.Join(e.localAppData(), "uv", "cache")), e.pick(filepath.Join(e.caches(), "uv"), "")),
 	})
 	poetry := e.pick(filepath.Join(e.caches(), "pypoetry"), filepath.Join(e.localAppData(), "pypoetry", "Cache"))
 	add(&tool{
 		id: "poetry", title: "Poetry 缓存", icon: "package", selected: true,
 		description: "Poetry 下载的包和构建的 wheel，安装时会重新下载；项目的虚拟环境默认不选",
+		effect:      "安装时会重新下载；项目的虚拟环境默认不选",
 		dirs: []cacheDir{
 			{path: filepath.Join(poetry, "cache")},
 			{path: filepath.Join(poetry, "artifacts")},
@@ -398,11 +429,13 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "gradle-caches", title: "Gradle 缓存", icon: "build", selected: true,
 		description: "Gradle 下载的依赖和构建缓存，构建时会重新下载",
+		effect:      "构建时会重新下载",
 		dirs:        dirs(filepath.Join(gradle, "caches")),
 	})
 	add(&tool{
 		id: "gradle-wrapper", title: "Gradle Wrapper 旧版本", icon: "build",
 		description: "Gradle Wrapper 下载的发行版，最新的版本不在列表中",
+		effect:      "最新的版本不在列表中",
 		warning:     "用到这些版本的项目构建时会重新下载",
 		list:        func(*tool) ([]entry, error) { return listGradleDists(filepath.Join(gradle, "wrapper", "dists")) },
 	})
@@ -417,11 +450,13 @@ func catalog(e env, l located) []*tool {
 		add(&tool{
 			id: "cocoapods", title: "CocoaPods 缓存", icon: "package", selected: true,
 			description: "CocoaPods 下载的库，pod install 时会重新下载",
+			effect:      "pod install 时会重新下载",
 			dirs:        dirs(filepath.Join(e.caches(), "CocoaPods")),
 		})
 		add(&tool{
 			id: "swiftpm", title: "Swift Package Manager 缓存", icon: "package", selected: true,
 			description: "SwiftPM 下载的包，解析依赖时会重新下载",
+			effect:      "解析依赖时会重新下载",
 			dirs:        dirs(filepath.Join(e.caches(), "org.swift.swiftpm")),
 		})
 	}
@@ -430,6 +465,7 @@ func catalog(e env, l located) []*tool {
 	add(&tool{
 		id: "jetbrains", title: "JetBrains IDE 缓存", icon: "cache", selected: true,
 		description: "IDE 的索引和缓存；旧版本的默认选中，每个 IDE 最新版本的默认保留",
+		effect:      "每个 IDE 最新版本的默认保留",
 		list:        func(*tool) ([]entry, error) { return listJetBrains(jetBrains, e.windows()) },
 	})
 
@@ -437,6 +473,7 @@ func catalog(e env, l located) []*tool {
 	vscode := &tool{
 		id: "vscode", title: "VS Code 缓存", icon: "cache", selected: !l.vscodeRunning,
 		description: "VS Code 的网页缓存、编译缓存和下载的扩展安装包，会自动重新生成",
+		effect:      "会自动重新生成",
 		dirs:        dirs(filepath.Join(code, "Cache"), filepath.Join(code, "CachedData"), filepath.Join(code, "CachedExtensionVSIXs")),
 	}
 	if l.vscodeRunning {
@@ -454,11 +491,13 @@ func catalog(e env, l located) []*tool {
 		add(&tool{
 			id: "xcodes", title: "Xcodes 缓存", icon: "xcode", selected: true,
 			description: "Xcodes 应用的缓存，会自动重新生成",
+			effect:      "会自动重新生成",
 			dirs:        dirs(filepath.Join(e.caches(), "com.github.xcodes")),
 		})
 		add(&tool{
 			id: "mise", title: "mise 缓存", icon: "package", selected: true,
 			description: "mise 下载的工具安装包和插件缓存，需要时会重新下载",
+			effect:      "需要时会重新下载",
 			dirs:        dirs(filepath.Join(e.caches(), "mise")),
 		})
 	}
@@ -468,6 +507,7 @@ func catalog(e env, l located) []*tool {
 		add(&tool{
 			id: "nuget-cache", title: "NuGet 缓存", icon: "package", selected: true,
 			description: "NuGet 的下载缓存，还原包时会重新下载",
+			effect:      "还原包时会重新下载",
 			dirs:        dirs(filepath.Join(nuget, "v3-cache"), filepath.Join(nuget, "plugins-cache")),
 		})
 		add(&tool{

@@ -24,8 +24,9 @@ func Page(cx *core.Scope) core.Node {
 	stores := store.Use(cx)
 	s := NewState(cx, stores, deps.Catalog, nav.Use(cx))
 	clearing := core.NewSignal(cx, false)
-	clearRef := new(core.Ref)
+	clearRef, searchRef := new(core.Ref), new(core.Ref)
 	hasRuns := func() bool { return len(s.Runs.Get()) > 0 }
+	nav.UseCommands(cx, nav.Commands{Find: searchRef.Focus})
 
 	header := kit.PageHeader{Route: nav.History, Actions: []core.Node{core.Show{When: hasRuns, Then: func(*core.Scope) core.Node {
 		return kit.Button{Text: "清空历史", Variant: kit.ButtonGhost, Ref: clearRef, TestID: "clear-history", OnPress: func() { clearing.Set(true) }}
@@ -48,8 +49,13 @@ func Page(cx *core.Scope) core.Node {
 	content := core.Show{When: hasRuns, Then: func(cx *core.Scope) core.Node {
 		p := kit.PaletteOf(cx)
 		return core.Group{
-			overview(p, s, stores.Settings),
+			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 18}, Children: []core.Node{
+				overview(p, s, stores.Settings),
+				core.View{Style: core.Style{Direction: core.Row, FlexShrink: core.NoShrink, Width: core.Pt(240)}, Children: []core.Node{
+					kit.SearchField{Label: "搜索记录", TestID: "history-search", Value: s.Query.Get, OnChange: s.Query.Set, Ref: searchRef}}},
+			}},
 			filters(s),
+			core.Show{When: func() bool { return len(s.Shown()) == 0 }, Then: func(*core.Scope) core.Node { return kit.NoMatches{TestID: "history-no-matches"} }},
 			core.Each(s.Groups, func(g DayGroup) string { return g.Key }, func(cx *core.Scope, g func() DayGroup, _ func() int) core.Node {
 				return daySection(kit.PaletteOf(cx), s, g)
 			}),
@@ -62,22 +68,31 @@ func Page(cx *core.Scope) core.Node {
 	}
 }
 
-// overview is the line above the list: the space the clean-ups freed (once there is one) and the count of records with the days the history keeps.
+// overview is the line above the list: the space the clean-ups freed (once there is one) and the count of records with the days the history keeps. While a search narrows the list both are about the runs it leaves, and the count says so.
 func overview(p kit.Palette, s *State, settings *store.Settings) core.Node {
-	total := core.Show{When: func() bool { _, n := TotalFreed(s.Runs.Get()); return n > 0 }, Then: func(*core.Scope) core.Node {
+	counted := func() []enginehist.Run {
+		if s.Searching() {
+			return s.Shown()
+		}
+		return s.Runs.Get()
+	}
+	total := core.Show{When: func() bool { _, n := TotalFreed(counted()); return n > 0 }, Then: func(*core.Scope) core.Node {
 		return core.View{TestID: "history-total", Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, Gap: 4}, Children: []core.Node{
 			kit.Text("累计释放 ", kit.FontCardTitle, kit.Regular, p.TextSecondary),
-			kit.Tabular(core.Text{ContentFunc: func() string { b, _ := TotalFreed(s.Runs.Get()); return format.Bytes(b) },
+			kit.Tabular(core.Text{ContentFunc: func() string { b, _ := TotalFreed(counted()); return format.Bytes(b) },
 				Style: core.Style{FontFamily: kit.FontFace(kit.Bold), FontWeight: kit.FaceWeight(kit.Bold), FontSize: kit.FontStat,
 					LetterSpacingEm: kit.LetterSpacingStat, Color: p.Text}}),
 		}}
 	}}
 	count := kit.TextFunc(func() string {
+		if s.Searching() {
+			return kit.ShownText(len(s.Shown()), len(s.Runs.Get()))
+		}
 		v := settings.Value()
 		return CountText(len(s.Runs.Get()), v.History.RetentionDays, settings.Loaded())
 	}, kit.FontBody, kit.Regular, p.TextMuted)
 	count.TestID = "history-count"
-	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignBaseline, RowGap: 6, ColumnGap: 18},
+	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignBaseline, RowGap: 6, ColumnGap: 18, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 		Children: []core.Node{total, count}}
 }
 
@@ -219,10 +234,10 @@ func runDetails(cx *core.Scope, s *State, run enginehist.Run) core.Node {
 		body = core.Dynamic(func(*core.Scope) core.Node {
 			return maintenance.TaskGrid(maintenance.TaskLines(run.Results, s.Catalog.Get()), core.Style{Padding: core.Edges{Top: 8}}, "run-tasks")
 		})
-	} else if len(run.Details) > 0 {
-		deps := DepsKey.Use(cx)
-		lines := make([]core.Node, len(run.Details))
-		for i, line := range run.Details {
+	} else if deps := DepsKey.Use(cx); len(run.Lines)+len(run.Details) > 0 {
+		recorded := RunLines(run, deps.Home)
+		lines := make([]core.Node, len(recorded))
+		for i, line := range recorded {
 			lines[i] = detailLine(cx, p, s, deps, run.ID, line, "run-line-"+strconv.Itoa(i))
 		}
 		body = core.View{Style: list, TestID: "run-lines", Children: lines}
@@ -235,11 +250,11 @@ func runDetails(cx *core.Scope, s *State, run enginehist.Run) core.Node {
 		Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: []core.Node{body, times}}
 }
 
-// detailLine is one line of the details of the run with ID id. One that names a path (DetailPath) reveals it or copies it from its right-click menu; a reveal that fails says so in the toast. A path something was moved from is not revealed while the run can put it back, since the item is then in the Trash.
-func detailLine(cx *core.Scope, p kit.Palette, s *State, deps Deps, id, line, testID string) core.Node {
-	text := core.Text{Content: line, TestID: testID, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5,
+// detailLine is one line of the details of the run with ID id. One that names a path reveals it or copies it from its right-click menu; a reveal that fails says so in the toast. A path something was moved from is not revealed while the run can put it back, since the item is then in the Trash.
+func detailLine(cx *core.Scope, p kit.Palette, s *State, deps Deps, id string, line enginehist.Line, testID string) core.Node {
+	text := core.Text{Content: line.Text, TestID: testID, Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, LineHeightMultiple: 1.5,
 		Color: p.TextSecondary}}
-	path, moved := DetailPath(line, deps.Home)
+	path, moved := line.Path, line.Moved
 	if path == "" {
 		return text
 	}

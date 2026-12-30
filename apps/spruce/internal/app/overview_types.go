@@ -74,9 +74,11 @@ type AutoRun struct {
 
 // OverviewState is everything 概览, the tray and the drill-down views read.
 type OverviewState struct {
-	Phase    OverviewPhase     `json:"phase"`
-	Result   *OverviewResult   `json:"result"`
-	Progress *cleanup.Progress `json:"progress"`
+	Phase OverviewPhase `json:"phase"`
+	// Foreground is set with OverviewChecking for a check asked for with CheckNow, not a scheduled one.
+	Foreground bool              `json:"-"`
+	Result     *OverviewResult   `json:"result"`
+	Progress   *cleanup.Progress `json:"progress"`
 	// Waiting is schedule.Verdict.Reason when a scheduled check is due but blocked.
 	Waiting  string       `json:"waiting"`
 	Next     time.Time    `json:"next"`
@@ -108,6 +110,8 @@ type OverviewOutcome struct {
 	Undoable bool `json:"undoable"`
 	// NotUndoable counts the moves the system put outside the Trash folders Restore accepts.
 	NotUndoable int `json:"notUndoable"`
+	// NotRecorded is CleanRun.NotRecorded.
+	NotRecorded bool `json:"-"`
 }
 
 // RestoreOutcome is what a 放回原处 did.
@@ -118,6 +122,8 @@ type RestoreOutcome struct {
 	Failed   int      `json:"failed"`
 	Bytes    int64    `json:"bytes"`
 	Reasons  []string `json:"reasons,omitempty"`
+	// NotRecorded is set when the run could not be written to the history. The command line prints this type as JSON, which does not carry it.
+	NotRecorded bool `json:"-"`
 }
 
 // TrashInfo is the live Trash for the 清空废纸篓 dialog.

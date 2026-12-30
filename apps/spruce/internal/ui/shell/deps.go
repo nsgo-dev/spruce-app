@@ -41,20 +41,29 @@ type Deps struct {
 	Background []func(ctx context.Context)
 	// Instance, when set, is the single-instance lock: a later copy started by the user brings the window to the front.
 	Instance *instance.Instance
-	// DataDir is the data folder, where the window's frame is kept; "" keeps none.
+	// DataDir is the data folder, where the window's place is kept; "" keeps none.
 	DataDir string
+	// LogsDir is the folder of the app's log file and crash reports, which need not exist yet; "" when the system has none.
+	LogsDir string
 	// SetMainView shows the root view: nsgo.SetMainView in the app, core's in tests.
 	SetMainView func(cx *core.Scope, view func(cx *core.Scope) core.Node)
 	Log         *slog.Logger
 	// Start is the page the window opens on; "" means nav.Start. Screen tests of the drill-down views, which have no sidebar entry, open on them this way.
 	Start nav.Route
-	// Activity is the gate every clean and the background work go through: main ends it as the app quits, and the tray's 退出 says when a clean is running.
+	// Activity is the gate every clean and the background work go through: 停止并退出 and main, as the app quits, end it, and the tray's 退出 says when a clean is running.
 	Activity *schedule.Activity
+	// CleanElsewhere reports whether another Spruce process, the command line, cleans now; nil where installing an update leaves that process alone, as on macOS.
+	CleanElsewhere func() bool
 	// LaunchedAtLogin reports whether the system started this run at login, and whether that is known yet (loginitem.LaunchedAtLogin); nil counts as a launch the user made.
 	LaunchedAtLogin func() (atLogin, known bool)
-	// TrayIcon and TrayAlertIcon are the menu bar icon's template PNGs, the second for low space (macOS); without TrayIcon there is no menu bar icon.
+	// TrayIcon and TrayAlertIcon are the template PNGs of the icon in the menu bar or the notification area, the second for low space; without TrayIcon there is no icon.
 	TrayIcon, TrayAlertIcon []byte
+
+	// GOOS is the platform the shell behaves as; "" is this one.
+	GOOS string
 
 	// host replaces the main window's platform in the shell's own tests.
 	host windowHost
+	// crashes replaces core.Scope.CrashReports there.
+	crashes func() ([]crashReport, error)
 }

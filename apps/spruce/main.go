@@ -2,19 +2,21 @@
 
 // Command spruce is the Spruce desktop app: a disk cleaner and system maintenance tool for macOS and Windows.
 //
-// main does four things, in this order: it serves the elevated child when started with elevate.Flag (before any NSGo code runs), it runs the command line when the first argument is one of its commands or looks like one (launchKindOf; without the single-instance lock or any UI), it takes the single-instance lock in the data folder, and it wires the engine into the UI (wire) and runs it with nsgo.Run.
+// main does four things, in this order: it serves the elevated child when started with elevate.Flag (before any NSGo code runs), it runs the command line when the first argument is one of its commands or looks like one (launchKindOf; without the single-instance lock or any UI), it takes the single-instance lock in the data folder (macOS; on Windows nsgo.Run does its part), and it wires the engine into the UI (wire) and runs it with nsgo.Run (runApp). A start that fails shows why in a small window.
 package main
 
 import (
 	"context"
 	_ "embed"
-	"log"
+	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -28,16 +30,18 @@ import (
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/engine/schedule"
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/trash"
 	"spruce/apps/spruce/internal/engine/undo"
 	"spruce/apps/spruce/internal/host/datadir"
 	"spruce/apps/spruce/internal/host/instance"
+	"spruce/apps/spruce/internal/host/logfile"
 	"spruce/apps/spruce/internal/host/loginitem"
 	"spruce/apps/spruce/internal/ui/shell"
 )
 
-// trayIcon and trayAlertIcon are the menu bar icon's template images (36 by 36 pixels, 18 points at 2x), the second for low space; they live here because go:embed cannot reach outside a package's folder.
+// trayIcon and trayAlertIcon are the template images of the icon in the menu bar or the notification area (36 by 36 pixels, 18 points at 2x), the second for low space; they live here because go:embed cannot reach outside a package's folder.
 var (
 	//go:embed assets/tray.png
 	trayIcon []byte
@@ -45,10 +49,11 @@ var (
 	trayAlertIcon []byte
 )
 
-// backgroundGrace is how long main waits for the background work to stop after the app quits; cleanGrace is how long it gives a running clean to finish its current item and record what it did.
+// backgroundGrace is how long main waits for the background work to stop after the app quits; cleanGrace is how long it gives a running clean to finish its current item and record what it did. handoffWait is how long a copy started meanwhile waits for the one that is ending: all of that and a little for the rest.
 const (
 	backgroundGrace = 2 * time.Second
 	cleanGrace      = 30 * time.Second
+	handoffWait     = cleanGrace + backgroundGrace + 2*time.Second
 )
 
 // launchKind is what a start of the executable is: the elevated child, the command line or the app.
@@ -111,83 +116,193 @@ func main() {
 		os.Exit(runCLI(os.Args[1:], cliLog, runner))
 
 	case launchApp:
-		// The app: the rest of main.
+		runApp(runner, tasks)
+	}
+}
+
+// runApp runs the app until it quits. Everything it logs goes to the log file and to stderr.
+func runApp(runner execx.Runner, tasks []maintenance.TaskImpl) {
+	logsDir := core.AppDirs(appID).Logs
+	file := logfile.New(logsDir, os.Stderr)
+	defer file.Close()
+	// The file goes first: io.MultiWriter ends at the first writer that fails, and Spruce.exe, a GUI program, has no stderr.
+	logger := slog.New(slog.NewTextHandler(io.MultiWriter(file, os.Stderr), nil))
+	// The settings, history and health stores log to the default logger.
+	slog.SetDefault(logger)
+
+	s := &session{log: logger}
+	base := []nsgo.Option{
+		nsgo.Fonts("fonts/Inter-Regular.ttf", "fonts/Inter-Medium.ttf", "fonts/Inter-SemiBold.ttf", "fonts/Inter-Bold.ttf"),
+		nsgo.OnError(s.uiFailed),
+	}
+	// fail shows a start that failed before nsgo.Run, in place of the app.
+	fail := func(err error, dir string) {
+		nsgo.Run(s.failure(err, dir), append(base, nsgo.WindowSize(shell.FailureWidth, shell.FailureHeight))...)
 	}
 
-	exe, err := os.Executable()
+	e, err := locate()
 	if err != nil {
-		log.Fatal(err)
+		fail(err, "")
+		return
 	}
-	if exe, err = filepath.EvalSymlinks(exe); err != nil {
-		log.Fatal(err)
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		log.Fatal(err)
-	}
-	dataDir, err := datadir.Dir()
-	if err != nil {
-		log.Fatal(err)
+	e.logsDir, e.runner, e.tasks, e.log = logsDir, runner, tasks, logger
+
+	opts := append(base, nsgo.WindowSize(1280, 820), nsgo.WindowConstraints(core.WindowConstraints{MinWidth: 960, MinHeight: 680}))
+
+	if runtime.GOOS == "windows" {
+		// NSGo keeps one copy per session there and hands later launches to it, Jump List tasks included, and the installer runs Spruce for errands of NSGo's. Neither runs the app function, so only that touches the disk.
+		nsgo.Run(s.open(e), opts...)
+		s.end(cleanGrace, backgroundGrace)
+		return
 	}
 
-	inst, first, err := instance.Acquire(dataDir)
+	if _, err := datadir.Ensure(); err != nil {
+		fail(err, e.dataDir)
+		return
+	}
+	inst, first, err := instance.Acquire(e.dataDir, handoffWait)
 	switch {
 	case err != nil:
 		logger.Warn("single instance: running without the lock", "err", err)
 	case !first:
 		return // the running copy was told to come to the front
 	}
-
-	deps, err := wire(env{home: home, dataDir: dataDir, exe: exe, runner: runner, tasks: tasks, log: logger})
+	if inst != nil {
+		defer func() {
+			if err := inst.Close(); err != nil {
+				logger.Warn("release the single-instance lock", "err", err)
+			}
+		}()
+	}
+	deps, err := wireApp(e)
 	if err != nil {
-		log.Fatal(err)
+		fail(err, "")
+		return
 	}
 	deps.Instance = inst
-	deps.SetMainView = nsgo.SetMainView
-	deps.TrayIcon, deps.TrayAlertIcon = trayIcon, trayAlertIcon
 	// The Apple event that says the system opened Spruce at login is read as the app finishes launching, so the observer goes in before nsgo.Run.
 	loginitem.WatchLaunch()
-	deps.LaunchedAtLogin = loginitem.LaunchedAtLogin
-	if err := loginitem.New(appID).Refresh(); err != nil {
-		logger.Warn("login item: rewrite the launch agent", "err", err)
-	}
-	var background sync.WaitGroup
-	deps.Background = tracked(&background, deps.Background)
-
-	opts := []nsgo.Option{
-		nsgo.WindowSize(1280, 820),
-		nsgo.WindowConstraints(core.WindowConstraints{MinWidth: 960, MinHeight: 680}),
-		nsgo.Fonts("fonts/Inter-Regular.ttf", "fonts/Inter-Medium.ttf", "fonts/Inter-SemiBold.ttf", "fonts/Inter-Bold.ttf"),
-	}
-	if frame, ok := shell.LoadFrame(dataDir); ok {
-		opts = append(opts, nsgo.WindowFrame(frame))
-	}
+	refreshLoginItem(logger)
 	// Staying in the menu bar, Spruce starts out of the Dock, so its icon never flashes there at a login start; opening the window shows it.
-	if runtime.GOOS == "darwin" && deps.Stores.Settings.Get().General.KeepInTray {
+	if s := deps.Stores.Settings.Get(); s.KeepsRunning(runtime.GOOS) && s.HasTrayIcon(runtime.GOOS) {
 		opts = append(opts, nsgo.HideDock())
 	}
-	nsgo.Run(shell.App(deps), opts...)
+	nsgo.Run(s.app(deps), opts...)
+	s.end(cleanGrace, backgroundGrace)
+}
 
-	// NSGo cannot keep the app running for a clean: every clean stops after its current item and still writes its history.
-	deps.Activity.Shutdown()
-	if !deps.Activity.Wait(cleanGrace) {
-		logger.Warn("a clean did not stop in time")
+// refreshLoginItem brings a login item an earlier build made up to date.
+func refreshLoginItem(log *slog.Logger) {
+	if err := loginitem.New(appID).Refresh(); err != nil {
+		log.Warn("login item: add the login argument", "err", err)
+	}
+}
+
+// locate finds the running executable and the user's home and data folders, making nothing.
+func locate() (env, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return env{}, err
+	}
+	if exe, err = filepath.EvalSymlinks(exe); err != nil {
+		return env{}, err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return env{}, err
+	}
+	dataDir, err := datadir.Path()
+	if err != nil {
+		return env{}, err
+	}
+	return env{home: home, dataDir: dataDir, exe: exe}, nil
+}
+
+// wireApp is wire with what only the app itself has.
+func wireApp(e env) (shell.Deps, error) {
+	deps, err := wire(e)
+	if err != nil {
+		return shell.Deps{}, err
+	}
+	deps.SetMainView = nsgo.SetMainView
+	deps.TrayIcon, deps.TrayAlertIcon = trayIcon, trayAlertIcon
+	deps.LaunchedAtLogin = loginitem.LaunchedAtLogin
+	return deps, nil
+}
+
+// session is one run of the app: what its app function started, which end then stops.
+type session struct {
+	log        *slog.Logger
+	activity   *schedule.Activity
+	background sync.WaitGroup
+	// ran is set as the app function starts the app. NSGo returns without calling it when a running copy took the launch or the installer ran an errand.
+	ran atomic.Bool
+}
+
+// app is the app function over deps.
+func (s *session) app(deps shell.Deps) func(app *core.Scope) {
+	s.activity = deps.Activity
+	deps.Background = tracked(&s.background, deps.Background)
+	run := shell.App(deps)
+	return func(app *core.Scope) {
+		s.ran.Store(true)
+		run(app)
+	}
+}
+
+// open is the app function that makes the data folder and wires the app itself, showing what went wrong when either fails.
+func (s *session) open(e env) func(app *core.Scope) {
+	return func(app *core.Scope) {
+		if _, err := datadir.Ensure(); err != nil {
+			nsgo.SetMainView(app, s.failure(err, e.dataDir))
+			return
+		}
+		deps, err := wireApp(e)
+		if err != nil {
+			nsgo.SetMainView(app, s.failure(err, ""))
+			return
+		}
+		refreshLoginItem(s.log)
+		s.app(deps)(app)
+	}
+}
+
+// failure logs a start that failed with err and returns the view that shows it; dir is the data folder when that is the cause (shell.StartupFailure).
+func (s *session) failure(err error, dir string) func(cx *core.Scope) core.Node {
+	s.log.Error("start", "err", err)
+	return shell.StartupFailure(err, dir)
+}
+
+// uiFailed logs a failure of the UI nothing caught, a panic with its stack.
+func (s *session) uiFailed(err error) {
+	var p *core.PanicError
+	if errors.As(err, &p) {
+		s.log.Error("the UI panicked", "panic", p.Value, "stack", string(p.Stack))
+		return
+	}
+	s.log.Error("the UI failed", "err", err)
+}
+
+// end stops what the app started, once nsgo.Run has returned, waiting up to clean for a running clean and up to background for the background work. It returns at once when the app never ran.
+func (s *session) end(clean, background time.Duration) {
+	if !s.ran.Load() {
+		return
+	}
+	// A quit the user asked for waited for the clean; one the system forced, as at logout, did not: the clean stops after its current item and still writes its history.
+	s.activity.Shutdown()
+	if !s.activity.Wait(clean) {
+		s.log.Warn("a clean did not stop in time")
 	}
 	// The app's OnQuit cancelled the background work; give it a moment to stop before the lock goes.
 	done := make(chan struct{})
 	go func() {
-		background.Wait()
+		s.background.Wait()
 		close(done)
 	}()
 	select {
 	case <-done:
-	case <-time.After(backgroundGrace):
-		logger.Warn("background work did not stop in time")
-	}
-	if inst != nil {
-		if err := inst.Close(); err != nil {
-			logger.Warn("release the single-instance lock", "err", err)
-		}
+	case <-time.After(background):
+		s.log.Warn("background work did not stop in time")
 	}
 }
 
@@ -204,11 +319,14 @@ func tracked(wg *sync.WaitGroup, work []func(ctx context.Context)) []func(ctx co
 	return out
 }
 
-// interruptContext is cancelled by the first Ctrl+C, SIGTERM or SIGHUP (the terminal window closed, the SSH session lost), so a scan stops and a clean finishes its current item and records what it did. The signals then get their default behaviour back: a second one ends a command that does not stop (a scan stuck on a stalled network volume, a tool that ignores cancellation) instead of being swallowed.
+// interruptContext is cancelled by the first Ctrl+C, SIGTERM or SIGHUP (the terminal window closed, the SSH session lost), or by the console Spruce.exe joined on Windows, so a scan stops and a clean finishes its current item and records what it did. The signals then get their default behaviour back: a second one ends a command that does not stop (a scan stuck on a stalled network volume, a tool that ignores cancellation) instead of being swallowed.
 func interruptContext() (context.Context, context.CancelFunc) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
-		<-ctx.Done()
+		select {
+		case <-ctx.Done():
+		case <-cli.Interrupted():
+		}
 		stop()
 	}()
 	return ctx, stop
@@ -239,7 +357,7 @@ func runCLI(args []string, log *slog.Logger, runner execx.Runner) int {
 		if exe, err = filepath.EvalSymlinks(exe); err != nil {
 			return nil, err
 		}
-		dataDir, err := datadir.Dir()
+		dataDir, err := datadir.Ensure()
 		if err != nil {
 			return nil, err
 		}
@@ -267,6 +385,8 @@ func (c cliEngine) InstalledApps(ctx context.Context) ([]string, error) {
 }
 
 func (c cliEngine) Settings() settings.AppSettings { return c.e.settings.Get() }
+
+func (c cliEngine) SettingsProblem() settings.LoadProblem { return c.e.settings.Problem() }
 
 func (c cliEngine) Clean(ctx context.Context, req cleanup.CleanRequest, opts app.CleanOptions, progress func(cleanup.Progress)) (app.CleanRun, error) {
 	return c.e.cleanups.CleanWith(ctx, app.CleanerSmartScan, req, opts, progress)

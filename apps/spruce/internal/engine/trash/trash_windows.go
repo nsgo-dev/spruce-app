@@ -12,37 +12,16 @@ import (
 
 var (
 	shell32                = windows.NewLazySystemDLL("shell32.dll")
-	procSHFileOperationW   = shell32.NewProc("SHFileOperationW")
 	procSHQueryRecycleBinW = shell32.NewProc("SHQueryRecycleBinW")
 	procSHEmptyRecycleBinW = shell32.NewProc("SHEmptyRecycleBinW")
 )
 
 // shellapi.h constants.
 const (
-	foDelete = 0x0003
-
-	fofSilent          = 0x0004
-	fofNoConfirmation  = 0x0010
-	fofAllowUndo       = 0x0040
-	fofNoErrorUI       = 0x0400
-	fofWantNukeWarning = 0x4000
-
 	sherbNoConfirmation = 0x1
 	sherbNoProgressUI   = 0x2
 	sherbNoSound        = 0x4
 )
-
-// shFileOpStruct is SHFILEOPSTRUCTW with the natural alignment of 64-bit Windows (shellapi.h packs it to 1 byte only on 32-bit, which this app does not build for).
-type shFileOpStruct struct {
-	hwnd                  uintptr
-	wFunc                 uint32
-	pFrom                 *uint16
-	pTo                   *uint16
-	fFlags                uint16
-	fAnyOperationsAborted int32
-	hNameMappings         uintptr
-	lpszProgressTitle     *uint16
-}
 
 // shQueryRBInfo is SHQUERYRBINFO.
 type shQueryRBInfo struct {
@@ -51,66 +30,31 @@ type shQueryRBInfo struct {
 	i64NumItems int64
 }
 
-type shellMover struct{}
-
-// move sends one path to the Recycle Bin. SHFileOperationW returns its own codes, not HRESULTs; 0x7C (DE_INVALIDFILES) and 2 mean the item is missing.
-func (shellMover) move(path string) (string, error) {
-	from, err := doubleNull(path)
-	if err != nil {
-		return "", err
-	}
-	var code uintptr
-	withCOM(func() {
-		op := shFileOpStruct{
-			wFunc:  foDelete,
-			pFrom:  &from[0],
-			fFlags: fofAllowUndo | fofNoConfirmation | fofSilent | fofNoErrorUI | fofWantNukeWarning,
-		}
-		code, _, _ = procSHFileOperationW.Call(uintptr(unsafe.Pointer(&op)))
-		if code == 0 && op.fAnyOperationsAborted != 0 {
-			code = 0x4C7 // ERROR_CANCELLED: the user declined the permanent-deletion warning
-		}
-		runtime.KeepAlive(from)
-	})
-	switch code {
-	case 0:
-		return "", nil
-	case 2, 3, 0x7C:
-		return "", fmt.Errorf("SHFileOperationW %#x: %w", code, windows.ERROR_FILE_NOT_FOUND)
-	case 5, 0x78:
-		return "", fmt.Errorf("SHFileOperationW %#x: %w", code, windows.ERROR_ACCESS_DENIED)
-	case 32:
-		return "", fmt.Errorf("SHFileOperationW %#x: %w", code, windows.ERROR_SHARING_VIOLATION)
-	}
-	return "", fmt.Errorf("SHFileOperationW failed with %#x", code)
-}
-
-// doubleNull encodes path as the double-NUL-terminated list SHFileOperationW expects.
-func doubleNull(path string) ([]uint16, error) {
-	u, err := windows.UTF16FromString(path)
-	if err != nil {
-		return nil, err
-	}
-	return append(u, 0), nil
-}
-
-// withCOM runs fn on one OS thread with COM initialized as single-threaded, as shell file operations require.
-func withCOM(fn func()) {
+// withCOM runs fn on one OS thread with COM initialized as single-threaded, as shell file operations require, and tells it whether that succeeded.
+func withCOM(fn func(singleThreaded bool)) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	// S_FALSE (already initialized on this thread) also needs a matching CoUninitialize; RPC_E_CHANGED_MODE (initialized as multithreaded) does not, and the shell calls work there too.
-	if err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED|windows.COINIT_DISABLE_OLE1DDE); err == nil || err == syscall.Errno(windows.S_FALSE) {
+	// S_FALSE (already initialized on this thread) also needs a matching CoUninitialize; RPC_E_CHANGED_MODE (initialized as multithreaded) does not.
+	err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED|windows.COINIT_DISABLE_OLE1DDE)
+	singleThreaded := err == nil || err == syscall.Errno(windows.S_FALSE)
+	if singleThreaded {
 		defer windows.CoUninitialize()
 	}
-	fn()
+	fn(singleThreaded)
 }
 
 type windowsBin struct{ mover mover }
 
-func systemBin() Bin { return &windowsBin{mover: shellMover{}} }
+func systemBin() Bin { return &windowsBin{mover: shellMover{capacity: binCapacity}} }
 
 func (b *windowsBin) MoveToTrash(ctx context.Context, paths []string) ([]Outcome, error) {
-	return moveAll(ctx, b.mover, paths)
+	out, err := moveAll(ctx, b.mover, paths)
+	for i := range out {
+		if out[i].Err == nil && out[i].TrashedPath != "" {
+			out[i].Dev, out[i].Ino = identify(out[i].TrashedPath)
+		}
+	}
+	return out, err
 }
 
 func (b *windowsBin) Size(ctx context.Context) (TrashUsage, error) {
@@ -133,7 +77,8 @@ func (b *windowsBin) Empty(ctx context.Context) (TrashUsage, error) {
 		return TrashUsage{}, nil
 	}
 	var hr uintptr
-	withCOM(func() {
+	// Emptying works on a multithreaded thread too.
+	withCOM(func(bool) {
 		hr, _, _ = procSHEmptyRecycleBinW.Call(0, 0, sherbNoConfirmation|sherbNoProgressUI|sherbNoSound)
 	})
 	if hr != 0 {

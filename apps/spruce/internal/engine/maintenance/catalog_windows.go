@@ -102,7 +102,7 @@ func winToolFailure(out execx.Output, err error, failed string) taskresult.Resul
 	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
 		return taskresult.Result{Outcome: taskresult.Unavailable, Message: "此版本的 Windows 缺少所需的系统工具", Detail: detail}
 	case errors.Is(err, context.Canceled):
-		return taskresult.Result{Outcome: taskresult.Skipped, Message: "维护已中断", Detail: detail}
+		return taskresult.Result{Outcome: taskresult.Skipped, Reason: taskresult.ReasonSkipped, Message: "维护已中断", Detail: detail}
 	}
 	return taskresult.Result{Outcome: taskresult.Failed, Message: failed, Detail: detail}
 }

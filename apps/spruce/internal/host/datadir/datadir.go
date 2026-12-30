@@ -10,18 +10,21 @@ import (
 // name is the folder's name under the user's config folder.
 const name = "Spruce"
 
-// Dir returns the data folder, creating it when missing.
-func Dir() (string, error) {
+// Path returns the data folder without making it.
+func Path() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("datadir: %w", err)
 	}
-	return in(base)
+	return filepath.Join(base, name), nil
 }
 
-// in returns the data folder under base, creating it when missing.
-func in(base string) (string, error) {
-	dir := filepath.Join(base, name)
+// Ensure returns the data folder, making it when missing.
+func Ensure() (string, error) {
+	dir, err := Path()
+	if err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("datadir: %w", err)
 	}

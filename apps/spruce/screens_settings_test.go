@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -10,6 +12,7 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
+	"spruce/apps/spruce/internal/ui/links"
 	"spruce/apps/spruce/internal/ui/pages/settings"
 	"spruce/apps/spruce/internal/ui/pages/settings/settingsfake"
 	"spruce/apps/spruce/internal/ui/shell"
@@ -132,4 +135,117 @@ func TestScreensSettings(t *testing.T) {
 	a.Press("id:tab-cleanup")
 	a.WaitFor("id:exclusions-list", wait)
 	a.Screenshot("settings-cleanup-narrow")
+}
+
+// TestScreensAbout shows 关于 laid out for macOS and for Windows: in a copy without an updater, with the update switches off in both appearances, a new version found with the checks on, the licences' full texts, and headless, as the platform's own updater answers on a target, an update while it downloads, ready, and after its install failed.
+func TestScreensAbout(t *testing.T) {
+	const wait = 10 * time.Second
+	core.SetBundledThirdPartyNotices("Third-party notices\n\nNSGo\n----\n\nApache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction,\nand distribution as defined by Sections 1 through 9 of this document.\n")
+	defer core.SetBundledThirdPartyNotices("")
+	found := []core.UpdateRelease{{Version: "0.5.0", Page: links.Release("0.5.0")}}
+	for goos, system := range map[string]core.OS{"darwin": core.OSMacOS, "windows": core.OSWindows} {
+		t.Run(goos, func(t *testing.T) {
+			// about opens 关于 in appearance.
+			about := func(t *testing.T, state core.UpdaterState, appearance string) (a *nsgotest.App, shot func(name string)) {
+				svc := settingsfake.New("/Users/me/Library/Application Support/Spruce")
+				d := shell.Deps{Stores: svc.Use(storefake.New(t.TempDir()).Deps()), Settings: settings.Deps{Files: &settingsfake.Files{}, GOOS: goos,
+					LogsDir: "/Users/me/Library/Application Support/Spruce/logs", Diagnostics: noDiagnostics{}}}
+				a = nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow, nsgotest.UpdaterState(state),
+					nsgotest.Environment(core.Environment{OS: system, Idiom: core.IdiomDesktop}))
+				a.WaitFor("id:sidebar", wait)
+				a.Press("id:nav-settings")
+				a.WaitFor("id:appearance-"+appearance, wait)
+				a.Press("id:appearance-" + appearance)
+				a.Press("id:tab-about")
+				a.WaitFor("id:section-updates", wait)
+				return a, func(name string) {
+					a.Advance(time.Second)
+					a.Screenshot("about-" + goos + "-" + name)
+				}
+			}
+
+			t.Run("no updater", func(t *testing.T) {
+				_, shot := about(t, core.UpdaterState{Managed: core.UpdaterDevelopment}, "dark")
+				shot("no-updater")
+			})
+			for _, appearance := range []string{"light", "dark"} {
+				t.Run(appearance, func(t *testing.T) {
+					a, shot := about(t, core.UpdaterState{Managed: core.UpdaterSelf, ReadsManifest: true, Releases: found}, appearance)
+					shot("updates-" + appearance)
+					a.Press("role:switch 自动检查更新")
+					a.Find("text:发现新版本 0.5.0")
+					shot("automatic-" + appearance)
+					a.Scroll("id:settings-page", 2000)
+					a.Press("id:show-notices")
+					a.WaitFor("id:notices-text", wait)
+					shot("licences-" + appearance)
+				})
+			}
+			t.Run("install", func(t *testing.T) {
+				if nsgotest.Target() != "" {
+					t.Skip("the platform's updater answers on a target")
+				}
+				a, shot := about(t, core.UpdaterState{Managed: core.UpdaterSelf, ReadsManifest: true}, "dark")
+				a.Update = func(bool) core.UpdateCheck {
+					return core.UpdateCheck{App: "Spruce", Current: "0.1.0", Version: "0.5.0", URL: found[0].Page, Download: "https://example.com/spruce.dmg", Size: 1000, Releases: found}
+				}
+				finish := make(chan error)
+				a.DownloadUpdate = func(_ context.Context, _ core.UpdateCheck, progress func(loaded, total int64)) error {
+					progress(420, 1000)
+					return <-finish
+				}
+				a.InstallPackage = func(string) error { return errors.New("not writable") }
+				a.Press("id:check-updates")
+				a.Answer(0)
+				a.WaitFor("text:正在下载 42%", wait)
+				shot("downloading")
+				finish <- nil
+				a.WaitFor("id:install-update", wait)
+				a.WaitUntil(wait, func() bool { return len(a.Alerts()) == 1 })
+				a.Answer(1)
+				shot("ready")
+				a.Press("id:install-update")
+				a.WaitFor("id:open-release-page", wait)
+				shot("install-failed")
+			})
+		})
+	}
+}
+
+// noDiagnostics shows the row of 诊断信息 and exports an empty file.
+type noDiagnostics struct{}
+
+func (noDiagnostics) Bundle(context.Context, []app.DiagnosticsCrash, string) ([]byte, error) {
+	return nil, nil
+}
+
+// TestScreensDiagnostics shows what an export of 诊断信息 holds before it is saved.
+func TestScreensDiagnostics(t *testing.T) {
+	const wait = 10 * time.Second
+	svc := settingsfake.New("/Users/me/Library/Application Support/Spruce")
+	d := shell.Deps{Stores: svc.Use(storefake.New(t.TempDir()).Deps()), Settings: settings.Deps{Files: &settingsfake.Files{}, GOOS: "darwin", Diagnostics: noDiagnostics{}}}
+	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow)
+	a.WaitFor("id:sidebar", wait)
+	a.Press("id:nav-settings")
+	a.Press("id:tab-about")
+	a.WaitFor("id:export-diagnostics", wait)
+	a.Press("id:export-diagnostics")
+	a.WaitFor("id:diagnostics-dialog", wait)
+	a.Advance(time.Second)
+	a.Screenshot("about-diagnostics-confirm")
+}
+
+// TestScreensWindowsSettings shows the settings that differ on Windows: closing the window quits unless Spruce stays in the notification area.
+func TestScreensWindowsSettings(t *testing.T) {
+	const wait = 10 * time.Second
+	svc := settingsfake.New(`C:\Users\me\AppData\Local\Spruce`)
+	d := shell.Deps{GOOS: "windows", Stores: svc.Use(storefake.New(t.TempDir()).Deps()), Settings: settings.Deps{Files: &settingsfake.Files{}, GOOS: "windows"}}
+	a := nsgotest.StartApp(t, shell.App(d), nsgotest.Size(1280, 820), wallNow, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}))
+	a.WaitFor("id:sidebar", wait)
+	a.Press("id:nav-settings")
+	a.WaitFor("text:关闭窗口后继续在通知区域运行", wait)
+	a.Screenshot("settings-windows-general")
+	a.Press("id:tab-tray")
+	a.WaitFor("id:section-tray-app", wait)
+	a.Screenshot("settings-windows-tray")
 }

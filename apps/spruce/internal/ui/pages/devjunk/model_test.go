@@ -184,7 +184,7 @@ func projectScan(now time.Time) cleanup.ScanResult {
 	art := func(project, name string, size int64, git cleanup.GitState, hold string, idle time.Duration) cleanup.Item {
 		p := project + "/" + name
 		return cleanup.Item{ID: cleanup.ItemID(p), Path: p, Size: size, ModTime: now.Add(-idle), Project: project, Git: git, Hold: hold, Selected: hold == "" && git != cleanup.GitUnknown,
-			Note: projectNote(project)}
+			Note: projectNote(project), Label: projectNote(project)}
 	}
 	day := 24 * time.Hour
 	nm := cleanup.Category{ID: "dev-junk:artifact-node-modules", Source: "dev-junk", Title: "node_modules", Kind: cleanup.KindProjectArtifact, Deletion: cleanup.DeletePermanent, Items: []cleanup.Item{

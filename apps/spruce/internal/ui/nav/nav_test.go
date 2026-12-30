@@ -225,3 +225,32 @@ func TestCanRefreshChangesOnlyWithTheAnswer(t *testing.T) {
 		t.Errorf("CanRefresh read %v in %d runs, want %v", answers, runs, want)
 	}
 }
+
+// Navigator.Commands answers with the newest page's own set: a command that page leaves out is missing, not taken from the page under it.
+func TestSelectionCommandsAreTheNewestPagesOwn(t *testing.T) {
+	root := core.NewRoot(core.RootOptions{Post: func(fn func()) { fn() }, Report: func(err error) { t.Errorf("graph failed: %v", err) }})
+	t.Cleanup(root.Dispose)
+	n := NewNavigator(root, Space)
+	Key.Provide(root, n)
+	var did []Command
+	run := func(c Command) func() { return func() { did = append(did, c) } }
+	first := root.Child()
+	UseCommands(first, Commands{Open: run(CommandOpen), Reveal: run(CommandReveal), Preview: run(CommandPreview), Trash: run(CommandTrash),
+		Up: run(CommandUp), Copy: run(CommandCopy), SelectAll: run(CommandSelectAll), Can: func(c Command) bool { return c != CommandTrash }})
+	second := root.Child()
+	UseCommands(second, Commands{Reveal: func() {}})
+	if c := n.Commands(); c.Reveal == nil || c.Open != nil || c.Preview != nil || c.Trash != nil || c.Up != nil || c.Copy != nil || c.SelectAll != nil || c.Can != nil {
+		t.Errorf("the newest page has only Reveal, got %+v", c)
+	}
+	second.Dispose()
+	c := n.Commands()
+	for _, f := range []func(){c.Open, c.Reveal, c.Preview, c.Trash, c.Up, c.Copy, c.SelectAll} {
+		f()
+	}
+	if want := []Command{CommandOpen, CommandReveal, CommandPreview, CommandTrash, CommandUp, CommandCopy, CommandSelectAll}; !slices.Equal(did, want) {
+		t.Errorf("ran %v, want %v", did, want)
+	}
+	if c.Can(CommandTrash) || !c.Can(CommandOpen) {
+		t.Error("Can is not the page's")
+	}
+}

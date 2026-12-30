@@ -2,9 +2,11 @@ package settings
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -212,5 +214,236 @@ func TestSubscribe(t *testing.T) {
 	stop()
 	if _, ok := <-ch; ok {
 		t.Error("channel open after unsubscribe")
+	}
+}
+
+// Language and KeepInNotificationArea joined version 2 files later: a file without them reads as before, with the system's language and, on Windows, a window whose close ends Spruce, whatever its keepInTray says.
+func TestLanguageAndNotificationAreaDefaults(t *testing.T) {
+	if g := Defaults(t.TempDir()).General; g.Language != LanguageSystem || g.KeepInNotificationArea {
+		t.Errorf("defaults %+v", g)
+	}
+	s, path, _ := newStore(t)
+	raw := `{"version":2,"cleanup":{"exclusions":["node_modules"]},"general":{"appearance":"dark","launchAtLogin":true,"confirmBeforeClean":true,"keepInTray":true,"lowDiskAlert":true,"lowDiskGB":50}}`
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := s.Get()
+	want := GeneralSettings{Appearance: AppearanceDark, LaunchAtLogin: true, ConfirmBeforeClean: true, KeepInTray: true, LowDiskAlert: true, LowDiskGB: 50}
+	if got.Version != 2 || got.General != want || len(got.Cleanup.Exclusions) != 1 {
+		t.Errorf("read %+v, want general %+v", got, want)
+	}
+	if got.KeepsRunning("windows") || !got.KeepsRunning("darwin") {
+		t.Error("a stored keepInTray counts on macOS only")
+	}
+}
+
+func TestLanguageAndNotificationAreaPersist(t *testing.T) {
+	s, path, home := newStore(t)
+	if _, err := s.Update(func(a *AppSettings) { a.General.Language = "ja"; a.General.KeepInNotificationArea = true }); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		General map[string]any `json:"general"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
+	}
+	if file.General["language"] != "ja" || file.General["keepInNotificationArea"] != true {
+		t.Errorf("wrote %v", file.General)
+	}
+	again, err := Open(path, home, func() AppSettings { return Defaults(home) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := again.Get().General; g.Language != LanguageJapanese || !g.KeepInNotificationArea {
+		t.Errorf("reloaded %+v", g)
+	}
+}
+
+func TestNormalizeLanguage(t *testing.T) {
+	for in, want := range map[string]string{"": "", "en": "en", "zh-Hans": "zh-Hans", "zh-Hant": "zh-Hant", "ja": "ja", "ko": "ko",
+		"fr": "", "zh": "", "zh-CN": "", "EN": "", "system": ""} {
+		if got := Normalize(AppSettings{General: GeneralSettings{Language: in}}, "").General.Language; got != want {
+			t.Errorf("Language %q → %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestTrayIconAndKeepsRunning(t *testing.T) {
+	on := TrayItemSettings{Enabled: true}
+	for _, c := range []struct {
+		name string
+		s    AppSettings
+		// The answers of HasTrayIcon and KeepsRunning on each system.
+		darwinIcon, darwinRuns, windowsIcon, windowsRuns bool
+	}{
+		{name: "nothing on"},
+		{name: "Spruce icon", s: AppSettings{Tray: TraySettings{App: on}}, darwinIcon: true, windowsIcon: true},
+		{name: "CPU only", s: AppSettings{Tray: TraySettings{CPU: on}}, darwinIcon: true},
+		{name: "memory only", s: AppSettings{Tray: TraySettings{Memory: on}}, darwinIcon: true},
+		{name: "network only", s: AppSettings{Tray: TraySettings{Network: on}}, darwinIcon: true},
+		{name: "disk only", s: AppSettings{Tray: TraySettings{Disk: on}}, darwinIcon: true},
+		{name: "keepInTray without an icon", s: AppSettings{General: GeneralSettings{KeepInTray: true}}, darwinRuns: true},
+		{name: "keepInTray with the icon", s: AppSettings{General: GeneralSettings{KeepInTray: true}, Tray: TraySettings{App: on}},
+			darwinIcon: true, darwinRuns: true, windowsIcon: true},
+		{name: "keepInNotificationArea without an icon", s: AppSettings{General: GeneralSettings{KeepInNotificationArea: true}}},
+		{name: "keepInNotificationArea with an indicator only", s: AppSettings{General: GeneralSettings{KeepInNotificationArea: true}, Tray: TraySettings{CPU: on}},
+			darwinIcon: true},
+		{name: "keepInNotificationArea with the icon", s: AppSettings{General: GeneralSettings{KeepInNotificationArea: true}, Tray: TraySettings{App: on}},
+			darwinIcon: true, windowsIcon: true, windowsRuns: true},
+	} {
+		if got := c.s.HasTrayIcon("darwin"); got != c.darwinIcon {
+			t.Errorf("%s: HasTrayIcon(darwin) = %v", c.name, got)
+		}
+		if got := c.s.KeepsRunning("darwin"); got != c.darwinRuns {
+			t.Errorf("%s: KeepsRunning(darwin) = %v", c.name, got)
+		}
+		if got := c.s.HasTrayIcon("windows"); got != c.windowsIcon {
+			t.Errorf("%s: HasTrayIcon(windows) = %v", c.name, got)
+		}
+		if got := c.s.KeepsRunning("windows"); got != c.windowsRuns {
+			t.Errorf("%s: KeepsRunning(windows) = %v", c.name, got)
+		}
+		if c.s.HasTrayIcon("linux") || c.s.KeepsRunning("linux") {
+			t.Errorf("%s: linux has no icon and does not stay", c.name)
+		}
+	}
+}
+
+func writeFile(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCorruptFileIsKept(t *testing.T) {
+	s, path, home := newStore(t)
+	const broken = `{"cleanup":{"exclusions":["/keep"]}`
+	writeFile(t, path, broken)
+	p := s.Problem()
+	if p.Kind != LoadCorrupt || !strings.HasPrefix(filepath.Base(p.Copy), "settings.json.corrupt-") || filepath.Dir(p.Copy) != filepath.Dir(path) {
+		t.Fatalf("problem %+v", p)
+	}
+	if b, err := os.ReadFile(p.Copy); err != nil || string(b) != broken {
+		t.Errorf("copy %q, %v", b, err)
+	}
+	if info, err := os.Stat(p.Copy); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("copy %v, %v", info, err)
+	}
+	// The user's retention is unknown: a shorter one would delete runs of the history.
+	if got := s.Get().History.RetentionDays; got != MaxRetentionDays {
+		t.Errorf("retention %d days", got)
+	}
+	// Another start before anything is stored, the command line's for one, makes no second copy.
+	again, err := Open(path, home, func() AppSettings { return Defaults(home) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := again.Problem(); q != p {
+		t.Errorf("second start %+v, want %+v", q, p)
+	}
+	// Storing the same settings replaces the corrupt file.
+	if _, err := s.Set(s.Get()); err != nil {
+		t.Fatal(err)
+	}
+	if q := s.Problem(); q != (LoadProblem{}) {
+		t.Errorf("problem after a save %+v", q)
+	}
+	if fixed, _ := Open(path, home, func() AppSettings { return Defaults(home) }); fixed.Problem() != (LoadProblem{}) {
+		t.Error("the file is still corrupt after a save")
+	}
+}
+
+func TestUnreadableFileIsNotReplaced(t *testing.T) {
+	s, path, home := newStore(t)
+	// A folder in the file's place fails to read on every system, for every user.
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if p := s.Problem(); p != (LoadProblem{Kind: LoadUnreadable}) {
+		t.Fatalf("problem %+v", p)
+	}
+	next := s.Get()
+	next.Health.CPUThreshold = 75
+	writes := map[string]func() error{
+		"Set":    func() error { _, err := s.Set(next); return err },
+		"Update": func() error { _, err := s.Update(func(a *AppSettings) { a.Health.CPUThreshold = 75 }); return err },
+		"Reset":  func() error { _, err := s.Reset(); return err },
+	}
+	for name, write := range writes {
+		if err := write(); !errors.Is(err, ErrUnreadable) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Once it can be read, a save made from the defaults must not take the place of what it holds.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	keep := filepath.Join(home, "keep")
+	exclusions, err := json.Marshal([]string{keep})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, `{"version":2,"cleanup":{"exclusions":`+string(exclusions)+`}}`)
+	ch, stop := s.Subscribe()
+	defer stop()
+	<-ch
+	got, err := s.Set(next)
+	if !errors.Is(err, ErrReloaded) || len(got.Cleanup.Exclusions) != 1 || s.Problem() != (LoadProblem{}) {
+		t.Fatalf("Set = %+v, %v", got.Cleanup, err)
+	}
+	if v := <-ch; len(v.Cleanup.Exclusions) != 1 {
+		t.Errorf("subscribers heard %+v", v.Cleanup)
+	}
+	got.Health.CPUThreshold = 75
+	if got, err = s.Set(got); err != nil || len(got.Cleanup.Exclusions) != 1 || got.Health.CPUThreshold != 75 {
+		t.Errorf("Set after reading again = %+v, %v", got, err)
+	}
+}
+
+// A file that could not be copied, or that is gone, at the time of a save has nothing to give back: the save must not say it had.
+func TestSetAfterAnUnreadableFileTurnsOutUnusable(t *testing.T) {
+	s, path, _ := newStore(t)
+	unreadable := func() {
+		t.Helper()
+		if err := os.RemoveAll(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		s.loaded = false
+		if p := s.Problem(); p.Kind != LoadUnreadable {
+			t.Fatalf("problem %+v", p)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unreadable()
+	writeFile(t, path, "{")
+	next := s.Get()
+	next.Health.CPUThreshold = 75
+	if _, err := s.Set(next); !errors.Is(err, ErrCorrupt) || s.Problem().Kind != LoadCorrupt || s.Problem().Copy == "" {
+		t.Errorf("Set over a corrupt file: %v, problem %+v", err, s.Problem())
+	}
+	if _, err := s.Set(next); err != nil || s.Problem() != (LoadProblem{}) {
+		t.Errorf("the next Set: %v, problem %+v", err, s.Problem())
+	}
+
+	unreadable()
+	if got, err := s.Set(next); err != nil || got.Health.CPUThreshold != 75 {
+		t.Errorf("Set with no file left = %d, %v", got.Health.CPUThreshold, err)
 	}
 }

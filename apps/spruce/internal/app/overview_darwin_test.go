@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -224,6 +225,21 @@ func TestOverviewUndoPutsBackAndChecksAgain(t *testing.T) {
 	}
 	if st := o.State(); st.Result.Mode != CheckForeground || len(st.Result.Recommendations) != 2 {
 		t.Errorf("after the check: %+v", st.Result.Recommendations)
+	}
+}
+
+// TestOverviewSaysWhenACleanWasNotRecorded: 概览's outcome carries that the history could not take the clean.
+func TestOverviewSaysWhenACleanWasNotRecorded(t *testing.T) {
+	f, _, _ := newTrashFixture(t)
+	o := f.start()
+	if err := o.CheckNow(); err != nil {
+		t.Fatal(err)
+	}
+	f.step()
+	f.cleanups.history = &fakeStore{err: errors.New("disk full")}
+	out, err := o.Clean(t.Context(), rec(t, o.State(), "installers").req, CleanOrigin{Recommendation: "installers"}, nil)
+	if err != nil || !out.NotRecorded || out.RunID != "" || out.Result.Trashed != installerSize {
+		t.Errorf("outcome %+v, %v", out, err)
 	}
 }
 

@@ -68,7 +68,7 @@ func appleDenied(lower string) bool {
 	return strings.HasPrefix(lower, "com.apple.ids.")
 }
 
-// ownCache reports whether the cache folder name (lower case) is Spruce's.
+// ownCache reports whether the folder name (lower case) in the caches or the logs is Spruce's. Its log folder holds the log being written and its crash reports, which are what a bug report needs.
 func ownCache(lower string) bool {
 	return lower == appBundleID || strings.HasPrefix(lower, appBundleID+".")
 }
@@ -119,7 +119,7 @@ func browserCaches(browsers []browser) func(context.Context, *scanCtx) []candida
 				if busy {
 					note += " 正在运行，请先退出"
 				}
-				out = append(out, candidate{path: path, info: info, note: note, busy: busy})
+				out = append(out, candidate{path: path, info: info, note: note, label: b.name, busy: busy})
 			}
 			for _, base := range b.chromium {
 				if _, ok := lstatDir(base); !ok {
@@ -161,7 +161,7 @@ func browserCaches(browsers []browser) func(context.Context, *scanCtx) []candida
 					if busy {
 						note += " 正在运行，请先退出"
 					}
-					out = append(out, candidate{path: e.path, info: e.info, note: note, busy: busy})
+					out = append(out, candidate{path: e.path, info: e.info, note: note, label: b.name, busy: busy})
 				}
 			}
 		}
@@ -254,7 +254,7 @@ func darwinSpecs(env Env) []spec {
 			ID: catLogs, Title: "日志", Description: "应用记录的运行日志，通常只在排查问题时用得到",
 			Icon: "log", Kind: cleanup.KindLog, Deletion: cleanup.DeletePermanent, Selected: true, Roots: []string{logs},
 		}, collect: children([]string{logs}, "", func(sc *scanCtx, e entry) bool {
-			return notHidden(sc, e) && !strings.EqualFold(e.name, "DiagnosticReports")
+			return notHidden(sc, e) && !strings.EqualFold(e.name, "DiagnosticReports") && !ownCache(strings.ToLower(e.name))
 		})},
 		{cat: cleanup.Category{
 			ID: catCrashReports, Title: "崩溃报告", Description: "应用崩溃或卡住时生成的诊断报告",
@@ -318,10 +318,14 @@ func windowsSpecs(env Env) []spec {
 	var specs []spec
 	if local != "" {
 		temps := tempDirsWindows(env, local)
+		oldTemp := olderThan(tempMinAge)
 		specs = append(specs, spec{cat: cleanup.Category{
 			ID: catTempFiles, Title: "临时文件", Description: "应用留下的临时文件，只列出 24 小时内没有改动的，正在使用的文件会自动跳过",
 			Icon: "temp", Kind: cleanup.KindCache, Deletion: cleanup.DeletePermanent, Selected: true, Roots: temps,
-		}, collect: children(temps, "", olderThan(tempMinAge))})
+		}, collect: children(temps, "", func(sc *scanCtx, e entry) bool {
+			// %LOCALAPPDATA%\ai.yldm.spruce holds Spruce's logs, and TEMP can be set to %LOCALAPPDATA% itself.
+			return oldTemp(sc, e) && !ownCache(strings.ToLower(e.name))
+		})})
 
 		var cacheRoots []string
 		var collectors []func(context.Context, *scanCtx) []candidate

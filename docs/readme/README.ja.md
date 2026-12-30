@@ -57,8 +57,7 @@ macOS（Apple Silicon / Intel）と Windows（x64 / arm64）に対応してい�
 
 Windows 版では、無人実行や取り消し保証が難しい以下の macOS 機能が未対応です。
 
-- トレイアイコンなし（ウィンドウを閉じると終了）；
-- バックグラウンドチェックと容量低下通知はアプリ起動中のみ動作；
+- ウィンドウを閉じると終了し、バックグラウンドチェックと容量低下通知も止まります（設定で通知領域に残すようにした場合を除く）；
 - ごみ箱移動は確認が必要で、アプリ内取り消しおよび `spruce restore` 非対応；
 - 自動クリーンルールと週次サマリーなし。
 
@@ -67,7 +66,7 @@ Windows 版では、無人実行や取り消し保証が難しい以下の macOS
 [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) または [spruce.yldm.ai](https://spruce.yldm.ai) からダウンロードします。
 
 - **macOS:** Apple Silicon は `spruce-<version>-macos-arm64.dmg`、Intel は `spruce-<version>-macos-x64.dmg`（Developer ID 署名・Apple 公証済み）。Applications へドラッグしてください。
-- **Windows:** `spruce-<version>-windows-x64-setup.exe` または `spruce-<version>-windows-arm64-setup.exe`（ユーザー単位インストール。未署名のため SmartScreen 警告時は詳細情報から実行）。
+- **Windows:** `spruce-<version>-windows-x64-setup.exe` または `spruce-<version>-windows-arm64-setup.exe`（ユーザー単位インストール、コード署名済み。新しいバージョンで SmartScreen の警告が出た場合は詳細情報から実行）。
 - **Linux** [GitHub Releases](https://github.com/nsgo-dev/spruce-app/releases) から x64 または arm64 用の監視専用版を AppImage、Debian（`.deb`）、Arch（`.pkg.tar.gz`）形式でダウンロードできます。
 
 `.sha256` を検証して導入するスクリプトも利用できます。macOS：
@@ -82,11 +81,11 @@ Windows（PowerShell）：
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-各リリースに `checksums.txt` が含まれます。自動更新はないため、新版を再導入してください。macOS のフルディスクアクセスは任意で、Safari/メール/メッセージ DB 最適化、ゴミ箱読み取り、一部残存ファイル検出にのみ必要です。
+各リリースに `checksums.txt` が含まれます。「设置 → 关于」（設定 → 情報）でアップデートを確認するか、インストーラーを再実行するか、新版をダウンロードしてください。自動確認は既定でオフです。確認時は GitHub に最新版を問い合わせるだけで、ディスクの情報は送信しません。macOS のフルディスクアクセスは任意で、Safari/メール/メッセージ DB 最適化、ゴミ箱読み取り、一部残存ファイル検出にのみ必要です。
 
 ## コマンドライン
 
-同じ実行ファイルを呼び出します（macOS: `Spruce.app/Contents/MacOS/Spruce <command>`、Windows: `Spruce.exe <command>`）。ファイルを変更するのは `clean --yes` と `restore --yes` のみです。
+同じ実行ファイルを呼び出します（macOS: `Spruce.app/Contents/MacOS/Spruce <command>`、Windows: `Spruce.com <command>`。コンソールで `Spruce.exe` の終了を待ちます）。ファイルを変更するのは `clean --yes` と `restore --yes` のみです。
 
 | コマンド | 説明 |
 | --- | --- |
@@ -100,7 +99,7 @@ irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 
 
 `help` 以外は `--json` に対応し、標準出力に単一 JSON、標準エラーにログを出力します。終了コードは `0` 成功、`1` 失敗、`2` 引数エラー、`3` 一部完了、`4` ビジー（他プロセスが実行中）、`130` 中断です。
 
-CLI はアプリとクリーンロックを共有し、Ctrl+C/SIGTERM/SIGHUP で安全に停止します。macOS では root 実行を拒否し、完全スキャンにはターミナルへのフルディスクアクセスが必要です。Windows では `cmd.exe` は `start /wait Spruce.exe ...`、PowerShell ではパイプ前に UTF-8 出力エンコーディングを設定してください。
+CLI はアプリとクリーンロックを共有し、Ctrl+C/SIGTERM/SIGHUP で安全に停止します。macOS では root 実行を拒否し、完全スキャンにはターミナルへのフルディスクアクセスが必要です。Windows の PowerShell ではパイプ前に UTF-8 出力エンコーディングを設定してください。
 
 ## 開発
 

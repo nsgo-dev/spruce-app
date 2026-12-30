@@ -250,8 +250,10 @@ func TestStopEndsTheRun(t *testing.T) {
 			progress(app.ProgressEvent{Kind: app.ProgressStarted, TaskID: "dns", Done: 0, Total: len(ids)})
 			<-ctx.Done()
 			<-stopped
+			dns := maintenancefake.Result("dns", taskresult.Skipped, enginemaint.StoppedUncertain)
+			dns.Reason = taskresult.ReasonUncertain
 			sum := maintenancefake.Summary(
-				maintenancefake.Result("dns", taskresult.Skipped, enginemaint.StoppedUncertain),
+				dns,
 				maintenancefake.Result("quicklook", taskresult.Skipped, "维护已中断，未执行"),
 			)
 			sum.Interrupted = true

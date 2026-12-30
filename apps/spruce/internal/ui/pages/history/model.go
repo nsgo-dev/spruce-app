@@ -14,6 +14,7 @@ import (
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit/tone"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/store"
 )
 
 // Limit is how many runs the page asks for: everything the store keeps.
@@ -218,7 +219,20 @@ func CountText(n, retentionDays int, known bool) string {
 	return "共 " + strconv.Itoa(n) + " 条记录，保留最近 " + strconv.Itoa(retentionDays) + " 天"
 }
 
-// DetailPath returns the file or folder a detail line names, as a whole path with ~ for home: the path a line starts with, such as 「~/Library/Caches/x：文件正在使用，已跳过」, or the one it ends with, such as 「已移到废纸篓：~/Movies/a.mov」, where moved is set since the line names the place the item was moved from; "" when it names none.
+// RunLines are the lines a run's row shows when open: the Lines it was recorded with, or for a run from before they existed its Details with the paths read from their text (DetailPath).
+func RunLines(r enginehist.Run, home string) []enginehist.Line {
+	if len(r.Lines) > 0 {
+		return r.Lines
+	}
+	lines := make([]enginehist.Line, len(r.Details))
+	for i, text := range r.Details {
+		path, moved := DetailPath(text, home)
+		lines[i] = enginehist.Line{Text: text, Path: path, Moved: moved}
+	}
+	return lines
+}
+
+// DetailPath returns the file or folder a detail line of a run recorded without Lines names, as a whole path with ~ for home: the path a line starts with, such as 「~/Library/Caches/x：文件正在使用，已跳过」, or the one it ends with, such as 「已移到废纸篓：~/Movies/a.mov」, where moved is set since the line names the place the item was moved from; "" when it names none.
 func DetailPath(line, home string) (path string, moved bool) {
 	before, after, ok := strings.Cut(line, "：")
 	if !ok {
@@ -275,7 +289,7 @@ const (
 // RestoreToast is the toast after 放回原处: 「已放回原处 {n} 项」, or 「已放回 {a} 项，{b} 项没能放回」 with 查看 (the 放回原处 run, whose details say why).
 func RestoreToast(out app.RestoreOutcome) (text, viewRun string, d time.Duration) {
 	if out.Failed == 0 {
-		return "已放回原处 " + strconv.Itoa(out.Restored) + " 项", "", toastShort
+		return store.ToastText("已放回原处 "+strconv.Itoa(out.Restored)+" 项", out.NotRecorded), "", toastShort
 	}
-	return "已放回 " + strconv.Itoa(out.Restored) + " 项，" + strconv.Itoa(out.Failed) + " 项没能放回", out.RunID, toastLong
+	return store.ToastText("已放回 "+strconv.Itoa(out.Restored)+" 项，"+strconv.Itoa(out.Failed)+" 项没能放回", out.NotRecorded), out.RunID, toastLong
 }

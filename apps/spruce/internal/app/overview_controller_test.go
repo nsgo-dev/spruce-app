@@ -498,6 +498,9 @@ func TestOverviewCleanCancelsTheBackgroundCheck(t *testing.T) {
 	}()
 	<-f.bgCaches.started
 	waitUntil(t, "the scheduled check", func() bool { return o.State().Phase == OverviewChecking })
+	if o.State().Foreground {
+		t.Error("a scheduled check counts as one the user asked for")
+	}
 	// The foreground result stays actionable: the other instance's check does not touch it.
 	if !o.State().Result.Actionable {
 		t.Fatal("a check of the other instance made the result not actionable")
@@ -905,8 +908,8 @@ func TestOverviewCleanWaitsForAnAskedCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := o.State()
-	if st.Phase != OverviewChecking || st.Result.Actionable {
-		t.Fatalf("asked, not started: phase %q actionable %v", st.Phase, st.Result.Actionable)
+	if st.Phase != OverviewChecking || !st.Foreground || st.Result.Actionable {
+		t.Fatalf("asked, not started: phase %q foreground %v actionable %v", st.Phase, st.Foreground, st.Result.Actionable)
 	}
 	if _, err := o.Clean(t.Context(), caches.req, CleanOrigin{Recommendation: "app-caches"}, nil); err == nil {
 		t.Fatal("a clean while a check was asked for")
@@ -915,7 +918,7 @@ func TestOverviewCleanWaitsForAnAskedCheck(t *testing.T) {
 		t.Fatalf("history %+v, foreground scans %d", f.runs(), f.fgCaches.count())
 	}
 	f.step()
-	if st := o.State(); f.fgCaches.count() != 2 || st.Phase != OverviewIdle || !st.Result.Actionable {
+	if st := o.State(); f.fgCaches.count() != 2 || st.Phase != OverviewIdle || st.Foreground || !st.Result.Actionable {
 		t.Fatalf("after the check: scans %d phase %q", f.fgCaches.count(), st.Phase)
 	}
 

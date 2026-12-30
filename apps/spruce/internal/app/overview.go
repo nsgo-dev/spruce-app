@@ -863,7 +863,7 @@ func (o *Overview) Clean(ctx context.Context, req cleanup.CleanRequest, origin C
 	if err != nil {
 		return OverviewOutcome{}, err
 	}
-	out := OverviewOutcome{Result: run.Result, RunID: run.RunID, Undoable: run.Undo != nil}
+	out := OverviewOutcome{Result: run.Result, RunID: run.RunID, Undoable: run.Undo != nil, NotRecorded: run.NotRecorded}
 	if run.Undo != nil {
 		out.NotUndoable = max(len(run.Result.Moved)-run.Undo.Items, 0)
 	} else if o.canUndo {
@@ -1080,7 +1080,7 @@ func (o *Overview) stateLocked() OverviewState {
 		st.Phase = OverviewCleaning
 	case o.scanning != "" || o.wantForeground:
 		// A foreground check asked for shows as checking at once, before the loop starts it.
-		st.Phase = OverviewChecking
+		st.Phase, st.Foreground = OverviewChecking, o.wantForeground || o.fg != nil
 	}
 	if o.result != nil {
 		r := *o.result

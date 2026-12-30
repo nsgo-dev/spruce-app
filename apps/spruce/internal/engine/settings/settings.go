@@ -81,16 +81,44 @@ type HistorySettings struct {
 type GeneralSettings struct {
 	// Appearance is the color scheme: AppearanceSystem (default), AppearanceLight or AppearanceDark.
 	Appearance string `json:"appearance"`
+	// Language is the language of the interface: LanguageSystem (default) follows the system.
+	Language string `json:"language"`
 	// LaunchAtLogin starts Spruce when the user logs in.
 	LaunchAtLogin bool `json:"launchAtLogin"`
 	// ConfirmBeforeClean is kept in the file for older builds and no longer read: trash moves have undo and irreversible actions always confirm.
 	ConfirmBeforeClean bool `json:"confirmBeforeClean"`
-	// KeepInTray keeps Spruce in the menu bar when its window closes (macOS; default true).
+	// KeepInTray keeps Spruce in the menu bar when its window closes (macOS; default true). Windows files hold true as well, though it never did anything there, so nothing may read it on Windows: KeepInNotificationArea is the choice there.
 	KeepInTray bool `json:"keepInTray"`
+	// KeepInNotificationArea keeps Spruce in the notification area when its window closes (Windows; default false).
+	KeepInNotificationArea bool `json:"keepInNotificationArea"`
 	// LowDiskAlert posts a notification when the system volume's free space drops below LowDiskGB (default false).
 	LowDiskAlert bool `json:"lowDiskAlert"`
 	// LowDiskGB is the low-disk threshold in GB, MinLowDiskGB to MaxLowDiskGB (default 20).
 	LowDiskGB int `json:"lowDiskGB"`
+}
+
+// HasTrayIcon reports whether the settings show an icon of Spruce in the menu bar (goos darwin) or the notification area (windows, which has the Spruce icon but no performance indicators). Other systems have none.
+func (s AppSettings) HasTrayIcon(goos string) bool {
+	switch goos {
+	case "darwin":
+		return s.Tray.App.Enabled || s.Tray.AnyIndicator()
+	case "windows":
+		return s.Tray.App.Enabled
+	default:
+		return false
+	}
+}
+
+// KeepsRunning reports whether Spruce goes on running after its window closes on goos. On Windows that takes an icon in the notification area, since nothing else there brings the window back; a Mac has the Dock.
+func (s AppSettings) KeepsRunning(goos string) bool {
+	switch goos {
+	case "darwin":
+		return s.General.KeepInTray
+	case "windows":
+		return s.General.KeepInNotificationArea && s.HasTrayIcon(goos)
+	default:
+		return false
+	}
 }
 
 // BackgroundSettings tune the scheduled checks.
@@ -113,6 +141,16 @@ const (
 	AppearanceSystem = "system"
 	AppearanceLight  = "light"
 	AppearanceDark   = "dark"
+)
+
+// Languages GeneralSettings.Language accepts, as BCP 47 tags.
+const (
+	LanguageSystem             = ""
+	LanguageEnglish            = "en"
+	LanguageSimplifiedChinese  = "zh-Hans"
+	LanguageTraditionalChinese = "zh-Hant"
+	LanguageJapanese           = "ja"
+	LanguageKorean             = "ko"
 )
 
 // Tray appearance values TrayItemSettings.Style accepts.
@@ -197,6 +235,7 @@ func Normalize(s AppSettings, home string) AppSettings {
 	s.Cleanup.LargeFileMinMB = clamp(s.Cleanup.LargeFileMinMB, MinLargeFileMB, MaxLargeFileMB)
 	s.History.RetentionDays = clamp(s.History.RetentionDays, MinRetentionDays, MaxRetentionDays)
 	s.General.Appearance = normalizeAppearance(s.General.Appearance)
+	s.General.Language = normalizeLanguage(s.General.Language)
 	s.General.LowDiskGB = clamp(s.General.LowDiskGB, MinLowDiskGB, MaxLowDiskGB)
 	s.Tray.App.Style = normalizeTrayAppStyle(s.Tray.App.Style)
 	s.Tray.CPU.Style = normalizeTrayIndicatorStyle(s.Tray.CPU.Style)
@@ -213,6 +252,15 @@ func normalizeAppearance(a string) string {
 		return a
 	default:
 		return AppearanceSystem
+	}
+}
+
+func normalizeLanguage(v string) string {
+	switch v {
+	case LanguageEnglish, LanguageSimplifiedChinese, LanguageTraditionalChinese, LanguageJapanese, LanguageKorean:
+		return v
+	default:
+		return LanguageSystem
 	}
 }
 

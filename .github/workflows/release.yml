@@ -1,6 +1,6 @@
 name: Release
 
-# Releases main once CI has passed on it, with the version the Conventional Commits since the last tag call for (.github/scripts/next-version.sh: feat a minor bump, fix, perf and revert a patch one, other types none): it writes the version into apps/spruce/nsgo.yaml (.github/scripts/set-version.sh) and the version's release notes, from the same commits, into apps/spruce/CHANGELOG.md (.github/scripts/changelog.sh), commits both to main as chore(release), tags the commit, and creates a draft GitHub release with those notes. The Package workflow then builds all three platforms from the tag and signs and notarizes the macOS disk images, and the last job checks the packages of all three platforms against the checksums Package took, attests their provenance, uploads them with checksums.txt to the draft and publishes it. Run it by hand from main to force a bump; it releases only a commit main's CI has passed on. Adapted from yldm-ai/kando's Release workflow.
+# Releases main once CI has passed on it, with the version the Conventional Commits since the last tag call for (.github/scripts/next-version.sh: feat a minor bump, fix, perf and revert a patch one, other types none): it writes the version into apps/spruce/nsgo.yaml (.github/scripts/set-version.sh) and the version's release notes, from the same commits, into apps/spruce/CHANGELOG.md (.github/scripts/changelog.sh), commits both to main as chore(release), tags the commit, and creates a draft GitHub release with those notes. The Package workflow then builds all three platforms from the tag, signs the macOS and Windows packages and notarizes the macOS disk images, and the last job checks the packages of all three platforms against the checksums Package took, joins and signs the update manifest installed copies read (nsgo-update.yaml), attests their provenance, uploads them with checksums.txt to the draft and publishes it. Run it by hand from main to force a bump; it releases only a commit main's CI has passed on. Adapted from yldm-ai/kando's Release workflow.
 #
 # The jobs run in one workflow, one after another, because a tag pushed with the workflow's GITHUB_TOKEN starts no other workflow. They run on GitHub-hosted runners, and only the jobs that release read the signing secrets.
 on:
@@ -94,15 +94,24 @@ jobs:
           APPSTORE_API_KEY_P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
           APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
           APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
         run: |
           missing=()
-          for name in MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPSTORE_API_KEY_P8 APPSTORE_API_KEY_ID APPSTORE_API_ISSUER_ID; do
+          for name in MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPSTORE_API_KEY_P8 APPSTORE_API_KEY_ID APPSTORE_API_ISSUER_ID CERTUM_EMAIL CERTUM_OTP NSGO_UPDATES_KEY; do
             [ -n "${!name}" ] || missing+=("$name")
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::Not released: the secrets ${missing[*]} are not set, so the macOS packages could not be signed and notarized."
+            echo "::error::Not released: the secrets ${missing[*]} are not set, so the packages and the update manifest could not be signed."
             exit 1
           fi
+      # A release whose update manifest installed copies would refuse stops here, before anything is tagged.
+      - name: Check the updates key
+        if: steps.version.outputs.version != ''
+        env:
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
+        run: .github/scripts/updates-key.sh apps/spruce/nsgo.yaml
       # The version goes to main in a commit of its own, which the tag points at, so that the app built from the tagged tree carries it, together with its section of CHANGELOG.md. A section written by hand before the release is kept. The push only fast-forwards main from the commit CI tested: if main has moved since, its own CI run releases these commits with it.
       - name: Commit the version
         id: commit
@@ -144,7 +153,7 @@ jobs:
           done
           echo "::error::Could not push the tag $VERSION."
           exit 1
-      # The release's notes are the version's section of apps/spruce/CHANGELOG.md. The macOS disk images are signed and notarized (see package.yml); the Windows installers are not signed yet, which the notes say.
+      # The release's notes are the version's section of apps/spruce/CHANGELOG.md. The macOS disk images are signed and notarized and the Windows files signed (see package.yml); SmartScreen also goes by how often a file has been downloaded, so it can still warn about a new release, which the notes say.
       - name: Draft the release
         if: steps.commit.outputs.sha != ''
         env:
@@ -155,7 +164,7 @@ jobs:
           > [!NOTE]
           > Linux packages for x64 and arm64 include the monitor only. Choose AppImage, Debian (.deb) or Arch (.pkg.tar.gz).
           >
-          > The macOS disk images are signed with a Developer ID and notarized by Apple. The Windows installers are not signed yet, so SmartScreen warns before the first run: choose More info, then Run anyway. `checksums.txt` lists the SHA-256 of every file, and `gh attestation verify <file> --repo ${{ github.repository }}` checks that a file was built by this repository's Release workflow.
+          > The macOS disk images are signed with a Developer ID and notarized by Apple. The Windows app and installers are code-signed; SmartScreen can still warn while a release is new: choose More info, then Run anyway. `checksums.txt` lists the SHA-256 of every file, and `gh attestation verify <file> --repo ${{ github.repository }}` checks that a file was built by this repository's Release workflow.
           EOF
           {
             echo
@@ -178,27 +187,38 @@ jobs:
       APPSTORE_API_KEY_P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
       APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
       APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+      CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+      CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
 
   publish:
     name: Publish
     needs: [version, package]
     if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       attestations: write
       contents: write
       id-token: write
     steps:
-      # One artifact per platform, spruce-macOS and spruce-Windows, merged into one folder, as a release holds its files side by side.
+      # The tag's own tree: its nsgo.yaml, changelog and the nsgo tool its go.mod pins.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      # One artifact per platform, such as spruce-macOS, merged into one folder, as a release holds its files side by side, and laid out as nsgo build does, whose releases folder the preflight reads.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: spruce-*
           merge-multiple: true
-          path: dist
+          path: ${{ runner.temp }}/packages/releases
       # A platform whose artifact went missing would publish a release without it, so each one's checksums must be there.
       - name: Check every platform is there
-        working-directory: dist
+        working-directory: ${{ runner.temp }}/packages/releases
         run: |
           for name in macOS Windows Linux; do
             if [ ! -f "checksums-$name.txt" ]; then
@@ -208,18 +228,40 @@ jobs:
           done
       # The Package jobs took the checksums from the files nsgo build made, so this catches a package changed on its way here.
       - name: Check the checksums
-        working-directory: dist
+        working-directory: ${{ runner.temp }}/packages/releases
         run: |
           cat checksums-*.txt > checksums.txt
           rm checksums-*.txt
           sha256sum --check --strict checksums.txt
+      # Installed copies read one manifest, so the platforms' parts become one that lists every target and carries the version's notes, which the update prompt shows. nsgo writes notes too long for the manifest into a file beside it.
+      - name: Sign the update manifest
+        env:
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          releases=$RUNNER_TEMP/packages/releases
+          parts=("$releases"/nsgo-update-*.yaml)
+          .github/scripts/changelog.sh notes "$TAG" > "$RUNNER_TEMP/notes.md"
+          go tool nsgo sign updates -o "$releases/nsgo-update.yaml" -release-notes "$RUNNER_TEMP/notes.md" "${parts[@]}"
+          rm -- "${parts[@]}"
+      # As an installed copy would: the signature against updates.key, the version, and that every target of nsgo.yaml's build.targets has its installer, with the size and SHA-256 the manifest lists.
+      - name: Check the update manifest
+        run: go tool nsgo publish preflight updates -output "$RUNNER_TEMP/packages" -channel direct -installers apps/spruce
+      # The packages keep the checksums Package took; the parts' lines give way to the signed manifest's, and its notes file's when it has one.
+      - name: Add the update manifest to the checksums
+        working-directory: ${{ runner.temp }}/packages/releases
+        run: |
+          shopt -s nullglob
+          sed -i -E '/ nsgo-update-[A-Za-z]+\.yaml$/d' checksums.txt
+          sha256sum -- nsgo-update.yaml nsgo-update-notes-*.md >> checksums.txt
+          sha256sum --check --strict checksums.txt
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-checksums: dist/checksums.txt
+          subject-checksums: ${{ runner.temp }}/packages/releases/checksums.txt
       - name: Upload and publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
-          gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" "$RUNNER_TEMP"/packages/releases/* --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

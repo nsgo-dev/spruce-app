@@ -250,3 +250,32 @@ func TestShutdownEndsTheBackgroundRun(t *testing.T) {
 		t.Error("Shutdown did not end the background run")
 	}
 }
+
+// HeldElsewhere tells the lock of another process from this one's own, whichever of its work holds it, and leaves it free.
+func TestHeldElsewhere(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "clean.lock")
+	lock := func() (func() error, bool, error) { return instance.LockFile(path) }
+	a, other := schedule.NewActivity(lock), schedule.NewActivity(lock)
+	if a.HeldElsewhere() {
+		t.Error("held with nobody cleaning")
+	}
+	_, end, err := other.BeginClean(t.Context())
+	if err != nil {
+		t.Fatalf("the probe kept the lock: %v", err)
+	}
+	if !a.HeldElsewhere() || other.HeldElsewhere() {
+		t.Errorf("during the other's clean: %v, for the other itself %v", a.HeldElsewhere(), other.HeldElsewhere())
+	}
+	end()
+	_, end, err = a.BeginBackground(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.HeldElsewhere() {
+		t.Error("its own background run counts as another process")
+	}
+	end()
+	if schedule.NewActivity(nil).HeldElsewhere() || schedule.NewActivity(func() (func() error, bool, error) { return nil, false, errors.New("no lock") }).HeldElsewhere() {
+		t.Error("held without a lock to tell by")
+	}
+}

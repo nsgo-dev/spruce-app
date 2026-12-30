@@ -24,6 +24,7 @@ type SettingsService interface {
 	Reset() (settings.AppSettings, error)
 	Limits() app.SettingsLimits
 	About() (app.AppAbout, error)
+	Problem() settings.LoadProblem
 }
 
 // SettingsFeed announces every change of the stored settings, from any source: *settings.Store.
@@ -47,10 +48,9 @@ type AlertService interface {
 	OpenSystemMonitor(ctx context.Context) error
 }
 
-// PermissionService checks and guides Full Disk Access: app.Permissions.
+// PermissionService checks Full Disk Access: app.Permissions.
 type PermissionService interface {
 	FullDiskAccess() (maintenance.PermissionState, error)
-	GuideFullDiskAccess(ctx context.Context) (maintenance.PermissionState, error)
 }
 
 // LocationService lists the disks and folders of 空间透视's start screen: *app.Space.
@@ -65,7 +65,9 @@ type Deps struct {
 	History      HistoryService
 	Alerts       AlertService
 	Permissions  PermissionService
-	Locations    LocationService
+	// Guide guides the user to Full Disk Access: GuideFullDiskAccess.
+	Guide     GuideFunc
+	Locations LocationService
 	// Overview is 概览's controller; nil until it is wired (see Overview).
 	Overview OverviewService
 }
@@ -95,7 +97,7 @@ func New(cx *core.Scope, ctx context.Context, d Deps) *Stores {
 		Settings:   newSettings(cx, ctx, d.Settings, d.SettingsFeed),
 		History:    newHistory(cx, ctx, d.History),
 		Alerts:     newAlerts(cx, ctx, d.Alerts),
-		Permission: newPermission(cx, ctx, d.Permissions),
+		Permission: newPermission(cx, ctx, d.Permissions, d.Guide),
 		Trash:      &Trash{gen: core.NewSignal(cx, 0)},
 		Locations:  newLocations(cx, ctx, d.Locations),
 		Overview:   newOverview(cx, ctx, d.Overview),
@@ -103,135 +105,6 @@ func New(cx *core.Scope, ctx context.Context, d Deps) *Stores {
 		Block:      &Block{holders: core.NewSignal(cx, 0)},
 	}
 	return s
-}
-
-// Settings mirrors the stored settings, with LaunchAtLogin read from the system, and saves through the service.
-type Settings struct {
-	cx     *core.Scope
-	ctx    context.Context
-	svc    SettingsService
-	value  *core.Signal[settings.AppSettings]
-	loaded *core.Signal[bool]
-	gen    *core.Signal[int]
-	seq    int
-	// writing is set while the service stores a Save or a Reset; writes are those asked for since, in order.
-	writing bool
-	writes  []func()
-	limits  app.SettingsLimits
-	about   app.AppAbout
-}
-
-func newSettings(cx *core.Scope, ctx context.Context, svc SettingsService, feed SettingsFeed) *Settings {
-	s := &Settings{cx: cx, ctx: ctx, svc: svc, value: core.NewSignalFunc(cx, settings.AppSettings{}, nil),
-		loaded: core.NewSignal(cx, false), gen: core.NewSignal(cx, 0), limits: svc.Limits()}
-	s.about, _ = svc.About()
-	ch, unsubscribe := feed.Subscribe()
-	go func() {
-		defer unsubscribe()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case _, ok := <-ch:
-				if !ok {
-					return
-				}
-				// Get adds the login item's state, which the system keeps.
-				v := svc.Get()
-				cx.Post(func() {
-					s.value.Set(v)
-					s.loaded.Set(true)
-				})
-			}
-		}
-	}()
-	return s
-}
-
-// Value returns the settings; reading it subscribes.
-func (s *Settings) Value() settings.AppSettings { return s.value.Get() }
-
-// Loaded reports whether the settings have been read; until then Value is the zero AppSettings.
-func (s *Settings) Loaded() bool { return s.loaded.Get() }
-
-// Limits returns the ranges Save clamps to.
-func (s *Settings) Limits() app.SettingsLimits { return s.limits }
-
-// About returns the app's version and data folder.
-func (s *Settings) About() app.AppAbout { return s.about }
-
-// Generation counts the resets, so controls drop their drafts.
-func (s *Settings) Generation() int { return s.gen.Get() }
-
-// Save shows next at once, stores it on a goroutine once the writes asked for before it have answered, then shows what was stored (clamped), and calls done with it. Only the latest Save's answer replaces Value; done runs for every Save. On an error Value is what the service still holds and err is a sentence to show.
-func (s *Settings) Save(next settings.AppSettings, done func(saved settings.AppSettings, err error)) {
-	s.seq++
-	seq := s.seq
-	s.value.Set(next)
-	s.write(func() (settings.AppSettings, error) { return s.svc.Update(next) },
-		func(saved settings.AppSettings, err error) {
-			if seq == s.seq {
-				s.value.Set(saved)
-			}
-			if done != nil {
-				done(saved, err)
-			}
-		})
-}
-
-// Reload reads the settings again, for what changes outside Spruce without an announcement: the login item, which the user may allow in System Settings. A Save made meanwhile wins.
-func (s *Settings) Reload() {
-	seq := s.seq
-	async.Do(s.cx, s.ctx, func(context.Context) (settings.AppSettings, error) { return s.svc.Get(), nil },
-		func(v settings.AppSettings, _ error) {
-			if seq == s.seq {
-				s.value.Set(v)
-			}
-		})
-}
-
-// Reset restores every default, then counts a generation and calls done.
-func (s *Settings) Reset(done func(error)) {
-	s.seq++
-	seq := s.seq
-	s.write(s.svc.Reset,
-		func(saved settings.AppSettings, err error) {
-			if seq == s.seq {
-				s.value.Set(saved)
-			}
-			s.gen.Update(func(g int) int { return g + 1 })
-			if done != nil {
-				done(err)
-			}
-		})
-}
-
-// write runs work on a goroutine once the writes asked for before it have answered, then answer on the engine goroutine. Every Save sends the whole settings, so two that overlapped could reach the service in either order, and the older one, stored last, would undo the newer one: two switches flipped in a row would leave the second off on disk and, once the feed reads the settings again, on the page.
-func (s *Settings) write(work func() (settings.AppSettings, error), answer func(settings.AppSettings, error)) {
-	run := func() {
-		async.Do(s.cx, s.ctx, func(context.Context) (settings.AppSettings, error) { return work() },
-			func(v settings.AppSettings, err error) {
-				answer(v, err)
-				s.writeNext()
-			})
-	}
-	if s.writing {
-		s.writes = append(s.writes, run)
-		return
-	}
-	s.writing = true
-	run()
-}
-
-// writeNext starts the oldest waiting write, if any.
-func (s *Settings) writeNext() {
-	if len(s.writes) == 0 {
-		s.writing = false
-		return
-	}
-	run := s.writes[0]
-	s.writes = s.writes[1:]
-	run()
 }
 
 // History counts the runs the history records, so the pages that show it load it again.
@@ -335,78 +208,6 @@ func (a *Alerts) OpenSystemMonitor(done func(error)) {
 				done(err)
 			}
 		})
-}
-
-// Permission holds whether the app has Full Disk Access, shared by 维护, 智能扫描, 空间透视 and 设置. It changes outside the app (System Settings), so every page that shows it calls Recheck as it opens.
-type Permission struct {
-	cx      *core.Scope
-	ctx     context.Context
-	svc     PermissionService
-	state   *core.Signal[maintenance.PermissionState]
-	checked *core.Signal[bool]
-	guiding *core.Signal[bool]
-	// seq numbers the reads of the state: a check as it starts, the guide as it ends; applied is the read whose answer the state holds, so an answer from a read numbered before it is dropped.
-	seq, applied int
-}
-
-func newPermission(cx *core.Scope, ctx context.Context, svc PermissionService) *Permission {
-	p := &Permission{cx: cx, ctx: ctx, svc: svc, state: core.NewSignal(cx, maintenance.PermissionUnknown), checked: core.NewSignal(cx, false),
-		guiding: core.NewSignal(cx, false)}
-	p.Recheck()
-	return p
-}
-
-// FullDiskAccess returns the last known state, PermissionUnknown until the first check answers (Checked); reading it subscribes.
-func (p *Permission) FullDiskAccess() maintenance.PermissionState { return p.state.Get() }
-
-// Checked reports whether a check or the guide has answered yet; until then the pages say 正在检查… and offer no guide. Reading it subscribes.
-func (p *Permission) Checked() bool { return p.checked.Get() }
-
-// Guiding reports whether the guide waits in System Settings.
-func (p *Permission) Guiding() bool { return p.guiding.Get() }
-
-// Recheck reads the state again.
-func (p *Permission) Recheck() {
-	seq := p.next()
-	async.Do(p.cx, p.ctx, func(context.Context) (maintenance.PermissionState, error) { return p.svc.FullDiskAccess() },
-		func(st maintenance.PermissionState, err error) {
-			if err == nil {
-				p.apply(seq, st)
-			}
-			p.checked.Set(true)
-		})
-}
-
-// next numbers a read of the state.
-func (p *Permission) next() int {
-	p.seq++
-	return p.seq
-}
-
-// apply sets the state read by seq unless a read numbered later has answered already.
-func (p *Permission) apply(seq int, st maintenance.PermissionState) {
-	if seq < p.applied {
-		return
-	}
-	p.applied = seq
-	p.state.Set(st)
-}
-
-// Guide opens System Settings at Full Disk Access and waits there; done receives the state it ended with and the error that kept System Settings from opening. A second call while one waits does nothing.
-func (p *Permission) Guide(done func(maintenance.PermissionState, error)) {
-	if p.guiding.GetUntracked() {
-		return
-	}
-	p.guiding.Set(true)
-	async.Do(p.cx, p.ctx, p.svc.GuideFullDiskAccess, func(st maintenance.PermissionState, err error) {
-		p.guiding.Set(false)
-		// The guide waits until the state changes, so its answer is as of its end: newer than any check that started before.
-		p.apply(p.next(), st)
-		p.checked.Set(true)
-		if done != nil {
-			done(st, err)
-		}
-	})
 }
 
 // Trash counts the changes to the Trash: every clean, uninstall and move to the Trash bumps it, so what shows the Trash's size measures again.

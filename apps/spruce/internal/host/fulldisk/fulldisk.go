@@ -1,4 +1,4 @@
-// Package fulldisk tells whether Spruce holds Full Disk Access (macOS) and guides the user to System Settings to give it. Windows has no such permission: there every answer is NotRequired.
+// Package fulldisk tells whether Spruce holds Full Disk Access (macOS). Windows has no such permission: there every answer is NotRequired.
 package fulldisk
 
 // State is whether the app holds Full Disk Access.

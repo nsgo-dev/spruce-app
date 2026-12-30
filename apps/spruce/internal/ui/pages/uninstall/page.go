@@ -28,11 +28,20 @@ func Page(cx *core.Scope) core.Node {
 	actionRef, searchRef := new(core.Ref), new(core.Ref)
 	windows := s.Windows()
 	bin := trashName(windows)
-	// ⌘R reads the list again, ⌘F goes to the search field.
+	// ⌘R reads the list again, ⌘F goes to the search field; the others are about the picked app, 移到废纸篓 asking first as 卸载 does.
+	trash := func() {
+		if core.Untracked(cx, func() bool { return s.Can(nav.CommandTrash) }) {
+			s.Start()
+		}
+	}
 	nav.UseCommands(cx, nav.Commands{Refresh: s.Refresh, Find: searchRef.Focus,
-		Busy: func() bool { return s.Fetching.Get() || s.Step.Get() != StepIdle }})
-	// ⌘⌫ uninstalls the picked app, asking first as 卸载 does.
-	cx.OnKey("mod+backspace", s.Start)
+		Busy:   func() bool { return s.Fetching.Get() || s.Step.Get() != StepIdle },
+		Reveal: s.RevealPicked, Trash: trash, Copy: func() { s.CopyPicked(cx) }, Can: s.Can})
+	// ⌘⌫ asks to uninstall the picked app until the application menu has an item with that shortcut, which then takes it. Windows' own key for it is Delete.
+	cx.OnKeyWith("mod+backspace", core.KeyOptions{YieldsToMenu: true}, trash)
+	if windows {
+		cx.OnKeyWith("delete", core.KeyOptions{When: core.KeyNotEditing}, trash)
+	}
 	// Coming back to Spruce after quitting the picked app clears its 运行中 at once.
 	lifecycle := core.Untracked(cx, cx.Env().Lifecycle)
 	cx.Effect(func() {
@@ -178,7 +187,7 @@ func (c column) Render(*core.Scope) core.Node {
 // narrowBelow is the width of the columns under which they share it evenly and the rows drop the App Store badge: the design's 1080-point window less the sidebar and the page's margins.
 const narrowBelow = 1080 - kit.SidebarWidth - 64
 
-// columns is the page's body once the apps are listed: the app list and the picked app side by side, filling the height between the header and the action bar.
+// columns is the page's body once the apps are listed: the app list and the picked app side by side, filling the height between the header and the action bar. On macOS an app dragged in from the Finder is picked in the list.
 func columns(cx *core.Scope, s *State, searchRef *core.Ref) core.Node {
 	narrow := core.NewSignal(cx, false)
 	share := func(grow float32, minWide, minNarrow core.Points) func() core.Style {
@@ -189,7 +198,7 @@ func columns(cx *core.Scope, s *State, searchRef *core.Ref) core.Node {
 			return core.Style{FlexGrow: grow, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(minWide), MinHeight: core.Pt(0)}
 		}
 	}
-	return core.View{
+	body := core.View{
 		OnLayout: func(b core.Bounds) { narrow.Set(b.Size.Width <= narrowBelow) },
 		Style:    core.Style{Direction: core.Row, Gap: 16, FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(300)},
 		Children: []core.Node{
@@ -197,4 +206,9 @@ func columns(cx *core.Scope, s *State, searchRef *core.Ref) core.Node {
 			core.View{StyleFunc: share(1.15, 300, 280), Children: []core.Node{detail(cx, s)}},
 		},
 	}
+	if s.Windows() {
+		// A Windows program is no single item to drag here.
+		return body
+	}
+	return kit.FileDrop{Can: s.CanDrop, OnDrop: s.Drop, Radius: kit.RadiusCard}.On(cx, body)
 }

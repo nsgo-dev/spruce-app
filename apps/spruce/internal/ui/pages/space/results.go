@@ -16,6 +16,7 @@ import (
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -68,6 +69,8 @@ type Results struct {
 	// Large is the scan's large files, nil until the 大文件 tab first shows (or after an error, LargeErr).
 	Large    *core.Signal[[]app.SpaceEntry]
 	LargeErr *core.Signal[string]
+	// MapQuery is the search over the open folder, "" again in the next one opened; LargeQuery the search over the large files.
+	MapQuery, LargeQuery *core.Signal[string]
 	// Cursor is the row chosen in the 空间分布 list (by entryKey): the keyboard's, a pressed row's, the folder just left's or a treemap cell's.
 	Cursor *base.Selection
 	// Chosen are the rows chosen in the 大文件 list, to move to the Trash together.
@@ -80,6 +83,9 @@ type Results struct {
 	Trashing  *core.Signal[bool]
 	Notice    *core.Signal[Notice]
 	RevealErr *core.Signal[string]
+
+	// children and large are the open folder's entries and the large files that the searches leave, as the lists show them.
+	children, large *core.Memo[[]app.SpaceEntry]
 
 	listSeq, largeSeq int
 	// settle is set after a move to the Trash: the listing and the large files it asks for again move into place (kit.SettleLayout).
@@ -114,6 +120,8 @@ func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, 
 		Fetching:   core.NewSignal(cx, false),
 		Large:      core.NewSignalFunc[[]app.SpaceEntry](cx, nil, nil),
 		LargeErr:   core.NewSignal(cx, ""),
+		MapQuery:   core.NewSignal(cx, ""),
+		LargeQuery: core.NewSignal(cx, ""),
 		Cursor:     base.NewSelection(cx, false),
 		Chosen:     base.NewSelection(cx, true),
 		List:       new(core.Ref),
@@ -123,6 +131,25 @@ func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, 
 		RevealErr:  core.NewSignal(cx, ""),
 		positions:  map[string]core.ListPosition{},
 	}
+	r.children = core.NewMemoFunc(cx, func() []app.SpaceEntry {
+		l := r.Listing.Get()
+		if l == nil {
+			return nil
+		}
+		return Matching(l.Children, r.MapQuery.Get(), l.Entry.Path)
+	}, nil)
+	r.large = core.NewMemoFunc(cx, func() []app.SpaceEntry { return Matching(r.Large.Get(), r.LargeQuery.Get(), r.root) }, nil)
+	// A row the list no longer shows is no longer chosen, so nothing out of sight is ever moved.
+	cx.Effect(func() {
+		if shown := r.children.Get(); r.Listing.Get() != nil {
+			cx.Untrack(func() { keepShown(r.Cursor, shown) })
+		}
+	})
+	cx.Effect(func() {
+		if shown := r.large.Get(); r.Large.Get() != nil {
+			cx.Untrack(func() { keepShown(r.Chosen, shown) })
+		}
+	})
 	if at.folder != "" {
 		r.openPath(at.folder)
 	} else {
@@ -139,6 +166,22 @@ func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, 
 		page.place = next
 	})
 	return r
+}
+
+// keepShown takes the rows that are not among shown out of sel.
+func keepShown(sel *base.Selection, shown []app.SpaceEntry) {
+	keepKeys(sel, func(key any) bool {
+		return slices.ContainsFunc(shown, func(e app.SpaceEntry) bool { return entryKey(e) == key })
+	})
+}
+
+// keepKeys takes the rows keep refuses out of sel, the keyboard's row staying where it is.
+func keepKeys(sel *base.Selection, keep func(key any) bool) {
+	keys := sel.Keys()
+	kept := slices.DeleteFunc(slices.Clone(keys), func(k any) bool { return !keep(k) })
+	if len(kept) < len(keys) {
+		sel.SetRange(sel.Anchor(), sel.Cursor(), kept...)
+	}
 }
 
 // Rescanned moves the results onto sum, a newer scan of their location: the folder open stays open, or the nearest folder above it the scan holds, and the large files are asked for again.
@@ -209,9 +252,13 @@ func (r *Results) loadListing(fetch func() (app.SpaceListing, error)) {
 				}
 			}
 			if prev != nil && prev.Entry.Path != l.Entry.Path {
-				if pos, ok := r.List.ListPosition(); ok {
+				// The list's place among the rows a search left says nothing about the whole folder.
+				if pos, ok := r.List.ListPosition(); ok && r.MapQuery.GetUntracked() == "" {
 					r.positions[prev.Entry.Path] = pos
+				} else {
+					delete(r.positions, prev.Entry.Path)
 				}
+				r.MapQuery.Set("")
 			}
 			r.Listing.Set(&l)
 			if prev != nil {
@@ -227,14 +274,14 @@ func (r *Results) land(from string, l app.SpaceListing) {
 	case from == to:
 		return
 	case within(from, to):
-		for _, c := range l.Children {
-			if c.Kind == app.SpaceDir && within(from, c.Path) {
-				r.Cursor.Set(entryKey(c))
-				break
-			}
+		left := slices.IndexFunc(l.Children, func(c app.SpaceEntry) bool { return c.Kind == app.SpaceDir && within(from, c.Path) })
+		if left >= 0 {
+			r.Cursor.Set(entryKey(l.Children[left]))
 		}
 		if pos, ok := r.positions[to]; ok {
 			r.List.ScrollToIndexAt(pos.Index, 0, -pos.Offset, false)
+		} else if left >= 0 {
+			r.List.ScrollToIndexAt(left, 0.5, 0, false)
 		}
 	default:
 		r.Cursor.Clear()
@@ -299,14 +346,17 @@ func (r *Results) Up() bool {
 	return true
 }
 
-// Highlight chooses e's row in the 空间分布 list and scrolls it to the middle of the list (a treemap cell pressed).
+// Highlight chooses e's row in the 空间分布 list and scrolls it to the middle of the list (a treemap cell pressed). A search that hides the row is cleared.
 func (r *Results) Highlight(e app.SpaceEntry) {
-	l := r.Listing.GetUntracked()
-	if l == nil {
+	if r.Listing.GetUntracked() == nil {
 		return
 	}
 	key := entryKey(e)
-	if i := slices.IndexFunc(l.Children, func(c app.SpaceEntry) bool { return entryKey(c) == key }); i >= 0 {
+	same := func(c app.SpaceEntry) bool { return entryKey(c) == key }
+	if !slices.ContainsFunc(r.children.GetUntracked(), same) {
+		r.MapQuery.Set("")
+	}
+	if i := slices.IndexFunc(r.children.GetUntracked(), same); i >= 0 {
 		r.Cursor.Set(key)
 		r.List.ScrollToIndexAt(i, 0.5, 0, true)
 	}
@@ -323,7 +373,129 @@ func (r *Results) Reveal(e app.SpaceEntry) {
 		})
 }
 
-// Menu is the context menu of e, a cell or a row: 打开 for a folder, 在访达中显示, 拷贝路径 and 移到废纸篓, which goes through RequestTrash; for an entry that cannot be moved the item is disabled and the reason follows it.
+// CanPreview reports whether the system can preview entries: regular files only, where it has a preview; reading it subscribes.
+func (r *Results) CanPreview(entries ...app.SpaceEntry) bool {
+	return len(entries) > 0 && !slices.ContainsFunc(entries, func(e app.SpaceEntry) bool { return e.Kind != app.SpaceFile }) && desktop.CanQuickLook(r.cx)
+}
+
+// Preview shows the files entries in the system's preview, the first of them first; one that went since the scan says so.
+func (r *Results) Preview(entries ...app.SpaceEntry) {
+	if !core.Untracked(r.cx, func() bool { return r.CanPreview(entries...) }) {
+		return
+	}
+	r.Notice.Set(Notice{})
+	if !desktop.QuickLook(r.cx, pathsOf(entries), 0) {
+		r.Notice.Set(Notice{Kind: NoticeError, Text: "无法快速查看「" + EntryLabel(entries[0]) + "」"})
+	}
+}
+
+// Copy puts entries on the clipboard as files, as copying them in the file manager does.
+func (r *Results) Copy(entries ...app.SpaceEntry) {
+	if len(entries) == 0 {
+		return
+	}
+	r.Notice.Set(Notice{})
+	r.cx.WriteClipboardFiles(pathsOf(entries), func(err error) {
+		if err != nil {
+			r.Notice.Set(Notice{Kind: NoticeError, Text: "无法拷贝所选的项目"})
+		}
+	})
+}
+
+// pathsOf are the paths of entries.
+func pathsOf(entries []app.SpaceEntry) []string {
+	paths := make([]string, len(entries))
+	for i, e := range entries {
+		paths[i] = e.Path
+	}
+	return paths
+}
+
+// Can reports whether the page's command c can run on what is chosen; reading it subscribes. An entry the page may not move can still be shown, previewed and copied.
+func (r *Results) Can(c nav.Command) bool {
+	large := r.Tab.Get() == TabLarge
+	chosen := r.chosen()
+	movable := func(e app.SpaceEntry) bool { return e.Locked == "" }
+	switch c {
+	case nav.CommandOpen:
+		return len(chosen) == 1 && chosen[0].Kind == app.SpaceDir
+	case nav.CommandReveal:
+		return len(chosen) == 1
+	case nav.CommandPreview:
+		return r.CanPreview(chosen...)
+	case nav.CommandTrash:
+		return !r.Busy() && slices.ContainsFunc(chosen, movable)
+	case nav.CommandUp:
+		l := r.Listing.Get()
+		return !large && l != nil && len(l.Ancestors) >= 2
+	case nav.CommandCopy:
+		return len(chosen) > 0
+	case nav.CommandSelectAll:
+		return large && slices.ContainsFunc(r.large.Get(), movable)
+	}
+	return false
+}
+
+// OpenChosen opens the folder chosen.
+func (r *Results) OpenChosen() {
+	if chosen := r.ChosenRows(); len(chosen) == 1 && chosen[0].Kind == app.SpaceDir {
+		r.Open(chosen[0])
+	}
+}
+
+// RevealChosen shows the entry chosen in Finder or Explorer.
+func (r *Results) RevealChosen() {
+	if chosen := r.ChosenRows(); len(chosen) == 1 {
+		r.Reveal(chosen[0])
+	}
+}
+
+// SelectAll chooses every large file the list shows that can be moved.
+func (r *Results) SelectAll() {
+	if r.Tab.GetUntracked() != TabLarge {
+		return
+	}
+	var keys []any
+	for _, e := range r.large.GetUntracked() {
+		if e.Locked == "" {
+			keys = append(keys, entryKey(e))
+		}
+	}
+	if len(keys) > 0 {
+		r.Chosen.Set(keys...)
+	}
+}
+
+// dropLocked takes the large files that cannot be moved out of several chosen together (the list's own Mod+A, a range), as their rows have no checkbox; one of them pressed alone stays chosen, to be shown or copied.
+func (r *Results) dropLocked() {
+	if r.Chosen.Len() < 2 {
+		return
+	}
+	files := r.large.GetUntracked()
+	keepKeys(r.Chosen, func(key any) bool {
+		return slices.ContainsFunc(files, func(e app.SpaceEntry) bool { return e.Locked == "" && entryKey(e) == key })
+	})
+}
+
+// chosen are the rows chosen in the list that shows, among the ones a search leaves; reading it subscribes.
+func (r *Results) chosen() []app.SpaceEntry {
+	entries, sel := r.children, r.Cursor
+	if r.Tab.Get() == TabLarge {
+		entries, sel = r.large, r.Chosen
+	}
+	var out []app.SpaceEntry
+	for _, e := range entries.Get() {
+		if !IsGroup(e) && sel.Has(entryKey(e)) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// ChosenRows are the rows chosen in the list that shows, those that cannot be moved included, without subscribing.
+func (r *Results) ChosenRows() []app.SpaceEntry { return core.Untracked(r.cx, r.chosen) }
+
+// Menu is the context menu of e, a cell or a row: 打开 for a folder, 快速查看 for a file where the system has a preview, 在访达中显示, 拷贝路径 and 移到废纸篓, which goes through RequestTrash; for an entry that cannot be moved the item is disabled and the reason follows it.
 func (r *Results) Menu(cx *core.Scope, e app.SpaceEntry) []desktop.MenuItem {
 	if IsGroup(e) {
 		return nil
@@ -331,6 +503,9 @@ func (r *Results) Menu(cx *core.Scope, e app.SpaceEntry) []desktop.MenuItem {
 	var items []desktop.MenuItem
 	if e.Kind == app.SpaceDir {
 		items = append(items, desktop.MenuItem{Label: "打开", OnSelect: func() { r.Open(e) }})
+	}
+	if core.Untracked(cx, func() bool { return r.CanPreview(e) }) {
+		items = append(items, desktop.MenuItem{Label: "快速查看", OnSelect: func() { r.Preview(e) }})
 	}
 	items = append(items, kit.RevealItem(format.FileManagerName(), func() { r.Reveal(e) }), kit.CopyPathItem(cx, e.Path), desktop.MenuItem{Separator: true})
 	trash := desktop.MenuItem{Label: "移到" + format.TrashName(), Disabled: e.Locked != "" || r.busy(), OnSelect: func() { r.RequestTrash(e) }}
@@ -344,19 +519,15 @@ func (r *Results) Menu(cx *core.Scope, e app.SpaceEntry) []desktop.MenuItem {
 // Selected are the entries the keyboard's move to the Trash (Mod+Backspace) takes: the 空间分布 list's chosen row, or the 大文件 rows chosen.
 func (r *Results) Selected() []app.SpaceEntry {
 	if r.Tab.GetUntracked() == TabLarge {
-		return r.ChosenEntries()
+		return core.Untracked(r.cx, r.ChosenEntries)
 	}
-	l := r.Listing.GetUntracked()
-	if l == nil || r.Cursor.Len() == 0 {
-		return nil
-	}
-	return slices.DeleteFunc(slices.Clone(l.Children), func(e app.SpaceEntry) bool { return !r.Cursor.Has(entryKey(e)) || IsGroup(e) })
+	return r.ChosenRows()
 }
 
-// ChosenEntries are the large files chosen that can be moved, largest first; reading it subscribes.
+// ChosenEntries are the large files chosen that can be moved, largest first, among the ones the search leaves; reading it subscribes.
 func (r *Results) ChosenEntries() []app.SpaceEntry {
 	var out []app.SpaceEntry
-	for _, e := range r.Large.Get() {
+	for _, e := range r.large.Get() {
 		if e.Locked == "" && r.Chosen.Has(entryKey(e)) {
 			out = append(out, e)
 		}

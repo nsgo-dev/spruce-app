@@ -136,10 +136,12 @@ type UninstallOutcome struct {
 	// BundleFailure explains why the app stayed; its leftovers are then left alone too.
 	BundleFailure string              `json:"bundleFailure,omitempty"`
 	Result        cleanup.CleanResult `json:"result"`
-	// RunID is the history run that records the removal, "" when it did nothing and nothing was recorded.
+	// RunID is the run of the removal, which the history and the undo ledger know it by; "" when it did nothing.
 	RunID string `json:"runId,omitempty"`
 	// Undoable is set when the ledger kept at least one move, so 撤销 can put the run back (macOS).
 	Undoable bool `json:"undoable"`
+	// NotRecorded is set when the removal could not be written to the history. 撤销 needs only the ledger, so Undoable may still be set.
+	NotRecorded bool `json:"-"`
 }
 
 // UninstallerOutcome is what running a Windows program's uninstaller achieved.
@@ -148,6 +150,8 @@ type UninstallerOutcome struct {
 	Removed bool `json:"removed"`
 	// Waited is false when the page stopped waiting before the uninstaller exited.
 	Waited bool `json:"waited"`
+	// NotRecorded is set when the run could not be written to the history.
+	NotRecorded bool `json:"-"`
 }
 
 // UninstallerStatus is sent once the uninstaller runs.
@@ -270,13 +274,15 @@ func (u *Uninstall) Remove(ctx context.Context, req UninstallRequest, progress f
 		u.log.Info("uninstall left an item", "path", f.Path, "reason", f.Reason, "detail", f.Detail)
 	}
 	if res.Clean.Removed+len(res.Clean.Failed) > 0 || res.BundleFailure != "" {
-		u.record(history.Run{
+		lines := u.removeDetails(res)
+		out.NotRecorded = !u.record(history.Run{
 			ID:        runID,
 			Kind:      history.KindUninstall,
 			StartedAt: res.Clean.StartedAt,
 			EndedAt:   res.Clean.StartedAt.Add(res.Clean.Duration),
 			Summary:   &history.Totals{Freed: res.Clean.Freed, Trashed: res.Clean.Trashed, Items: res.Clean.Removed, Failed: len(res.Clean.Failed)},
-			Details:   u.removeDetails(res),
+			Details:   history.Texts(lines),
+			Lines:     lines,
 			Undo:      info,
 		})
 		out.RunID, out.Undoable = runID, info != nil
@@ -307,11 +313,11 @@ func (u *Uninstall) RunUninstaller(ctx context.Context, appID string, status fun
 	if res.Removed {
 		items = 1
 	}
-	u.record(history.Run{
+	recorded := u.record(history.Run{
 		ID: newRunID(started), Kind: history.KindUninstall, StartedAt: started, EndedAt: time.Now(),
-		Summary: &history.Totals{Items: items}, Details: []string{line},
+		Summary: &history.Totals{Items: items}, Details: []string{line}, Lines: []history.Line{{Text: line}},
 	})
-	return UninstallerOutcome{Removed: res.Removed, Waited: res.Waited}, nil
+	return UninstallerOutcome{Removed: res.Removed, Waited: res.Waited, NotRecorded: !recorded}, nil
 }
 
 // CheckRemoved checks again whether a Windows program is gone, for an uninstaller that went on after the process Spruce started exited.
@@ -323,22 +329,25 @@ func (u *Uninstall) CheckRemoved(ctx context.Context, appID string) (Uninstaller
 	return UninstallerOutcome{Removed: res.Removed, Waited: res.Waited}, nil
 }
 
-func (u *Uninstall) record(run history.Run) {
+// record writes run to the history and reports whether that worked.
+func (u *Uninstall) record(run history.Run) bool {
 	if err := u.history.Append(run); err != nil {
 		// The removal already happened; failing the call would tell the user it did not.
 		u.log.Error("record uninstall in history", "err", err)
+		return false
 	}
+	return true
 }
 
 // removeDetails are the history lines of a removal: the app, the leftovers, then the items left in place.
-func (u *Uninstall) removeDetails(res uninstall.Result) []string {
+func (u *Uninstall) removeDetails(res uninstall.Result) []history.Line {
 	bin := binName()
-	var lines []string
+	var lines []history.Line
 	switch {
 	case res.BundleRemoved:
-		lines = append(lines, fmt.Sprintf("已将「%s」移到%s", res.App, bin))
+		lines = append(lines, history.Line{Text: fmt.Sprintf("已将「%s」移到%s", res.App, bin)})
 	case res.BundleFailure != "":
-		lines = append(lines, res.BundleFailure)
+		lines = append(lines, history.Line{Text: res.BundleFailure})
 	}
 	moved, failed := 0, 0
 	for _, c := range res.Clean.Categories {
@@ -349,20 +358,20 @@ func (u *Uninstall) removeDetails(res uninstall.Result) []string {
 		failed += c.Failed
 	}
 	if moved > 0 {
-		lines = append(lines, fmt.Sprintf("「%s」的相关文件：已移到%s %d 项", res.App, bin, moved))
+		lines = append(lines, history.Line{Text: fmt.Sprintf("「%s」的相关文件：已移到%s %d 项", res.App, bin, moved)})
 	}
 	if failed > 0 {
-		lines = append(lines, fmt.Sprintf("「%s」的相关文件：%d 项未能处理", res.App, failed))
+		lines = append(lines, history.Line{Text: fmt.Sprintf("「%s」的相关文件：%d 项未能处理", res.App, failed)})
 	}
 	for i, f := range res.Clean.Failed {
 		if i == maxDetailFailures {
-			lines = append(lines, fmt.Sprintf("另有 %d 项未能处理", len(res.Clean.Failed)-maxDetailFailures))
+			lines = append(lines, history.Line{Text: fmt.Sprintf("另有 %d 项未能处理", len(res.Clean.Failed)-maxDetailFailures)})
 			break
 		}
-		lines = append(lines, shortPath(u.home, f.Path)+"："+f.Reason)
+		lines = append(lines, history.Line{Text: shortPath(u.home, f.Path) + "：" + f.Reason, Path: f.Path})
 	}
 	if res.Clean.Interrupted {
-		lines = append(lines, "卸载在中途停止，其余项目没有改动")
+		lines = append(lines, history.Line{Text: "卸载在中途停止，其余项目没有改动"})
 	}
 	return lines
 }

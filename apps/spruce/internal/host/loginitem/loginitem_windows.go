@@ -14,7 +14,7 @@ const (
 	approvedKey = `Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run`
 )
 
-// command is what the Run value starts: the running executable, quoted.
+// command is what the Run value starts: the running executable, quoted, with LoginArg.
 func command() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -23,7 +23,7 @@ func command() (string, error) {
 	if real, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = real
 	}
-	return `"` + exe + `"`, nil
+	return `"` + exe + `" ` + LoginArg, nil
 }
 
 // SetOpenAtLogin writes or removes the Run value. Turning it on also clears a Task Manager "disabled", since the user asks for it again; turning it off removes that too.
@@ -82,5 +82,33 @@ func deleteValue(key, name string) error {
 	return nil
 }
 
-// Refresh does nothing on Windows: the Run value passes no argument, and Spruce opens its window at login there.
-func (it *Item) Refresh() error { return nil }
+// Refresh adds LoginArg to the Run value of an earlier build. A value that is not there stays away, and what Task Manager says about it stands.
+func (it *Item) Refresh() error {
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("loginitem: open Run key: %w", err)
+	}
+	defer k.Close()
+	old, kind, err := k.GetStringValue(it.id)
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("loginitem: read Run value: %w", err)
+	}
+	cmd, missing := withLoginArg(old)
+	if !missing {
+		return nil
+	}
+	set := k.SetStringValue
+	if kind == registry.EXPAND_SZ {
+		set = k.SetExpandStringValue
+	}
+	if err := set(it.id, cmd); err != nil {
+		return fmt.Errorf("loginitem: write Run value: %w", err)
+	}
+	return nil
+}

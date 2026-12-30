@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -1123,4 +1124,66 @@ func TestComingBackAfterTheOrderChangedShowsThePickedRow(t *testing.T) {
 	if y := rows[0].Parent.Frame.Origin.Y; y < off || y+60 > off+height {
 		t.Errorf("the picked row at %v, the list showing %v to %v", y, off, off+height)
 	}
+}
+
+// TestSaysWhenTheUninstallWasNotRecorded: whichever run of an uninstall the history could not take, the toast or the done card that ends it says so.
+func TestSaysWhenTheUninstallWasNotRecorded(t *testing.T) {
+	const said = "这次操作没有写入历史"
+	windows := func(t *testing.T, left int, uninstallerLost, removalLost bool) *page {
+		t.Helper()
+		svc := windowsService()
+		svc.OnRunUninstaller = func(context.Context, string, func(app.UninstallerStatus)) (app.UninstallerOutcome, error) {
+			return app.UninstallerOutcome{Removed: true, Waited: true, NotRecorded: uninstallerLost}, nil
+		}
+		for i := range left {
+			svc.Plan.Leftovers = append(svc.Plan.Leftovers, uninstallfake.Leftover("left"+strconv.Itoa(i), app.UninstallKindAppData, 3000, true))
+		}
+		svc.OnRemove = func(context.Context, app.UninstallRequest, func(cleanup.Progress)) (app.UninstallOutcome, error) {
+			return app.UninstallOutcome{App: "Foo", NotRecorded: removalLost, Result: uninstallfake.Result(cleanup.CleanResult{Trashed: 3000, Removed: 1})}, nil
+		}
+		p := start(t, svc, uninstall.PlatformWindows)
+		p.waitList()
+		p.pick("Foo")
+		p.Press("id:uninstall")
+		p.Press("id:confirm-ok")
+		return p
+	}
+	t.Run("uninstaller, nothing left", func(t *testing.T) {
+		windows(t, 0, true, false).WaitFor("id:done >> text:"+said, wait)
+	})
+	for name, lost := range map[string][2]bool{"uninstaller": {true, false}, "leftovers": {false, true}} {
+		t.Run(name, func(t *testing.T) {
+			p := windows(t, 1, lost[0], lost[1])
+			p.WaitFor("id:leftovers-dialog", wait)
+			p.Press("id:remove-found")
+			p.WaitUntil(wait, func() bool {
+				text, _ := p.toast()
+				return text == "已卸载「Foo」，3 KB 已移到回收站。"+said+"。"
+			})
+		})
+	}
+	t.Run("app that stayed", func(t *testing.T) {
+		svc := macService()
+		var lost atomic.Bool
+		svc.OnRemove = func(context.Context, app.UninstallRequest, func(cleanup.Progress)) (app.UninstallOutcome, error) {
+			return app.UninstallOutcome{App: "Foo", BundleFailure: "需要管理员权限。", NotRecorded: lost.Load(), Result: uninstallfake.Result(cleanup.CleanResult{})}, nil
+		}
+		p := start(t, svc, uninstall.PlatformMac)
+		p.waitList()
+		// The second uninstall does not repeat what the first said.
+		for _, want := range []bool{true, false} {
+			lost.Store(want)
+			p.pick("Foo")
+			p.WaitFor("id:leftovers", wait)
+			p.WaitUntil(wait, func() bool { return p.Enabled("id:uninstall") })
+			p.Press("id:uninstall")
+			p.Press("id:confirm-ok")
+			p.WaitFor("id:done", wait)
+			if p.Exists("id:done >> text:"+said) != want {
+				t.Errorf("not recorded %v: the done card says otherwise", want)
+			}
+			p.Press("id:done-close")
+			p.WaitForGone("id:done", wait)
+		}
+	})
 }

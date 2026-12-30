@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -102,7 +103,12 @@ type CleanRun struct {
 	RunID  string
 	// Undo is what the undo ledger kept of the clean's moves, as the history run records it; nil when nothing can be put back. Result.Moved less Undo.Items are the moves Spruce cannot put back.
 	Undo *history.UndoInfo
+	// NotRecorded is set when the clean could not be written to the history.
+	NotRecorded bool
 }
+
+// NotRecordedText tells the user that what was just done is missing from 操作历史 (the NotRecorded of an outcome); the log has the cause.
+const NotRecordedText = "这次操作没有写入历史"
 
 // RegisterCleaner makes s the cleaner for id. It is a function rather than a method so the page cannot call it. It panics on an unknown or repeated id, so a wiring mistake shows at startup.
 func RegisterCleaner(c *Cleanup, id CleanerID, s cleanup.Scanner) {
@@ -211,10 +217,10 @@ func (c *Cleanup) CleanWith(ctx context.Context, cleaner CleanerID, req cleanup.
 			first = opts.DetailOf(res)
 		}
 		if first != "" {
-			details = append([]string{first}, details...)
+			details = append([]history.Line{{Text: first}}, details...)
 		}
 		if line := undoLine(out.Undo, res.Removed, len(res.Moved)); line != "" {
-			details = append(details, line)
+			details = append(details, history.Line{Text: line})
 		}
 		run := history.Run{
 			ID:        runID,
@@ -222,13 +228,15 @@ func (c *Cleanup) CleanWith(ctx context.Context, cleaner CleanerID, req cleanup.
 			StartedAt: res.StartedAt,
 			EndedAt:   res.StartedAt.Add(res.Duration),
 			Summary:   &history.Totals{Freed: res.Freed, Trashed: res.Trashed, Items: res.Removed, Failed: len(res.Failed)},
-			Details:   details,
+			Details:   history.Texts(details),
+			Lines:     details,
 			Rule:      opts.Rule,
 			Undo:      out.Undo,
 		}
 		if err := c.history.Append(run); err != nil {
 			// The items are already gone; failing the call would tell the user they were not.
 			c.log.Error("record clean in history", "cleaner", cleaner, "err", err)
+			out.NotRecorded = true
 		} else {
 			out.RunID = runID
 		}
@@ -280,33 +288,41 @@ func gateError(ctx context.Context, log *slog.Logger, err error) error {
 		return &appError{msg: "另一个 Spruce 正在清理，请稍后再试", err: err}
 	case errors.Is(err, schedule.ErrLock):
 		log.Error("clean lock unusable", "err", err)
+		if unwritable(err) {
+			return &appError{msg: "无法写入 Spruce 的数据文件夹，没有开始清理。请检查磁盘空间和文件夹权限。", err: err}
+		}
 		return &appError{msg: "无法确认是否有另一个 Spruce 正在清理，请稍后再试", err: err}
 	}
 	log.Warn("clean refused", "err", err)
 	return &appError{msg: "Spruce 正在退出，没有开始清理", err: err}
 }
 
+// unwritable reports whether err is the system refusing to write a file, for want of permission or space or because the disk is read-only: the user can mend that, and trying again later does not help.
+func unwritable(err error) bool {
+	return errors.Is(err, fs.ErrPermission) || slices.ContainsFunc(unwritableCauses, func(cause error) bool { return errors.Is(err, cause) })
+}
+
 // details are the history lines of a clean: one per category (one per source for a combined clean, whose outcomes carry their source), then the items left in place.
-func (c *Cleanup) details(res cleanup.CleanResult) []string {
-	var lines []string
+func (c *Cleanup) details(res cleanup.CleanResult) []history.Line {
+	var lines []history.Line
 	for _, g := range groupOutcomes(res.Categories) {
 		if line := outcomeLine(g); line != "" {
-			lines = append(lines, line)
+			lines = append(lines, history.Line{Text: line})
 		}
 	}
 	for i, f := range res.Failed {
 		if i == maxDetailFailures {
-			lines = append(lines, fmt.Sprintf("另有 %d 项未能处理", len(res.Failed)-maxDetailFailures))
+			lines = append(lines, history.Line{Text: fmt.Sprintf("另有 %d 项未能处理", len(res.Failed)-maxDetailFailures)})
 			break
 		}
 		if f.Path == "" {
-			lines = append(lines, f.Reason)
+			lines = append(lines, history.Line{Text: f.Reason})
 			continue
 		}
-		lines = append(lines, c.short(f.Path)+"："+f.Reason)
+		lines = append(lines, history.Line{Text: c.short(f.Path) + "：" + f.Reason, Path: f.Path})
 	}
 	if res.Interrupted {
-		lines = append(lines, "清理在中途停止，其余项目没有改动")
+		lines = append(lines, history.Line{Text: "清理在中途停止，其余项目没有改动"})
 	}
 	return lines
 }

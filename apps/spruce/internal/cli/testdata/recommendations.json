@@ -1,0 +1,402 @@
+{
+  "version": 1,
+  "command": "recommendations",
+  "scan": {
+    "categories": [
+      {
+        "id": "system-junk:app-caches",
+        "title": "应用缓存",
+        "description": "",
+        "icon": "cache",
+        "kind": "cache",
+        "deletion": "permanent",
+        "items": [
+          {
+            "id": "23874c4acc12a8b2",
+            "path": "/Users/u/Library/Caches/com.old",
+            "size": 300000000,
+            "modTime": "2026-10-06T10:00:00Z",
+            "dir": true,
+            "selected": true
+          },
+          {
+            "id": "17e8d480e139fb9f",
+            "path": "/Users/u/Library/Caches/com.new",
+            "size": 200000000,
+            "modTime": "2026-11-13T10:00:00Z",
+            "dir": true,
+            "selected": true
+          }
+        ],
+        "size": 500000000,
+        "selected": true,
+        "source": "system-junk"
+      },
+      {
+        "id": "system-junk:incomplete-downloads",
+        "title": "未完成的下载",
+        "description": "",
+        "icon": "downloads",
+        "kind": "cache",
+        "deletion": "trash",
+        "items": [
+          {
+            "id": "f3b8f8911dee37f7",
+            "path": "/Users/u/Downloads/x.crdownload",
+            "size": 150000000,
+            "modTime": "2026-11-06T10:00:00Z",
+            "selected": true
+          }
+        ],
+        "size": 150000000,
+        "selected": true,
+        "source": "system-junk"
+      },
+      {
+        "id": "system-junk:trash",
+        "title": "废纸篓",
+        "description": "",
+        "icon": "trash",
+        "kind": "trash",
+        "deletion": "permanent",
+        "items": [],
+        "size": 0,
+        "selected": false,
+        "source": "system-junk"
+      },
+      {
+        "id": "dev-junk:tool-pnpm",
+        "title": "pnpm 存储",
+        "description": "运行 pnpm store prune：删除没有项目引用的包",
+        "icon": "node",
+        "kind": "devCache",
+        "deletion": "permanent",
+        "items": [
+          {
+            "id": "bbdc4f8b6c955203",
+            "path": "/Users/u/Library/pnpm/store",
+            "size": 400000000,
+            "modTime": "2026-11-10T10:00:00Z",
+            "selected": true
+          }
+        ],
+        "size": 400000000,
+        "selected": true,
+        "command": "pnpm store prune",
+        "source": "dev-junk"
+      },
+      {
+        "id": "dev-junk:artifact-node_modules",
+        "title": "node_modules",
+        "description": "",
+        "icon": "node",
+        "kind": "projectArtifact",
+        "deletion": "permanent",
+        "items": [
+          {
+            "id": "cc7b4c88cb4cee14",
+            "path": "/Users/u/code/api/node_modules",
+            "size": 600000000,
+            "modTime": "2026-06-18T10:00:00Z",
+            "note": "api · 有未提交的改动",
+            "project": "/Users/u/code/api",
+            "git": "dirty",
+            "hold": "项目有未提交的改动"
+          },
+          {
+            "id": "2769c01dcef314fc",
+            "path": "/Users/u/code/web/node_modules",
+            "size": 500000000,
+            "modTime": "2026-07-18T10:00:00Z",
+            "note": "web",
+            "selected": true,
+            "project": "/Users/u/code/web",
+            "git": "clean"
+          }
+        ],
+        "size": 1100000000,
+        "selected": false,
+        "source": "dev-junk"
+      },
+      {
+        "id": "installers:disk-images",
+        "title": "磁盘映像",
+        "description": "",
+        "icon": "installer",
+        "kind": "installer",
+        "deletion": "trash",
+        "items": [
+          {
+            "id": "c49c6a631496732c",
+            "path": "/Users/u/Downloads/Tool.dmg",
+            "size": 200000000,
+            "modTime": "2026-10-16T10:00:00Z",
+            "selected": true
+          }
+        ],
+        "size": 200000000,
+        "selected": true,
+        "source": "installers"
+      },
+      {
+        "id": "system-junk:browser-caches",
+        "title": "浏览器缓存",
+        "description": "浏览器保存的网页、脚本和图形缓存，不包括 Cookie、历史记录和登录信息",
+        "icon": "browser",
+        "kind": "cache",
+        "deletion": "permanent",
+        "items": [
+          {
+            "id": "39206eeda938fb28",
+            "path": "/Users/u/Library/Caches/Google/Chrome/Default/Cache",
+            "size": 700000000,
+            "modTime": "2026-11-12T10:00:00Z",
+            "note": "Google Chrome · Default",
+            "selected": true
+          },
+          {
+            "id": "4c743258cc337778",
+            "path": "/Users/u/Library/Caches/Google/Chrome/Profile 1/Cache",
+            "size": 90000000,
+            "modTime": "2026-11-12T10:00:00Z",
+            "note": "Google Chrome · Profile 1",
+            "selected": true
+          }
+        ],
+        "size": 790000000,
+        "selected": true,
+        "source": "system-junk"
+      },
+      {
+        "id": "dev-junk:tool-yarn",
+        "title": "Yarn 缓存",
+        "description": "Yarn 下载的包，安装依赖时会重新下载",
+        "icon": "node",
+        "kind": "devCache",
+        "deletion": "permanent",
+        "items": [
+          {
+            "id": "0268dbd7fa52fcee",
+            "path": "/Users/u/Library/Caches/Yarn/v6",
+            "size": 310000000,
+            "modTime": "2026-11-11T10:00:00Z",
+            "selected": true,
+            "newest": "2026-11-13T08:00:00Z"
+          }
+        ],
+        "size": 310000000,
+        "selected": true,
+        "source": "dev-junk"
+      }
+    ],
+    "size": 3450000000,
+    "items": 10,
+    "denied": 0,
+    "scannedAt": "2026-11-15T10:00:00Z",
+    "duration": 1500000000,
+    "sources": [
+      {
+        "id": "system-junk",
+        "status": "done",
+        "done": 0,
+        "total": 0,
+        "bytes": 0,
+        "items": 0,
+        "denied": 0
+      },
+      {
+        "id": "dev-junk",
+        "status": "done",
+        "done": 0,
+        "total": 0,
+        "bytes": 0,
+        "items": 0,
+        "denied": 0
+      },
+      {
+        "id": "installers",
+        "status": "done",
+        "done": 0,
+        "total": 0,
+        "bytes": 0,
+        "items": 0,
+        "denied": 0
+      }
+    ]
+  },
+  "recommendations": [
+    {
+      "id": "browser-caches",
+      "source": "system-junk",
+      "icon": "browser",
+      "title": "浏览器缓存",
+      "reason": "Google Chrome的网页、脚本和图形缓存",
+      "consequence": "直接删除，不会动 Cookie、历史记录和登录信息；网页第一次打开会慢一点",
+      "action": "delete",
+      "bytes": 790000000,
+      "count": 2,
+      "categories": [
+        "system-junk:browser-caches"
+      ],
+      "items": [
+        {
+          "categoryId": "system-junk:browser-caches",
+          "itemId": "39206eeda938fb28"
+        },
+        {
+          "categoryId": "system-junk:browser-caches",
+          "itemId": "4c743258cc337778"
+        }
+      ],
+      "newest": "2026-11-12T10:00:00Z",
+      "score": 711000000
+    },
+    {
+      "id": "app-caches",
+      "source": "system-junk",
+      "icon": "cache",
+      "title": "应用缓存",
+      "reason": "2 个应用的缓存，最大的是 com.old",
+      "consequence": "直接删除，应用下次打开时会重新生成，第一次可能稍慢",
+      "action": "delete",
+      "bytes": 500000000,
+      "count": 2,
+      "categories": [
+        "system-junk:app-caches"
+      ],
+      "items": [
+        {
+          "categoryId": "system-junk:app-caches",
+          "itemId": "23874c4acc12a8b2"
+        },
+        {
+          "categoryId": "system-junk:app-caches",
+          "itemId": "17e8d480e139fb9f"
+        }
+      ],
+      "newest": "2026-11-13T10:00:00Z",
+      "rule": "app-caches",
+      "score": 450000000
+    },
+    {
+      "id": "projects-idle",
+      "source": "dev-junk",
+      "icon": "node",
+      "title": "闲置项目的构建产物",
+      "reason": "1 个项目超过 120 天没有改动，最大的是 web",
+      "reason2": "1 个有未提交改动的项目没有选入",
+      "consequence": "直接删除 node_modules、target 等文件夹，下次安装依赖或构建时会重新生成",
+      "action": "delete",
+      "bytes": 500000000,
+      "count": 1,
+      "categories": [
+        "dev-junk:artifact-node_modules"
+      ],
+      "items": [
+        {
+          "categoryId": "dev-junk:artifact-node_modules",
+          "itemId": "2769c01dcef314fc"
+        }
+      ],
+      "newest": "2026-07-18T10:00:00Z",
+      "rule": "build-output",
+      "score": 450000000
+    },
+    {
+      "id": "tool-pnpm",
+      "source": "dev-junk",
+      "icon": "node",
+      "title": "pnpm 存储",
+      "reason": "最近一次使用在 5天前",
+      "reasonTime": "2026-11-10T10:00:00Z",
+      "reasonTimeKind": "relative",
+      "consequence": "运行 pnpm store prune，删除没有项目引用的包",
+      "action": "command",
+      "command": "pnpm store prune",
+      "bytes": 400000000,
+      "count": 1,
+      "categories": [
+        "dev-junk:tool-pnpm"
+      ],
+      "items": [
+        {
+          "categoryId": "dev-junk:tool-pnpm",
+          "itemId": "bbdc4f8b6c955203"
+        }
+      ],
+      "newest": "2026-11-10T10:00:00Z",
+      "score": 300000000
+    },
+    {
+      "id": "tool-yarn",
+      "source": "dev-junk",
+      "icon": "node",
+      "title": "Yarn 缓存",
+      "reason": "1 项，最近一次使用在 前天",
+      "reasonTime": "2026-11-13T08:00:00Z",
+      "reasonTimeKind": "relative",
+      "consequence": "直接删除，安装依赖时会重新下载",
+      "action": "delete",
+      "bytes": 310000000,
+      "count": 1,
+      "categories": [
+        "dev-junk:tool-yarn"
+      ],
+      "items": [
+        {
+          "categoryId": "dev-junk:tool-yarn",
+          "itemId": "0268dbd7fa52fcee"
+        }
+      ],
+      "newest": "2026-11-13T08:00:00Z",
+      "score": 279000000
+    },
+    {
+      "id": "installers",
+      "source": "installers",
+      "icon": "installer",
+      "title": "下载里的安装包",
+      "reason": "1 个安装包，都下载超过 7 天了，在下载里",
+      "consequence": "移到废纸篓，需要时可以放回原处",
+      "action": "trash",
+      "bytes": 200000000,
+      "count": 1,
+      "categories": [
+        "installers:disk-images"
+      ],
+      "items": [
+        {
+          "categoryId": "installers:disk-images",
+          "itemId": "c49c6a631496732c"
+        }
+      ],
+      "newest": "2026-10-16T10:00:00Z",
+      "rule": "installers",
+      "score": 200000000
+    },
+    {
+      "id": "incomplete-downloads",
+      "source": "system-junk",
+      "icon": "downloads",
+      "title": "未完成的下载",
+      "reason": "1 个下载中断后留下的临时文件，超过 1 天没有变化",
+      "consequence": "这些下载已经无法继续，移到废纸篓",
+      "action": "trash",
+      "bytes": 150000000,
+      "count": 1,
+      "categories": [
+        "system-junk:incomplete-downloads"
+      ],
+      "items": [
+        {
+          "categoryId": "system-junk:incomplete-downloads",
+          "itemId": "f3b8f8911dee37f7"
+        }
+      ],
+      "newest": "2026-11-06T10:00:00Z",
+      "rule": "incomplete-downloads",
+      "score": 150000000
+    }
+  ],
+  "headline": 2850000000
+}

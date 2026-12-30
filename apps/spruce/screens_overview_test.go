@@ -41,7 +41,7 @@ func overviewScan() cleanup.ScanResult {
 			Size: 17_200_000_000, Dir: true, Selected: true, ModTime: now.Add(-40 * 24 * time.Hour)}})
 	brew := cat("dev-junk:tool-homebrew", "Homebrew 缓存", "运行 brew cleanup，清理下载的安装包和已升级软件的旧版本", "package", cleanup.DeletePermanent,
 		items("/Users/me/Library/Caches/Homebrew/downloads/pkg", 1_100_000_000, 840_000_000))
-	brew.Command = "brew cleanup -s --prune=all"
+	brew.Command, brew.Effect = "brew cleanup -s --prune=all", "清理下载的安装包和已升级软件的旧版本"
 	caches := cat("system-junk:app-caches", "应用缓存", "应用临时保存的数据，删除后会自动重建", "cache", cleanup.DeletePermanent,
 		items("/Users/me/Library/Caches/com.spotify.client", 2_400_000_000, 610_000_000, 420_000_000, 180_000_000))
 	running := cat("system-junk:app-caches-running", "正在运行的应用的缓存", "", "cache", cleanup.DeletePermanent, items("/Users/me/Library/Caches/Running/com.tinyspeck.slackmacgap", 640_000_000))

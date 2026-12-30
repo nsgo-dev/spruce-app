@@ -3,6 +3,7 @@ package cleanup
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/engine/fsx"
+	"spruce/apps/spruce/internal/engine/trash"
 )
 
 // fakeDeleter deletes with os.RemoveAll inside a test's temporary folder and records every call.
@@ -304,6 +306,37 @@ func TestCleanReportsFailures(t *testing.T) {
 	}
 	if res.Removed != 2 || !res.Partial || res.Categories[0].Failed != 2 || res.Categories[1].Failed != 1 {
 		t.Errorf("result %+v", res)
+	}
+}
+
+// TestCleanReportsWhatTheRecycleBinDidNotTake: an item the Recycle Bin cannot take stays where it is, in the scan too, with the reason; one Windows deleted all the same is not counted as moved.
+func TestCleanReportsWhatTheRecycleBinDidNotTake(t *testing.T) {
+	fx := newFixture(t)
+	del := &fakeDeleter{fail: map[string]error{
+		fx.paths["x.dmg"]: fmt.Errorf("trash: move: %w", trash.ErrDoesNotFit),
+		fx.paths["y.pkg"]: fmt.Errorf("trash: move: %w", trash.ErrDeleted),
+	}}
+	e := NewExecutor(del)
+	if err := e.Remember(fx.scan); err != nil {
+		t.Fatal(err)
+	}
+	req := CleanRequest{CategoryIDs: []string{"installers"}}
+	res, err := e.Clean(t.Context(), req, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reasons := map[string]string{}
+	for _, f := range res.Failed {
+		reasons[filepath.Base(f.Path)] = f.Reason
+	}
+	if reasons["x.dmg"] != "回收站放不下，没有移动" || reasons["y.pkg"] != "没有放进回收站，被 Windows 直接删除了" {
+		t.Errorf("failures %+v", res.Failed)
+	}
+	if res.Trashed != 0 || res.Removed != 0 || res.Skipped != 0 || len(res.Moved) != 0 || !res.Partial {
+		t.Errorf("result %+v", res)
+	}
+	if again, err := e.Clean(t.Context(), req, nil); err != nil || len(again.Failed) != 2 {
+		t.Errorf("the item left in place is gone from the scan: %+v, %v", again, err)
 	}
 }
 

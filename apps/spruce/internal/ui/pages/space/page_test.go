@@ -688,3 +688,26 @@ func TestConfirmationFocus(t *testing.T) {
 	p.Key("Escape")
 	p.WaitForGone("id:trash-confirm", wait)
 }
+
+// The start screen reads the disks again each time it shows. The answer updates the cards in place, so a card held as it comes is still pressed: a card built anew would drop the press and come in again.
+func TestCardHeldWhileTheDisksAreReadAgain(t *testing.T) {
+	for _, card := range []string{"id:volume-/", "id:target-home"} {
+		svc := &spacefake.Service{Listings: spacefake.Listings(),
+			OnScan: func(ctx context.Context, _ string, _ func(app.SpaceProgress)) (app.SpaceSummary, error) {
+				<-ctx.Done()
+				return app.SpaceSummary{}, ctx.Err()
+			}}
+		p := start(t, svc, newFakes(t))
+		p.WaitFor(card, wait)
+		p.Advance(time.Second)
+		p.Settle()
+		finger := p.Touch(card, core.Point{X: 40, Y: 40})
+		fresh := spacefake.Locations()
+		fresh.Volumes[0].Free = 90e9
+		p.fakes.SetLocations(fresh)
+		p.Post(p.stores.Locations.Bump)
+		p.WaitFor("id:volume-/ >> text:"+space.UsageOf(fresh.Volumes[0]).Text, wait)
+		finger.Lift()
+		p.WaitFor("id:space-scanning", wait)
+	}
+}

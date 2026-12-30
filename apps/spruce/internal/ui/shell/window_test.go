@@ -72,9 +72,9 @@ func newWindows(t *testing.T, start nav.Route, keep bool) (*windows, *fakeHost) 
 	root := core.NewRoot(core.RootOptions{Post: func(fn func()) { fn() }, Report: func(err error) { t.Errorf("graph failed: %v", err) }})
 	t.Cleanup(root.Dispose)
 	h := &fakeHost{}
-	w := &windows{host: h, nav: nav.NewNavigator(root, start), keepInTray: func() bool { return keep },
-		view: func(*core.Scope) core.Node { return core.View{} }, asking: core.NewSignal(root, false),
-		end: func() { h.calls = append(h.calls, "quit") }}
+	w := &windows{host: h, nav: nav.NewNavigator(root, start), keepsRunning: func() bool { return keep }, hasIcon: func() bool { return true },
+		view: func(*core.Scope) core.Node { return core.View{} }, request: func() { h.calls = append(h.calls, "request") }}
+	w.gate = &quitGate{app: root, stage: core.NewSignal(root, quitNone), busy: w.active, stop: func() { h.calls = append(h.calls, "stop") }, stopLook: func() bool { return true }}
 	return w, h
 }
 
@@ -99,7 +99,7 @@ func TestClosingHidesAndKeepsThePage(t *testing.T) {
 	w.show("")
 	h.take()
 	if h.close() {
-		t.Fatal("the window closed with keepInTray on")
+		t.Fatal("the window closed with keepsRunning on")
 	}
 	if got, want := h.take(), []string{"hide", "no-dock"}; !slices.Equal(got, want) {
 		t.Errorf("closing %v, want %v", got, want)
@@ -123,6 +123,20 @@ func TestClosingHidesAndKeepsThePage(t *testing.T) {
 	}
 }
 
+// Without an icon in the menu bar the Dock's is the way back.
+func TestClosingWithoutAnIconKeepsTheDock(t *testing.T) {
+	w, h := newWindows(t, nav.Maintenance, true)
+	w.hasIcon = func() bool { return false }
+	w.show("")
+	h.take()
+	if h.close() {
+		t.Fatal("the window closed")
+	}
+	if got, want := h.take(), []string{"hide"}; !slices.Equal(got, want) {
+		t.Errorf("closing %v, want %v", got, want)
+	}
+}
+
 func TestClosingOnHealthGoesBackToOverview(t *testing.T) {
 	w, h := newWindows(t, nav.Health, true)
 	w.show("")
@@ -133,12 +147,12 @@ func TestClosingOnHealthGoesBackToOverview(t *testing.T) {
 	}
 }
 
-func TestClosingWithoutKeepInTrayCloses(t *testing.T) {
+func TestClosingWithoutKeepsRunningCloses(t *testing.T) {
 	w, h := newWindows(t, nav.Health, false)
 	w.show("")
 	h.take()
 	if !h.close() {
-		t.Fatal("the window stayed with keepInTray off")
+		t.Fatal("the window stayed with keepsRunning off")
 	}
 	if got := h.take(); len(got) != 0 {
 		t.Errorf("closing did %v", got)
@@ -164,6 +178,8 @@ func TestNotificationPressRoutes(t *testing.T) {
 		{"low-disk", false, nav.Space, false},
 		{"auto-summary:2026-W46", true, nav.History, true},
 		{"check-done", false, nav.Overview, false},
+		{"high-cpu:Xcode", false, nav.Health, false},
+		{"update", false, nav.Settings, false},
 		{"something-else", true, nav.Maintenance, false},
 	} {
 		w, h := newWindows(t, nav.Maintenance, true)
@@ -215,40 +231,34 @@ func TestExternalEntriesKeepTheBlockedPage(t *testing.T) {
 	}
 }
 
-// While a clean runs, closing the window when that ends the app, or 退出 Spruce, keeps Spruce up and asks first; with nothing running both go ahead.
-func TestQuittingDuringARunAsksFirst(t *testing.T) {
+// 退出 Spruce only asks to quit, whatever runs: the gate answers. While an earlier request waits it brings the window forward instead, since NSGo refuses a second one.
+func TestQuitAsksOnceAndThenShowsTheQuestion(t *testing.T) {
 	w, h := newWindows(t, nav.Overview, false)
-	running := true
-	w.busy = func() bool { return running }
+	w.busy = func() bool { return true }
 	w.show("")
 	h.take()
-	if h.close() {
-		t.Fatal("the window closed while a clean runs")
-	}
-	if !w.asking.Get() {
-		t.Error("closing during a clean did not ask")
-	}
-	if got := h.take(); slices.Contains(got, "quit") {
-		t.Errorf("closing during a clean quit: %v", got)
-	}
-
-	w.asking.Set(false)
 	w.quit()
-	if got := h.take(); slices.Contains(got, "quit") || !slices.Contains(got, "focus") {
-		t.Errorf("退出 during a clean did %v, want the window shown and no quit", got)
+	if got := h.take(); !slices.Equal(got, []string{"request"}) {
+		t.Errorf("退出 did %v, want one request", got)
 	}
-	if !w.asking.Get() {
-		t.Error("退出 during a clean did not ask")
-	}
-
-	w.asking.Set(false)
-	running = false
+	w.gate.stage.Set(quitAsking)
 	w.quit()
-	if got := h.take(); !slices.Equal(got, []string{"quit"}) {
-		t.Errorf("退出 with nothing running did %v, want quit", got)
+	if got, want := h.take(), []string{"dock", "focus"}; !slices.Equal(got, want) {
+		t.Errorf("退出 while a request waits did %v, want %v", got, want)
 	}
-	if !h.close() || w.asking.Get() {
-		t.Error("closing with nothing running did not close, or asked")
+}
+
+// Closing the window for good leaves the question to NSGo, which asks the gate itself: asking here too would ask twice.
+func TestClosingForGoodDuringARunLeavesTheQuestionToTheGate(t *testing.T) {
+	w, h := newWindows(t, nav.Overview, false)
+	w.busy = func() bool { return true }
+	w.show("")
+	h.take()
+	if !h.close() {
+		t.Error("the shell kept the window itself")
+	}
+	if got := h.take(); len(got) != 0 || w.gate.pending() {
+		t.Errorf("closing did %v, asking %v", got, w.gate.pending())
 	}
 }
 
@@ -259,12 +269,30 @@ func TestClosingIntoTheMenuBarDuringARunDoesNotAsk(t *testing.T) {
 	w.show("")
 	h.take()
 	if h.close() {
-		t.Fatal("the window closed with keepInTray on")
+		t.Fatal("the window closed with keepsRunning on")
 	}
-	if w.asking.Get() {
+	if w.gate.pending() {
 		t.Error("hiding the window asked about the clean")
 	}
 	if got, want := h.take(), []string{"hide", "no-dock"}; !slices.Equal(got, want) {
 		t.Errorf("closing %v, want %v", got, want)
+	}
+}
+
+// A question nobody can see would hold every later quit back, so hiding the window answers it: Spruce goes on. A run already told to stop still ends Spruce.
+func TestHidingTheWindowAnswersItsQuestion(t *testing.T) {
+	for _, c := range []struct {
+		stage   quitStage
+		answers []bool
+	}{{quitAsking, []bool{false}}, {quitElsewhere, []bool{false}}, {quitStopping, nil}} {
+		w, h := newWindows(t, nav.Overview, true)
+		w.show("")
+		var answers []bool
+		w.gate.answer = func(quit bool) { answers = append(answers, quit) }
+		w.gate.stage.Set(c.stage)
+		h.close()
+		if !slices.Equal(answers, c.answers) || w.gate.pending() != (c.answers == nil) {
+			t.Errorf("stage %d: answered %v, still waiting %v", c.stage, answers, w.gate.pending())
+		}
 	}
 }

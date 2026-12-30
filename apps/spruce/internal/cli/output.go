@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/devjunk"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/ui/format"
 )
 
@@ -78,7 +80,34 @@ type RestoreItem struct {
 // writeJSON writes o, stamped with the version and the command, as the command's output.
 func (r *run) writeJSON(o output) {
 	o.Version, o.Command = jsonVersion, r.command
-	r.encode(o)
+	r.encode(contract(o))
+}
+
+// contract returns o without what Spruce adds to the scans and runs it saves for its own pages (Category.Effect, Item.Label, Run.Lines and the reasons other than a missing Full Disk Access), so the output of jsonVersion stays what scripts know. What o points to is not changed.
+func contract(o output) output {
+	if o.Scan != nil {
+		scan := *o.Scan
+		scan.Categories = slices.Clone(scan.Categories)
+		for i := range scan.Categories {
+			c := &scan.Categories[i]
+			c.Effect, c.Items = "", slices.Clone(c.Items)
+			for j := range c.Items {
+				c.Items[j].Label = ""
+			}
+		}
+		o.Scan = &scan
+	}
+	o.Runs = slices.Clone(o.Runs)
+	for i := range o.Runs {
+		run := &o.Runs[i]
+		run.Lines, run.Results = nil, slices.Clone(run.Results)
+		for j := range run.Results {
+			if run.Results[j].Reason != taskresult.ReasonFullDiskAccess {
+				run.Results[j].Reason = ""
+			}
+		}
+	}
+	return o
 }
 
 // writeError writes {"version":1,"error":msg}.

@@ -244,7 +244,7 @@ func assemble(s spec, found []candidate, log *slog.Logger) []cleanup.Category {
 			continue
 		}
 		it := cleanup.NewItem(cand.path, cand.info, cand.size)
-		it.Note = cand.note
+		it.Note, it.Label = cand.note, cand.label
 		if it.Dir {
 			it.Newest = cand.newest
 		}

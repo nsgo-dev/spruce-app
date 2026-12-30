@@ -102,10 +102,29 @@ func (s *Settings) Update(next settings.AppSettings) (settings.AppSettings, erro
 	}
 	if _, err := s.store.Set(next); err != nil {
 		s.log.Error("save settings", "err", err)
-		return s.Get(), errors.New("无法保存设置，详情已记录到日志")
+		return s.Get(), saveError(err, "无法保存设置，详情已记录到日志")
 	}
 	return s.Get(), nil
 }
+
+// ErrSettingsReloaded is what Update fails with when it read the user's settings again instead of storing next, which was made from the defaults: so was whatever else was changed before this answer.
+var ErrSettingsReloaded = errors.New("已重新读取原来的设置，请再改一次")
+
+// saveError is the sentence for an error of the store, fallback for one the user can do nothing about.
+func saveError(err error, fallback string) error {
+	switch {
+	case errors.Is(err, settings.ErrUnreadable):
+		return errors.New("无法读取原来的设置，为避免覆盖，这次更改没有保存。请检查数据文件夹的权限。")
+	case errors.Is(err, settings.ErrReloaded):
+		return ErrSettingsReloaded
+	case errors.Is(err, settings.ErrCorrupt):
+		return errors.New("设置文件已损坏，原文件已另存。排除的文件夹已清空，请重新添加。")
+	}
+	return errors.New(fallback)
+}
+
+// Problem says why the stored settings could not be used at this start, zero once something is stored again.
+func (s *Settings) Problem() settings.LoadProblem { return s.store.Problem() }
 
 // Reset restores every default, including turning off 登录时启动.
 func (s *Settings) Reset() (settings.AppSettings, error) {
@@ -116,7 +135,7 @@ func (s *Settings) Reset() (settings.AppSettings, error) {
 	}
 	if _, err := s.store.Reset(); err != nil {
 		s.log.Error("reset settings", "err", err)
-		return s.Get(), errors.New("无法恢复默认设置，详情已记录到日志")
+		return s.Get(), saveError(err, "无法恢复默认设置，详情已记录到日志")
 	}
 	return s.Get(), nil
 }

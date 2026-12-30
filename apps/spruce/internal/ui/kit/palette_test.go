@@ -1,6 +1,7 @@
 package kit_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -32,5 +33,84 @@ func TestPaletteFollowsAppearance(t *testing.T) {
 	}
 	if got := app.Find("id:swatch").Style.BorderColor; got != kit.LightPalette.BorderCard {
 		t.Errorf("light border = %#x, want %#x", got, kit.LightPalette.BorderCard)
+	}
+}
+
+func TestPaletteFollowsContrast(t *testing.T) {
+	for _, tt := range []struct {
+		dark, contrast bool
+		want           kit.Palette
+	}{{true, false, kit.DarkPalette}, {false, false, kit.LightPalette}, {true, true, kit.HighContrastDarkPalette}, {false, true, kit.HighContrastLightPalette}} {
+		var got kit.Palette
+		app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+			return core.Dynamic(func(cx *core.Scope) core.Node { got = kit.PaletteOf(cx); return core.Group{} })
+		})
+		app.SetEnvironment(core.Environment{Dark: tt.dark, IncreaseContrast: tt.contrast})
+		app.Settle()
+		if got != tt.want {
+			t.Errorf("dark %v, contrast %v: wrong palette (dark %v, contrast %v)", tt.dark, tt.contrast, got.Dark, got.HighContrast)
+		}
+	}
+}
+
+// contrast is the WCAG contrast ratio of two opaque colors.
+func contrast(a, b core.Color) float64 {
+	lum := func(c core.Color) float64 {
+		sum := 0.0
+		for i, weight := range []float64{0.2126, 0.7152, 0.0722} {
+			v := float64(uint32(c)>>(24-8*i)&0xff) / 255
+			if v <= 0.04045 {
+				v /= 12.92
+			} else {
+				v = math.Pow((v+0.055)/1.055, 2.4)
+			}
+			sum += weight * v
+		}
+		return sum
+	}
+	x, y := lum(a), lum(b)
+	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+}
+
+func TestHighContrastRatios(t *testing.T) {
+	for name, p := range map[string]kit.Palette{"dark": kit.HighContrastDarkPalette, "light": kit.HighContrastLightPalette} {
+		surfaces := map[string]core.Color{"page": p.BgDeep, "sidebar": p.SurfaceSidebar, "card": p.SurfaceCard, "card muted": p.SurfaceCardMuted, "banner": p.SurfaceBanner,
+			"dialog": p.SurfaceDialog, "list": p.SurfaceList, "ghost button": p.SurfaceButtonGhost, "row hover": p.SurfaceRowHover, "card hover": p.CardHover,
+			"badge": p.BadgeBg, "running badge": p.BadgeRunning, "toast": p.ToastBase, "input": p.InputBackground, "group cell": p.CellGroup}
+		selected := map[string]core.Color{"nav": p.SurfaceNavActive, "row": p.RowSelected, "list row": p.ListSelected}
+		text := map[string]core.Color{"text": p.Text, "nav": p.TextNav, "nav footer": p.TextNavFooter, "overlay": p.TextOverlaySub, "secondary": p.TextSecondary, "muted": p.TextMuted,
+			"section": p.TextSection, "placeholder": p.InputPlaceholder, "warning": p.Warning, "danger": p.Danger, "link hover": p.TextLinkHover, "accent": p.Accent, "hero from": p.HeroGradientFrom, "hero to": p.HeroGradientTo}
+		check := func(kind, fg, bg string, a, b core.Color, least float64) {
+			t.Helper()
+			if a&0xff != 0xff || b&0xff != 0xff {
+				t.Errorf("%s: %s %s on %s is not opaque", name, kind, fg, bg)
+			}
+			if got := contrast(a, b); got < least {
+				t.Errorf("%s: %s %s on %s is %.2f:1, want %.1f:1", name, kind, fg, bg, got, least)
+			}
+		}
+		for s, bg := range surfaces {
+			for n, c := range text {
+				check("text", n, s, c, bg, 7)
+			}
+		}
+		for s, bg := range selected {
+			check("text", "text", s, p.Text, bg, 7)
+			check("text", "secondary", s, p.TextSecondary, bg, 7)
+			check("selection", s, "card", bg, p.SurfaceCard, 1.6)
+		}
+		for s, bg := range map[string]core.Color{"page": p.BgDeep, "card": p.SurfaceCard, "input": p.InputBackground} {
+			for n, c := range map[string]core.Color{"subtle": p.BorderSubtle, "card": p.BorderCard, "dialog": p.BorderDialog, "input": p.InputBorder, "checkbox": p.CheckboxOff, "cell": p.CellEdge, "banner": p.BorderBanner,
+				"switch off": p.SwitchOff, "switch on": p.SwitchOn, "checkbox on": p.CheckboxOn, "progress": p.ProgressFill, "slider": p.SliderFill,
+				"cpu": p.ChartCPU, "memory": p.ChartMemory, "gpu": p.ChartGPU, "net up": p.ChartNetUp, "net down": p.ChartNetDown, "disk read": p.ChartDiskRead, "disk write": p.ChartDiskWrite} {
+				check("outline", n, s, c, bg, 3)
+			}
+		}
+		check("switch", "thumb", "on", p.SwitchThumb, p.SwitchOn, 3)
+		check("switch", "thumb", "off", p.SwitchThumb, p.SwitchOff, 3)
+		check("checkbox", "mark", "on", p.CheckboxMark, p.CheckboxOn, 4.5)
+		check("text", "danger button", "its fill", p.ButtonDangerText, p.DangerFill, 7)
+		check("text", "light button", "its fill", p.ButtonLightText, p.ButtonLightBackground, 7)
+		check("text", "tooltip", "its fill", p.TextTooltip, p.SurfaceTooltip, 7)
 	}
 }

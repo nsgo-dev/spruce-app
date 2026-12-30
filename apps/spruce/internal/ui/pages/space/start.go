@@ -20,15 +20,19 @@ var targetGlyphs = map[string]struct {
 	"programFiles": {kit.ToneBlue, "apps"},
 }
 
-// cardGrid lays cards out as the design's grid of 250-point columns, the cards coming in one after another from first, the grid's place among the page's sections.
-func cardGrid(label string, first int, cards []core.Node) core.Node {
-	items := make([]core.Node, len(cards))
-	for i, c := range cards {
-		items[i] = kit.Appear{Entrance: kit.EnterRise, Delay: kit.StaggerDelay(first + i), Style: core.Style{MinWidth: core.Pt(0)}, Children: []core.Node{c}}
-	}
-	return core.View{Role: core.RoleGroup, Label: label,
-		Style:    core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", Gap: 14},
-		Children: items}
+// cardSection is a titled grid of 250-point columns with a card for each of items, matched by key, and nothing without items. The cards come in one after another from first, the number of cards above. A card stays while its item changes: built anew, it would come in again and drop the press that holds it.
+func cardSection[T comparable](title string, first func() int, items func() []T, key func(T) string, card func(cx *core.Scope, item func() T) core.Node) core.Node {
+	return core.Show{When: func() bool { return len(items()) > 0 }, Then: func(cx *core.Scope) core.Node {
+		above := core.Untracked(cx, first)
+		return core.View{Style: core.Style{Gap: 10}, Children: []core.Node{
+			kit.SectionTitleOf(kit.PaletteOf(cx), title),
+			core.View{Role: core.RoleGroup, Label: title,
+				Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", Gap: 14},
+				Children: []core.Node{core.Each(items, key, func(cx *core.Scope, item func() T, index func() int) core.Node {
+					return kit.Appear{Entrance: kit.EnterRise, Delay: kit.StaggerDelay(above + core.Untracked(cx, index)), Style: core.Style{MinWidth: core.Pt(0)}, Children: []core.Node{card(cx, item)}}
+				})}},
+		}}
+	}}
 }
 
 // startView is the page before a scan: the disks with how full they are, the quick folders, 选择其他文件夹 and 最近变化. Choosing any of them starts a scan. The disks are read again each time it shows, since their free space changes outside the app.
@@ -40,28 +44,21 @@ func startView(cx *core.Scope, s *State, files Files) core.Node {
 	}
 	// The picker answers to this view's scope; once the view goes, an answer that did not come would leave 选择其他文件夹 disabled on the State, which outlives the page.
 	cx.Cleanup(func() { s.Choosing.Set(false) })
-	return core.View{TestID: "space-start", Busy: func() bool { _, ok := locs.Get(); return !ok }, Style: core.Style{Gap: 22},
+	return dropToScan(cx, s, nil).On(cx, core.View{TestID: "space-start", Busy: func() bool { _, ok := locs.Get(); return !ok }, Style: core.Style{Gap: 22},
 		Children: []core.Node{
 			kit.ErrorLine{Text: s.Err.Get, TestID: "space-error"},
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				pal := kit.PaletteOf(cx)
-				v, _ := locs.Get()
-				var sections []core.Node
-				if len(v.Volumes) > 0 {
-					cards := make([]core.Node, len(v.Volumes))
-					for i, vol := range v.Volumes {
-						cards[i] = volumeCard(pal, vol, s)
-					}
-					sections = append(sections, core.View{Style: core.Style{Gap: 10}, Children: []core.Node{kit.SectionTitleOf(pal, "磁盘"), cardGrid("磁盘", 0, cards)}})
+				volumes := func() []app.SpaceVolume { v, _ := locs.Get(); return v.Volumes }
+				targets := func() []app.SpaceTarget { v, _ := locs.Get(); return v.Targets }
+				return core.Group{
+					cardSection("磁盘", func() int { return 0 }, volumes, func(v app.SpaceVolume) string { return v.Path },
+						func(cx *core.Scope, v func() app.SpaceVolume) core.Node { return volumeCard(cx, pal, v, s) }),
+					cardSection("常用位置", func() int { return len(volumes()) }, targets, func(t app.SpaceTarget) string { return t.Path },
+						func(cx *core.Scope, t func() app.SpaceTarget) core.Node {
+							return targetCard(pal, core.Untracked(cx, t), s)
+						}),
 				}
-				if len(v.Targets) > 0 {
-					cards := make([]core.Node, len(v.Targets))
-					for i, t := range v.Targets {
-						cards[i] = targetCard(pal, t, s)
-					}
-					sections = append(sections, core.View{Style: core.Style{Gap: 10}, Children: []core.Node{kit.SectionTitleOf(pal, "常用位置"), cardGrid("常用位置", len(v.Volumes), cards)}})
-				}
-				return core.Group(sections)
 			}),
 			core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{
 				kit.Button{Variant: kit.ButtonGhost, TestID: "choose-folder", Disabled: s.Choosing.Get, OnPress: func() { s.Choose(cx) },
@@ -73,7 +70,19 @@ func startView(cx *core.Scope, s *State, files Files) core.Node {
 					}},
 			}},
 			growthView(cx, s, files),
-		}}
+		}})
+}
+
+// dropToScan has a view of the page scan the folder dragged onto it, unless a dialog holds the window, a scan runs or busy, when set, reports true.
+func dropToScan(cx *core.Scope, s *State, busy func() bool) kit.FileDrop {
+	stores := store.Use(cx)
+	return kit.FileDrop{Can: func() bool {
+		return s.CanDrop() && (stores == nil || !stores.Block.Blocked()) && (busy == nil || !busy())
+	}, OnDrop: func(uris []string) {
+		if refused := s.Drop(uris); refused != "" && stores != nil {
+			stores.Toasts.ShowLater(store.Toast{Text: refused})
+		}
+	}, Radius: kit.RadiusCard}
 }
 
 // cardStyle is a start card's look (.space-card): the glass card as a button.
@@ -85,38 +94,44 @@ func cardStyle(pal kit.Palette) core.Style {
 }
 
 // cardText is the column beside a card's tile: its title, the line under it and what follows.
-func cardText(pal kit.Palette, title, sub string, more ...core.Node) core.Node {
+func cardText(pal kit.Palette, title, sub func() string, more ...core.Node) core.Node {
 	children := []core.Node{
-		kit.Text(title, kit.FontCardTitle, kit.Semibold, pal.Text),
-		core.Text{Content: sub, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
+		kit.TextFunc(title, kit.FontCardTitle, kit.Semibold, pal.Text),
+		core.Text{ContentFunc: sub, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
 			Style: core.Style{FontFamily: kit.FontSans, FontSize: kit.FontBody, FontVariant: core.FontTabularNums, Color: pal.TextMuted}},
 	}
 	return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 4}, Children: append(children, more...)}
 }
 
 // volumeCard is a disk: its tile (cyan for the startup disk), name, free and total space, and how full it is, red from 90%.
-func volumeCard(pal kit.Palette, v app.SpaceVolume, s *State) core.Node {
-	usage := UsageOf(v)
-	tone := kit.ToneSlate
-	if v.Startup {
-		tone = kit.ToneCyan
-	}
-	fill := kit.ToneCyan
-	if usage.Share >= 0.9 {
-		fill = kit.ToneRed
-	}
+func volumeCard(cx *core.Scope, pal kit.Palette, v func() app.SpaceVolume, s *State) core.Node {
+	usage := func() VolumeUsage { return UsageOf(v()) }
 	bar := core.View{AccessibilityElementsHidden: func() bool { return true },
 		Style: core.Style{Height: core.Pt(6), Margin: core.Edges{Top: 6}, CornerRadius: kit.RadiusPill, Background: pal.ProgressTrack, Overflow: core.Hidden,
 			Direction: core.Row},
-		Children: []core.Node{core.View{Style: core.Style{Width: core.Pct(float32(usage.Share * 100)), Height: core.Pct(100), CornerRadius: kit.RadiusPill,
-			Gradients: []core.Gradient{fill.Gradient()}}}}}
-	return core.View{Role: core.RoleButton, Label: v.Name + "，" + usage.Text + "，" + UsedText(usage.Share), TestID: "volume-" + v.Path,
+		Children: []core.Node{core.View{StyleFunc: func() core.Style {
+			u, fill := usage(), kit.ToneCyan
+			if u.Share >= 0.9 {
+				fill = kit.ToneRed
+			}
+			return core.Style{Width: core.Pct(float32(u.Share * 100)), Height: core.Pct(100), CornerRadius: kit.RadiusPill, Gradients: []core.Gradient{fill.Gradient()}}
+		}}}}
+	// The path is the card's key, and the disk the system runs from stays the same.
+	at := core.Untracked(cx, v)
+	tone := kit.ToneSlate
+	if at.Startup {
+		tone = kit.ToneCyan
+	}
+	return core.View{Role: core.RoleButton, LabelFunc: func() string { u := usage(); return v().Name + "，" + u.Text + "，" + UsedText(u.Share) }, TestID: "volume-" + at.Path,
 		Style: cardStyle(pal),
 		// The disk's used space is about what the scan will count, so the scan can say how far it is.
-		OnPress: func(core.PressEvent) { s.Scan(ScanRequest{Path: v.Path, Name: v.Name, Expected: usage.Used}) },
+		OnPress: func(core.PressEvent) {
+			v := core.Untracked(cx, v)
+			s.Scan(ScanRequest{Path: v.Path, Name: v.Name, Expected: UsageOf(v).Used})
+		},
 		Children: []core.Node{
 			kit.IconTile{Tone: tone, Size: 42, GlyphSize: 22, Glyph: "volume", Radius: kit.RadiusCardIcon},
-			cardText(pal, v.Name, usage.Text, bar),
+			cardText(pal, func() string { return v().Name }, func() string { return usage().Text }, bar),
 		}}
 }
 
@@ -131,6 +146,6 @@ func targetCard(pal kit.Palette, t app.SpaceTarget, s *State) core.Node {
 		OnPress: func(core.PressEvent) { s.Scan(ScanRequest{Path: t.Path, Name: t.Name}) },
 		Children: []core.Node{
 			kit.IconTile{Tone: g.tone, Size: 42, GlyphSize: 22, Glyph: g.glyph, Radius: kit.RadiusCardIcon},
-			cardText(pal, t.Name, format.TruncateMiddle(t.Path, 48)),
+			cardText(pal, func() string { return t.Name }, func() string { return format.TruncateMiddle(t.Path, 48) }),
 		}}
 }

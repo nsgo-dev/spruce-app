@@ -273,3 +273,19 @@ func TestToasts(t *testing.T) {
 		t.Errorf("a message that waited came after a newer toast: %+v", got)
 	}
 }
+
+func TestUndoneToastSaysWhenTheRestoreWasNotRecorded(t *testing.T) {
+	for _, tc := range []struct {
+		out  app.RestoreOutcome
+		want Toast
+	}{
+		{app.RestoreOutcome{RunID: "r", Restored: 2}, Toast{Text: "已放回原处 2 项", Duration: 6 * time.Second}},
+		{app.RestoreOutcome{Restored: 2, NotRecorded: true}, Toast{Text: "已放回原处 2 项。这次操作没有写入历史。", Duration: 6 * time.Second}},
+		{app.RestoreOutcome{RunID: "r", Restored: 1, Failed: 1}, Toast{Text: "已放回 1 项，1 项没能放回", ViewRun: "r", Duration: 10 * time.Second}},
+		{app.RestoreOutcome{Restored: 1, Failed: 1, NotRecorded: true}, Toast{Text: "已放回 1 项，1 项没能放回。这次操作没有写入历史。", Duration: 10 * time.Second}},
+	} {
+		if got := UndoneToast(tc.out, nil); got != tc.want {
+			t.Errorf("%+v: %+v, want %+v", tc.out, got, tc.want)
+		}
+	}
+}

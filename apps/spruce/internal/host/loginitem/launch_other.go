@@ -2,8 +2,10 @@
 
 package loginitem
 
-// WatchLaunch does nothing outside macOS: Spruce opens its window at login there, as it has no menu bar icon to stay in.
+import "os"
+
+// WatchLaunch does nothing outside macOS: the command line tells a login start apart.
 func WatchLaunch() {}
 
-// LaunchedAtLogin reports a launch that was not at login, known at once.
-func LaunchedAtLogin() (atLogin, known bool) { return false, true }
+// LaunchedAtLogin reports whether the system started this run at login, which the Run value says with LoginArg; it is known at once.
+func LaunchedAtLogin() (atLogin, known bool) { return atLoginArg(os.Args[1:]), true }

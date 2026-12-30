@@ -271,3 +271,25 @@ func TestTrayCheckWithTheWindowInSightSaysNothing(t *testing.T) {
 		t.Errorf("notifications with the window in sight: %v", a.Notifications)
 	}
 }
+
+func TestTrayMenuOffersANewVersion(t *testing.T) {
+	updated := false
+	label := func(s TrayState) (found *desktop.MenuItem) {
+		for _, it := range TrayMenu(s) {
+			if it.Label == "更新到 0.5.0…" {
+				found = &it
+			}
+		}
+		return found
+	}
+	if label(TrayState{}) != nil {
+		t.Error("offers a version nobody found")
+	}
+	it := label(TrayState{NewVersion: "0.5.0", Update: func() { updated = true }})
+	if it == nil {
+		t.Fatal("no item for the new version")
+	}
+	if it.OnSelect(); !updated {
+		t.Error("the item does nothing")
+	}
+}

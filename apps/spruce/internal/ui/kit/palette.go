@@ -2,10 +2,12 @@ package kit
 
 import "github.com/nsgo-dev/nsgo/core"
 
-// Palette holds the semantic colors for one appearance (DarkPalette or LightPalette).
-// Components and pages read it via PaletteOf(cx), which follows cx.Dark().
+// Palette holds the semantic colors for one appearance (DarkPalette or LightPalette, or their high-contrast versions).
+// Components and pages read it via PaletteOf(cx), which follows cx.Dark() and the system's contrast setting.
 type Palette struct {
 	Dark bool
+	// HighContrast is set while the system asks for more contrast: gradients and glows behind text give way to plain surfaces.
+	HighContrast bool
 
 	BgDeep         core.Color
 	Text           core.Color
@@ -57,6 +59,8 @@ type Palette struct {
 	ButtonLightText       core.Color
 	ButtonLightBackground core.Color
 	ButtonDangerText      core.Color
+	// DangerFill is the destructive button's plain fill, in place of its gradient, in the high-contrast palettes.
+	DangerFill core.Color
 
 	ProgressTrack core.Color
 	ProgressFill  core.Color
@@ -83,6 +87,7 @@ type Palette struct {
 	ChartDiskWrite core.Color
 	ChartNetDown   core.Color
 	ChartNetUp     core.Color
+	ChartGPU       core.Color
 	PressureNormal core.Color
 	CoreBarTrack   core.Color
 
@@ -90,6 +95,7 @@ type Palette struct {
 	DirIcon           core.Color
 	RowSelected       core.Color
 	RowSelectedBorder core.Color
+	ListSelected      core.Color
 	CardHover         core.Color
 	CellGroup         core.Color
 	CellGroupBorder   core.Color
@@ -183,6 +189,7 @@ var DarkPalette = Palette{
 	ChartDiskWrite: core.RGB(0xff8fc8),
 	ChartNetDown:   core.RGB(0x6cc4ff),
 	ChartNetUp:     core.RGB(0x4be3a0),
+	ChartGPU:       core.RGB(0xf472b6),
 	PressureNormal: core.RGB(0x4be3a0),
 	CoreBarTrack:   core.RGBA(0xffffff, 0.1),
 
@@ -190,6 +197,7 @@ var DarkPalette = Palette{
 	DirIcon:           core.RGB(0x5cf0e6),
 	RowSelected:       core.RGBA(0xffffff, 0.16),
 	RowSelectedBorder: core.RGBA(0xffd278, 0.55),
+	ListSelected:      core.RGBA(0x10a3c4, 0.14),
 	CardHover:         core.RGBA(0xffffff, 0.13),
 	CellGroup:         core.RGBA(0xffffff, 0.08),
 	CellGroupBorder:   core.RGBA(0xffffff, 0.3),
@@ -283,6 +291,7 @@ var LightPalette = Palette{
 	ChartDiskWrite: core.RGB(0xdb2777),
 	ChartNetDown:   core.RGB(0x2563eb),
 	ChartNetUp:     core.RGB(0x059669),
+	ChartGPU:       core.RGB(0xdb2777),
 	PressureNormal: core.RGB(0x059669),
 	CoreBarTrack:   core.RGBA(0x206f86, 0.11),
 
@@ -290,6 +299,7 @@ var LightPalette = Palette{
 	DirIcon:           core.RGB(0x0891b2),
 	RowSelected:       core.RGBA(0x206f86, 0.11),
 	RowSelectedBorder: core.RGBA(0xd9820b, 0.5),
+	ListSelected:      core.RGBA(0x10a3c4, 0.14),
 	CardHover:         core.RGBA(0xffffff, 0.92),
 	CellGroup:         core.RGBA(0x2e1740, 0.06),
 	CellGroupBorder:   core.RGBA(0x2e1740, 0.22),
@@ -303,10 +313,19 @@ var LightPalette = Palette{
 	TileShadow: core.RGBA(0x172536, 0.16),
 }
 
-// PaletteOf returns the active palette for cx's appearance (LightPalette when cx is light, DarkPalette otherwise).
+// PaletteOf returns the active palette for cx's appearance (light when cx is light, dark otherwise), its high-contrast version while the system asks for more contrast.
 func PaletteOf(cx *core.Scope) Palette {
-	if cx != nil && !cx.Dark() {
+	if cx == nil {
+		return DarkPalette
+	}
+	light, contrast := !cx.Dark(), cx.Env().IncreaseContrast()
+	switch {
+	case light && contrast:
+		return HighContrastLightPalette
+	case light:
 		return LightPalette
+	case contrast:
+		return HighContrastDarkPalette
 	}
 	return DarkPalette
 }
@@ -329,6 +348,11 @@ func SectionTitleOf(p Palette, s string) core.Text {
 
 // TooltipOf is Tooltip rendered with palette p.
 func TooltipOf(p Palette, s string) core.Node {
+	return TooltipFunc(p, func() string { return s })
+}
+
+// TooltipFunc is TooltipOf for a text that changes.
+func TooltipFunc(p Palette, s func() string) core.Node {
 	return core.View{Style: core.Style{Padding: core.Symmetric(4, 8), CornerRadius: 6, Background: p.SurfaceTooltip},
-		Children: []core.Node{Text(s, FontSmall, Regular, p.TextTooltip)}}
+		Children: []core.Node{TextFunc(s, FontSmall, Regular, p.TextTooltip)}}
 }

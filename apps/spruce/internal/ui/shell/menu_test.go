@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
+	"spruce/apps/spruce/internal/ui/links"
 	"spruce/apps/spruce/internal/ui/nav"
 )
 
@@ -33,7 +34,7 @@ func TestApplicationMenu(t *testing.T) {
 	t.Cleanup(root.Dispose)
 	n := nav.NewNavigator(root, nav.Overview)
 	quits := 0
-	menu := applicationMenu(n, false, true, func() { quits++ })
+	menu := applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true, quit: func() { quits++ }})
 
 	// The sidebar's pages: first nine on Cmd+1 to Cmd+9, the rest without numbered shortcuts.
 	goTo := item(t, menu, "前往").Items
@@ -50,11 +51,11 @@ func TestApplicationMenu(t *testing.T) {
 	if n.Current() != nav.Space {
 		t.Errorf("前往 → 空间透视 shows %q", n.Current())
 	}
-	if !item(t, applicationMenu(n, false, true, nil), "前往", "返回").Disabled {
+	if !item(t, applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true}), "前往", "返回").Disabled {
 		t.Error("返回 enabled on a sidebar page")
 	}
 	n.Go(nav.DevJunk)
-	back := item(t, applicationMenu(n, false, true, nil), "前往", "返回")
+	back := item(t, applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true}), "前往", "返回")
 	if back.Disabled || back.Shortcut != "mod+[" {
 		t.Fatalf("返回 on a drill-down view: %+v", back)
 	}
@@ -80,8 +81,15 @@ func TestApplicationMenu(t *testing.T) {
 		t.Error("退出 Spruce did not go through quit")
 	}
 
-	if close := item(t, menu, "窗口").Items; close[len(close)-1].Role != desktop.MenuClose {
-		t.Errorf("窗口 on a Mac ends with %+v, not 关闭", close[len(close)-1])
+	if window := item(t, menu, "窗口"); window.Role != desktop.MenuWindowMenu || window.Items[len(window.Items)-1].Role != desktop.MenuBringAllToFront ||
+		!slices.ContainsFunc(window.Items, func(it desktop.MenuItem) bool { return it.Role == desktop.MenuClose }) {
+		t.Errorf("窗口 on a Mac: %+v", window)
+	}
+	if !slices.ContainsFunc(item(t, menu, "Spruce").Items, func(it desktop.MenuItem) bool { return it.Role == desktop.MenuServices }) {
+		t.Error("no 服务 in the app menu")
+	}
+	if last := menu[len(menu)-1]; last.Label != "帮助" || last.Role != desktop.MenuHelpMenu {
+		t.Errorf("the last menu is %+v, not 帮助", last)
 	}
 
 	// Without a page's commands 重新检查 and 查找 do nothing.
@@ -90,7 +98,7 @@ func TestApplicationMenu(t *testing.T) {
 	}
 
 	// While an overlay holds the sidebar nothing changes the page; 退出 stays.
-	blocked := applicationMenu(n, true, true, func() {})
+	blocked := applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true, blocked: true})
 	for _, path := range [][]string{{"前往", "概览"}, {"前往", "设置"}, {"Spruce", "设置…"}, {"显示", "重新检查"}} {
 		if !item(t, blocked, path...).Disabled {
 			t.Errorf("%v enabled while blocked", path)
@@ -109,7 +117,9 @@ func TestMenuRunsThePageCommands(t *testing.T) {
 		n := nav.NewNavigator(app, nav.Overview)
 		nav.Key.Provide(app, n)
 		busy, mounted = core.NewSignal(app, false), core.NewSignal(app, true)
-		app.Effect(func() { desktop.SetApplicationMenu(app, applicationMenu(n, false, true, func() {})) })
+		app.Effect(func() {
+			desktop.SetApplicationMenu(app, applicationMenu(menuState{nav: n, show: n.Go, away: inSight, mac: true}))
+		})
 		app.SetMainView(func(cx *core.Scope) core.Node {
 			return core.Show{When: mounted.Get, Then: func(cx *core.Scope) core.Node {
 				nav.UseCommands(cx, nav.Commands{Refresh: func() { refreshes++ }, Find: func() { finds++ }, Busy: busy.Get})
@@ -167,9 +177,145 @@ func TestApplicationMenuOnWindowsHasOnlyItsOwnShortcuts(t *testing.T) {
 			}
 		}
 	}
-	walk(applicationMenu(nav.NewNavigator(root, nav.Overview), false, false, func() {}))
-	want := []string{"mod+,", "mod+q", "mod+r", "mod+f", "mod+1", "mod+2", "mod+3", "mod+4", "mod+5", "mod+6", "mod+7", "mod+8", "mod+9", "mod+["}
+	walk(applicationMenu(menuState{nav: nav.NewNavigator(root, nav.Overview), away: inSight}))
+	want := []string{"mod+,", "mod+q", "mod+up", "mod+backspace", "mod+r", "mod+f", "mod+1", "mod+2", "mod+3", "mod+4", "mod+5", "mod+6", "mod+7", "mod+8", "mod+9", "mod+["}
 	if !slices.Equal(keys, want) {
 		t.Errorf("shortcuts on Windows %v, want %v", keys, want)
+	}
+}
+
+func TestMenuUpdatesAndHelp(t *testing.T) {
+	root := core.NewRoot(core.RootOptions{Post: func(fn func()) { fn() }, Report: func(err error) { t.Errorf("graph failed: %v", err) }})
+	t.Cleanup(root.Dispose)
+	var opened []string
+	checks := 0
+	m := menuState{nav: nav.NewNavigator(root, nav.Overview), mac: true, blocked: true, version: "1.2.3", report: "report",
+		update: func() { checks++ }, open: func(url string) { opened = append(opened, url) }}
+	// Looking for an update changes nothing on the page, so an overlay does not hold it back.
+	check := item(t, applicationMenu(m), "Spruce", "检查更新…")
+	if check.Disabled {
+		t.Error("检查更新… disabled while blocked")
+	}
+	check.OnSelect()
+	if checks != 1 {
+		t.Error("检查更新… checked nothing")
+	}
+	m.updating = true
+	if !item(t, applicationMenu(m), "Spruce", "检查更新…").Disabled {
+		t.Error("检查更新… enabled during a check")
+	}
+	for _, label := range []string{"Spruce 帮助", "更新日志", "报告问题"} {
+		item(t, applicationMenu(m), "帮助", label).OnSelect()
+	}
+	if want := []string{links.Site, links.Release("1.2.3"), "report"}; !slices.Equal(opened, want) {
+		t.Errorf("帮助 opened %q, want %q", opened, want)
+	}
+}
+
+// 操作, 拷贝 and 全选 run the page's commands, as far as the page can and nothing holds it.
+func TestMenuActsOnThePagesSelection(t *testing.T) {
+	var ran []string
+	var can *core.Signal[bool]
+	var n *nav.Navigator
+	nsgotest.Start(t, core.AppRoot(func(app *core.Scope) {
+		n = nav.NewNavigator(app, nav.Space)
+		nav.Key.Provide(app, n)
+		can = core.NewSignal(app, true)
+		run := func(name string) func() { return func() { ran = append(ran, name) } }
+		app.SetMainView(func(cx *core.Scope) core.Node {
+			nav.UseCommands(cx, nav.Commands{Open: run("open"), Reveal: run("reveal"), Up: run("up"), Trash: run("trash"), Copy: run("copy"), SelectAll: run("all"),
+				Can: func(nav.Command) bool { return can.Get() }})
+			return core.Text{Content: "页面"}
+		})
+	}))
+	roles := func(m menuState) (copied, all desktop.MenuItem) {
+		for _, it := range item(t, applicationMenu(m), "编辑").Items {
+			switch it.Role {
+			case desktop.MenuCopy:
+				copied = it
+			case desktop.MenuSelectAll:
+				all = it
+			}
+		}
+		return
+	}
+	free := menuState{nav: n, show: n.Go, away: inSight, mac: true}
+	for _, label := range []string{"打开", "在访达中显示", "上层文件夹", "移到废纸篓"} {
+		it := item(t, applicationMenu(free), "操作", label)
+		if it.Disabled || it.When != core.MenuNotEditing {
+			t.Errorf("%s: %+v", label, it)
+			continue
+		}
+		it.OnSelect()
+	}
+	copied, all := roles(free)
+	copied.OnSelect()
+	all.OnSelect()
+	if want := []string{"open", "reveal", "up", "trash", "copy", "all"}; !slices.Equal(ran, want) {
+		t.Errorf("ran %q, want %q", ran, want)
+	}
+	if !item(t, applicationMenu(free), "操作", "快速查看").Disabled {
+		t.Error("快速查看 enabled on a page without it")
+	}
+	off := func(what string, m menuState) {
+		for _, it := range item(t, applicationMenu(m), "操作").Items {
+			if !it.Separator && !it.Disabled {
+				t.Errorf("%s: %s enabled", what, it.Label)
+			}
+		}
+		if copied, all := roles(m); copied.OnSelect != nil || all.OnSelect != nil || copied.Disabled || all.Disabled {
+			t.Errorf("%s: 拷贝 and 全选 do not leave the text to its field: %+v %+v", what, copied, all)
+		}
+	}
+	off("blocked", menuState{nav: n, show: n.Go, away: inSight, mac: true, blocked: true})
+	can.Set(false)
+	off("page cannot", free)
+}
+
+func TestDockMenu(t *testing.T) {
+	checks := 0
+	var opened []nav.Route
+	items := dockMenu(false, func() { checks++ }, func(r nav.Route) { opened = append(opened, r) })
+	for _, it := range items {
+		if it.Disabled {
+			t.Errorf("%s disabled", it.Label)
+		}
+		it.OnSelect()
+	}
+	if checks != 1 || !slices.Equal(opened, []nav.Route{nav.Space, nav.Uninstall, nav.History}) {
+		t.Errorf("%d checks, opened %q", checks, opened)
+	}
+	if busy := dockMenu(true, nil, nil); !busy[0].Disabled || busy[1].Disabled {
+		t.Errorf("during a check: %+v", busy)
+	}
+}
+
+// inSight is windows.away while the main window shows.
+func inSight() bool { return false }
+
+// The menu bar stays while the window is hidden with no icon to stand in for it. Its items then bring the window forward, and nothing happens to a page nobody sees.
+func TestMenuShowsAHiddenWindowFirst(t *testing.T) {
+	root := core.NewRoot(core.RootOptions{Post: func(fn func()) { fn() }, Report: func(err error) { t.Errorf("graph failed: %v", err) }})
+	t.Cleanup(root.Dispose)
+	n := nav.NewNavigator(root, nav.Space)
+	var ran []string
+	run := func(name string) func() { return func() { ran = append(ran, name) } }
+	nav.Key.Provide(root, n)
+	nav.UseCommands(root, nav.Commands{Refresh: run("refresh"), Find: run("find"), Open: run("open"), Trash: run("trash"), Copy: run("copy"), SelectAll: run("all")})
+	var shown []nav.Route
+	menu := applicationMenu(menuState{nav: n, mac: true, away: func() bool { return true }, show: func(r nav.Route) { shown = append(shown, r) }})
+	for _, path := range [][2]string{{"Spruce", "设置…"}, {"前往", "概览"}, {"操作", "移到废纸篓"}, {"显示", "重新检查"}, {"显示", "查找"}} {
+		item(t, menu, path[0], path[1]).OnSelect()
+	}
+	if want := []nav.Route{nav.Settings, nav.Overview, "", "", ""}; !slices.Equal(shown, want) {
+		t.Errorf("shown %q, want %q", shown, want)
+	}
+	for _, it := range item(t, menu, "编辑").Items {
+		if it.OnSelect != nil {
+			it.OnSelect()
+		}
+	}
+	if len(ran) != 0 || len(shown) != 5 {
+		t.Errorf("ran %q on a page out of sight, shown %d times", ran, len(shown))
 	}
 }

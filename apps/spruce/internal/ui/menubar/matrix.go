@@ -40,6 +40,9 @@ func (c CapsuleChart) Render(cx *core.Scope) core.Node {
 	if pal.Dark {
 		track = core.RGBA(0xffffff, 0.075)
 	}
+	if pal.HighContrast {
+		track = pal.MeterTrack
+	}
 	return core.Canvas{
 		TestID: c.TestID,
 		Style:  core.Style{Height: core.Pt(height), MinWidth: core.Pt(0), FlexShrink: core.NoShrink},

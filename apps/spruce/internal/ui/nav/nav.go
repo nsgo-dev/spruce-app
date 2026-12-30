@@ -307,10 +307,29 @@ func (n *Navigator) SetScrollOffset(r Route, y core.Points) {
 	n.offsets[r] = y
 }
 
-// Commands are what the page shown does for the app's own commands, the menu's 重新检查 (Refresh, Cmd+R) and 查找 (Find, Cmd+F); either may be nil for a page without it. Busy, when set, reports that Refresh cannot run now (a check or a clean runs); reading it subscribes.
+// Command names one of the commands on what the page shown has selected or open, for Commands.Can.
+type Command string
+
+// The commands Can answers for, each the field of Commands with its name.
+const (
+	CommandOpen      Command = "open"
+	CommandReveal    Command = "reveal"
+	CommandPreview   Command = "preview"
+	CommandTrash     Command = "trash"
+	CommandUp        Command = "up"
+	CommandCopy      Command = "copy"
+	CommandSelectAll Command = "select-all"
+)
+
+// Commands are what the page shown does for the app's own commands; each may be nil for a page without it. Refresh and Find are the menu's 重新检查 (Cmd+R) and 查找 (Cmd+F). Busy, when set, reports that Refresh cannot run now (a check or a clean runs); reading it subscribes.
 type Commands struct {
 	Refresh, Find func()
 	Busy          func() bool
+
+	// Open, Reveal (in Finder or Explorer), Preview (Quick Look), Trash and Copy act on the page's selection, SelectAll selects every item it can and Up goes to the parent folder.
+	Open, Reveal, Preview, Trash, Up, Copy, SelectAll func()
+	// Can reports whether a command the page has can run now (something is selected, nothing holds the page); nil means each of them always can. Reading it subscribes.
+	Can func(Command) bool
 }
 
 // UseCommands registers c as the page's commands while cx lives; a page calls it as it is made, and the commands go with the page.
