@@ -14,10 +14,11 @@ func NeedsFullDiskAccess(st maintenance.PermissionState) bool {
 	return st == maintenance.PermissionDenied || st == maintenance.PermissionUnknown
 }
 
-// PermissionAction is the Full Disk Access prompt: Text, then 去授权, which opens System Settings at Full Disk Access and shows 等待授权… while the guide waits there, and an error line when System Settings could not be opened. Start aligns it to the start of its container (inside a card) rather than centering it (on a done card). OnGuided receives the state the guide ended with.
+// PermissionAction is the Full Disk Access prompt: Text, then 去授权, which opens System Settings at Full Disk Access and shows 等待授权… while the guide waits there, and an error line when System Settings could not be opened. Start aligns it to the start of its container (inside a card) rather than centering it (on a done card); Row makes it a line of a card, its button plain and at the end. OnGuided receives the state the guide ended with.
 type PermissionAction struct {
 	Text     string
 	Start    bool
+	Row      bool
 	OnGuided func(maintenance.PermissionState)
 	TestID   string
 }
@@ -30,12 +31,16 @@ func (p PermissionAction) Render(cx *core.Scope) core.Node {
 	if p.Start {
 		justify = core.JustifyStart
 	}
+	top, grow, variant := core.Points(6), float32(0), kit.ButtonAccent
+	if p.Row {
+		top, grow, variant = 0, 1, kit.ButtonGhost
+	}
 	return core.View{TestID: p.TestID,
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: justify, RowGap: 8, ColumnGap: 12,
-			Margin: core.Edges{Top: 6}},
+			Margin: core.Edges{Top: top}},
 		Children: []core.Node{
-			core.Text{Content: p.Text, Style: core.Style{FlexShrink: core.Shrink(1), FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
-			kit.Button{Variant: kit.ButtonAccent, TestID: "grant-full-disk-access",
+			core.Text{Content: p.Text, Style: core.Style{FlexGrow: grow, FlexShrink: core.Shrink(1), FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
+			kit.Button{Variant: variant, TestID: "grant-full-disk-access",
 				TextFunc: func() string {
 					if perm.Guiding() {
 						return locales.For(cx).PermissionWaiting()
