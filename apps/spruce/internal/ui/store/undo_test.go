@@ -15,7 +15,7 @@ type slowUndo struct {
 	runs    chan string
 }
 
-func (s slowUndo) Undo(_ context.Context, runID string) (app.RestoreOutcome, error) {
+func (s slowUndo) Undo(_ context.Context, runID string, _ ...string) (app.RestoreOutcome, error) {
 	s.runs <- runID
 	<-s.release
 	return app.RestoreOutcome{RunID: "restore", Restored: 2}, nil
