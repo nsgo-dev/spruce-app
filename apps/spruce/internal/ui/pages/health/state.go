@@ -20,9 +20,9 @@ const sampleEvery = 100 * time.Millisecond
 
 // The spans the hardware pages' charts can have, in seconds.
 const (
-	minute     = 60
-	shortSpan  = minute
-	pointsSpan = 60 * minute
+	minute      = 60
+	defaultSpan = 10 * minute
+	pointsSpan  = 60 * minute
 )
 
 // spanKey provides the span the charts of the hardware pages have, which they share and which is kept while the app runs (Provide).
@@ -68,7 +68,7 @@ func NewState(cx *core.Scope, svc Service) *State {
 func newState(cx *core.Scope, svc Service, detail sysinfo.Detail) *State {
 	span := spanKey.Use(cx)
 	if span == nil {
-		span = core.NewSignal(cx, shortSpan)
+		span = core.NewSignal(cx, defaultSpan)
 	}
 	s := &State{detail: detail, cx: cx, ctx: cx.Context(), svc: svc,
 		span: span, cursor: core.NewSignal(cx, -1.0), held: core.NewSignal[*moment](cx, nil),

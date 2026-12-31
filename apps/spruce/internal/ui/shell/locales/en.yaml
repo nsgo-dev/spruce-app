@@ -27,6 +27,7 @@ menuUp:
   message: "Enclosing folder"
   description: "Goes to the folder that holds the one shown, as Finder names it."
 menuTrash: "Move to Trash"
+menuQuitProcess: "Quit process…"
 menuCheckAgain: "Check again"
 menuFind: "Find"
 menuBack:

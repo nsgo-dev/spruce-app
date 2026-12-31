@@ -141,7 +141,6 @@ func aboutPage(cx *core.Scope, s *State) core.Node {
 	return kit.Page{TestID: "about-page", ScrollKey: nav.About, Header: kit.PageHeader{Route: nav.About, Actions: []core.Node{button}}, Children: []core.Node{
 		watchErrorBanner(s), hero,
 		tablePair(list(m.AboutHardware(), hardware, "about-hardware"), list(m.AboutSoftware(), software, "about-software")),
-		volumes(cx),
 	}}
 }
 

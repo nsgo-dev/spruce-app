@@ -1,18 +1,20 @@
 package health
 
 import (
+	"cmp"
+	"fmt"
 	"runtime"
-	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/health/locales"
 )
 
-// cardState is what a VitalCard shows: 正在读取… before the first sample, 无法读取 when its metric could not be read, else the figures.
+// cardState is what a vitalCard shows: 正在读取… before the first sample, 无法读取 when its metric could not be read, else the figures.
 type cardState uint8
 
 const (
@@ -32,115 +34,138 @@ func stateOf(latest *sysinfo.Vitals, present bool) cardState {
 	return cardReady
 }
 
-// vitalCard is one overview card of the page: an icon and title, the headline figure, its caption and the details below. The body changes only when State does, so the meters and charts in it stay mounted from sample to sample.
+const (
+	// cardHeight is the height of every overview card in every state, so nothing on the page moves as samples arrive.
+	cardHeight core.Points = 172
+	// visualHeight is the height of the chart or the bar in it.
+	visualHeight core.Points = 40
+)
+
+// vitalCard is one overview card of 健康监测, a link to the page about its hardware. All have the same parts at the same heights: the headline figure with a caption at its right, one chart or bar, and one line of facts.
 type vitalCard struct {
-	Title  string
-	Tone   kit.Tone
-	Glyph  string
 	TestID string
+	Route  nav.Route
 	// Order is the card's place on the page: the cards come in one after another.
-	Order   int
-	State   func() cardState
-	Value   func() string
-	Caption func() string
-	Body    func(cx *core.Scope) []core.Node
+	Order int
+	Title string
+	Tone  kit.Tone
+	Glyph string
+	State func() cardState
+	// Value is the headline figure and Caption what it is a part of, "" for none.
+	Value, Caption func() string
+	Visual         core.Node
+	// Facts are the last line: one spans it, two share it.
+	Facts []cardFact
 }
 
-// Render implements core.Node.
-func (c vitalCard) Render(cx *core.Scope) core.Node {
-	pal, m := kit.PaletteOf(cx), locales.For(cx)
-	state := core.NewMemo(cx, c.State)
-	head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
-		kit.Glyph{Name: c.Glyph, Size: 19, Color: kit.TileColor(pal, c.Tone)},
-		core.Text{Content: c.Title, Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Semibold,
-			FontSize: kit.FontCardTitle, Color: pal.Text}},
-	}}
-	if c.TestID != "card-system" {
-		head.Children = append(head.Children, core.View{Style: core.Style{FlexGrow: 1}}, kit.Glyph{Name: "chevron-right", Size: 14, Color: pal.TextMuted})
-	}
-	body := core.Dynamic(func(*core.Scope) core.Node {
-		switch state.Get() {
-		case cardPending:
-			return pendingValue(pal, m.Reading())
-		case cardUnreadable:
-			return pendingValue(pal, m.Unreadable())
-		}
-		return core.Func(func(cx *core.Scope) core.Node {
-			nodes := []core.Node{kit.Tabular(core.Text{ContentFunc: c.Value, Style: core.Style{FontFamily: kit.FontSans(),
-				FontWeight: kit.Bold, FontSize: kit.FontStat, LetterSpacingEm: kit.LetterSpacingStat, Color: pal.Text}})}
-			if c.Caption != nil {
-				nodes = append(nodes, core.Show{When: func() bool { return c.Caption() != "" }, Then: func(*core.Scope) core.Node {
-					return core.View{Style: core.Style{Margin: core.Edges{Top: -6}}, Children: []core.Node{
-						kit.Tabular(kit.TextFunc(c.Caption, kit.FontBody, kit.Regular, pal.TextSecondary)),
-					}}
-				}})
-			}
-			if c.Body != nil {
-				nodes = append(nodes, c.Body(cx)...)
-			}
-			return core.Group(nodes)
-		})
-	})
-	return core.View{Role: core.RoleRegion, Label: c.Title, TestID: c.TestID,
-		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(c.Order))}, Children: []core.Node{
-			kit.Card{Padding: core.Symmetric(18, 19), Gap: 10, Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{head, body}},
-		}}
-}
-
-// pendingValue is the headline while there is no figure.
-func pendingValue(pal kit.Palette, s string) core.Node {
-	return kit.Text(s, kit.FontCardTitle, kit.Medium, pal.TextMuted)
-}
-
-// detailRow is one label and value pair under a card's headline; Color colors the value (the text color when 0).
-type detailRow struct {
-	Label string
-	Value func() string
+// cardFact is a label and its value, left out while the value is "".
+type cardFact struct {
+	// Series is the color of the chart's line the fact is about, 0 for none.
+	Series       core.Color
+	Label, Value func() string
+	// Sign stands for the label where it shares the line, "" for the label itself.
+	Sign string
+	// Color is the value's, the text color when nil.
 	Color func() core.Color
 }
 
-// detailList shows label and value pairs under a card's headline.
-func detailList(rows ...core.Node) core.Node {
-	return core.View{Style: core.Style{Gap: 4}, Children: rows}
-}
+func always(s string) func() string { return func() string { return s } }
 
 // Render implements core.Node.
-func (r detailRow) Render(cx *core.Scope) core.Node {
-	pal := kit.PaletteOf(cx)
-	value := core.Text{ContentFunc: r.Value, StyleFunc: func() core.Style {
-		c := pal.Text
-		if r.Color != nil {
-			c = r.Color()
+func (c vitalCard) Render(cx *core.Scope) core.Node {
+	p, m := kit.PaletteOf(cx), locales.For(cx)
+	state := core.NewMemo(cx, c.State)
+	headline := func() string {
+		switch state.Get() {
+		case cardPending:
+			return m.Reading()
+		case cardUnreadable:
+			return m.Unreadable()
 		}
-		return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: c, TextAlign: core.TextAlignRight,
-			FontVariant: core.FontTabularNums, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}
-	}}
-	return core.View{Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, Gap: 12}, Children: []core.Node{
-		core.Text{Content: r.Label, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.TextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
-		value,
+		return c.Value()
+	}
+	title := kit.Text(c.Title, kit.FontCardTitle, kit.Semibold, p.Text)
+	title.Role = core.RoleHeader
+	head := line(kit.Glyph{Name: c.Glyph, Size: 18, Color: kit.TileColor(p, c.Tone)}, flexible(title), kit.Glyph{Name: "chevron-right", Size: 14, Color: p.TextMuted})
+	body := core.Dynamic(func(*core.Scope) core.Node {
+		if state.Get() != cardReady {
+			return kit.TextFunc(headline, kit.FontCardTitle, kit.Medium, p.TextMuted)
+		}
+		value := kit.Tabular(kit.TextFunc(c.Value, kit.FontStat, kit.Bold, p.Text))
+		value.Style.LetterSpacingEm, value.Style.FlexShrink = kit.LetterSpacingStat, core.NoShrink
+		row := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, Gap: 10}, Children: []core.Node{value}}
+		if c.Caption != nil {
+			caption := kit.Tabular(clippedFunc(c.Caption, p.TextSecondary))
+			caption.Style.FlexGrow, caption.Style.FlexBasis, caption.Style.TextAlign = 1, core.Pt(0), core.TextAlignRight
+			row.Children = append(row.Children, caption)
+		}
+		facts := line()
+		facts.Style.JustifyContent, facts.Style.MinHeight = core.JustifySpaceBetween, core.Pt(18)
+		for _, f := range c.Facts {
+			facts.Children = append(facts.Children, f.nodes(p, len(c.Facts) > 1))
+		}
+		return core.Group{row,
+			core.View{Style: core.Style{FlexGrow: 1, MinHeight: core.Pt(visualHeight), JustifyContent: core.JustifyEnd}, Children: []core.Node{c.Visual}},
+			facts}
+	})
+	return core.View{Role: core.RoleLink, TestID: "detail-" + string(c.Route), LabelFunc: func() string { return m.AboutLine(c.Title, headline()) },
+		OnPress: func(core.PressEvent) {
+			if n := nav.Use(cx); n != nil {
+				n.Go(c.Route)
+			}
+		},
+		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Cursor: core.CursorPointer, CornerRadius: kit.RadiusCard, FocusVisible: kit.FocusRingOf(p, 2, 2),
+			Animated: kit.Enter(cx, kit.EnterRise, kit.StaggerDelay(c.Order))},
+		Children: []core.Node{
+			kit.Card{TestID: c.TestID, Padding: core.Symmetric(15, 20), Gap: 8, Children: []core.Node{head, body},
+				Style: core.Style{Height: core.Pt(cardHeight), MinWidth: core.Pt(0), Overflow: core.Hidden, Hover: &core.Style{Background: p.CardHover}}},
+		}}
+}
+
+// nodes are the fact's texts: at both ends of the line, or side by side when it shares the line.
+func (f cardFact) nodes(p kit.Palette, shares bool) core.Node {
+	return core.Show{When: func() bool { return f.Value() != "" }, Then: func(*core.Scope) core.Node {
+		label := clippedFunc(f.Label, p.TextSecondary)
+		if f.Sign != "" {
+			label = kit.Text(f.Sign, kit.FontBody, kit.Regular, p.TextSecondary)
+			label.LabelFunc = f.Label
+		}
+		value := kit.Tabular(kit.TextFunc(f.Value, kit.FontBody, kit.Medium, core.CurrentColor))
+		value.Style.FlexShrink = core.NoShrink
+		row := core.View{StyleFunc: func() core.Style {
+			st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1), Color: p.Text}
+			if f.Color != nil {
+				st.Color = f.Color()
+			}
+			if !shares {
+				st.FlexGrow, st.JustifyContent = 1, core.JustifySpaceBetween
+			}
+			return st
+		}}
+		if f.Series != 0 {
+			row.Children = append(row.Children, swatch(f.Series))
+		}
+		row.Children = append(row.Children, label, value)
+		return row
 	}}
 }
 
-// foot is a card's quiet last line (.vital-card-foot).
-func foot(pal kit.Palette, fn func() string) core.Node {
-	t := kit.Tabular(kit.TextFunc(fn, kit.FontBody, kit.Regular, pal.TextMuted))
-	return t
+// swatch is the short line that names a series of a chart.
+func swatch(color core.Color) core.Node {
+	return core.View{Style: core.Style{Width: core.Pt(10), Height: core.Pt(3), CornerRadius: 2, Background: color, FlexShrink: core.NoShrink}}
 }
 
 // legendItem is a series' color swatch and its text.
 type legendItem struct {
 	Color core.Color
-	Text  func() string
+	Text  string
 }
 
-// legend names a chart's series under it.
-func legend(pal kit.Palette, items ...legendItem) core.Node {
+// legend names a chart's series.
+func legend(p kit.Palette, items ...legendItem) core.Node {
 	var children []core.Node
 	for _, it := range items {
-		children = append(children, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
-			core.View{Style: core.Style{Width: core.Pt(10), Height: core.Pt(3), CornerRadius: 2, Background: it.Color, FlexShrink: core.NoShrink}},
-			kit.Tabular(kit.TextFunc(it.Text, kit.FontBody, kit.Regular, pal.TextSecondary)),
-		}})
+		children = append(children, core.HStack(core.Style{AlignItems: core.AlignCenter, Gap: 6}, swatch(it.Color), kit.Text(it.Text, kit.FontSmall, kit.Regular, p.TextSecondary)))
 	}
 	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, RowGap: 4, ColumnGap: 16}, Children: children}
 }
@@ -160,42 +185,11 @@ func meter(label string, percent func() float64, level func() Level, testID stri
 		}}
 }
 
-// coreBars are the CPU card's bars, one per logical CPU, filled to its use.
-func coreBars(pal kit.Palette, m locales.Messages, perCore func() []float64) core.Node {
-	indices := func() []int {
-		out := make([]int, len(perCore()))
-		for i := range out {
-			out[i] = i
-		}
-		return out
-	}
-	return core.View{Role: core.RoleImage, LabelFunc: func() string { return CoresLabel(m, perCore()) }, TestID: "core-bars",
-		Style: core.Style{Direction: core.Row, AlignItems: core.AlignEnd, Gap: 3, Height: core.Pt(28)},
-		Children: []core.Node{core.Each(indices, func(i int) int { return i }, func(_ *core.Scope, index func() int, _ func() int) core.Node {
-			fill := core.View{StyleFunc: func() core.Style {
-				p := 0.0
-				if cores := perCore(); index() < len(cores) {
-					p = min(100, max(0, cores[index()]))
-				}
-				col := pal.ChartCPU
-				switch {
-				case p >= 80:
-					col = pal.Danger
-				case p >= 45:
-					col = pal.Warning
-				}
-				return core.Style{Height: core.Pct(float32(p)), Background: col,
-					Transition: core.Transition{Duration: 300 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionLayout}}
-			}}
-			return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), Height: core.Pct(100), JustifyContent: core.JustifyEnd,
-				CornerRadius: 2, Background: pal.CoreBarTrack, Overflow: core.Hidden}, Children: []core.Node{fill}}
-		})}}
-}
-
 // cards are the page's overview cards, their texts in the language of the scope they were made in.
 type cards struct {
 	s      *State
 	m      locales.Messages
+	p      kit.Palette
 	f      format.Format
 	cpu    *core.Memo[Chart]
 	memory *core.Memo[Chart]
@@ -207,7 +201,7 @@ func newCards(cx *core.Scope, s *State) cards {
 	chart := func(pickers ...Picker) *core.Memo[Chart] {
 		return core.NewMemoFunc(cx, func() Chart { return ChartData(s.Samples.Get(), pickers...) }, nil)
 	}
-	return cards{s: s, m: locales.For(cx), f: format.For(cx),
+	return cards{s: s, m: locales.For(cx), p: kit.PaletteOf(cx), f: format.For(cx),
 		cpu: chart(func(v sysinfo.Vitals) (float64, bool) {
 			if v.CPU == nil {
 				return 0, false
@@ -311,195 +305,164 @@ func (c cards) info() sysinfo.SystemInfo {
 }
 
 func (c cards) CPU() core.Node {
-	return vitalCard{Title: "CPU", Tone: kit.ToneBlue, Glyph: "cpu", Order: 0, TestID: "card-cpu",
+	heat := func() (float64, bool) { return c.s.Latest().CPUHeat() }
+	load := func() *sysinfo.LoadAverage { return c.cpuStats().Load }
+	p := c.p
+	return vitalCard{Title: "CPU", Route: nav.CPU, Tone: kit.ToneBlue, Glyph: "cpu", Order: 0, TestID: "card-cpu",
 		State: func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.CPU != nil) },
 		Value: func() string { return FormatPercent(c.cpuStats().Percent) },
 		Caption: func() string {
-			if load := c.cpuStats().Load; load != nil {
-				return c.m.Load(FormatLoad(*load))
+			// The line below shows the load where no temperature is known.
+			if _, ok := heat(); ok && load() != nil {
+				return c.m.Load(fmt.Sprintf("%.2f", load().One))
 			}
 			return ""
 		},
-		Body: func(cx *core.Scope) []core.Node {
-			pal := kit.PaletteOf(cx)
-			return []core.Node{
-				coreBars(pal, c.m, func() []float64 { return c.cpuStats().PerCore }),
-				Sparkline{Chart: c.cpu.Get, Series: cpuSeries(pal), Max: 100, TestID: "chart-cpu"},
-				core.Show{
-					When: func() bool {
-						st := c.cpuStats()
-						return st.UserPercent > 0 || st.SystemPercent > 0
-					},
-					Then: func(*core.Scope) core.Node {
-						return legend(pal,
-							legendItem{pal.ChartCPU, func() string { return c.m.CpuUser(FormatPercent(c.cpuStats().UserPercent)) }},
-							legendItem{pal.Danger, func() string { return c.m.CpuSystem(FormatPercent(c.cpuStats().SystemPercent)) }},
-						)
-					},
-				},
-				core.Show{When: func() bool { return CPUFoot(c.m, c.info()) != "" }, Then: func(*core.Scope) core.Node {
-					return foot(pal, func() string { return CPUFoot(c.m, c.info()) })
-				}},
+		Visual: Sparkline{Height: visualHeight, Chart: c.cpu.Get, Series: filled(p), Max: 100, TestID: "chart-cpu"},
+		Facts: []cardFact{{Label: func() string {
+			if _, ok := heat(); ok {
+				return c.m.HeatShort()
 			}
-		}}
+			return c.m.LoadShort()
+		}, Value: func() string {
+			if t, ok := heat(); ok {
+				return FormatHeat(t)
+			}
+			if l := load(); l != nil {
+				return FormatLoad(*l)
+			}
+			return ""
+		}}}}
 }
 
 func (c cards) Memory() core.Node {
-	return vitalCard{Title: c.m.CardMemory(), Tone: kit.ToneViolet, Glyph: "memory", Order: 1, TestID: "card-memory",
-		State: func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Memory != nil) },
-		Value: func() string { return FormatPercent(c.memoryStats().Percent) },
-		Caption: func() string {
-			mem := c.memoryStats()
-			return c.m.UsedOfTotal(FormatMemory(mem.Used), FormatMemory(mem.Total))
-		},
-		Body: func(cx *core.Scope) []core.Node {
-			pal := kit.PaletteOf(cx)
-			swap := detailRow{Label: SwapLabel(c.m, runtime.GOOS), Value: func() string {
-				if sw := c.memoryStats().Swap; sw != nil {
-					return c.m.UsedSize(FormatMemory(sw.Used))
-				}
-				return c.m.Unreadable()
-			}}
-			pressure := core.Show{When: func() bool { return c.memoryStats().Pressure != "" }, Then: func(*core.Scope) core.Node {
-				return detailRow{Label: c.m.MemoryPressure(), Value: func() string { return PressureText(c.m, c.memoryStats().Pressure) }, Color: func() core.Color {
-					switch PressureLevel(c.memoryStats().Pressure) {
-					case LevelCritical:
-						return pal.Danger
-					case LevelWarning:
-						return pal.Warning
-					}
-					return pal.PressureNormal
-				}}
-			}}
-			return []core.Node{
-				meter(c.m.MemoryUsed(), func() float64 { return c.memoryStats().Percent }, func() Level { return PressureLevel(c.memoryStats().Pressure) }, "meter-memory"),
-				Sparkline{Chart: c.memory.Get, Series: memorySeries(pal), Max: 100, TestID: "chart-memory"},
-				memoryBreakdownRow(pal, c.m, c.memoryStats),
-				detailList(swap, pressure),
+	p := c.p
+	pressure := func() sysinfo.MemoryPressure { return c.memoryStats().Pressure }
+	return vitalCard{Title: c.m.CardMemory(), Route: nav.Memory, Tone: kit.ToneViolet, Glyph: "memory", Order: 1, TestID: "card-memory",
+		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Memory != nil) },
+		Value:   func() string { return FormatPercent(c.memoryStats().Percent) },
+		Caption: func() string { m := c.memoryStats(); return FormatMemory(m.Used) + " / " + FormatMemory(m.Total) },
+		Visual:  Sparkline{Height: visualHeight, Chart: c.memory.Get, Series: filled(p), Max: 100, TestID: "chart-memory"},
+		Facts: []cardFact{{Label: func() string {
+			if pressure() != "" {
+				return c.m.MemoryPressure()
 			}
-		}}
+			return SwapLabel(c.m, runtime.GOOS)
+		}, Value: func() string {
+			if pressure() != "" {
+				return PressureText(c.m, pressure())
+			}
+			if sw := c.memoryStats().Swap; sw != nil {
+				return FormatMemory(sw.Used)
+			}
+			return ""
+		}, Color: func() core.Color { return levelColor(p, PressureLevel(pressure())) }}}}
+}
+
+// levelColor is the color of a figure at a level the system names.
+func levelColor(p kit.Palette, l Level) core.Color {
+	switch l {
+	case LevelCritical:
+		return p.Danger
+	case LevelWarning:
+		return p.Warning
+	}
+	return p.Text
+}
+
+func (c cards) GPU() core.Node {
+	gpu := func() sysinfo.GPUStats {
+		if l := c.s.Latest(); l != nil && l.GPU != nil {
+			return *l.GPU
+		}
+		return sysinfo.GPUStats{}
+	}
+	return vitalCard{Title: "GPU", Route: nav.GPU, Tone: kit.ToneBlue, Glyph: "gpu", Order: 2, TestID: "card-gpu",
+		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.GPU != nil) },
+		Value:   func() string { return FormatPercent(gpu().UtilizationPercent) },
+		Caption: func() string { return gpu().Model },
+		Visual: Sparkline{Height: visualHeight, TestID: "chart-gpu", Series: filled(c.p), Max: 100, Chart: func() Chart {
+			return ChartData(c.s.Samples.Get(), func(v sysinfo.Vitals) (float64, bool) {
+				if v.GPU == nil {
+					return 0, false
+				}
+				return v.GPU.UtilizationPercent, true
+			})
+		}},
+		Facts: []cardFact{{Label: c.m.GpuMemoryUse, Value: func() string {
+			if n := gpu().MemoryInUse; n > 0 {
+				return FormatMemory(n)
+			}
+			return ""
+		}}}}
 }
 
 func (c cards) Disk() core.Node {
-	return vitalCard{Title: c.m.CardDisk(), Tone: kit.ToneCyan, Glyph: "disk", Order: 2, TestID: "card-disk",
-		State: func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Disk != nil) },
-		Value: func() string { return c.m.AvailableSize(FormatBytes(float64(c.diskUsage().Free))) },
-		Caption: func() string {
-			d := c.diskUsage()
-			return c.m.UsedOfTotal(FormatBytes(float64(d.Used)), FormatBytes(float64(d.Total)))
-		},
-		Body: func(cx *core.Scope) []core.Node {
-			pal := kit.PaletteOf(cx)
-			used := func() float64 { return DiskUsedPercent(c.diskUsage()) }
-			return []core.Node{
-				meter(c.m.SystemDiskUsed(), used, func() Level { return UsageLevel(used()) }, "meter-disk"),
-				Sparkline{Chart: c.disk.Get, Series: diskSeries(pal), MinTop: minRateTop, TestID: "chart-disk"},
-				core.Show{When: func() bool { return c.diskIO() != nil },
-					Then: func(*core.Scope) core.Node {
-						rate := func(read bool) string {
-							io := c.diskIO()
-							if io == nil {
-								return ""
-							}
-							if read {
-								return c.m.ReadRate(FormatRate(io.ReadPerSec))
-							}
-							return c.m.WriteRate(FormatRate(io.WritePerSec))
-						}
-						return legend(pal, legendItem{pal.ChartCPU, func() string { return rate(true) }}, legendItem{pal.ChartNetUp, func() string { return rate(false) }})
-					},
-					Else: func(*core.Scope) core.Node { return foot(pal, c.m.RatesUnreadable) }},
+	used := func() float64 { return DiskUsedPercent(c.diskUsage()) }
+	rate := func(of func(sysinfo.DiskIO) float64) func() string {
+		return func() string {
+			if io := c.diskIO(); io != nil {
+				return FormatRate(of(*io))
 			}
+			return ""
+		}
+	}
+	return vitalCard{Title: c.m.CardDisk(), Route: nav.Disk, Tone: kit.ToneCyan, Glyph: "disk", Order: 3, TestID: "card-disk",
+		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Disk != nil) },
+		Value:   func() string { return capacity(c.diskUsage().Free) },
+		Caption: func() string { return c.m.AvailableOf(capacity(c.diskUsage().Total)) },
+		Visual:  meter(c.m.SystemDiskUsed(), used, func() Level { return UsageLevel(used()) }, "meter-disk"),
+		Facts: []cardFact{
+			{Label: c.m.ColumnRead, Value: rate(func(io sysinfo.DiskIO) float64 { return io.ReadPerSec })},
+			{Label: c.m.ColumnWrite, Value: rate(func(io sysinfo.DiskIO) float64 { return io.WritePerSec })},
 		}}
 }
 
 func (c cards) Network() core.Node {
-	return vitalCard{Title: c.m.CardNetwork(), Tone: kit.ToneBlue, Glyph: "network", Order: 3, TestID: "card-network",
-		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Network != nil) },
-		Value:   func() string { return "↓ " + FormatRate(c.network().DownloadPerSec) },
-		Caption: func() string { return "↑ " + FormatRate(c.network().UploadPerSec) },
-		Body: func(cx *core.Scope) []core.Node {
-			pal := kit.PaletteOf(cx)
-			return []core.Node{
-				Sparkline{Chart: c.net.Get, Series: networkSeries(pal), MinTop: minRateTop, TestID: "chart-network"},
-				legend(pal, legendItem{pal.ChartNetDown, c.m.Download}, legendItem{pal.ChartNetUp, c.m.Upload}),
-			}
+	series := paired(c.p)
+	return vitalCard{Title: c.m.CardNetwork(), Route: nav.Network, Tone: kit.ToneBlue, Glyph: "network", Order: 4, TestID: "card-network",
+		State:  func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Network != nil) },
+		Value:  func() string { return FormatRate(c.network().DownloadPerSec + c.network().UploadPerSec) },
+		Visual: Sparkline{Height: visualHeight, Chart: c.net.Get, Series: series, MinTop: minRateTop, TestID: "chart-network"},
+		Facts: []cardFact{
+			{Series: series[0].stroke, Sign: "↓", Label: c.m.Download, Value: func() string { return FormatRate(c.network().DownloadPerSec) }},
+			{Series: series[1].stroke, Sign: "↑", Label: c.m.Upload, Value: func() string { return FormatRate(c.network().UploadPerSec) }},
 		}}
 }
 
-// Battery is shown on a machine with a battery, and says 无法读取 when the battery could not be read.
+// Battery says 无法读取 when the battery could not be read.
 func (c cards) Battery() core.Node {
-	return vitalCard{Title: c.m.CardBattery(), Tone: kit.ToneGreen, Glyph: "battery", Order: 4, TestID: "card-battery",
-		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Battery != nil) },
-		Value:   func() string { return FormatPercent(c.battery().Percent) },
-		Caption: func() string { return BatteryCaption(c.m, c.battery()) },
-		Body: func(*core.Scope) []core.Node {
-			return []core.Node{
-				meter(c.m.BatteryCharge(), func() float64 { return c.battery().Percent }, func() Level { return BatteryLevel(c.battery()) }, "meter-battery"),
-				detailList(
-					detailRow{Label: c.m.BatteryCycles(), Value: func() string {
-						if n := c.battery().CycleCount; n != nil {
-							return c.m.BatteryCyclesValue(*n)
-						}
-						return c.m.Unreadable()
-					}},
-					detailRow{Label: c.m.BatteryCapacity(), Value: func() string {
-						if p := c.battery().HealthPercent; p != nil {
-							return c.m.BatteryCapacityValue(FormatPercent(*p))
-						}
-						return c.m.Unreadable()
-					}},
-				),
-			}
-		}}
-}
-
-func (c cards) System() core.Node {
-	orUnknown := func(s string) string {
-		if s == "" {
-			return c.m.Unreadable()
-		}
-		return s
-	}
-	return vitalCard{Title: c.m.CardSystem(), Tone: kit.ToneSlate, Glyph: "display", Order: 5, TestID: "card-system",
-		State: func() cardState {
-			if c.s.Info.Get() == nil {
-				return cardPending
-			}
-			return cardReady
+	return vitalCard{Title: c.m.CardBattery(), Route: nav.Energy, Tone: kit.ToneGreen, Glyph: "battery", Order: 5, TestID: "card-battery",
+		State: func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Battery != nil) },
+		Value: func() string { return FormatPercent(c.battery().Percent) },
+		Caption: func() string {
+			b := c.battery()
+			return cmp.Or(BatteryTimeText(c.m, b.State, b.MinutesRemaining), BatteryStateText(c.m, b.State))
 		},
-		Value: func() string { return orUnknown(OSText(c.info())) },
-		Body: func(*core.Scope) []core.Node {
-			return []core.Node{detailList(
-				detailRow{Label: c.m.SystemBuild(), Value: func() string { return orUnknown(c.info().OSBuild) }},
-				detailRow{Label: c.m.SystemModel(), Value: func() string { return orUnknown(c.info().Model) }},
-				detailRow{Label: c.m.SystemUptime(), Value: func() string { return UptimeText(c.m, c.info(), c.s.Latest()) }},
-				detailRow{Label: c.m.SystemBooted(), Value: func() string { return orUnknown(FormatBootTime(c.m, c.f, c.info().BootTime)) }},
-			)}
-		}}
+		Visual: meter(c.m.BatteryCharge(), func() float64 { return c.battery().Percent }, func() Level { return BatteryLevel(c.battery()) }, "meter-battery"),
+		Facts: []cardFact{{Label: c.m.BatteryHealth, Value: func() string {
+			if h := c.battery().HealthPercent; h != nil {
+				return FormatPercent(*h)
+			}
+			return ""
+		}}}}
 }
 
-// The extra system details occupy one line on laptops, leaving two even rows for the live cards.
-func (c cards) systemStrip(p kit.Palette) core.Node {
-	val := func(fn func() string) core.Node {
-		return kit.Tabular(kit.TextFunc(func() string {
-			if s := fn(); s != "" {
-				return s
-			}
-			return "—"
-		}, kit.FontBody, kit.Medium, p.Text))
-	}
-	nodes := []core.Node{kit.Glyph{Name: "display", Size: 17, Color: p.TextSecondary}, val(func() string { return OSText(c.info()) })}
-	for _, field := range []struct {
-		label string
-		get   func() string
-	}{
-		{c.m.SystemBuild(), func() string { return c.info().OSBuild }},
-		{c.m.SystemModel(), func() string { return c.info().Model }},
-		{c.m.SystemUptime(), func() string { return UptimeText(c.m, c.info(), c.s.Latest()) }},
-		{c.m.SystemBooted(), func() string { return FormatBootTime(c.m, c.f, c.info().BootTime) }},
-	} {
-		nodes = append(nodes, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 7, Margin: core.Edges{Left: 12}}, Children: []core.Node{kit.Text(field.label, kit.FontSmall, kit.Regular, p.TextMuted), val(field.get)}})
-	}
-	return core.View{TestID: "card-system", Role: core.RoleRegion, Label: c.m.CardSystem(), Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 9, AlignItems: core.AlignCenter, Padding: core.Symmetric(13, 18), BorderWidth: 1, BorderColor: p.BorderCard, Background: p.SurfaceCard, CornerRadius: kit.RadiusCard}, Children: nodes}
+// Power is a computer's power without a battery, and Heat its temperature where it does not tell its power either: what the sidebar's 能耗 shows.
+func (c cards) Power() core.Node {
+	watts := func(v *sysinfo.Vitals) (float64, bool) { return v.MachineWatts() }
+	return c.gauge(c.m.ColumnPower(), "battery", watts, FormatWatts, 10)
+}
+
+func (c cards) Heat() core.Node {
+	return c.gauge(c.m.HeatShort(), "thermometer", (*sysinfo.Vitals).CPUHeat, FormatHeat, 100)
+}
+
+func (c cards) gauge(title, glyph string, read func(*sysinfo.Vitals) (float64, bool), text func(float64) string, top float64) core.Node {
+	return vitalCard{Title: title, Route: nav.Energy, Tone: kit.ToneGreen, Glyph: glyph, Order: 5, TestID: "card-energy",
+		State: func() cardState { l := c.s.Latest(); _, ok := read(l); return stateOf(l, ok) },
+		Value: func() string { v, _ := read(c.s.Latest()); return text(v) },
+		Visual: Sparkline{Height: visualHeight, TestID: "chart-energy", Series: filled(c.p), MinTop: top, Chart: func() Chart {
+			return ChartData(c.s.Samples.Get(), func(v sysinfo.Vitals) (float64, bool) { return read(&v) })
+		}}}
 }

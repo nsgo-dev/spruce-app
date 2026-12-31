@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 
+	"spruce/apps/spruce/internal/engine/health"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/ui/nav"
 )
@@ -184,7 +185,7 @@ func TestNotificationPressRoutes(t *testing.T) {
 		{"low-disk", false, nav.Space, false},
 		{"auto-summary:2026-W46", true, nav.History, true},
 		{"check-done", false, nav.Overview, false},
-		{"high-cpu:Xcode", false, nav.Health, false},
+		{"high-cpu:Xcode", false, nav.Processes, false},
 		{"update", false, nav.Settings, false},
 		{"something-else", true, nav.Maintenance, false},
 	} {
@@ -200,6 +201,20 @@ func TestNotificationPressRoutes(t *testing.T) {
 		if calls := h.take(); !slices.Contains(calls, "focus") || !slices.Contains(calls, "dock") {
 			t.Errorf("%s: the window was not shown: %v", c.id, calls)
 		}
+	}
+}
+
+// The notification names only the process; its alert tells which one it was, as long as it goes on.
+func TestABusyProcessOpensByItsAlert(t *testing.T) {
+	w, _ := newWindows(t, nav.Maintenance, true)
+	w.alerts = func() []health.Alert { return []health.Alert{{PID: 7, Name: "node"}, {PID: 4242, Name: "Xcode"}} }
+	w.pressed(noticeHighCPU+"Xcode", false)
+	if r := w.nav.TakeProcess(); r == nil || r.Process.PID != 4242 || r.Process.Name != "Xcode" {
+		t.Errorf("asked for %+v", r)
+	}
+	w.pressed(noticeHighCPU+"Safari", false)
+	if r := w.nav.TakeProcess(); r == nil || r.Process.PID != 0 || r.Process.Name != "Safari" {
+		t.Errorf("asked for %+v after the alert", r)
 	}
 }
 

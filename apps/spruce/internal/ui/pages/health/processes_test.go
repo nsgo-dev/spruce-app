@@ -97,6 +97,7 @@ func processesPage(t *testing.T, deps Deps, opts ...nsgotest.Option) (*nsgotest.
 	deps.Sysinfo = svc
 	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		nav.Key.Provide(cx, nav.NewNavigator(cx, nav.Processes))
+		provideStores(t, cx)
 		Provide(cx, deps)
 		return ProcessesPage(cx)
 	}, append([]nsgotest.Option{nsgotest.Size(1052, 820), macDesktop}, opts...)...)
@@ -162,6 +163,7 @@ func TestInspectorFollowsTheLanguage(t *testing.T) {
 	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		scope = cx
 		nav.Key.Provide(cx, nav.NewNavigator(cx, nav.Processes))
+		provideStores(t, cx)
 		Provide(cx, Deps{Sysinfo: svc, Quit: func(context.Context, sysinfo.ProcessUsage, bool) error { return errors.New("refused") }})
 		return ProcessesPage(cx)
 	}, nsgotest.Size(1052, 820))
@@ -243,7 +245,6 @@ func TestProcessesByApp(t *testing.T) {
 	helper := sysinfo.ProcessUsage{PID: 71, Parent: 70, Created: 20, Executable: "/Applications/Editor.app/Contents/Frameworks/Editor Helper", Name: "Editor", Command: "Editor Helper", CPUPercent: &ten}
 	system := sysinfo.ProcessUsage{PID: 1, Created: 1, Executable: "/sbin/launchd", Name: "launchd", Command: "launchd"}
 	app := table.RowTestID(processTableID, appKey("Editor"))
-	a.Press("id:process-group")
 	send("id:"+app, main, helper, system)
 	if a.Exists(processID(main)) {
 		t.Error("the app is open")
@@ -253,9 +254,14 @@ func TestProcessesByApp(t *testing.T) {
 	}
 	a.Press("id:" + app)
 	a.WaitFor("id:process-inspector", time.Second)
-	if a.Exists("id:quit-process") || a.Exists("id:force-quit-process") {
-		t.Error("an app can be quit as one process")
+	if a.Exists("id:force-quit-process") {
+		t.Error("an app can be forced to quit, which only one process should be")
 	}
+	a.Press("id:quit-process")
+	a.WaitFor("id:quit-process-dialog >> text:/Editor   ·   PID 70/", time.Second)
+	a.Find("id:quit-process-dialog >> text:退出「Editor」？")
+	a.Press("id:confirm-cancel")
+	a.WaitForGone("id:quit-process-dialog", time.Second)
 	a.RightClick("id:" + app)
 	fileManager := "访达"
 	if runtime.GOOS == "windows" {
@@ -300,6 +306,101 @@ func TestProcessesByApp(t *testing.T) {
 	a.WaitForGone(processID(main), time.Second)
 	a.Find(processID(helper))
 	a.Find("text:找到 1 个进程")
+}
+
+// What another page asks for shows whatever was searched for before: an app, sorted by what it was ranked by, or a process known by its PID and name, for which a search stands in once it is gone. The choices outlive the page.
+func TestAPageOpensAnAppOrAProcess(t *testing.T) {
+	svc := &healthfake.Service{}
+	var n *nav.Navigator
+	var shown *core.Signal[bool]
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
+		n = nav.NewNavigator(cx, nav.Processes)
+		nav.Key.Provide(cx, n)
+		provideStores(t, cx)
+		Provide(cx, Deps{Sysinfo: svc})
+		shown = core.NewSignal(cx, true)
+		return core.Show{When: shown.Get, Then: ProcessesPage}
+	}, nsgotest.Size(1052, 820), macDesktop)
+	low, high := uint64(1e9), uint64(3e9)
+	list := []sysinfo.ProcessUsage{
+		{PID: 70, Created: 10, Name: "Editor", Command: "Editor", Memory: &low}, {PID: 71, Parent: 70, Created: 20, Name: "Editor", Command: "Editor Helper", Memory: &low},
+		{PID: 80, Created: 10, Name: "Browser", Command: "Browser", Memory: &high},
+	}
+	at := time.Now()
+	send := func(selector string) {
+		t.Helper()
+		a.WaitUntil(5*time.Second, func() bool {
+			at = at.Add(time.Second)
+			v := healthfake.Sample(at)
+			v.Processes.All = list
+			svc.Send(v)
+			a.Advance(100 * time.Millisecond)
+			return a.Exists(selector)
+		})
+	}
+	app := "id:" + table.RowTestID(processTableID, appKey("Editor"))
+	send(app)
+	a.Type("id:process-search", "browser")
+	a.WaitForGone(app, time.Second)
+
+	a.Post(func() { n.GoApp("Editor", string(colMemory)) })
+	a.WaitFor(app, time.Second)
+	a.WaitFor("id:process-inspector", time.Second)
+	if browser := a.Find(processID(list[2])); browser.WindowFrame().Origin.Y >= a.Find(app).WindowFrame().Origin.Y {
+		t.Error("the list is not sorted by the memory")
+	}
+
+	a.Post(func() { n.GoProcess(sysinfo.ProcessUsage{PID: 71, Name: "Editor"}) })
+	send(processID(list[1]))
+	a.WaitFor("id:process-inspector >> text:/PID 71/", time.Second)
+
+	a.Post(func() { shown.Set(false) })
+	a.WaitForGone("id:processes-page", time.Second)
+	a.Post(func() { shown.Set(true) })
+	send(processID(list[1]))
+	if !a.Exists("id:process-inspector >> text:/PID 71/") {
+		t.Error("the page forgot its row")
+	}
+
+	a.Post(func() { n.GoProcess(sysinfo.ProcessUsage{PID: 99, Name: "Browser"}) })
+	send(processID(list[2]))
+	a.WaitForGone(app, time.Second)
+	if got := a.Find("id:process-search").Text; got != "Browser" {
+		t.Errorf("the search is %q", got)
+	}
+	if a.Exists("id:process-inspector") {
+		t.Error("another process stands in for the one that is gone")
+	}
+}
+
+func TestMainProcess(t *testing.T) {
+	const bundle = "/Applications/Editor.app/Contents/"
+	main := sysinfo.ProcessUsage{PID: 70, Created: 10, Name: "Editor", Executable: bundle + "MacOS/Editor"}
+	helper := sysinfo.ProcessUsage{PID: 71, Parent: 70, Created: 20, Name: "Editor", Executable: bundle + "Frameworks/Editor Helper.app/Contents/MacOS/Editor Helper"}
+	other := main
+	other.PID = 72
+	pid := func(p *sysinfo.ProcessUsage) int32 {
+		if p == nil {
+			return 0
+		}
+		return p.PID
+	}
+	for _, c := range []struct {
+		name string
+		goos string
+		list []sysinfo.ProcessUsage
+		want int32
+	}{
+		{"the app's own program", "darwin", []sysinfo.ProcessUsage{helper, main}, 70},
+		{"two copies", "darwin", []sysinfo.ProcessUsage{main, other}, 0},
+		{"helpers alone", "darwin", []sysinfo.ProcessUsage{helper}, 0},
+		{"the one that started the others", "windows", []sysinfo.ProcessUsage{helper, main}, 70},
+		{"none started the other", "windows", []sysinfo.ProcessUsage{main, other}, 0},
+	} {
+		if got := pid(mainProcess("Editor", c.list, c.goos)); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
 }
 
 // A page of over a thousand processes builds the rows in view, and reads each program's icon once.

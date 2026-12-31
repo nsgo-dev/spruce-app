@@ -189,6 +189,16 @@ type programIcons struct {
 	changed *core.Signal[int]
 }
 
+// iconsKey provides the icons the pages of the hardware share while the app runs (Provide).
+var iconsKey = core.NewKey[*programIcons]("spruce.health.icons", nil)
+
+func programIconsOf(cx *core.Scope) *programIcons {
+	if i := iconsKey.Use(cx); i != nil {
+		return i
+	}
+	return newProgramIcons(cx)
+}
+
 func newProgramIcons(cx *core.Scope) *programIcons {
 	return &programIcons{cx: cx, load: DepsKey.Use(cx).Icon, found: map[string]string{}, reads: make(chan struct{}, iconsAtOnce), changed: core.NewSignal(cx, 0)}
 }
@@ -263,12 +273,15 @@ func iconAndName[T any](cx *core.Scope, icons *programIcons, cell table.Cell[T],
 		icons.icon(cx, rowIcon, func() (string, string) { return program(cell.Row()) }), cell.Text)
 }
 
-// useSearchAndReveal gives the app's menu the page's search and the selected row's program.
-func useSearchAndReveal(cx *core.Scope, search *core.Ref, reveal func(), can func() bool) {
-	c := nav.Commands{Find: search.Focus}
-	if reveal != nil {
-		c.Reveal = reveal
-		c.Can = func(k nav.Command) bool { return k == nav.CommandReveal && can() }
+// useSearchAndReveal gives the app's menu the page's search, the selected row's program and what more the page can do.
+func useSearchAndReveal(cx *core.Scope, search *core.Ref, reveal func(), canReveal func() bool, more nav.Commands) {
+	more.Find, more.Reveal = search.Focus, reveal
+	can := more.Can
+	more.Can = func(k nav.Command) bool {
+		if k == nav.CommandReveal {
+			return canReveal != nil && canReveal()
+		}
+		return can != nil && can(k)
 	}
-	nav.UseCommands(cx, c)
+	nav.UseCommands(cx, more)
 }

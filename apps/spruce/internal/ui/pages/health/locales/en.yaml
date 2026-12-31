@@ -24,15 +24,12 @@ bootTime:
   message: "{date}, {time}"
   description: "When the computer started: a day, such as Nov 11, and a time of day."
 dashboardUpdated:
-  message: "Last 2 minutes   ·   {time, time, medium}"
-  description: "What the charts cover, and when the newest figures were read."
+  message: "Updated {time, time, medium}"
+  description: "When the newest figures were read."
 dashboardIndicators:
   message: "Menu bar readings"
   description: "A link to the settings of the figures the menu bar shows."
 dashboardAllProcesses: "All processes"
-cardDetails:
-  message: "{page} details"
-  description: "For assistive technology: opens the page named, such as Memory."
 cardMemory: "Memory"
 cardDisk: "Disk"
 cardNetwork: "Network"
@@ -40,27 +37,18 @@ cardBattery: "Battery"
 cardSystem:
   message: "System"
   description: "The computer's system and model."
-coresUse:
-  message: "Use of each core: {list}"
-  description: "For assistive technology: the bars of the CPU card, {list} being percentages."
 load:
   message: "Load {averages}"
-  description: "The system's load averages over 1, 5 and 15 minutes."
+  description: "The system's load average over the last minute, such as 2.31."
 cpuUser:
   message: "User {percent}"
   description: "The CPU's share spent on programs."
 cpuSystem:
   message: "System {percent}"
   description: "The CPU's share spent in the system itself."
-usedOfTotal:
-  message: "{used} used of {total}"
-  description: "Sizes of memory or of a disk."
 usedSize:
   message: "{used} used"
   description: "The size of the swap space in use."
-availableSize:
-  message: "{size} available"
-  description: "The free space of a disk."
 volumeSpace: "{free} available  /  {total}"
 memoryPressure: "Memory pressure"
 pressureNormal:
@@ -72,10 +60,6 @@ pressureWarning:
 pressureCritical:
   message: "Critical"
   description: "A level of memory pressure."
-memoryUsed: "Memory used"
-memoryApp:
-  message: "App {size}"
-  description: "Memory in use by apps, as Activity Monitor calls it."
 memoryWired:
   message: "Wired {size}"
   description: "Memory that must stay in place, as Activity Monitor calls it."
@@ -88,13 +72,6 @@ swapPageFile:
   message: "Page file"
   description: "The disk space memory is moved to, as Windows calls it."
 systemDiskUsed: "System disk used"
-readRate:
-  message: "Read {rate}"
-  description: "How fast the disk is read."
-writeRate:
-  message: "Write {rate}"
-  description: "How fast the disk is written."
-ratesUnreadable: "Read and write speeds: unavailable"
 download:
   message: "Download"
   description: "The name of a chart's line."
@@ -110,9 +87,7 @@ batteryTimeLeft: "About {time} left"
 batteryTimeToFull: "{time} until full"
 batteryCharge: "Battery charge"
 batteryCycles: "Cycle count"
-batteryCyclesValue: "{count, plural, one {# cycle} other {# cycles}}"
 batteryCapacity: "Maximum capacity"
-batteryCapacityValue: "{percent} of design capacity"
 batteryHealth: "Battery health"
 systemBuild:
   message: "Build"
@@ -148,7 +123,6 @@ memoryColumn:
   description: "A column's title."
 topCPU: "Highest CPU use"
 topMemory: "Highest memory use"
-topCPUProcesses: "Processes using the most CPU"
 processName:
   message: "{name}, PID {pid}"
   description: "For assistive technology: a process and its number."
@@ -156,11 +130,6 @@ openMonitorMac: "Open in Activity Monitor"
 openMonitorWindows: "Open in Task Manager"
 openMonitorMacError: "Couldn't open Activity Monitor"
 openMonitorWindowsError: "Couldn't open Task Manager"
-footnoteMac: "CPU is measured against one processor core: 100% means one core is fully used, as in Activity Monitor. Some data of system processes may be unavailable. You can quit only your own processes, on the Processes page, after confirming."
-footnoteWindows: "CPU is measured against one processor core: 100% means one core is fully used. Task Manager measures against all cores, so its figures are lower. The CPU use of protected system processes can't be read. You can quit only your own processes, on the Processes page, after confirming."
-dialUsed:
-  message: "Used"
-  description: "Under the disk's percentage in a small dial."
 cpuUserLabel:
   message: "User"
   description: "The CPU's share spent on programs."
@@ -180,7 +149,7 @@ gpuMemoryShared:
   message: "Shared GPU memory"
   description: "The computer's memory the graphics processor may use, as Task Manager calls it."
 networkConnections: "View all connections"
-volumes: "Mounted volumes"
+volumes: "Disk space"
 interfaces: "Network interfaces"
 power: "Power and temperature"
 powerInput:
@@ -216,8 +185,8 @@ columnWrite:
 processCount:
   message: "{count, plural, one {# item} other {# items}}"
   description: "How many processes a group holds, in a narrow column."
-processNote: "CPU is measured against one logical core. Some data of system processes can't be read."
-processNoteWindows: "CPU is measured against one logical core. Some data of system processes can't be read. Read and write speeds include I/O with other devices."
+processNote: "Some data of system processes can't be read. You can quit only your own processes."
+processNoteWindows: "Some data of system processes can't be read. You can quit only your own processes. Read and write speeds include I/O with other devices."
 inspectorClose:
   message: "Collapse"
   description: "Hides the details of the selected process."
@@ -248,7 +217,6 @@ stallRatio: "Memory stalls (10 s)"
 graphicsPower: "GPU power"
 graphicsHeat: "GPU temperature"
 wiredShort: "Wired"
-sensorsTitle: "Sensors"
 memoryUse: "Memory use"
 writeShort: "Write "
 tilerUse: "Tiler"
@@ -261,11 +229,9 @@ sentBytes: "Sent"
 receivedBytes: "Received"
 usedVideo: "Video memory used"
 appsShort: "Apps"
-appsRank: "Top apps"
 appTraffic: "App traffic"
 engineUsage: "Engine load"
 performanceShort: "Performance"
-openSpace: "Open space view"
 byProcess: "Processes"
 processError: "Cannot read processes"
 videoClock: "Memory clock"
@@ -284,7 +250,6 @@ nowShort: "Now"
 powerUnknown: "Power source unknown"
 freeVideo: "Free video memory"
 waitingSample: "Waiting for samples"
-volumeUse: "System volume"
 missingGraphics: "GPU utilization unavailable"
 cacheShort: "Cached"
 networkCombined:
@@ -294,7 +259,6 @@ efficiencyShort: "Efficiency"
 readShort: "Read "
 loadingShort: "Loading…"
 loadShort: "Load · 1 / 5 / 15 min"
-processRank: "Top processes"
 watchPaused: "Sampling paused"
 fanSpeed: "Fan speed"
 aboutArchitecture: "Architecture"
@@ -429,3 +393,37 @@ awakeDisplay:
 awakeSystem:
   message: "Keeps the computer awake"
   description: "After a program's name."
+availableOf:
+  message: "available of {total}"
+  description: "Beside a disk's free space, such as 245 GB: that it is free, and the disk's size."
+usageShort:
+  message: "Usage"
+  description: "One of two readings of the CPU a chart can show, the other being its temperature."
+columnOneCore:
+  message: "% of one core"
+  description: "A column's title, over an app's CPU use as a share of one processor core, such as 148%. Short: it is as wide as such a figure."
+cpuOfOneCoreWindows: "Measured against one core: 100 means one core is fully used. Task Manager measures against all cores, so its figures are lower"
+topPower: "Highest power use"
+topRead:
+  message: "Most read"
+  description: "The title over the apps that read the most from the disk at the moment."
+topWrite:
+  message: "Most written"
+  description: "The title over the apps that write the most to the disk at the moment."
+idle:
+  message: "No activity"
+  description: "Stands in a list of the apps that use the disk or the network while none does."
+interfacesMore:
+  message: "Show {count, number} more"
+  description: "A button under a list of network interfaces: shows the ones that carry no traffic of their own."
+interfacesLess:
+  message: "Show fewer"
+  description: "A button under a list of network interfaces: hides the ones that carry no traffic of their own."
+listeningOn:
+  message: "Listening on {address}"
+  description: "In place of a remote address: the program waits for connections at this computer's address."
+quitApp:
+  message: "Quit “{app}”"
+  description: "A button and the button of its confirmation: quits an app."
+quitAppTitle: "Quit “{app}”?"
+quitAppMessage: "This quits the app’s main process. Unsaved work may be lost."

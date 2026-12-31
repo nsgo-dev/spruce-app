@@ -16,6 +16,7 @@ import (
 	enginemaint "spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/engmsg"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/maintenance"
 	"spruce/apps/spruce/internal/ui/pages/maintenance/maintenancefake"
 	"spruce/apps/spruce/internal/ui/store"
@@ -32,6 +33,7 @@ type page struct {
 	fakes  *storefake.Services
 	stores *store.Stores
 	shown  *core.Signal[bool]
+	nav    *nav.Navigator
 }
 
 func start(t *testing.T, svc *maintenancefake.Service, fakes *storefake.Services) *page {
@@ -45,6 +47,8 @@ func startIn(t *testing.T, lang string, svc *maintenancefake.Service, fakes *sto
 	p := &page{svc: svc, fakes: fakes}
 	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.cx = cx
+		p.nav = nav.NewNavigator(cx, nav.Maintenance)
+		nav.Key.Provide(cx, p.nav)
 		p.stores = storefake.Provide(cx, fakes.Deps())
 		maintenance.DepsKey.Provide(cx, maintenance.Deps{Maintenance: svc})
 		// The page sits behind a switch (shown), so a test can leave it and open it again.
@@ -502,7 +506,10 @@ func TestAlertBannerFollowsTheMonitor(t *testing.T) {
 	p.WaitFor("text:Xcode 已经持续占用 48% CPU 有 12 分钟", wait)
 	p.Find("text:/高占用提醒不会自动结束进程。/")
 	p.Press("id:alert-open-monitor")
-	p.WaitUntil(wait, func() bool { m, _ := fakes.Counts(); return m == 1 })
+	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Processes })
+	if r := p.nav.TakeProcess(); r == nil || r.Process.PID != 4242 || r.Process.Name != "Xcode" {
+		t.Errorf("进程 opens with %+v", r)
+	}
 	fakes.Alert(nil)
 	p.WaitForGone("id:alert-banner", wait)
 }

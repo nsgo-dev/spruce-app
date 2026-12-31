@@ -5,14 +5,14 @@ import (
 	"fmt"
 	"math"
 	"runtime"
-	"spruce/apps/spruce/internal/engmsg"
-	"spruce/apps/spruce/internal/ui/pages/health/locales"
 
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
 )
 
 func watchErrorBanner(s *State) core.Node {
@@ -26,13 +26,14 @@ func watchErrorBanner(s *State) core.Node {
 	}}
 }
 
-// Each column needs space for a process name, PID and two numeric columns.
+// Each column needs space for an app's name, its bar and a column of figures.
 func tablePair(left, right core.Node) core.Node {
 	return core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(316px, 1fr))", Gap: 14}, Children: []core.Node{left, right}}
 }
 
-func usageLead(cx *core.Scope, s *State, p kit.Palette, title string, chart func() Chart, format func(float64) string) core.Node {
-	return mainReading(p, title, func() string {
+// usageLead is a chart's newest figure under head, with the average and the peak of what the chart shows.
+func usageLead(cx *core.Scope, s *State, p kit.Palette, head core.Node, chart func() Chart, format func(float64) string) core.Node {
+	return reading(p, head, func() string {
 		c := chart()
 		if len(c.X) > 0 {
 			v := c.Y[0][len(c.X)-1]
@@ -64,41 +65,96 @@ func usageLead(cx *core.Scope, s *State, p kit.Palette, title string, chart func
 }
 
 func CPUPage(cx *core.Scope) core.Node {
-	s := NewState(cx, DepsKey.Use(cx).Sysinfo)
-	return translated(func(cx *core.Scope) core.Node { return cpuPage(cx, s) })
+	s, heat := NewState(cx, DepsKey.Use(cx).Sysinfo), core.NewSignal(cx, false)
+	return translated(func(cx *core.Scope) core.Node { return cpuPage(cx, s, heat) })
 }
-func cpuPage(cx *core.Scope, s *State) core.Node {
-	p := kit.PaletteOf(cx)
+
+// cpuPage shows the CPU's use over time, or its temperature while showHeat is set and the system tells it.
+func cpuPage(cx *core.Scope, s *State, showHeat *core.Signal[bool]) core.Node {
+	p, m := kit.PaletteOf(cx), locales.For(cx)
 	c := hardwareCards(cx, s)
+	heat := heatChart(cx, s)
+	hasHeat := core.NewMemo(cx, func() bool { _, ok := s.Latest().CPUHeat(); return ok })
+	hot := core.NewMemo(cx, func() bool { return showHeat.Get() && hasHeat.Get() })
+	chart := func() Chart {
+		if hot.Get() {
+			return heat.Get()
+		}
+		return c.cpu.Get()
+	}
+	head := core.Show{When: hasHeat.Get, Then: func(*core.Scope) core.Node {
+		return kit.Segmented[bool]{Label: m.ProcessorUse() + " / " + m.CpuTemperature(), TestID: "cpu-shows", Value: hot.Get, OnChange: showHeat.Set,
+			Options: []kit.Option[bool]{{Value: false, Label: m.UsageShort(), TestID: "cpu-shows-usage"}, {Value: true, Label: m.HeatShort(), TestID: "cpu-shows-heat"}}}
+	}, Else: func(*core.Scope) core.Node { return leadLabel(p, m.ProcessorUse()) }}
+	lead := usageLead(cx, s, p, head, chart, func(v float64) string {
+		if hot.Get() {
+			return FormatHeat(v)
+		}
+		return FormatPercent(v)
+	})
+	plot := core.Dynamic(func(*core.Scope) core.Node {
+		unit := percentPlot
+		if hot.Get() {
+			unit = temperaturePlot
+		}
+		return historyPlot{state: s, id: "cpu-page-chart", chart: chart, unit: unit}
+	})
 	stats := core.Dynamic(func(*core.Scope) core.Node {
 		v := s.Latest()
 		if v == nil || v.CPU == nil {
 			return nil
 		}
 		cpu := v.CPU
-		items := []fact{{locales.For(cx).CpuUserLabel(), FormatPercent(cpu.UserPercent)}, {locales.For(cx).CpuSystemLabel(), FormatPercent(cpu.SystemPercent)}}
-		if temp, ok := v.CPUHeat(); ok {
-			items = append(items, fact{locales.For(cx).HeatShort(), fmt.Sprintf("%.1f °C", temp)})
+		items := []fact{{name: m.CpuUserLabel(), value: FormatPercent(cpu.UserPercent)}, {name: m.CpuSystemLabel(), value: FormatPercent(cpu.SystemPercent)}}
+		// The other of the two the chart can show.
+		if hot.Get() {
+			items = append(items, fact{name: m.ProcessorUse(), value: FormatPercent(cpu.Percent)})
+		} else if temp, ok := v.CPUHeat(); ok {
+			items = append(items, fact{name: m.HeatShort(), value: FormatHeat(temp)})
 		}
 		if cpu.Load != nil {
-			items = append(items, fact{locales.For(cx).LoadShort(), FormatLoad(*cpu.Load)})
+			items = append(items, fact{name: m.LoadShort(), value: FormatLoad(*cpu.Load)})
 		}
 		var work []fact
 		if n := v.Counts; n != nil {
-			work = append(work, fact{locales.For(cx).Processes(), count(cx, n.Processes)})
+			work = append(work, fact{name: m.Processes(), value: count(cx, n.Processes)})
 			if n.Threads > 0 {
-				work = append(work, fact{locales.For(cx).ColumnThreads(), count(cx, n.Threads)})
+				work = append(work, fact{name: m.ColumnThreads(), value: count(cx, n.Threads)})
 			}
 			if booted(c.info().BootTime) {
-				work = append(work, fact{locales.For(cx).SystemUptime(), UptimeText(locales.For(cx), c.info(), v)})
+				work = append(work, fact{name: m.SystemUptime(), value: UptimeText(m, c.info(), v)})
 			}
 		}
 		return factRows(p, items, work)
 	})
-	chart := chartCard(cx, historyPlot{s, "cpu-page-chart", c.cpu.Get, percentPlot}, usageLead(cx, s, p, locales.For(cx).ProcessorUse(), c.cpu.Get, FormatPercent), stats)
-	return kit.Page{TestID: "cpu-page", ScrollKey: nav.CPU, Header: hardwareHeader(cx, nav.CPU, s, func() string { return CPUFoot(locales.For(cx), c.info()) }), Children: []core.Node{
-		cpuAlert(), watchErrorBanner(s), chart, coreDetails(cx, c), tablePair(topApps(cx, s, colCPU), processTable{Title: locales.For(cx).ProcessRank(), Sorted: byCPU, TestID: "cpu-page-top", Latest: s.Latest}),
+	top := appRanking(cx, s, "cpu-page-top", m.TopCPU(), pageRanks, colCPU, colCPU, colMemory)
+	top.Bar = wideBar
+	top.More = pageLink(cx, m.DashboardAllProcesses(), "cpu-page-processes", func(n *nav.Navigator) { n.Go(nav.Processes) })
+	return kit.Page{TestID: "cpu-page", ScrollKey: nav.CPU, Header: hardwareHeader(cx, nav.CPU, s, func() string { return CPUFoot(m, c.info()) }), Children: []core.Node{
+		cpuAlert(), watchErrorBanner(s), chartCard(cx, plot, lead, stats), coreDetails(cx, c), top,
 	}}
+}
+
+// pageRanks is how many apps the ranking of a page about one kind of hardware lists.
+const pageRanks = 8
+
+// wideBar is the width of the bars in a ranking as wide as the page.
+const wideBar core.Points = 180
+
+// pageLink is the link under a list to the page that shows all of it.
+func pageLink(cx *core.Scope, text, testID string, open func(*nav.Navigator)) core.Node {
+	return kit.Link{Start: true, Text: always(text), TestID: testID, OnPress: func() {
+		if n := nav.Use(cx); n != nil {
+			open(n)
+		}
+	}}
+}
+
+// heatChart is the CPU's temperature over time.
+func heatChart(cx *core.Scope, s *State) *core.Memo[Chart] {
+	return core.NewMemoFunc(cx, func() Chart {
+		return PointChart(s.Points(), func(p sysinfo.Point) (float64, bool) { return p.CPUCelsius, p.HasCPUHeat })
+	}, nil)
 }
 
 func capacity(n uint64) string { return FormatBytes(float64(n)) }
@@ -126,42 +182,67 @@ func memoryPage(cx *core.Scope, s *State) core.Node {
 		if m.Total == 0 {
 			return nil
 		}
-		items := []fact{{locales.For(cx).MemoryTotal(), FormatMemory(m.Total)}, {locales.For(cx).FreeShort(), FormatMemory(m.Available)}}
+		items := []fact{{name: locales.For(cx).MemoryTotal(), value: FormatMemory(m.Total)}, {name: locales.For(cx).FreeShort(), value: FormatMemory(m.Available)}}
 		if m.Swap != nil {
-			items = append(items, fact{SwapLabel(locales.For(cx), runtime.GOOS), FormatMemory(m.Swap.Used)})
+			items = append(items, fact{name: SwapLabel(locales.For(cx), runtime.GOOS), value: FormatMemory(m.Swap.Used)})
 		}
 		if m.StallPercent != nil {
-			items = append(items, fact{locales.For(cx).StallRatio(), fmt.Sprintf("%.2f%%", *m.StallPercent)})
+			items = append(items, fact{name: locales.For(cx).StallRatio(), value: fmt.Sprintf("%.2f%%", *m.StallPercent)})
 		} else if m.Pressure != "" {
 			text := PressureText(locales.For(cx), m.Pressure)
 			if m.PressurePercent != nil {
 				text += " " + FormatPercent(*m.PressurePercent)
 			}
-			items = append(items, fact{locales.For(cx).MemoryPressure(), text})
+			items = append(items, fact{name: locales.For(cx).MemoryPressure(), value: text})
 		}
 		if m.PageInsPerSec != nil && m.PageOutsPerSec != nil {
 			pages := func(n float64) string {
 				return locales.For(cx).PerSecond(cmp.Or(count(cx, int(math.Round(n))), "0"))
 			}
-			items = append(items, fact{locales.For(cx).PageIns(), pages(*m.PageInsPerSec)}, fact{locales.For(cx).PageOuts(), pages(*m.PageOutsPerSec)})
+			items = append(items, fact{name: locales.For(cx).PageIns(), value: pages(*m.PageInsPerSec)}, fact{name: locales.For(cx).PageOuts(), value: pages(*m.PageOutsPerSec)})
 		}
-		var kinds []fact
-		var cache core.Node
+		nodes := []core.Node{factRows(p, items)}
 		if runtime.GOOS == "darwin" && (m.App > 0 || m.Compressed > 0 || m.Wired > 0) {
-			kinds = append(kinds, fact{locales.For(cx).AppsShort(), FormatMemory(m.App)}, fact{locales.For(cx).WiredShort(), FormatMemory(m.Wired)}, fact{locales.For(cx).CompressedShort(), FormatMemory(m.Compressed)}, fact{locales.For(cx).CacheShort(), FormatMemory(m.Cached)})
+			kinds := []memoryKind{{locales.For(cx).AppsShort(), m.App, p.ChartMemory}, {locales.For(cx).WiredShort(), m.Wired, p.ChartCPU}, {locales.For(cx).CompressedShort(), m.Compressed, p.ChartNetDown}, {locales.For(cx).CacheShort(), m.Cached, p.TextMuted}}
+			nodes = append(nodes, memoryBar(p, m.Total, kinds))
+			row := make([]fact, len(kinds))
+			for i, k := range kinds {
+				row[i] = fact{name: k.name, value: FormatMemory(k.bytes), color: k.color}
+			}
+			nodes = append(nodes, facts(p, row...))
 		} else if runtime.GOOS == "linux" && m.Cached > 0 {
-			cache = metricLine(p, locales.For(cx).CacheShort(), FormatMemory(m.Cached))
+			nodes = append(nodes, metricLine(p, locales.For(cx).CacheShort(), FormatMemory(m.Cached)))
 		}
-		return core.View{TestID: "memory-page-meter", Style: core.Style{Gap: 14}, Children: []core.Node{factRows(p, items, kinds), cache}}
+		return core.View{Style: core.Style{Gap: 14}, Children: nodes}
 	})
-	chart := chartCard(cx, historyPlot{s, "memory-page-chart", c.memory.Get, percentPlot}, lead, stats)
+	chart := chartCard(cx, historyPlot{state: s, id: "memory-page-chart", chart: c.memory.Get, unit: percentPlot}, lead, stats)
+	top := appRanking(cx, s, "memory-page-top", locales.For(cx).TopMemory(), pageRanks, colMemory, colMemory, colCPU)
+	top.Bar = wideBar
+	top.More = pageLink(cx, locales.For(cx).DashboardAllProcesses(), "memory-page-processes", func(n *nav.Navigator) { n.GoApp("", string(colMemory)) })
 	return kit.Page{TestID: "memory-page", ScrollKey: nav.Memory, Header: hardwareHeader(cx, nav.Memory, s, nil), Children: []core.Node{
-		watchErrorBanner(s), chart, tablePair(topApps(cx, s, colMemory), processTable{Title: locales.For(cx).ProcessRank(), Sorted: byMemory, TestID: "memory-page-top", Latest: s.Latest}),
+		watchErrorBanner(s), chart, top,
 	}}
 }
 
+// memoryKind is what a part of the memory is used for, in the color the bar has for it.
+type memoryKind struct {
+	name  string
+	bytes uint64
+	color core.Color
+}
+
+// memoryBar parts the whole memory by its kinds; what is left of the track is free. The facts under it give the figures and name the colors.
+func memoryBar(p kit.Palette, total uint64, kinds []memoryKind) core.Node {
+	bar := core.View{TestID: "memory-page-meter", Style: core.Style{Direction: core.Row, Gap: 1, Height: core.Pt(8), CornerRadius: 4, Overflow: core.Hidden, Background: p.MeterTrack}}
+	for _, k := range kinds {
+		share := float32(min(1, float64(k.bytes)/float64(total)) * 100)
+		bar.Children = append(bar.Children, core.View{Style: core.Style{Width: core.Pct(share), Height: core.Pt(8), Background: k.color}})
+	}
+	return bar
+}
+
 func GPUPage(cx *core.Scope) core.Node {
-	s := newState(cx, DepsKey.Use(cx).Sysinfo, sysinfo.WithGPU)
+	s := newState(cx, DepsKey.Use(cx).Sysinfo, sysinfo.WithGPU|sysinfo.WithSensors)
 	return translated(func(cx *core.Scope) core.Node { return gpuPage(cx, s) })
 }
 func gpuPage(cx *core.Scope, s *State) core.Node {
@@ -187,24 +268,24 @@ func gpuPage(cx *core.Scope, s *State) core.Node {
 		g := v.GPU
 		var items []fact
 		if g.MemoryInUse > 0 {
-			items = append(items, fact{locales.For(cx).UsedVideo(), FormatMemory(g.MemoryInUse)})
+			items = append(items, fact{name: locales.For(cx).UsedVideo(), value: FormatMemory(g.MemoryInUse)})
 		}
 		if d := g.Device; d != nil && d.FreeVRAM != nil {
-			items = append(items, fact{locales.For(cx).FreeVideo(), FormatMemory(*d.FreeVRAM)})
+			items = append(items, fact{name: locales.For(cx).FreeVideo(), value: FormatMemory(*d.FreeVRAM)})
 		}
 		if g.SharedMemory > 0 {
-			items = append(items, fact{locales.For(cx).GpuMemoryShared(), FormatMemory(g.SharedMemory)})
+			items = append(items, fact{name: locales.For(cx).GpuMemoryShared(), value: FormatMemory(g.SharedMemory)})
 		}
 		if g.MemoryAllocated > 0 {
 			label := locales.For(cx).GpuMemoryAllocated()
 			if runtime.GOOS == "linux" {
 				label = locales.For(cx).GpuMemoryTotal()
 			}
-			items = append(items, fact{label, FormatMemory(g.MemoryAllocated)})
+			items = append(items, fact{name: label, value: FormatMemory(g.MemoryAllocated)})
 		}
 		if g.Device == nil || g.Device.Temperature == nil {
 			if t, ok := v.GPUHeat(); ok {
-				items = append(items, fact{locales.For(cx).HeatShort(), fmt.Sprintf("%.1f °C", t)})
+				items = append(items, fact{name: locales.For(cx).HeatShort(), value: FormatHeat(t)})
 			}
 		}
 		if len(items) == 0 {
@@ -230,7 +311,7 @@ func gpuPage(cx *core.Scope, s *State) core.Node {
 			}
 			return hardwareNotice(p, "gpu", msg)
 		}
-		return chartCard(cx, historyPlot{s, "gpu-page-chart", chart.Get, percentPlot}, usageLead(cx, s, p, locales.For(cx).GraphicsUse(), chart.Get, FormatPercent), stats)
+		return chartCard(cx, historyPlot{state: s, id: "gpu-page-chart", chart: chart.Get, unit: percentPlot}, usageLead(cx, s, p, leadLabel(p, locales.For(cx).GraphicsUse()), chart.Get, FormatPercent), stats)
 	})
 	engines := core.Dynamic(func(*core.Scope) core.Node {
 		v := s.Latest()
@@ -240,7 +321,7 @@ func gpuPage(cx *core.Scope, s *State) core.Node {
 		g := v.GPU
 		var nodes []core.Node
 		add := func(name string, value float64) {
-			nodes = append(nodes, metricLine(p, name, FormatPercent(value)), meter(name, func() float64 { return value }, func() Level { return UsageLevel(value) }, "engine-"+name))
+			nodes = append(nodes, gaugeRow(p, name, "engine-"+name, value, FormatPercent(value)))
 		}
 		for _, e := range g.Engines {
 			add(engmsg.For(cx, e.Name), e.Percent)
@@ -254,7 +335,7 @@ func gpuPage(cx *core.Scope, s *State) core.Node {
 		if len(nodes) == 0 {
 			return nil
 		}
-		return section(p, locales.For(cx).EngineUsage(), func() []core.Node { return nodes })
+		return gaugeCard(p, locales.For(cx).EngineUsage(), "gpu-engines", nodes)
 	})
 	return kit.Page{TestID: "gpu-page", ScrollKey: nav.GPU, Header: hardwareHeader(cx, nav.GPU, s, model), Children: []core.Node{watchErrorBanner(s), body, gpuTelemetry(cx, s), engines}}
 }
@@ -281,7 +362,7 @@ func gpuTelemetry(cx *core.Scope, s *State) core.Node {
 		}
 		return core.Show{When: func() bool { d := device(); return d != nil && read(d) != nil }, Then: func(*core.Scope) core.Node {
 			top := line(flexible(kit.Text(title, 14, kit.Semibold, p.TextSecondary)), kit.Tabular(kit.TextFunc(value, 22, kit.Semibold, p.Text)))
-			return kit.Card{Padding: core.Symmetric(15, 20), Gap: 11, Children: []core.Node{top, historyPlot{s, id, data.Get, unit}}}
+			return kit.Card{Padding: core.Symmetric(15, 20), Gap: 11, Children: []core.Node{top, historyPlot{state: s, id: id, chart: data.Get, unit: unit}}}
 		}}
 	}
 	thermal := plot(locales.For(cx).GraphicsHeat(), "gpu-temperature", temperaturePlot, func(p sysinfo.Point) (float64, bool) { return p.GPUCelsius, p.HasGPUHeat }, func(d *sysinfo.GPUDevice) *float64 { return d.Temperature }, "°C")
@@ -294,7 +375,7 @@ func gpuTelemetry(cx *core.Scope, s *State) core.Node {
 		var items []fact
 		add := func(name string, v *float64, unit string) {
 			if v != nil {
-				items = append(items, fact{name, fmt.Sprintf("%.0f %s", *v, unit)})
+				items = append(items, fact{name: name, value: fmt.Sprintf("%.0f %s", *v, unit)})
 			}
 		}
 		add(locales.For(cx).CoreClock(), d.CoreMHz, "MHz")
@@ -303,7 +384,7 @@ func gpuTelemetry(cx *core.Scope, s *State) core.Node {
 		if len(items) == 0 {
 			return nil
 		}
-		return kit.Card{Padding: core.Symmetric(16, 22), Children: []core.Node{facts(p, items...)}}
+		return kit.Card{Padding: core.Symmetric(16, 20), Children: []core.Node{facts(p, items...)}}
 	})
 	return core.Show{When: func() bool { return device() != nil }, Then: func(*core.Scope) core.Node {
 		return core.View{Style: core.Style{Gap: 14}, Children: []core.Node{tablePair(thermal, power), clocks}}
@@ -311,7 +392,7 @@ func gpuTelemetry(cx *core.Scope, s *State) core.Node {
 }
 
 func hardwareNotice(p kit.Palette, icon, text string) core.Node {
-	return kit.Card{Padding: core.Symmetric(20, 22), Children: []core.Node{line(kit.Glyph{Name: icon, Size: 20, Color: p.TextMuted}, kit.Text(text, 13, kit.Regular, p.TextSecondary))}}
+	return kit.Card{Padding: core.Symmetric(20, 20), Children: []core.Node{line(kit.Glyph{Name: icon, Size: 20, Color: p.TextMuted}, kit.Text(text, 13, kit.Regular, p.TextSecondary))}}
 }
 
 func DiskPage(cx *core.Scope) core.Node {
@@ -327,36 +408,28 @@ func diskPage(cx *core.Scope, s *State) core.Node {
 		}
 		return "—", "—"
 	})
-	usage := core.Dynamic(func(*core.Scope) core.Node {
-		d := c.diskUsage()
-		if d.Total == 0 {
-			return nil
-		}
-		stats := []fact{{locales.For(cx).VolumeUse(), FormatPercent(DiskUsedPercent(d))}, {locales.For(cx).DialUsed(), capacity(d.Used)}, {locales.For(cx).FreeShort(), capacity(d.Free)}, {locales.For(cx).MemoryTotal(), capacity(d.Total)}}
-		var moved []fact
-		if v := s.Latest(); v != nil && v.DiskTotals != nil {
-			moved = []fact{{locales.For(cx).ReadTotal(), capacity(v.DiskTotals.Read)}, {locales.For(cx).Written(), capacity(v.DiskTotals.Written)}}
-		}
-		return core.View{Style: core.Style{Gap: 14}, Children: []core.Node{factRows(p, stats, moved), meter(locales.For(cx).SystemDiskUsed(), func() float64 { return DiskUsedPercent(d) }, func() Level { return UsageLevel(DiskUsedPercent(d)) }, "disk-page-meter")}}
-	})
-	var actions []core.Node
-	if runtime.GOOS != "linux" {
-		actions = append(actions, kit.Button{Text: locales.For(cx).OpenSpace(), Variant: kit.ButtonGhost, OnPress: func() {
-			if n := nav.Use(cx); n != nil {
-				n.Go(nav.Space)
+	totals := core.Show{When: func() bool { v := s.Latest(); return v != nil && v.DiskTotals != nil }, Then: func(cx *core.Scope) core.Node {
+		return core.Dynamic(func(*core.Scope) core.Node {
+			v := s.Latest()
+			if v == nil || v.DiskTotals == nil {
+				return nil
 			}
-		}})
-	}
-	return kit.Page{TestID: "disk-page", ScrollKey: nav.Disk, Header: hardwareHeader(cx, nav.Disk, s, nil, actions...), Children: []core.Node{
-		watchErrorBanner(s), chartCard(cx, historyPlot{s, "disk-page-chart", c.disk.Get, ratePlot}, lead, usage), volumes(cx), tablePair(topApps(cx, s, colRead), topApps(cx, s, colWrite)),
+			return facts(p, fact{name: locales.For(cx).ReadTotal(), value: capacity(v.DiskTotals.Read)}, fact{name: locales.For(cx).Written(), value: capacity(v.DiskTotals.Written)})
+		})
+	}}
+	return kit.Page{TestID: "disk-page", ScrollKey: nav.Disk, Header: hardwareHeader(cx, nav.Disk, s, nil), Children: []core.Node{
+		watchErrorBanner(s), chartCard(cx, historyPlot{state: s, id: "disk-page-chart", chart: c.disk.Get, unit: ratePlot}, lead, totals), volumes(cx),
+		tablePair(appRanking(cx, s, "disk-page-read", locales.For(cx).TopRead(), pageRanks, colRead), appRanking(cx, s, "disk-page-write", locales.For(cx).TopWrite(), pageRanks, colWrite)),
 	}}
 }
 
 func NetworkPage(cx *core.Scope) core.Node {
-	s := NewState(cx, DepsKey.Use(cx).Sysinfo)
-	return translated(func(cx *core.Scope) core.Node { return networkPage(cx, s) })
+	s, all := NewState(cx, DepsKey.Use(cx).Sysinfo), core.NewSignal(cx, false)
+	return translated(func(cx *core.Scope) core.Node { return networkPage(cx, s, all) })
 }
-func networkPage(cx *core.Scope, s *State) core.Node {
+
+// networkPage lists every interface while all is set, else those that carry the computer's traffic.
+func networkPage(cx *core.Scope, s *State, all *core.Signal[bool]) core.Node {
 	p := kit.PaletteOf(cx)
 	c := hardwareCards(cx, s)
 	lead := pairedRates(p, locales.For(cx).Download(), locales.For(cx).Upload(), func() (string, string) {
@@ -365,9 +438,8 @@ func networkPage(cx *core.Scope, s *State) core.Node {
 		}
 		return "—", "—"
 	})
-	action := kit.Button{Text: locales.For(cx).NetworkConnections(), OnPress: func() { nav.Use(cx).Go(nav.Connections) }}
-	return kit.Page{TestID: "network-page", ScrollKey: nav.Network, Header: hardwareHeader(cx, nav.Network, s, nil, action), Children: []core.Node{
-		watchErrorBanner(s), chartCard(cx, historyPlot{s, "network-page-chart", c.net.Get, ratePlot}, lead), interfaces(cx, s), appTraffic(cx, s),
+	return kit.Page{TestID: "network-page", ScrollKey: nav.Network, Header: hardwareHeader(cx, nav.Network, s, nil), Children: []core.Node{
+		watchErrorBanner(s), chartCard(cx, historyPlot{state: s, id: "network-page-chart", chart: c.net.Get, unit: ratePlot}, lead), appTraffic(cx, s), interfaces(cx, s, all),
 	}}
 }
 
@@ -382,17 +454,15 @@ func energyPage(cx *core.Scope, s *State) core.Node {
 		return PointChart(s.Points(), func(p sysinfo.Point) (float64, bool) { return p.BatteryPercent, p.HasBattery })
 	}, nil)
 	present := core.NewMemo(cx, func() bool { return c.battery().Present })
-	heat := core.NewMemoFunc(cx, func() Chart {
-		return PointChart(s.Points(), func(p sysinfo.Point) (float64, bool) { return p.CPUCelsius, p.HasCPUHeat })
-	}, nil)
+	heat := heatChart(cx, s)
 	hasHeat := core.NewMemo(cx, func() bool { _, ok := s.Latest().CPUHeat(); return ok })
 	card := core.Dynamic(func(cx *core.Scope) core.Node {
 		if !present.Get() {
 			if !hasHeat.Get() {
 				return nil
 			}
-			lead := usageLead(cx, s, p, locales.For(cx).CpuTemperature(), heat.Get, func(v float64) string { return fmt.Sprintf("%.0f°C", v) })
-			return chartCard(cx, historyPlot{s, "energy-page-chart", heat.Get, temperaturePlot}, lead)
+			lead := usageLead(cx, s, p, leadLabel(p, locales.For(cx).CpuTemperature()), heat.Get, FormatHeat)
+			return chartCard(cx, historyPlot{state: s, id: "energy-page-chart", chart: heat.Get, unit: temperaturePlot}, lead)
 		}
 		lead := mainReading(p, locales.For(cx).BatteryRemaining(), func() string { return FormatPercent(c.battery().Percent) }, func() string {
 			return cmp.Or(BatteryCaption(locales.For(cx), c.battery()), locales.For(cx).PowerUnknown())
@@ -400,43 +470,40 @@ func energyPage(cx *core.Scope, s *State) core.Node {
 		stats := core.Dynamic(func(*core.Scope) core.Node {
 			b := c.battery()
 			var items []fact
-			if b.HealthPercent != nil {
-				items = append(items, fact{locales.For(cx).BatteryHealth(), FormatPercent(*b.HealthPercent)})
-			}
-			if b.CycleCount != nil {
-				items = append(items, fact{locales.For(cx).BatteryCycles(), locales.For(cx).BatteryCyclesValue(*b.CycleCount)})
-			}
 			if b.PowerWatts != nil {
-				items = append(items, fact{locales.For(cx).PowerBattery(), fmt.Sprintf("%.2f W", *b.PowerWatts)})
+				items = append(items, fact{name: locales.For(cx).PowerBattery(), value: FormatWatts(*b.PowerWatts)})
 			}
 			if b.SystemWatts != nil {
-				items = append(items, fact{locales.For(cx).PowerInput(), fmt.Sprintf("%.2f W", *b.SystemWatts)})
+				items = append(items, fact{name: locales.For(cx).PowerInput(), value: FormatWatts(*b.SystemWatts)})
+			}
+			if b.HealthPercent != nil {
+				items = append(items, fact{name: locales.For(cx).BatteryHealth(), value: FormatPercent(*b.HealthPercent)})
+			}
+			if b.CycleCount != nil {
+				items = append(items, fact{name: locales.For(cx).BatteryCycles(), value: count(cx, *b.CycleCount)})
 			}
 			var pack []fact
 			capacity := func(label string, mAh, mWh *int) {
 				if mAh != nil {
-					pack = append(pack, fact{label, count(cx, *mAh) + " mAh"})
+					pack = append(pack, fact{name: label, value: count(cx, *mAh) + " mAh"})
 				} else if mWh != nil {
-					pack = append(pack, fact{label, count(cx, *mWh) + " mWh"})
+					pack = append(pack, fact{name: label, value: count(cx, *mWh) + " mWh"})
 				}
 			}
 			capacity(locales.For(cx).BatteryCapacity(), b.FullChargeMAh, b.FullChargeMWh)
 			capacity(locales.For(cx).BatteryDesign(), b.DesignMAh, b.DesignMWh)
-			if b.Celsius != nil {
-				pack = append(pack, fact{locales.For(cx).HeatShort(), fmt.Sprintf("%.1f °C", *b.Celsius)})
-			}
 			if b.AdapterWatts != nil {
-				pack = append(pack, fact{locales.For(cx).PowerAdapter(), fmt.Sprintf("%.0f W", *b.AdapterWatts)})
+				pack = append(pack, fact{name: locales.For(cx).PowerAdapter(), value: fmt.Sprintf("%.0f W", *b.AdapterWatts)})
 			}
 			return factRows(p, items, pack)
 		})
-		return chartCard(cx, historyPlot{s, "energy-page-chart", battery.Get, percentPlot}, lead, stats)
+		return chartCard(cx, historyPlot{state: s, id: "energy-page-chart", chart: battery.Get, unit: percentPlot, hour: true}, lead, stats)
 	})
 	watts := core.NewMemoFunc(cx, func() Chart {
 		return PointChart(s.Points(), func(p sysinfo.Point) (float64, bool) { return p.MachineWatts, p.HasMachineWatts })
 	}, nil)
 	power := core.Show{When: func() bool { _, ok := s.Latest().MachineWatts(); return ok }, Then: func(cx *core.Scope) core.Node {
-		return chartCard(cx, historyPlot{s, "energy-page-power", watts.Get, powerPlot}, usageLead(cx, s, p, locales.For(cx).PowerMachine(), watts.Get, FormatWatts))
+		return chartCard(cx, historyPlot{state: s, id: "energy-page-power", chart: watts.Get, unit: powerPlot}, usageLead(cx, s, p, leadLabel(p, locales.For(cx).PowerMachine()), watts.Get, FormatWatts))
 	}}
 	model := func() string {
 		if s.Latest() != nil && !present.Get() {
@@ -445,6 +512,6 @@ func energyPage(cx *core.Scope, s *State) core.Node {
 		return ""
 	}
 	return kit.Page{TestID: "energy-page", ScrollKey: nav.Energy, Header: hardwareHeader(cx, nav.Energy, s, model), Children: []core.Node{
-		cpuAlert(), watchErrorBanner(s), card, power, energyDetails(cx, s), energyAlert(cx),
+		cpuAlert(), watchErrorBanner(s), card, energyUse(cx, s), power, alertNote(cx),
 	}}
 }

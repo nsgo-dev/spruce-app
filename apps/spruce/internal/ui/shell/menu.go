@@ -106,6 +106,7 @@ func applicationMenu(lang string, m menuState) []desktop.MenuItem {
 			action(nav.CommandPreview, msgs.MenuPreview(), "", cmds.Preview), sep,
 			action(nav.CommandUp, msgs.MenuUp(), "mod+up", cmds.Up), sep,
 			action(nav.CommandTrash, msgs.MenuTrash(), "mod+backspace", cmds.Trash),
+			action(nav.CommandQuit, msgs.MenuQuitProcess(), "", cmds.Quit),
 		}},
 		{Label: msgs.MenuView(), Items: []desktop.MenuItem{
 			{Label: msgs.MenuCheckAgain(), Shortcut: "mod+r", When: core.MenuNotEditing, Disabled: m.blocked || !n.CanRefresh(), OnSelect: seen(cmds.Refresh)},

@@ -25,6 +25,7 @@ import (
 // busyMac is a sample of a Mac with n processes: apps with their helpers, tools and the system's own, which keep their figures to themselves.
 func busyMac(at time.Time, n int) sysinfo.Vitals {
 	v := healthfake.Sample(at)
+	v.Processes.All = nil
 	v.Counts = &sysinfo.Counts{Processes: n, Threads: n * 5}
 	watts := 14.2
 	v.Battery.LoadWatts = &watts
@@ -118,8 +119,6 @@ func TestScreensProcesses(t *testing.T) {
 				}
 			}
 			open(nav.Processes, 60)
-			waitSamples(a, "id:process-table-row-"+firstProcess())
-			a.Press("id:process-group")
 			waitSamples(a, "id:process-table-row-app-Music")
 			// The traffic takes two reads.
 			a.Advance(6 * time.Second)

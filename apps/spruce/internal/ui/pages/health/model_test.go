@@ -145,13 +145,8 @@ func TestLevelsAndPlatformWording(t *testing.T) {
 		BatteryLevel(sysinfo.BatteryStats{State: sysinfo.BatteryCharging, Percent: 5}) != LevelNormal {
 		t.Error("the battery is critical only while it runs the machine at 10% or less")
 	}
-	check(t, "cores label", CoresLabel(zh, []float64{10, 40, 5, 38.6}), "各核心占用：10%、40%、5%、39%")
 	check(t, "swap darwin", SwapLabel(zh, "darwin"), "交换内存")
 	check(t, "swap windows", SwapLabel(zh, "windows"), "页面文件")
-	check(t, "footnote darwin", ProcessFootnote(zh, "darwin"),
-		"CPU 按单个处理器核心计算，100% 即占满一个核心，与活动监视器一致。系统进程的部分数据可能无法读取。仅可在进程页确认后退出自己的进程。")
-	check(t, "footnote windows", ProcessFootnote(zh, "windows"),
-		"CPU 按单个处理器核心计算，100% 即占满一个核心；任务管理器按全部核心显示，数值会更低。受保护的系统进程读不到 CPU 占用。仅可在进程页确认后退出自己的进程。")
 	check(t, "process cpu unknown", ProcessCPU(sysinfo.ProcessUsage{}), "—")
 	check(t, "process memory unknown", ProcessMemory(sysinfo.ProcessUsage{}), "—")
 }
@@ -264,8 +259,6 @@ func TestEnglishWording(t *testing.T) {
 	check(t, "boot time", FormatBootTime(en, f, time.Date(2025, 11, 11, 9, 5, 0, 0, time.Local)), "Nov 11, 9:05 AM")
 	check(t, "charging", BatteryCaption(en, sysinfo.BatteryStats{State: sysinfo.BatteryCharging, MinutesRemaining: ptr(38)}), "Charging · 38 min until full")
 	check(t, "discharging", BatteryTimeText(en, sysinfo.BatteryDischarging, ptr(185)), "About 3 hr 5 min left")
-	check(t, "one cycle", en.BatteryCyclesValue(1), "1 cycle")
-	check(t, "cycles", en.BatteryCyclesValue(213), "213 cycles")
 	cores := func(physical, logical, performance, efficiency int) string {
 		return CoresText(en, sysinfo.SystemInfo{PhysicalCores: physical, LogicalCores: logical, PerformanceCores: performance, EfficiencyCores: efficiency})
 	}
@@ -274,12 +267,10 @@ func TestEnglishWording(t *testing.T) {
 	check(t, "cores P+E and threads", cores(14, 20, 6, 8), "14 cores (6 performance + 8 efficiency), 20 threads")
 	check(t, "cores threads", cores(8, 16, 0, 0), "8 cores, 16 threads")
 	check(t, "threads only", cores(0, 1, 0, 0), "1 thread")
-	check(t, "cores label", CoresLabel(en, []float64{10, 40}), "Use of each core: 10%, 40%")
 	check(t, "alert for one minute", en.AlertOn(40, 1), "High CPU alerts: when one process uses more than 40% CPU for 1 minute")
 	check(t, "alert", en.AlertOn(40, 10), "High CPU alerts: when one process uses more than 40% CPU for 10 minutes")
 	check(t, "one process", en.ProcessCount(1), "1 item")
 	check(t, "processes", en.ProcessCount(12), "12 items")
-	check(t, "footnote", ProcessFootnote(en, "darwin"), "CPU is measured against one processor core: 100% means one core is fully used, as in Activity Monitor. Some data of system processes may be unavailable. You can quit only your own processes, on the Processes page, after confirming.")
 }
 
 // Cores of both kinds with more threads than cores, which no other test covers, read as they did in Chinese.

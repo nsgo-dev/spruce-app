@@ -57,29 +57,44 @@ func (t target) members(v *sysinfo.Vitals) []sysinfo.ProcessUsage {
 	return out
 }
 
-// quitAsk is a quit the user asked for, before the confirmation.
+// quitAsk is a quit the user asked for, before the confirmation: of the target key, by ending process.
 type quitAsk struct {
-	key   string
-	force bool
+	key     string
+	process sysinfo.ProcessUsage
+	force   bool
+}
+
+// choices are what the user chose to see on 进程, kept from one visit to the next while the app runs (Provide): the search, the processes by app, the order, the apps whose processes show, the row and whether its inspector is closed.
+type choices struct {
+	query    *core.Signal[string]
+	apps     *core.Signal[bool]
+	sorting  *core.Signal[table.Sort]
+	open     *core.Signal[map[string]bool]
+	selected *core.Signal[*target]
+	shut     *core.Signal[bool]
+}
+
+var choicesKey = core.NewKey[*choices]("spruce.health.processes", nil)
+
+func newChoices(cx *core.Scope) *choices {
+	return &choices{query: core.NewSignal(cx, ""), apps: core.NewSignal(cx, true), sorting: core.NewSignal(cx, table.Sort{Key: string(colCPU), Descending: true}),
+		open: core.NewSignalFunc(cx, map[string]bool{}, nil), selected: core.NewSignal[*target](cx, nil), shut: core.NewSignal(cx, false)}
 }
 
 // processList is the 进程 page's own state.
 type processList struct {
 	s    *State
 	deps Deps
-	// query, apps, sorting and open are what the user chose to see: the search, the processes by app, the order and the apps whose processes show.
-	query    *core.Signal[string]
-	apps     *core.Signal[bool]
-	sorting  *core.Signal[table.Sort]
-	open     *core.Signal[map[string]bool]
-	selected *core.Signal[*target]
-	ask      *core.Signal[quitAsk]
-	note     *core.Signal[quitNote]
-	traffic  func() map[int32]sysinfo.NetworkIO
-	icons    *programIcons
-	search   *core.Ref
-	aside    *aside
-	shown    *core.Memo[shownProcesses]
+	*choices
+	// wanted is a process to select once a sample tells which it is, known by its PID and name alone.
+	wanted  *core.Signal[*sysinfo.ProcessUsage]
+	ask     *core.Signal[quitAsk]
+	note    *core.Signal[quitNote]
+	traffic func() map[int32]sysinfo.NetworkIO
+	icons   *programIcons
+	search  *core.Ref
+	aside   *aside
+	shown   *core.Memo[shownProcesses]
 }
 
 // shownProcesses are the rows and how many processes the search left of all.
@@ -90,10 +105,13 @@ type shownProcesses struct {
 
 func newProcessList(cx *core.Scope, s *State) *processList {
 	deps := DepsKey.Use(cx)
-	l := &processList{s: s, deps: deps, query: core.NewSignal(cx, ""), apps: core.NewSignal(cx, false),
-		sorting: core.NewSignal(cx, table.Sort{Key: string(colCPU), Descending: true}), open: core.NewSignalFunc(cx, map[string]bool{}, nil),
-		selected: core.NewSignal[*target](cx, nil), ask: core.NewSignal(cx, quitAsk{}), note: core.NewSignal(cx, quitNoNote),
-		icons: newProgramIcons(cx), search: new(core.Ref), aside: newAside(cx)}
+	kept := choicesKey.Use(cx)
+	if kept == nil {
+		kept = newChoices(cx)
+	}
+	l := &processList{s: s, deps: deps, choices: kept, wanted: core.NewSignal[*sysinfo.ProcessUsage](cx, nil),
+		ask: core.NewSignal(cx, quitAsk{}), note: core.NewSignal(cx, quitNoNote),
+		icons: programIconsOf(cx), search: new(core.Ref), aside: &aside{shut: kept.shut}}
 	if runtime.GOOS == "darwin" {
 		l.traffic = hold(cx, s, watchTraffic(cx, deps.Runner, false).rates.Get, func(map[int32]sysinfo.NetworkIO) bool { return true })
 	} else {
@@ -103,18 +121,69 @@ func newProcessList(cx *core.Scope, s *State) *processList {
 	if n := nav.Use(cx); n != nil {
 		// A process pressed elsewhere is shown here, whatever a search or a pause leaves out.
 		cx.Effect(func() {
-			if p := n.TakeProcess(); p != nil {
-				cx.Batch(func() {
-					l.query.Set("")
-					if core.Untracked(cx, s.Paused) {
-						s.TogglePause()
-					}
-					l.relate(*p)
-				})
+			if r := n.TakeProcess(); r != nil {
+				cx.Batch(func() { l.show(*r) })
 			}
 		})
 	}
+	returning := l.selected.GetUntracked() != nil
+	cx.Effect(func() {
+		v := s.Latest()
+		if v == nil || v.Processes == nil {
+			return
+		}
+		cx.Batch(func() { l.settle(v, returning) })
+		returning = false
+	})
 	return l
+}
+
+// show selects what a link asked for, whatever a search or a pause leaves out.
+func (l *processList) show(r nav.ProcessRequest) {
+	l.query.Set("")
+	if core.Untracked(l.s.cx, l.s.Paused) {
+		l.s.TogglePause()
+	}
+	if r.Sort != "" {
+		l.sorting.Set(table.Sort{Key: r.Sort, Descending: true})
+	}
+	l.wanted.Set(nil)
+	switch {
+	case r.App != "":
+		l.apps.Set(true)
+		l.choose(&target{App: r.App})
+	case r.Process.PID == 0:
+		// The list alone, sorted.
+	case r.Process.Created == 0:
+		l.choose(nil)
+		l.wanted.Set(&r.Process)
+	default:
+		l.relate(r.Process)
+	}
+}
+
+// settle has the selection fit the processes of v: the one wanted, or a search for its name once it is gone; the process of an app that has only one, which is its row; and nothing for one that ended while the user was on another page.
+func (l *processList) settle(v *sysinfo.Vitals, returning bool) {
+	if want := l.wanted.Get(); want != nil {
+		l.wanted.Set(nil)
+		list := allProcesses(v)
+		if i := slices.IndexFunc(list, func(p sysinfo.ProcessUsage) bool { return p.PID == want.PID && p.Name == want.Name }); i >= 0 {
+			l.relate(list[i])
+		} else {
+			l.query.Set(want.Name)
+		}
+		return
+	}
+	t := l.selected.Get()
+	if t == nil {
+		return
+	}
+	switch members := t.members(v); {
+	case len(members) == 0 && returning:
+		l.selected.Set(nil)
+	case len(members) == 1 && t.App != "":
+		l.selected.Set(&target{Process: members[0]})
+	}
 }
 
 func (l *processList) list() shownProcesses {
@@ -208,12 +277,23 @@ func (l *processList) page(cx *core.Scope) core.Node {
 	if l.deps.Reveal != nil {
 		reveal = func() { l.reveal(core.Untracked(cx, selectedProgram)) }
 	}
-	useSearchAndReveal(cx, l.search, reveal, func() bool { return selectedProgram() != "" })
-	return tablePage{TestID: "processes-page", Problem: watchErrorBanner(l.s), Panel: l.inspector(), PanelShown: l.inspecting, ClosePanel: l.aside.close,
-		Header: kit.PageHeader{Route: nav.Processes, Subtitle: func() string { return l.counts(m) }},
+	useSearchAndReveal(cx, l.search, reveal, func() bool { return selectedProgram() != "" }, nav.Commands{
+		Quit: func() {
+			if t := l.selected.GetUntracked(); t != nil {
+				l.askQuit(*t, false)
+			}
+		},
+		Can: func(nav.Command) bool { t := l.selected.Get(); return t != nil && l.canQuit(*t) }})
+	monitor, monitorProblem := systemMonitor(cx)
+	header := kit.PageHeader{Route: nav.Processes, Subtitle: func() string { return l.counts(m) }}
+	if monitor != nil {
+		header.Actions = []core.Node{monitor}
+	}
+	return tablePage{TestID: "processes-page", Problem: core.Group{watchErrorBanner(l.s), monitorProblem}, Panel: l.inspector(), PanelShown: l.inspecting, ClosePanel: l.aside.close,
+		Header: header,
 		Toolbar: line(
 			kit.Segmented[bool]{Label: m.DisplayMode(), Value: l.apps.Get, OnChange: l.apps.Set, Options: []kit.Option[bool]{
-				{Value: false, Label: m.ByProcess(), TestID: "process-separate"}, {Value: true, Label: m.ProcessGroup(), TestID: "process-group"}}},
+				{Value: true, Label: m.ProcessGroup(), TestID: "process-group"}, {Value: false, Label: m.ByProcess(), TestID: "process-separate"}}},
 			kit.SearchField{TestID: "process-search", Label: m.ProcessSearchHint(), Value: l.query.Get, OnChange: l.query.Set, Ref: l.search, OnEscape: l.escape,
 				OnMove: func(delta int) {
 					l.selectKey(core.Untracked(cx, func() string {
@@ -296,14 +376,18 @@ func (l *processList) counts(m locales.Messages) string {
 	return m.ProcessCounts(v.Counts.Processes, v.Counts.Threads)
 }
 
-// totals are the whole machine's figures, whatever the search leaves.
+// totals are the whole machine's figures, whatever the search leaves: the CPU in the unit of its column, out of all the cores.
 func (l *processList) totals(p kit.Palette, m locales.Messages) []core.Node {
 	return []core.Node{
 		total(p, "CPU", func() string {
-			if v := l.s.Latest(); v != nil && v.CPU != nil {
-				return FormatPercent(v.CPU.Percent)
+			v := l.s.Latest()
+			if v == nil || v.CPU == nil {
+				return ""
 			}
-			return ""
+			if cores := float64(len(v.CPU.PerCore)); cores > 0 {
+				return FormatPercent(v.CPU.Percent*cores) + " / " + FormatPercent(100*cores)
+			}
+			return FormatPercent(v.CPU.Percent)
 		}),
 		total(p, m.MemoryColumn(), func() string {
 			if v := l.s.Latest(); v != nil && v.Memory != nil {
@@ -346,7 +430,7 @@ func (l *processList) columns(m locales.Messages) []table.Column[processRow] {
 			Render: func(cx *core.Scope, c table.Cell[processRow]) core.Node {
 				return iconAndName(cx, l.icons, c, func(r processRow) (string, string) { return r.Executable, r.Command })
 			}},
-		number(colCPU, "% CPU", 78, 0, func(processRow) string { return m.CpuOfOneCore() }),
+		number(colCPU, "% CPU", 78, 0, func(processRow) string { return oneCoreNote(m, runtime.GOOS) }),
 		number(colMemory, m.MemoryColumn(), 82, 0, nil),
 		number(colDisk, m.CardDisk(), 84, 3, func(r processRow) string {
 			if r.Disk == nil {
@@ -391,22 +475,32 @@ func (l *processList) menu(cx *core.Scope, m locales.Messages) []desktop.MenuIte
 		}
 		items = append(items, kit.CopyPathItem(cx, path))
 	}
-	if t.App != "" {
-		return items
-	}
-	pid := strconv.Itoa(int(t.Process.PID))
-	items = append(items, desktop.MenuItem{Label: m.CopyPID(), OnSelect: func() { cx.SetClipboard(pid) }}, desktop.MenuItem{Separator: true})
 	disabled := core.Untracked(cx, func() bool { return !l.canQuit(*t) })
 	quit := func(label string, force bool) desktop.MenuItem {
 		return desktop.MenuItem{Label: label, Disabled: disabled, OnSelect: func() { l.askQuit(*t, force) }}
 	}
+	if t.App != "" {
+		if disabled {
+			return items
+		}
+		return append(items, desktop.MenuItem{Separator: true}, quit(m.QuitApp(t.App)+"…", false))
+	}
+	pid := strconv.Itoa(int(t.Process.PID))
+	items = append(items, desktop.MenuItem{Label: m.CopyPID(), OnSelect: func() { cx.SetClipboard(pid) }}, desktop.MenuItem{Separator: true})
 	return append(items, quit(m.QuitAsk(), false), quit(m.ForceQuitAsk(), true))
 }
 
-// askQuit opens the confirmation of a quit of t, unless t cannot be quit any more.
+// askQuit opens the confirmation of a quit of t, in its inspector, unless t cannot be quit any more.
 func (l *processList) askQuit(t target, force bool) {
-	if now := l.selected.GetUntracked(); now == nil || now.key() != t.key() || !core.Untracked(l.s.cx, func() bool { return l.canQuit(t) }) {
+	now := l.selected.GetUntracked()
+	if now == nil || now.key() != t.key() {
 		return
 	}
-	l.ask.Set(quitAsk{key: t.key(), force: force})
+	var ends sysinfo.ProcessUsage
+	if core.Untracked(l.s.cx, func() (ok bool) { ends, ok = l.quits(t); return ok }) {
+		l.s.cx.Batch(func() {
+			l.aside.show()
+			l.ask.Set(quitAsk{key: t.key(), process: ends, force: force})
+		})
+	}
 }

@@ -63,25 +63,16 @@ var Parameters = map[string][]string{
 	"DurationDaysHours":    {"days", "hours"},
 	"BootTime":             {"date", "time_"},
 	"DashboardUpdated":     {"time_"},
-	"CardDetails":          {"page"},
-	"CoresUse":             {"list"},
 	"Load":                 {"averages"},
 	"CpuUser":              {"percent"},
 	"CpuSystem":            {"percent"},
-	"UsedOfTotal":          {"used", "total"},
 	"UsedSize":             {"used"},
-	"AvailableSize":        {"size"},
 	"VolumeSpace":          {"free", "total"},
-	"MemoryApp":            {"size"},
 	"MemoryWired":          {"size"},
 	"MemoryCompressed":     {"size"},
 	"MemoryCached":         {"size"},
-	"ReadRate":             {"rate"},
-	"WriteRate":            {"rate"},
 	"BatteryTimeLeft":      {"time_"},
 	"BatteryTimeToFull":    {"time_"},
-	"BatteryCyclesValue":   {"count"},
-	"BatteryCapacityValue": {"percent"},
 	"CoresPhysical":        {"cores"},
 	"CoresThreads":         {"cores", "threads"},
 	"CoresKinds":           {"cores", "performance", "efficiency"},
@@ -105,6 +96,11 @@ var Parameters = map[string][]string{
 	"ProcessFound":         {"count"},
 	"SystemUp":             {"time_"},
 	"PerSecond":            {"count"},
+	"AvailableOf":          {"total"},
+	"InterfacesMore":       {"count"},
+	"ListeningOn":          {"address"},
+	"QuitApp":              {"app"},
+	"QuitAppTitle":         {"app"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -120,25 +116,16 @@ type Translation struct {
 	DurationDaysHours    func(days int, hours int) string
 	BootTime             func(date string, time_ string) string
 	DashboardUpdated     func(hc string, time_ time.Time) string
-	CardDetails          func(page string) string
-	CoresUse             func(list string) string
 	Load                 func(averages string) string
 	CpuUser              func(percent string) string
 	CpuSystem            func(percent string) string
-	UsedOfTotal          func(used string, total string) string
 	UsedSize             func(used string) string
-	AvailableSize        func(size string) string
 	VolumeSpace          func(free string, total string) string
-	MemoryApp            func(size string) string
 	MemoryWired          func(size string) string
 	MemoryCompressed     func(size string) string
 	MemoryCached         func(size string) string
-	ReadRate             func(rate string) string
-	WriteRate            func(rate string) string
 	BatteryTimeLeft      func(time_ string) string
 	BatteryTimeToFull    func(time_ string) string
-	BatteryCyclesValue   func(count int) string
-	BatteryCapacityValue func(percent string) string
 	CoresPhysical        func(cores int) string
 	CoresThreads         func(cores int, threads int) string
 	CoresKinds           func(cores int, performance int, efficiency int) string
@@ -162,6 +149,11 @@ type Translation struct {
 	ProcessFound         func(count int) string
 	SystemUp             func(time_ string) string
 	PerSecond            func(count string) string
+	AvailableOf          func(total string) string
+	InterfacesMore       func(count int) string
+	ListeningOn          func(address string) string
+	QuitApp              func(app string) string
+	QuitAppTitle         func(app string) string
 }
 
 var supplyMu sync.Mutex
@@ -190,11 +182,9 @@ const (
 	textPressureNormal
 	textPressureWarning
 	textPressureCritical
-	textMemoryUsed
 	textSwapSpace
 	textSwapPageFile
 	textSystemDiskUsed
-	textRatesUnreadable
 	textDownload
 	textUpload
 	textGpuMemoryUse
@@ -220,14 +210,10 @@ const (
 	textMemoryColumn
 	textTopCPU
 	textTopMemory
-	textTopCPUProcesses
 	textOpenMonitorMac
 	textOpenMonitorWindows
 	textOpenMonitorMacError
 	textOpenMonitorWindowsError
-	textFootnoteMac
-	textFootnoteWindows
-	textDialUsed
 	textCpuUserLabel
 	textCpuSystemLabel
 	textCpuTemperature
@@ -274,7 +260,6 @@ const (
 	textGraphicsPower
 	textGraphicsHeat
 	textWiredShort
-	textSensorsTitle
 	textMemoryUse
 	textWriteShort
 	textTilerUse
@@ -287,11 +272,9 @@ const (
 	textReceivedBytes
 	textUsedVideo
 	textAppsShort
-	textAppsRank
 	textAppTraffic
 	textEngineUsage
 	textPerformanceShort
-	textOpenSpace
 	textByProcess
 	textProcessError
 	textVideoClock
@@ -310,7 +293,6 @@ const (
 	textPowerUnknown
 	textFreeVideo
 	textWaitingSample
-	textVolumeUse
 	textMissingGraphics
 	textCacheShort
 	textNetworkCombined
@@ -318,7 +300,6 @@ const (
 	textReadShort
 	textLoadingShort
 	textLoadShort
-	textProcessRank
 	textWatchPaused
 	textFanSpeed
 	textAboutArchitecture
@@ -376,6 +357,15 @@ const (
 	textSensorPower
 	textAwakeDisplay
 	textAwakeSystem
+	textUsageShort
+	textColumnOneCore
+	textCpuOfOneCoreWindows
+	textTopPower
+	textTopRead
+	textTopWrite
+	textIdle
+	textInterfacesLess
+	textQuitAppMessage
 	numTexts
 )
 
@@ -402,11 +392,9 @@ var keyOfText = [numTexts]string{
 	"pressureNormal",
 	"pressureWarning",
 	"pressureCritical",
-	"memoryUsed",
 	"swapSpace",
 	"swapPageFile",
 	"systemDiskUsed",
-	"ratesUnreadable",
 	"download",
 	"upload",
 	"gpuMemoryUse",
@@ -432,14 +420,10 @@ var keyOfText = [numTexts]string{
 	"memoryColumn",
 	"topCPU",
 	"topMemory",
-	"topCPUProcesses",
 	"openMonitorMac",
 	"openMonitorWindows",
 	"openMonitorMacError",
 	"openMonitorWindowsError",
-	"footnoteMac",
-	"footnoteWindows",
-	"dialUsed",
 	"cpuUserLabel",
 	"cpuSystemLabel",
 	"cpuTemperature",
@@ -486,7 +470,6 @@ var keyOfText = [numTexts]string{
 	"graphicsPower",
 	"graphicsHeat",
 	"wiredShort",
-	"sensorsTitle",
 	"memoryUse",
 	"writeShort",
 	"tilerUse",
@@ -499,11 +482,9 @@ var keyOfText = [numTexts]string{
 	"receivedBytes",
 	"usedVideo",
 	"appsShort",
-	"appsRank",
 	"appTraffic",
 	"engineUsage",
 	"performanceShort",
-	"openSpace",
 	"byProcess",
 	"processError",
 	"videoClock",
@@ -522,7 +503,6 @@ var keyOfText = [numTexts]string{
 	"powerUnknown",
 	"freeVideo",
 	"waitingSample",
-	"volumeUse",
 	"missingGraphics",
 	"cacheShort",
 	"networkCombined",
@@ -530,7 +510,6 @@ var keyOfText = [numTexts]string{
 	"readShort",
 	"loadingShort",
 	"loadShort",
-	"processRank",
 	"watchPaused",
 	"fanSpeed",
 	"aboutArchitecture",
@@ -588,6 +567,15 @@ var keyOfText = [numTexts]string{
 	"sensorPower",
 	"awakeDisplay",
 	"awakeSystem",
+	"usageShort",
+	"columnOneCore",
+	"cpuOfOneCoreWindows",
+	"topPower",
+	"topRead",
+	"topWrite",
+	"idle",
+	"interfacesLess",
+	"quitAppMessage",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -612,11 +600,9 @@ Memory pressure
 Normal
 Elevated
 Critical
-Memory used
 Swap
 Page file
 System disk used
-Read and write speeds: unavailable
 Download
 Upload
 GPU memory in use
@@ -642,14 +628,10 @@ Process
 Memory
 Highest CPU use
 Highest memory use
-Processes using the most CPU
 Open in Activity Monitor
 Open in Task Manager
 Couldn't open Activity Monitor
 Couldn't open Task Manager
-CPU is measured against one processor core: 100% means one core is fully used, as in Activity Monitor. Some data of system processes may be unavailable. You can quit only your own processes, on the Processes page, after confirming.
-CPU is measured against one processor core: 100% means one core is fully used. Task Manager measures against all cores, so its figures are lower. The CPU use of protected system processes can't be read. You can quit only your own processes, on the Processes page, after confirming.
-Used
 User
 System
 CPU temperature
@@ -659,7 +641,7 @@ GPU memory
 Allocated GPU memory
 Shared GPU memory
 View all connections
-Mounted volumes
+Disk space
 Network interfaces
 Power and temperature
 System input
@@ -678,8 +660,8 @@ Group by app
 Name
 Read
 Write
-CPU is measured against one logical core. Some data of system processes can't be read.
-CPU is measured against one logical core. Some data of system processes can't be read. Read and write speeds include I/O with other devices.
+Some data of system processes can't be read. You can quit only your own processes.
+Some data of system processes can't be read. You can quit only your own processes. Read and write speeds include I/O with other devices.
 Collapse
 The process has quit or can't be read
 Quit process
@@ -696,7 +678,6 @@ Memory stalls (10 s)
 GPU power
 GPU temperature
 Wired
-Sensors
 Memory use
 "Write "
 Tiler
@@ -709,11 +690,9 @@ Sent
 Received
 Video memory used
 Apps
-Top apps
 App traffic
 Engine load
 Performance
-Open space view
 Processes
 Cannot read processes
 Memory clock
@@ -732,7 +711,6 @@ Now
 Power source unknown
 Free video memory
 Waiting for samples
-System volume
 GPU utilization unavailable
 Cached
 Download and upload together
@@ -740,7 +718,6 @@ Efficiency
 "Read "
 Loading…
 Load · 1 / 5 / 15 min
-Top processes
 Sampling paused
 Fan speed
 Architecture
@@ -798,6 +775,15 @@ Design capacity
 Power chips
 Keeps the display on
 Keeps the computer awake
+Usage
+% of one core
+Measured against one core: 100 means one core is fully used. Task Manager measures against all cores, so its figures are lower
+Highest power use
+Most read
+Most written
+No activity
+Show fewer
+This quits the app’s main process. Unsaved work may be lost.
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
@@ -822,11 +808,9 @@ var textsJa = i18n.NewTextLines(`
 正常
 高め
 深刻
-使用済みメモリ
 スワップ
 ページファイル
 システムディスクの使用量
-読み書き速度：取得できません
 ダウンロード
 アップロード
 GPUメモリの使用量
@@ -852,14 +836,10 @@ GPUメモリの使用量
 メモリ
 CPU使用率の上位
 メモリ使用量の上位
-CPUを多く使っているプロセス
 アクティビティモニタで開く
 タスク マネージャーで開く
 アクティビティモニタを開けませんでした
 タスク マネージャーを開けませんでした
-CPUはプロセッサコア1個を基準に計算します。アクティビティモニタと同じく、100%はコア1個をすべて使っている状態です。システムプロセスの一部のデータは取得できないことがあります。終了できるのはご自分のプロセスだけで、「プロセス」ページで確認のうえ終了します。
-CPUはプロセッサコア1個を基準に計算します。100%はコア1個をすべて使っている状態です。タスク マネージャーはすべてのコアを基準にするため、より低い値が表示されます。保護されたシステムプロセスのCPU使用率は読み取れません。終了できるのはご自分のプロセスだけで、「プロセス」ページで確認のうえ終了します。
-使用済み
 ユーザー
 システム
 CPU温度
@@ -869,7 +849,7 @@ GPUメモリ
 割り当て済みのGPUメモリ
 共有GPUメモリ
 すべての接続を表示
-マウント中のボリューム
+ディスクの空き容量
 ネットワークインターフェイス
 電力と温度
 システムの入力電力
@@ -888,8 +868,8 @@ GPUメモリ
 名前
 読み取り
 書き込み
-CPUは論理コア1個を基準に計算します。システムプロセスの一部のデータは読み取れません。
-CPUは論理コア1個を基準に計算します。システムプロセスの一部のデータは読み取れません。読み書き速度には、ほかのデバイスとのI/Oも含まれます。
+システムプロセスの一部のデータは読み取れません。終了できるのはご自分のプロセスだけです。
+システムプロセスの一部のデータは読み取れません。終了できるのはご自分のプロセスだけです。読み書き速度には、ほかのデバイスとのI/Oも含まれます。
 折りたたむ
 プロセスは終了したか、読み取れません
 プロセスを終了
@@ -906,7 +886,6 @@ CPUは論理コア1個を基準に計算します。システムプロセスの�
 GPU の電力
 GPU の温度
 確保済み
-センサー
 メモリ使用率
 "書 "
 タイラー
@@ -919,11 +898,9 @@ CPU 使用率
 受信済み
 使用中のビデオメモリ
 アプリ
-アプリの上位
 アプリの通信量
 エンジンの負荷
 高性能コア
-スペースレンズを開く
 プロセス別
 プロセスを取得できません
 メモリクロック
@@ -942,7 +919,6 @@ GPU を読み取り中…
 電源の状態が不明です
 空きビデオメモリ
 サンプル待ち
-システムボリューム
 GPU 使用率を取得できません
 キャッシュ
 ダウンロードとアップロードの合計
@@ -950,7 +926,6 @@ GPU 使用率を取得できません
 "読 "
 読み取り中…
 負荷 · 1 / 5 / 15 分
-プロセスの上位
 サンプリング中断
 ファンの回転数
 アーキテクチャ
@@ -1008,6 +983,15 @@ GPUコア
 電源管理
 ディスプレイのオフを防止
 コンピュータのスリープを防止
+使用率
+1コア換算
+1コアを基準にした値です。100で1コアをすべて使っています。タスク マネージャーはすべてのコアを基準にするため、より低い値が表示されます
+電力使用量の上位
+読み取り量の上位
+書き込み量の上位
+アクティビティはありません
+折りたたむ
+アプリのメインプロセスを終了します。保存していない作業は失われる可能性があります。
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
@@ -1032,11 +1016,9 @@ var textsKo = i18n.NewTextLines(`
 정상
 높음
 심각
-사용된 메모리
 스왑
 페이지 파일
 사용된 시스템 디스크
-읽기 및 쓰기 속도: 읽을 수 없음
 다운로드
 업로드
 사용 중인 GPU 메모리
@@ -1062,14 +1044,10 @@ var textsKo = i18n.NewTextLines(`
 메모리
 CPU 사용량 상위
 메모리 사용량 상위
-CPU를 가장 많이 쓰는 프로세스
 활성 상태 보기에서 열기
 작업 관리자에서 열기
 활성 상태 보기를 열 수 없습니다
 작업 관리자를 열 수 없습니다
-CPU는 프로세서 코어 하나를 기준으로 계산합니다. 활성 상태 보기와 마찬가지로 100%는 코어 하나를 모두 쓰는 것입니다. 시스템 프로세스의 일부 데이터는 읽지 못할 수 있습니다. 본인의 프로세스만 종료할 수 있으며, ‘프로세스’ 페이지에서 확인한 후에 종료됩니다.
-CPU는 프로세서 코어 하나를 기준으로 계산합니다. 100%는 코어 하나를 모두 쓰는 것입니다. 작업 관리자는 모든 코어를 기준으로 계산하므로 값이 더 낮습니다. 보호된 시스템 프로세스의 CPU 사용량은 읽을 수 없습니다. 본인의 프로세스만 종료할 수 있으며, ‘프로세스’ 페이지에서 확인한 후에 종료됩니다.
-사용됨
 사용자
 시스템
 CPU 온도
@@ -1079,7 +1057,7 @@ GPU 메모리
 할당된 GPU 메모리
 공유 GPU 메모리
 모든 연결 보기
-마운트된 볼륨
+디스크 공간
 네트워크 인터페이스
 전력 및 온도
 시스템 입력
@@ -1098,8 +1076,8 @@ GPU 메모리
 이름
 읽기
 쓰기
-CPU는 논리 코어 하나를 기준으로 계산합니다. 시스템 프로세스의 일부 데이터는 읽을 수 없습니다.
-CPU는 논리 코어 하나를 기준으로 계산합니다. 시스템 프로세스의 일부 데이터는 읽을 수 없습니다. 읽기 및 쓰기 속도에는 다른 장치와의 I/O가 포함됩니다.
+시스템 프로세스의 일부 데이터는 읽을 수 없습니다. 본인의 프로세스만 종료할 수 있습니다.
+시스템 프로세스의 일부 데이터는 읽을 수 없습니다. 본인의 프로세스만 종료할 수 있습니다. 읽기 및 쓰기 속도에는 다른 장치와의 I/O가 포함됩니다.
 접기
 프로세스가 종료되었거나 읽을 수 없습니다
 프로세스 종료
@@ -1116,7 +1094,6 @@ CPU는 논리 코어 하나를 기준으로 계산합니다. 시스템 프로세
 GPU 전력
 GPU 온도
 와이어드
-센서
 메모리 사용률
 "쓰기 "
 타일러
@@ -1129,11 +1106,9 @@ CPU 사용률
 받음
 사용 중인 비디오 메모리
 앱
-상위 앱
 앱 트래픽
 엔진 부하
 성능 코어
-공간 렌즈 열기
 프로세스별
 프로세스를 읽을 수 없음
 메모리 클럭
@@ -1152,7 +1127,6 @@ GPU 읽는 중…
 전원 상태를 알 수 없음
 여유 비디오 메모리
 샘플 대기 중
-시스템 볼륨
 GPU 사용률을 확인할 수 없음
 캐시
 다운로드와 업로드 합계
@@ -1160,7 +1134,6 @@ GPU 사용률을 확인할 수 없음
 "읽기 "
 읽는 중…
 부하 · 1 / 5 / 15분
-상위 프로세스
 샘플링 중단됨
 팬 속도
 아키텍처
@@ -1218,6 +1191,15 @@ GPU 코어
 전원 관리
 화면 꺼짐 방지
 컴퓨터 잠자기 방지
+사용량
+코어 1개 기준
+코어 하나를 기준으로 한 값입니다. 100이면 코어 하나를 모두 사용합니다. 작업 관리자는 모든 코어를 기준으로 계산하므로 값이 더 낮습니다
+전력 사용량 상위
+읽기 상위
+쓰기 상위
+활동 없음
+접기
+앱의 기본 프로세스를 종료합니다. 저장하지 않은 작업이 손실될 수 있습니다.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1242,11 +1224,9 @@ var textsZhHans = i18n.NewTextLines(`
 正常
 偏高
 紧张
-内存已用
 交换内存
 页面文件
 系统磁盘已用
-读写速度：无法读取
 下载
 上传
 显存占用
@@ -1272,14 +1252,10 @@ var textsZhHans = i18n.NewTextLines(`
 内存
 CPU 占用最高
 内存占用最高
-CPU 占用最高的进程
 在活动监视器中打开
 在任务管理器中打开
 无法打开活动监视器
 无法打开任务管理器
-CPU 按单个处理器核心计算，100% 即占满一个核心，与活动监视器一致。系统进程的部分数据可能无法读取。仅可在进程页确认后退出自己的进程。
-CPU 按单个处理器核心计算，100% 即占满一个核心；任务管理器按全部核心显示，数值会更低。受保护的系统进程读不到 CPU 占用。仅可在进程页确认后退出自己的进程。
-已用
 用户空间
 系统内核
 CPU 温度
@@ -1289,7 +1265,7 @@ CPU 温度
 已分配显存
 共享显存
 查看所有连接
-挂载卷
+磁盘空间
 网络接口
 功率与温度
 系统输入
@@ -1308,8 +1284,8 @@ CPU 温度
 名称
 读取
 写入
-CPU 按单个逻辑核心计算。部分系统进程的数据无法读取。
-CPU 按单个逻辑核心计算。部分系统进程的数据无法读取。读写速率包含其他设备 I/O。
+部分系统进程的数据无法读取，只能退出你自己的进程。
+部分系统进程的数据无法读取，只能退出你自己的进程。读写速率包含其他设备 I/O。
 收起
 进程已退出或无法读取
 退出进程
@@ -1326,7 +1302,6 @@ CPU 按单个逻辑核心计算。部分系统进程的数据无法读取。读�
 GPU 功耗
 GPU 温度
 不可换出
-传感器
 内存占用
 "写 "
 分块
@@ -1339,11 +1314,9 @@ GPU 温度
 已接收
 已用显存
 应用
-应用排行
 应用流量
 引擎负载
 性能核
-打开空间透视
 按进程
 无法读取进程
 显存频率
@@ -1362,7 +1335,6 @@ GPU 温度
 电池供电状态未知
 空闲显存
 等待采样
-系统卷占用
 系统未提供 GPU 实时利用率
 缓存
 下载与上传合计
@@ -1370,7 +1342,6 @@ GPU 温度
 "读 "
 读取中…
 负载 · 1 / 5 / 15 分钟
-进程排行
 采集中断
 风扇转速
 架构
@@ -1428,6 +1399,15 @@ GPU 核心
 电源管理
 保持屏幕常亮
 阻止系统睡眠
+占用
+占单核
+按单个核心计算，100 为占满一个核心；任务管理器按全部核心计算，数值会更低
+耗电最多
+读取最多
+写入最多
+暂无活动
+收起
+会退出它的主进程。未保存的工作可能会丢失。
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
@@ -1452,11 +1432,9 @@ var textsZhHant = i18n.NewTextLines(`
 正常
 偏高
 嚴重
-已用記憶體
 交換空間
 分頁檔
 系統磁碟已用
-讀寫速度：無法讀取
 下載
 上傳
 使用中的 GPU 記憶體
@@ -1482,14 +1460,10 @@ var textsZhHant = i18n.NewTextLines(`
 記憶體
 CPU 用量最高
 記憶體用量最高
-CPU 用量最高的處理程序
 在活動監視器中打開
 在工作管理員中打開
 無法打開活動監視器
 無法打開工作管理員
-CPU 以單一處理器核心計算，100% 表示用滿一個核心，和活動監視器相同。系統處理程序的部分資料可能無法讀取。你只能在「處理程序」頁面結束自己的處理程序，並且需要先確認。
-CPU 以單一處理器核心計算，100% 表示用滿一個核心；工作管理員以全部核心計算，因此數值較低。無法讀取受保護的系統處理程序的 CPU 使用率。你只能在「處理程序」頁面結束自己的處理程序，並且需要先確認。
-已用
 使用者
 系統
 CPU 溫度
@@ -1499,7 +1473,7 @@ GPU 記憶體
 已配置的 GPU 記憶體
 共用 GPU 記憶體
 查看所有連線
-已掛載的磁碟區
+磁碟空間
 網路介面
 功率和溫度
 系統輸入
@@ -1518,8 +1492,8 @@ GPU 記憶體
 名稱
 讀取
 寫入
-CPU 以單一邏輯核心計算。部分系統處理程序的資料無法讀取。
-CPU 以單一邏輯核心計算。部分系統處理程序的資料無法讀取。讀寫速度包含其他裝置的 I/O。
+部分系統處理程序的資料無法讀取，只能結束你自己的處理程序。
+部分系統處理程序的資料無法讀取，只能結束你自己的處理程序。讀寫速度包含其他裝置的 I/O。
 收合
 處理程序已結束或無法讀取
 結束處理程序
@@ -1536,7 +1510,6 @@ CPU 以單一邏輯核心計算。部分系統處理程序的資料無法讀取�
 GPU 功耗
 GPU 溫度
 系統核心
-感測器
 記憶體用量
 "寫 "
 分塊
@@ -1549,11 +1522,9 @@ CPU 使用率
 已接收
 已用顯示記憶體
 App
-App 排行
 App 流量
 引擎負載
 效能核心
-開啟空間透視
 依處理程序
 無法讀取處理程序
 顯示記憶體時脈
@@ -1572,7 +1543,6 @@ App 流量
 電池供電狀態未知
 閒置顯示記憶體
 等待取樣
-系統卷宗用量
 系統未提供 GPU 即時使用率
 快取
 下載與上傳合計
@@ -1580,7 +1550,6 @@ App 流量
 "讀 "
 讀取中…
 負載 · 1 / 5 / 15 分鐘
-處理程序排行
 取樣中斷
 風扇轉速
 架構
@@ -1638,6 +1607,15 @@ GPU 核心
 電源管理
 防止螢幕關閉
 防止系統睡眠
+用量
+佔單核
+以單一核心計算，100 代表用滿一個核心；工作管理員以全部核心計算，因此數值較低
+耗電最多
+讀取最多
+寫入最多
+目前沒有活動
+收合
+會結束它的主要處理程序。尚未儲存的工作可能會遺失。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1723,25 +1701,16 @@ func init() {
 		i18n.MessageSpec{Key: "durationDaysHours", Params: []i18n.Param{{Name: "days", Kind: i18n.ParamInt}, {Name: "hours", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "bootTime", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "dashboardUpdated", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamTime}}},
-		i18n.MessageSpec{Key: "cardDetails", Params: []i18n.Param{{Name: "page", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "coresUse", Params: []i18n.Param{{Name: "list", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "load", Params: []i18n.Param{{Name: "averages", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "cpuUser", Params: []i18n.Param{{Name: "percent", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "cpuSystem", Params: []i18n.Param{{Name: "percent", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "usedOfTotal", Params: []i18n.Param{{Name: "used", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "usedSize", Params: []i18n.Param{{Name: "used", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "availableSize", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "volumeSpace", Params: []i18n.Param{{Name: "free", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "memoryApp", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "memoryWired", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "memoryCompressed", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "memoryCached", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "readRate", Params: []i18n.Param{{Name: "rate", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "writeRate", Params: []i18n.Param{{Name: "rate", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "batteryTimeLeft", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "batteryTimeToFull", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "batteryCyclesValue", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "batteryCapacityValue", Params: []i18n.Param{{Name: "percent", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "coresPhysical", Params: []i18n.Param{{Name: "cores", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "coresThreads", Params: []i18n.Param{{Name: "cores", Kind: i18n.ParamInt}, {Name: "threads", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "coresKinds", Params: []i18n.Param{{Name: "cores", Kind: i18n.ParamInt}, {Name: "performance", Kind: i18n.ParamInt}, {Name: "efficiency", Kind: i18n.ParamInt}}},
@@ -1765,6 +1734,11 @@ func init() {
 		i18n.MessageSpec{Key: "processFound", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "systemUp", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "perSecond", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "availableOf", Params: []i18n.Param{{Name: "total", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "interfacesMore", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "listeningOn", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "quitApp", Params: []i18n.Param{{Name: "app", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "quitAppTitle", Params: []i18n.Param{{Name: "app", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1819,12 +1793,6 @@ func Supply(lang string, t Translation) {
 	if t.DashboardUpdated != nil {
 		s.DashboardUpdated = t.DashboardUpdated
 	}
-	if t.CardDetails != nil {
-		s.CardDetails = t.CardDetails
-	}
-	if t.CoresUse != nil {
-		s.CoresUse = t.CoresUse
-	}
 	if t.Load != nil {
 		s.Load = t.Load
 	}
@@ -1834,20 +1802,11 @@ func Supply(lang string, t Translation) {
 	if t.CpuSystem != nil {
 		s.CpuSystem = t.CpuSystem
 	}
-	if t.UsedOfTotal != nil {
-		s.UsedOfTotal = t.UsedOfTotal
-	}
 	if t.UsedSize != nil {
 		s.UsedSize = t.UsedSize
 	}
-	if t.AvailableSize != nil {
-		s.AvailableSize = t.AvailableSize
-	}
 	if t.VolumeSpace != nil {
 		s.VolumeSpace = t.VolumeSpace
-	}
-	if t.MemoryApp != nil {
-		s.MemoryApp = t.MemoryApp
 	}
 	if t.MemoryWired != nil {
 		s.MemoryWired = t.MemoryWired
@@ -1858,23 +1817,11 @@ func Supply(lang string, t Translation) {
 	if t.MemoryCached != nil {
 		s.MemoryCached = t.MemoryCached
 	}
-	if t.ReadRate != nil {
-		s.ReadRate = t.ReadRate
-	}
-	if t.WriteRate != nil {
-		s.WriteRate = t.WriteRate
-	}
 	if t.BatteryTimeLeft != nil {
 		s.BatteryTimeLeft = t.BatteryTimeLeft
 	}
 	if t.BatteryTimeToFull != nil {
 		s.BatteryTimeToFull = t.BatteryTimeToFull
-	}
-	if t.BatteryCyclesValue != nil {
-		s.BatteryCyclesValue = t.BatteryCyclesValue
-	}
-	if t.BatteryCapacityValue != nil {
-		s.BatteryCapacityValue = t.BatteryCapacityValue
 	}
 	if t.CoresPhysical != nil {
 		s.CoresPhysical = t.CoresPhysical
@@ -1944,6 +1891,21 @@ func Supply(lang string, t Translation) {
 	}
 	if t.PerSecond != nil {
 		s.PerSecond = t.PerSecond
+	}
+	if t.AvailableOf != nil {
+		s.AvailableOf = t.AvailableOf
+	}
+	if t.InterfacesMore != nil {
+		s.InterfacesMore = t.InterfacesMore
+	}
+	if t.ListeningOn != nil {
+		s.ListeningOn = t.ListeningOn
+	}
+	if t.QuitApp != nil {
+		s.QuitApp = t.QuitApp
+	}
+	if t.QuitAppTitle != nil {
+		s.QuitAppTitle = t.QuitAppTitle
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2351,10 +2313,10 @@ func (msgs Messages) BootTime(date string, time_ string) string {
 	}
 }
 
-// DashboardUpdated says "Last 2 minutes   ·   {time, time, medium}"
+// DashboardUpdated says "Updated {time, time, medium}"
 // in the language the app shows under cx.
 //
-// What the charts cover, and when the newest figures were read.
+// When the newest figures were read.
 func DashboardUpdated(cx *core.Scope, time_ time.Time) string { return For(cx).DashboardUpdated(time_) }
 
 // DashboardUpdated is the package's DashboardUpdated in the language of msgs.
@@ -2389,15 +2351,15 @@ func (msgs Messages) DashboardUpdated(time_ time.Time) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Last 2 minutes   ·   " + msgs.arg(i18n.FormatDate(msgs.dated("en"), time_, i18n.DateOptions{Time: i18n.MediumStyle}))
+			return "Updated " + msgs.arg(i18n.FormatDate(msgs.dated("en"), time_, i18n.DateOptions{Time: i18n.MediumStyle}))
 		case "ja":
-			return "過去2分間   ·   " + i18n.FormatDate(msgs.dated("ja"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
+			return i18n.FormatDate(msgs.dated("ja"), time_, i18n.DateOptions{Time: i18n.MediumStyle}) + "に更新"
 		case "ko":
-			return "최근 2분   ·   " + i18n.FormatDate(msgs.dated("ko"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
+			return i18n.FormatDate(msgs.dated("ko"), time_, i18n.DateOptions{Time: i18n.MediumStyle}) + "에 업데이트됨"
 		case "zh-Hans":
-			return "最近 2 分钟   ·   " + i18n.FormatDate(msgs.dated("zh-Hans"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
+			return "更新于 " + i18n.FormatDate(msgs.dated("zh-Hans"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
 		case "zh-Hant":
-			return "最近 2 分鐘   ·   " + i18n.FormatDate(msgs.dated("zh-Hant"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
+			return "更新於 " + i18n.FormatDate(msgs.dated("zh-Hant"), time_, i18n.DateOptions{Time: i18n.MediumStyle})
 		}
 	}
 }
@@ -2417,57 +2379,6 @@ func DashboardAllProcesses(cx *core.Scope) string { return textFor(cx, textDashb
 
 // DashboardAllProcesses is the package's DashboardAllProcesses in the language of msgs.
 func (msgs Messages) DashboardAllProcesses() string { return msgs.text(textDashboardAllProcesses) }
-
-// CardDetails says "{page} details"
-// in the language the app shows under cx.
-//
-// For assistive technology: opens the page named, such as Memory.
-func CardDetails(cx *core.Scope, page string) string { return For(cx).CardDetails(page) }
-
-// CardDetails is the package's CardDetails in the language of msgs.
-func (msgs Messages) CardDetails(page string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CardDetails(page))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "cardDetails", page); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].CardDetails; f != nil {
-					return f(page)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "cardDetails", page); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].CardDetails; f != nil {
-					return f(page)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(page) + " details"
-		case "ja":
-			return page + "の詳細"
-		case "ko":
-			return page + " 세부 정보"
-		case "zh-Hans":
-			return page + "详情"
-		case "zh-Hant":
-			return "「" + page + "」的詳細資料"
-		}
-	}
-}
 
 // CardMemory says "Memory"
 // in the language the app shows under cx.
@@ -2506,61 +2417,10 @@ func CardSystem(cx *core.Scope) string { return textFor(cx, textCardSystem) }
 // CardSystem is the package's CardSystem in the language of msgs.
 func (msgs Messages) CardSystem() string { return msgs.text(textCardSystem) }
 
-// CoresUse says "Use of each core: {list}"
-// in the language the app shows under cx.
-//
-// For assistive technology: the bars of the CPU card, {list} being percentages.
-func CoresUse(cx *core.Scope, list string) string { return For(cx).CoresUse(list) }
-
-// CoresUse is the package's CoresUse in the language of msgs.
-func (msgs Messages) CoresUse(list string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CoresUse(list))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "coresUse", list); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].CoresUse; f != nil {
-					return f(list)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "coresUse", list); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].CoresUse; f != nil {
-					return f(list)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Use of each core: " + msgs.arg(list)
-		case "ja":
-			return "各コアの使用率：" + list
-		case "ko":
-			return "코어별 사용량: " + list
-		case "zh-Hans":
-			return "各核心占用：" + list
-		case "zh-Hant":
-			return "各核心使用率：" + list
-		}
-	}
-}
-
 // Load says "Load {averages}"
 // in the language the app shows under cx.
 //
-// The system's load averages over 1, 5 and 15 minutes.
+// The system's load average over the last minute, such as 2.31.
 func Load(cx *core.Scope, averages string) string { return For(cx).Load(averages) }
 
 // Load is the package's Load in the language of msgs.
@@ -2710,59 +2570,6 @@ func (msgs Messages) CpuSystem(percent string) string {
 	}
 }
 
-// UsedOfTotal says "{used} used of {total}"
-// in the language the app shows under cx.
-//
-// Sizes of memory or of a disk.
-func UsedOfTotal(cx *core.Scope, used string, total string) string {
-	return For(cx).UsedOfTotal(used, total)
-}
-
-// UsedOfTotal is the package's UsedOfTotal in the language of msgs.
-func (msgs Messages) UsedOfTotal(used string, total string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.UsedOfTotal(used, total))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "usedOfTotal", used, total); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].UsedOfTotal; f != nil {
-					return f(used, total)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "usedOfTotal", used, total); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].UsedOfTotal; f != nil {
-					return f(used, total)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(used) + " used of " + msgs.arg(total)
-		case "ja":
-			return total + "中" + used + "使用"
-		case "ko":
-			return total + " 중 " + used + " 사용"
-		case "zh-Hans":
-			return "已用 " + used + "，共 " + total
-		case "zh-Hant":
-			return "已用 " + used + "，共 " + total
-		}
-	}
-}
-
 // UsedSize says "{used} used"
 // in the language the app shows under cx.
 //
@@ -2810,57 +2617,6 @@ func (msgs Messages) UsedSize(used string) string {
 			return "已用 " + used
 		case "zh-Hant":
 			return "已用 " + used
-		}
-	}
-}
-
-// AvailableSize says "{size} available"
-// in the language the app shows under cx.
-//
-// The free space of a disk.
-func AvailableSize(cx *core.Scope, size string) string { return For(cx).AvailableSize(size) }
-
-// AvailableSize is the package's AvailableSize in the language of msgs.
-func (msgs Messages) AvailableSize(size string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AvailableSize(size))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "availableSize", size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].AvailableSize; f != nil {
-					return f(size)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "availableSize", size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].AvailableSize; f != nil {
-					return f(size)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(size) + " available"
-		case "ja":
-			return size + "空き"
-		case "ko":
-			return size + " 남음"
-		case "zh-Hans":
-			return size + " 可用"
-		case "zh-Hant":
-			return size + " 可用"
 		}
 	}
 }
@@ -2949,64 +2705,6 @@ func PressureCritical(cx *core.Scope) string { return textFor(cx, textPressureCr
 
 // PressureCritical is the package's PressureCritical in the language of msgs.
 func (msgs Messages) PressureCritical() string { return msgs.text(textPressureCritical) }
-
-// MemoryUsed says "Memory used"
-// in the language the app shows under cx.
-func MemoryUsed(cx *core.Scope) string { return textFor(cx, textMemoryUsed) }
-
-// MemoryUsed is the package's MemoryUsed in the language of msgs.
-func (msgs Messages) MemoryUsed() string { return msgs.text(textMemoryUsed) }
-
-// MemoryApp says "App {size}"
-// in the language the app shows under cx.
-//
-// Memory in use by apps, as Activity Monitor calls it.
-func MemoryApp(cx *core.Scope, size string) string { return For(cx).MemoryApp(size) }
-
-// MemoryApp is the package's MemoryApp in the language of msgs.
-func (msgs Messages) MemoryApp(size string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MemoryApp(size))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "memoryApp", size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].MemoryApp; f != nil {
-					return f(size)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "memoryApp", size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].MemoryApp; f != nil {
-					return f(size)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "App " + msgs.arg(size)
-		case "ja":
-			return "アプリ " + size
-		case "ko":
-			return "앱 " + size
-		case "zh-Hans":
-			return "App " + size
-		case "zh-Hant":
-			return "App " + size
-		}
-	}
-}
 
 // MemoryWired says "Wired {size}"
 // in the language the app shows under cx.
@@ -3182,115 +2880,6 @@ func SystemDiskUsed(cx *core.Scope) string { return textFor(cx, textSystemDiskUs
 // SystemDiskUsed is the package's SystemDiskUsed in the language of msgs.
 func (msgs Messages) SystemDiskUsed() string { return msgs.text(textSystemDiskUsed) }
 
-// ReadRate says "Read {rate}"
-// in the language the app shows under cx.
-//
-// How fast the disk is read.
-func ReadRate(cx *core.Scope, rate string) string { return For(cx).ReadRate(rate) }
-
-// ReadRate is the package's ReadRate in the language of msgs.
-func (msgs Messages) ReadRate(rate string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ReadRate(rate))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "readRate", rate); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ReadRate; f != nil {
-					return f(rate)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "readRate", rate); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ReadRate; f != nil {
-					return f(rate)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Read " + msgs.arg(rate)
-		case "ja":
-			return "読み取り " + rate
-		case "ko":
-			return "읽기 " + rate
-		case "zh-Hans":
-			return "读取 " + rate
-		case "zh-Hant":
-			return "讀取 " + rate
-		}
-	}
-}
-
-// WriteRate says "Write {rate}"
-// in the language the app shows under cx.
-//
-// How fast the disk is written.
-func WriteRate(cx *core.Scope, rate string) string { return For(cx).WriteRate(rate) }
-
-// WriteRate is the package's WriteRate in the language of msgs.
-func (msgs Messages) WriteRate(rate string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WriteRate(rate))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "writeRate", rate); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].WriteRate; f != nil {
-					return f(rate)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "writeRate", rate); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].WriteRate; f != nil {
-					return f(rate)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Write " + msgs.arg(rate)
-		case "ja":
-			return "書き込み " + rate
-		case "ko":
-			return "쓰기 " + rate
-		case "zh-Hans":
-			return "写入 " + rate
-		case "zh-Hant":
-			return "寫入 " + rate
-		}
-	}
-}
-
-// RatesUnreadable says "Read and write speeds: unavailable"
-// in the language the app shows under cx.
-func RatesUnreadable(cx *core.Scope) string { return textFor(cx, textRatesUnreadable) }
-
-// RatesUnreadable is the package's RatesUnreadable in the language of msgs.
-func (msgs Messages) RatesUnreadable() string { return msgs.text(textRatesUnreadable) }
-
 // Download says "Download"
 // in the language the app shows under cx.
 //
@@ -3456,121 +3045,12 @@ func BatteryCycles(cx *core.Scope) string { return textFor(cx, textBatteryCycles
 // BatteryCycles is the package's BatteryCycles in the language of msgs.
 func (msgs Messages) BatteryCycles() string { return msgs.text(textBatteryCycles) }
 
-// BatteryCyclesValue says "{count, plural, one {# cycle} other {# cycles}}"
-// in the language the app shows under cx.
-func BatteryCyclesValue(cx *core.Scope, count int) string { return For(cx).BatteryCyclesValue(count) }
-
-// BatteryCyclesValue is the package's BatteryCyclesValue in the language of msgs.
-func (msgs Messages) BatteryCyclesValue(count int) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BatteryCyclesValue(count))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "batteryCyclesValue", count); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].BatteryCyclesValue; f != nil {
-					return f(count)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "batteryCyclesValue", count); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].BatteryCyclesValue; f != nil {
-					return f(count)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" cycle")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" cycles")
-			}
-			return b.String()
-		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "回"
-		case "ko":
-			return i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "회"
-		case "zh-Hans":
-			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 次"
-		case "zh-Hant":
-			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 次"
-		}
-	}
-}
-
 // BatteryCapacity says "Maximum capacity"
 // in the language the app shows under cx.
 func BatteryCapacity(cx *core.Scope) string { return textFor(cx, textBatteryCapacity) }
 
 // BatteryCapacity is the package's BatteryCapacity in the language of msgs.
 func (msgs Messages) BatteryCapacity() string { return msgs.text(textBatteryCapacity) }
-
-// BatteryCapacityValue says "{percent} of design capacity"
-// in the language the app shows under cx.
-func BatteryCapacityValue(cx *core.Scope, percent string) string {
-	return For(cx).BatteryCapacityValue(percent)
-}
-
-// BatteryCapacityValue is the package's BatteryCapacityValue in the language of msgs.
-func (msgs Messages) BatteryCapacityValue(percent string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BatteryCapacityValue(percent))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "batteryCapacityValue", percent); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].BatteryCapacityValue; f != nil {
-					return f(percent)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "batteryCapacityValue", percent); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].BatteryCapacityValue; f != nil {
-					return f(percent)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(percent) + " of design capacity"
-		case "ja":
-			return "設計容量の" + percent
-		case "ko":
-			return "설계 용량의 " + percent
-		case "zh-Hans":
-			return percent + "（相对设计容量）"
-		case "zh-Hant":
-			return "設計容量的 " + percent
-		}
-	}
-}
 
 // BatteryHealth says "Battery health"
 // in the language the app shows under cx.
@@ -4077,13 +3557,6 @@ func TopMemory(cx *core.Scope) string { return textFor(cx, textTopMemory) }
 // TopMemory is the package's TopMemory in the language of msgs.
 func (msgs Messages) TopMemory() string { return msgs.text(textTopMemory) }
 
-// TopCPUProcesses says "Processes using the most CPU"
-// in the language the app shows under cx.
-func TopCPUProcesses(cx *core.Scope) string { return textFor(cx, textTopCPUProcesses) }
-
-// TopCPUProcesses is the package's TopCPUProcesses in the language of msgs.
-func (msgs Messages) TopCPUProcesses() string { return msgs.text(textTopCPUProcesses) }
-
 // ProcessName says "{name}, PID {pid}"
 // in the language the app shows under cx.
 //
@@ -4165,29 +3638,6 @@ func OpenMonitorWindowsError(cx *core.Scope) string { return textFor(cx, textOpe
 // OpenMonitorWindowsError is the package's OpenMonitorWindowsError in the language of msgs.
 func (msgs Messages) OpenMonitorWindowsError() string { return msgs.text(textOpenMonitorWindowsError) }
 
-// FootnoteMac says "CPU is measured against one processor core: 100% means one core is fully used, as in Activity Monitor. Some data of system processes may be unavailable. You can quit only your own processes, on the Processes page, after confirming."
-// in the language the app shows under cx.
-func FootnoteMac(cx *core.Scope) string { return textFor(cx, textFootnoteMac) }
-
-// FootnoteMac is the package's FootnoteMac in the language of msgs.
-func (msgs Messages) FootnoteMac() string { return msgs.text(textFootnoteMac) }
-
-// FootnoteWindows says "CPU is measured against one processor core: 100% means one core is fully used. Task Manager measures against all cores, so its figures are lower. The CPU use of protected system processes can't be read. You can quit only your own processes, on the Processes page, after confirming."
-// in the language the app shows under cx.
-func FootnoteWindows(cx *core.Scope) string { return textFor(cx, textFootnoteWindows) }
-
-// FootnoteWindows is the package's FootnoteWindows in the language of msgs.
-func (msgs Messages) FootnoteWindows() string { return msgs.text(textFootnoteWindows) }
-
-// DialUsed says "Used"
-// in the language the app shows under cx.
-//
-// Under the disk's percentage in a small dial.
-func DialUsed(cx *core.Scope) string { return textFor(cx, textDialUsed) }
-
-// DialUsed is the package's DialUsed in the language of msgs.
-func (msgs Messages) DialUsed() string { return msgs.text(textDialUsed) }
-
 // CpuUserLabel says "User"
 // in the language the app shows under cx.
 //
@@ -4261,7 +3711,7 @@ func NetworkConnections(cx *core.Scope) string { return textFor(cx, textNetworkC
 // NetworkConnections is the package's NetworkConnections in the language of msgs.
 func (msgs Messages) NetworkConnections() string { return msgs.text(textNetworkConnections) }
 
-// Volumes says "Mounted volumes"
+// Volumes says "Disk space"
 // in the language the app shows under cx.
 func Volumes(cx *core.Scope) string { return textFor(cx, textVolumes) }
 
@@ -4468,14 +3918,14 @@ func (msgs Messages) ProcessCount(count int) string {
 	}
 }
 
-// ProcessNote says "CPU is measured against one logical core. Some data of system processes can't be read."
+// ProcessNote says "Some data of system processes can't be read. You can quit only your own processes."
 // in the language the app shows under cx.
 func ProcessNote(cx *core.Scope) string { return textFor(cx, textProcessNote) }
 
 // ProcessNote is the package's ProcessNote in the language of msgs.
 func (msgs Messages) ProcessNote() string { return msgs.text(textProcessNote) }
 
-// ProcessNoteWindows says "CPU is measured against one logical core. Some data of system processes can't be read. Read and write speeds include I/O with other devices."
+// ProcessNoteWindows says "Some data of system processes can't be read. You can quit only your own processes. Read and write speeds include I/O with other devices."
 // in the language the app shows under cx.
 func ProcessNoteWindows(cx *core.Scope) string { return textFor(cx, textProcessNoteWindows) }
 
@@ -4902,13 +4352,6 @@ func WiredShort(cx *core.Scope) string { return textFor(cx, textWiredShort) }
 // WiredShort is the package's WiredShort in the language of msgs.
 func (msgs Messages) WiredShort() string { return msgs.text(textWiredShort) }
 
-// SensorsTitle says "Sensors"
-// in the language the app shows under cx.
-func SensorsTitle(cx *core.Scope) string { return textFor(cx, textSensorsTitle) }
-
-// SensorsTitle is the package's SensorsTitle in the language of msgs.
-func (msgs Messages) SensorsTitle() string { return msgs.text(textSensorsTitle) }
-
 // MemoryUse says "Memory use"
 // in the language the app shows under cx.
 func MemoryUse(cx *core.Scope) string { return textFor(cx, textMemoryUse) }
@@ -4993,13 +4436,6 @@ func AppsShort(cx *core.Scope) string { return textFor(cx, textAppsShort) }
 // AppsShort is the package's AppsShort in the language of msgs.
 func (msgs Messages) AppsShort() string { return msgs.text(textAppsShort) }
 
-// AppsRank says "Top apps"
-// in the language the app shows under cx.
-func AppsRank(cx *core.Scope) string { return textFor(cx, textAppsRank) }
-
-// AppsRank is the package's AppsRank in the language of msgs.
-func (msgs Messages) AppsRank() string { return msgs.text(textAppsRank) }
-
 // AppTraffic says "App traffic"
 // in the language the app shows under cx.
 func AppTraffic(cx *core.Scope) string { return textFor(cx, textAppTraffic) }
@@ -5020,13 +4456,6 @@ func PerformanceShort(cx *core.Scope) string { return textFor(cx, textPerformanc
 
 // PerformanceShort is the package's PerformanceShort in the language of msgs.
 func (msgs Messages) PerformanceShort() string { return msgs.text(textPerformanceShort) }
-
-// OpenSpace says "Open space view"
-// in the language the app shows under cx.
-func OpenSpace(cx *core.Scope) string { return textFor(cx, textOpenSpace) }
-
-// OpenSpace is the package's OpenSpace in the language of msgs.
-func (msgs Messages) OpenSpace() string { return msgs.text(textOpenSpace) }
 
 // ByProcess says "Processes"
 // in the language the app shows under cx.
@@ -5154,13 +4583,6 @@ func WaitingSample(cx *core.Scope) string { return textFor(cx, textWaitingSample
 // WaitingSample is the package's WaitingSample in the language of msgs.
 func (msgs Messages) WaitingSample() string { return msgs.text(textWaitingSample) }
 
-// VolumeUse says "System volume"
-// in the language the app shows under cx.
-func VolumeUse(cx *core.Scope) string { return textFor(cx, textVolumeUse) }
-
-// VolumeUse is the package's VolumeUse in the language of msgs.
-func (msgs Messages) VolumeUse() string { return msgs.text(textVolumeUse) }
-
 // MissingGraphics says "GPU utilization unavailable"
 // in the language the app shows under cx.
 func MissingGraphics(cx *core.Scope) string { return textFor(cx, textMissingGraphics) }
@@ -5211,13 +4633,6 @@ func LoadShort(cx *core.Scope) string { return textFor(cx, textLoadShort) }
 
 // LoadShort is the package's LoadShort in the language of msgs.
 func (msgs Messages) LoadShort() string { return msgs.text(textLoadShort) }
-
-// ProcessRank says "Top processes"
-// in the language the app shows under cx.
-func ProcessRank(cx *core.Scope) string { return textFor(cx, textProcessRank) }
-
-// ProcessRank is the package's ProcessRank in the language of msgs.
-func (msgs Messages) ProcessRank() string { return msgs.text(textProcessRank) }
 
 // WatchPaused says "Sampling paused"
 // in the language the app shows under cx.
@@ -6192,6 +5607,334 @@ func AwakeSystem(cx *core.Scope) string { return textFor(cx, textAwakeSystem) }
 
 // AwakeSystem is the package's AwakeSystem in the language of msgs.
 func (msgs Messages) AwakeSystem() string { return msgs.text(textAwakeSystem) }
+
+// AvailableOf says "available of {total}"
+// in the language the app shows under cx.
+//
+// Beside a disk's free space, such as 245 GB: that it is free, and the disk's size.
+func AvailableOf(cx *core.Scope, total string) string { return For(cx).AvailableOf(total) }
+
+// AvailableOf is the package's AvailableOf in the language of msgs.
+func (msgs Messages) AvailableOf(total string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AvailableOf(total))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "availableOf", total); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AvailableOf; f != nil {
+					return f(total)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "availableOf", total); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AvailableOf; f != nil {
+					return f(total)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "available of " + msgs.arg(total)
+		case "ja":
+			return "空き（全体" + total + "）"
+		case "ko":
+			return "남음 (전체 " + total + ")"
+		case "zh-Hans":
+			return "可用，共 " + total
+		case "zh-Hant":
+			return "可用，共 " + total
+		}
+	}
+}
+
+// UsageShort says "Usage"
+// in the language the app shows under cx.
+//
+// One of two readings of the CPU a chart can show, the other being its temperature.
+func UsageShort(cx *core.Scope) string { return textFor(cx, textUsageShort) }
+
+// UsageShort is the package's UsageShort in the language of msgs.
+func (msgs Messages) UsageShort() string { return msgs.text(textUsageShort) }
+
+// ColumnOneCore says "% of one core"
+// in the language the app shows under cx.
+//
+// A column's title, over an app's CPU use as a share of one processor core, such as 148%. Short: it is as wide as such a figure.
+func ColumnOneCore(cx *core.Scope) string { return textFor(cx, textColumnOneCore) }
+
+// ColumnOneCore is the package's ColumnOneCore in the language of msgs.
+func (msgs Messages) ColumnOneCore() string { return msgs.text(textColumnOneCore) }
+
+// CpuOfOneCoreWindows says "Measured against one core: 100 means one core is fully used. Task Manager measures against all cores, so its figures are lower"
+// in the language the app shows under cx.
+func CpuOfOneCoreWindows(cx *core.Scope) string { return textFor(cx, textCpuOfOneCoreWindows) }
+
+// CpuOfOneCoreWindows is the package's CpuOfOneCoreWindows in the language of msgs.
+func (msgs Messages) CpuOfOneCoreWindows() string { return msgs.text(textCpuOfOneCoreWindows) }
+
+// TopPower says "Highest power use"
+// in the language the app shows under cx.
+func TopPower(cx *core.Scope) string { return textFor(cx, textTopPower) }
+
+// TopPower is the package's TopPower in the language of msgs.
+func (msgs Messages) TopPower() string { return msgs.text(textTopPower) }
+
+// TopRead says "Most read"
+// in the language the app shows under cx.
+//
+// The title over the apps that read the most from the disk at the moment.
+func TopRead(cx *core.Scope) string { return textFor(cx, textTopRead) }
+
+// TopRead is the package's TopRead in the language of msgs.
+func (msgs Messages) TopRead() string { return msgs.text(textTopRead) }
+
+// TopWrite says "Most written"
+// in the language the app shows under cx.
+//
+// The title over the apps that write the most to the disk at the moment.
+func TopWrite(cx *core.Scope) string { return textFor(cx, textTopWrite) }
+
+// TopWrite is the package's TopWrite in the language of msgs.
+func (msgs Messages) TopWrite() string { return msgs.text(textTopWrite) }
+
+// Idle says "No activity"
+// in the language the app shows under cx.
+//
+// Stands in a list of the apps that use the disk or the network while none does.
+func Idle(cx *core.Scope) string { return textFor(cx, textIdle) }
+
+// Idle is the package's Idle in the language of msgs.
+func (msgs Messages) Idle() string { return msgs.text(textIdle) }
+
+// InterfacesMore says "Show {count, number} more"
+// in the language the app shows under cx.
+//
+// A button under a list of network interfaces: shows the ones that carry no traffic of their own.
+func InterfacesMore(cx *core.Scope, count int) string { return For(cx).InterfacesMore(count) }
+
+// InterfacesMore is the package's InterfacesMore in the language of msgs.
+func (msgs Messages) InterfacesMore(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InterfacesMore(count))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "interfacesMore", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].InterfacesMore; f != nil {
+					return f(count)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "interfacesMore", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].InterfacesMore; f != nil {
+					return f(count)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Show " + msgs.arg(i18n.FormatNumber("en", float64(count))) + " more"
+		case "ja":
+			return "ほか" + i18n.FormatNumber("ja", float64(count)) + "個を表示"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(count)) + "개 더 보기"
+		case "zh-Hans":
+			return "显示其他 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 个"
+		case "zh-Hant":
+			return "顯示其他 " + i18n.FormatNumber("zh-Hant", float64(count)) + " 個"
+		}
+	}
+}
+
+// InterfacesLess says "Show fewer"
+// in the language the app shows under cx.
+//
+// A button under a list of network interfaces: hides the ones that carry no traffic of their own.
+func InterfacesLess(cx *core.Scope) string { return textFor(cx, textInterfacesLess) }
+
+// InterfacesLess is the package's InterfacesLess in the language of msgs.
+func (msgs Messages) InterfacesLess() string { return msgs.text(textInterfacesLess) }
+
+// ListeningOn says "Listening on {address}"
+// in the language the app shows under cx.
+//
+// In place of a remote address: the program waits for connections at this computer's address.
+func ListeningOn(cx *core.Scope, address string) string { return For(cx).ListeningOn(address) }
+
+// ListeningOn is the package's ListeningOn in the language of msgs.
+func (msgs Messages) ListeningOn(address string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ListeningOn(address))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "listeningOn", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ListeningOn; f != nil {
+					return f(address)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "listeningOn", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ListeningOn; f != nil {
+					return f(address)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Listening on " + msgs.arg(address)
+		case "ja":
+			return address + "で待ち受け"
+		case "ko":
+			return address + "에서 대기"
+		case "zh-Hans":
+			return "监听 " + address
+		case "zh-Hant":
+			return "監聽 " + address
+		}
+	}
+}
+
+// QuitApp says "Quit “{app}”"
+// in the language the app shows under cx.
+//
+// A button and the button of its confirmation: quits an app.
+func QuitApp(cx *core.Scope, app string) string { return For(cx).QuitApp(app) }
+
+// QuitApp is the package's QuitApp in the language of msgs.
+func (msgs Messages) QuitApp(app string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.QuitApp(app))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "quitApp", app); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].QuitApp; f != nil {
+					return f(app)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "quitApp", app); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].QuitApp; f != nil {
+					return f(app)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Quit “" + msgs.arg(app) + "”"
+		case "ja":
+			return "「" + app + "」を終了"
+		case "ko":
+			return "‘" + app + "’ 종료"
+		case "zh-Hans":
+			return "退出「" + app + "」"
+		case "zh-Hant":
+			return "結束「" + app + "」"
+		}
+	}
+}
+
+// QuitAppTitle says "Quit “{app}”?"
+// in the language the app shows under cx.
+func QuitAppTitle(cx *core.Scope, app string) string { return For(cx).QuitAppTitle(app) }
+
+// QuitAppTitle is the package's QuitAppTitle in the language of msgs.
+func (msgs Messages) QuitAppTitle(app string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.QuitAppTitle(app))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "quitAppTitle", app); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].QuitAppTitle; f != nil {
+					return f(app)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "quitAppTitle", app); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].QuitAppTitle; f != nil {
+					return f(app)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Quit “" + msgs.arg(app) + "”?"
+		case "ja":
+			return "「" + app + "」を終了しますか？"
+		case "ko":
+			return "‘" + app + "’을(를) 종료할까요?"
+		case "zh-Hans":
+			return "退出「" + app + "」？"
+		case "zh-Hant":
+			return "要結束「" + app + "」嗎？"
+		}
+	}
+}
+
+// QuitAppMessage says "This quits the app’s main process. Unsaved work may be lost."
+// in the language the app shows under cx.
+func QuitAppMessage(cx *core.Scope) string { return textFor(cx, textQuitAppMessage) }
+
+// QuitAppMessage is the package's QuitAppMessage in the language of msgs.
+func (msgs Messages) QuitAppMessage() string { return msgs.text(textQuitAppMessage) }
 
 // dated is lang with the hour cycle the user set, which times take.
 func (msgs Messages) dated(lang string) string {

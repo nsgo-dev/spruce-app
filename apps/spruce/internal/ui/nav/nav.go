@@ -110,7 +110,7 @@ var texts = map[Route]struct{ title, subtitle func(locales.Messages) string }{
 	Uninstall:   {locales.Messages.UninstallTitle, nil},
 	Space:       {locales.Messages.SpaceTitle, nil},
 	Maintenance: {locales.Messages.MaintenanceTitle, locales.Messages.MaintenanceSubtitle},
-	Health:      {locales.Messages.HealthTitle, locales.Messages.HealthSubtitle},
+	Health:      {locales.Messages.HealthTitle, nil},
 	Processes:   {locales.Messages.ProcessesTitle, nil},
 	Connections: {locales.Messages.ConnectionsTitle, nil},
 	CPU:         {locales.Messages.CpuTitle, nil},
@@ -218,7 +218,7 @@ type Navigator struct {
 	card        string
 	spacePath   string
 	spaceView   SpaceView
-	process     *core.Signal[*sysinfo.ProcessUsage]
+	process     *core.Signal[*ProcessRequest]
 
 	// histAsked counts GoHistory's requests, so 操作历史 sees one made while it is already open.
 	histAsked *core.Signal[int]
@@ -237,7 +237,7 @@ type Navigator struct {
 
 // NewNavigator returns a navigator on start.
 func NewNavigator(cx *core.Scope, start Route) *Navigator {
-	n := &Navigator{current: core.NewSignal(cx, start), process: core.NewSignal[*sysinfo.ProcessUsage](cx, nil), histAsked: core.NewSignal(cx, 0), settingsAsked: core.NewSignal(cx, 0), shown: core.NewSignal(cx, 0),
+	n := &Navigator{current: core.NewSignal(cx, start), process: core.NewSignal[*ProcessRequest](cx, nil), histAsked: core.NewSignal(cx, 0), settingsAsked: core.NewSignal(cx, 0), shown: core.NewSignal(cx, 0),
 		offsets: map[Route]core.Points{}, commands: core.NewSignalFunc[[]*Commands](cx, nil, slices.Equal)}
 	n.canRefresh = core.NewMemo(cx, func() bool {
 		c := n.Commands()
@@ -373,18 +373,32 @@ func (n *Navigator) TakeSpaceView() SpaceView {
 	return v
 }
 
-// GoProcess carries the sampled identity so a reused PID cannot select a different process.
-func (n *Navigator) GoProcess(p sysinfo.ProcessUsage) {
-	n.process.Set(&p)
+// ProcessRequest is what a link asks 进程 to select: the app App by its name, else Process.
+type ProcessRequest struct {
+	App     string
+	Process sysinfo.ProcessUsage
+	// Sort is the key of the column to sort by, "" to keep the order there is.
+	Sort string
+}
+
+// GoProcess opens 进程 with p selected. p carries the sampled identity, so a reused PID cannot select a different process; one known by its PID and name alone, as an alert has it, has no Created.
+func (n *Navigator) GoProcess(p sysinfo.ProcessUsage) { n.goProcesses(ProcessRequest{Process: p}) }
+
+// GoApp opens 进程 with the app called name selected ("" for none), the list sorted by the column sort ("" to keep its order).
+func (n *Navigator) GoApp(name, sort string) { n.goProcesses(ProcessRequest{App: name, Sort: sort}) }
+
+func (n *Navigator) goProcesses(r ProcessRequest) {
+	n.process.Set(&r)
 	n.Go(Processes)
 }
 
-func (n *Navigator) TakeProcess() *sysinfo.ProcessUsage {
-	p := n.process.Get()
-	if p != nil {
+// TakeProcess returns what GoProcess or GoApp asked for, or nil, and forgets it; reading it subscribes, so 进程 takes a request made while it is open.
+func (n *Navigator) TakeProcess() *ProcessRequest {
+	r := n.process.Get()
+	if r != nil {
 		n.process.Set(nil)
 	}
-	return p
+	return r
 }
 
 // GoSettings shows 设置 on tab, as a link that names the setting it is about does (开发者垃圾's 更改文件夹 opens 清理).
@@ -434,6 +448,7 @@ const (
 	CommandReveal    Command = "reveal"
 	CommandPreview   Command = "preview"
 	CommandTrash     Command = "trash"
+	CommandQuit      Command = "quit"
 	CommandUp        Command = "up"
 	CommandCopy      Command = "copy"
 	CommandSelectAll Command = "select-all"
@@ -444,8 +459,8 @@ type Commands struct {
 	Refresh, Find func()
 	Busy          func() bool
 
-	// Open, Reveal (in Finder or Explorer), Preview (Quick Look), Trash and Copy act on the page's selection, SelectAll selects every item it can and Up goes to the parent folder.
-	Open, Reveal, Preview, Trash, Up, Copy, SelectAll func()
+	// Open, Reveal (in Finder or Explorer), Preview (Quick Look), Trash, Quit (a process, once confirmed) and Copy act on the page's selection, SelectAll selects every item it can and Up goes to the parent folder.
+	Open, Reveal, Preview, Trash, Quit, Up, Copy, SelectAll func()
 	// Can reports whether a command the page has can run now (something is selected, nothing holds the page); nil means each of them always can. Reading it subscribes.
 	Can func(Command) bool
 }

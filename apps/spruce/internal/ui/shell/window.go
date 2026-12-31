@@ -1,12 +1,15 @@
 package shell
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 
+	"spruce/apps/spruce/internal/engine/health"
 	"spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/nav"
 )
 
@@ -84,6 +87,8 @@ type windows struct {
 	blocked func() bool
 	// busy reports, without subscribing, whether a clean, an uninstall, a deletion or a maintenance run is active, which quitting stops after its current item; nil is never busy.
 	busy func() bool
+	// alerts are the CPU alerts now, without subscribing; nil for none.
+	alerts func() []health.Alert
 	// request asks to quit, which gate answers; mountQuit sets both.
 	request func()
 	gate    *quitGate
@@ -154,7 +159,7 @@ const (
 	noticeUpdate  = "update"
 )
 
-// pressed opens what the notification id is about: 概览 for low space when it has something to free, else 空间透视; 概览 for the end of a check; 操作历史 on its 自动清理 filter for the weekly summary; 健康监测 for a busy process; 设置 → 关于 for a new version; just the window for anything else, and also while an overlay holds the sidebar.
+// pressed opens what the notification id is about: 概览 for low space when it has something to free, else 空间透视; 概览 for the end of a check; 操作历史 on its 自动清理 filter for the weekly summary; 进程 with the busy process selected; 设置 → 关于 for a new version; just the window for anything else, and also while an overlay holds the sidebar.
 func (w *windows) pressed(id string, hasRecommendations bool) {
 	switch {
 	case id == noticeLowDisk && hasRecommendations:
@@ -169,12 +174,27 @@ func (w *windows) pressed(id string, hasRecommendations bool) {
 			w.nav.GoHistory(history.KindAuto, "")
 		}
 	case strings.HasPrefix(id, noticeHighCPU):
-		w.show(nav.Health)
+		w.show("")
+		if !w.held() {
+			w.nav.GoProcess(w.alerted(strings.TrimPrefix(id, noticeHighCPU)))
+		}
 	case id == noticeUpdate:
 		w.settings(nav.SettingsAbout)
 	default:
 		w.show("")
 	}
+}
+
+// alerted is the process called name the CPU alert is about, without its PID once the alert is over.
+func (w *windows) alerted(name string) sysinfo.ProcessUsage {
+	p := sysinfo.ProcessUsage{Name: name}
+	if w.alerts != nil {
+		list := w.alerts()
+		if i := slices.IndexFunc(list, func(a health.Alert) bool { return a.Name == name }); i >= 0 {
+			p.PID = list[i].PID
+		}
+	}
+	return p
 }
 
 // automation opens 设置 → 自动清理 for the menu bar's rules item, or only the window while an overlay holds the sidebar.

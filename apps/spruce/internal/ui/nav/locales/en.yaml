@@ -22,7 +22,6 @@ maintenanceSubtitle: "Light upkeep for your system that doesn't touch your docum
 healthTitle:
   message: "Health"
   description: "The page of live system measurements."
-healthSubtitle: "See live CPU, memory, disk, network and battery use, and find the processes that take the most resources"
 processesTitle: "Processes"
 connectionsTitle:
   message: "Connections"

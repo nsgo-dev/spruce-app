@@ -4,9 +4,10 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"os"
+	"path"
 	"runtime"
 	"slices"
-	"spruce/apps/spruce/internal/ui/pages/health/locales"
 	"strings"
 	"time"
 
@@ -16,6 +17,8 @@ import (
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
 )
 
 // pollStatus is how the last query of a poll went.
@@ -95,9 +98,15 @@ func clippedFunc(text func() string, color core.Color) core.Text {
 	return core.Text{ContentFunc: text, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: color, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}}
 }
 
+func cardTitle(p kit.Palette, title string) core.Text {
+	text := kit.Text(title, kit.FontCardTitle, kit.Semibold, p.Text)
+	text.Role = core.RoleHeader
+	return text
+}
+
 func section(p kit.Palette, title string, body func() []core.Node) core.Node {
-	return kit.Card{Padding: core.Symmetric(16, 20), Gap: 10, Children: []core.Node{
-		kit.Text(title, kit.FontCardTitle, kit.Semibold, p.Text),
+	return kit.Card{Padding: core.Symmetric(16, 20), Gap: 10, Style: core.Style{FlexGrow: 1}, Children: []core.Node{
+		cardTitle(p, title),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			nodes := body()
 			if len(nodes) == 0 {
@@ -132,159 +141,192 @@ func userVolumes(list []sysinfo.Volume, goos string) []sysinfo.Volume {
 	return out
 }
 
+// systemMount is where the volume with the system is.
+func systemMount(goos string) string {
+	if goos == "windows" {
+		return cmp.Or(os.Getenv("SystemDrive"), "C:")
+	}
+	return "/"
+}
+
+// volumeName is what the user calls the volume at mount: its folder, or its drive letter.
+func volumeName(mount, goos string) string {
+	if goos == "windows" {
+		return mount
+	}
+	return path.Base(mount)
+}
+
+// volumes lists how full each volume is, the system's first. On a system with 空间透视 a row leads there, to look into the volume.
 func volumes(cx *core.Scope) core.Node {
-	p := kit.PaletteOf(cx)
+	p, m, system := kit.PaletteOf(cx), locales.For(cx), systemMount(runtime.GOOS)
 	read := DepsKey.Use(cx).Volumes
 	if read == nil {
 		read = sysinfo.Volumes
 	}
 	get := poll(cx, 10*time.Second, func(ctx context.Context) ([]sysinfo.Volume, error) { return read(ctx), nil })
-	return section(p, locales.For(cx).Volumes(), func() []core.Node {
-		list, status := get()
-		if status != "" {
-			return []core.Node{kit.Text(status, kit.FontBody, kit.Regular, p.TextMuted)}
+	isSystem := func(v sysinfo.Volume) bool { return strings.EqualFold(v.Mount, system) }
+	list := core.NewMemoFunc(cx, func() []sysinfo.Volume {
+		found, _ := get()
+		out := userVolumes(found, runtime.GOOS)
+		slices.SortStableFunc(out, func(a, b sysinfo.Volume) int {
+			switch {
+			case isSystem(a) == isSystem(b):
+				return 0
+			case isSystem(a):
+				return -1
+			}
+			return 1
+		})
+		return out
+	}, nil)
+	note := core.NewMemo(cx, func() string {
+		_, status := get()
+		if status == "" && len(list.Get()) == 0 {
+			return m.NoData()
 		}
-		var nodes []core.Node
-		for _, v := range userVolumes(list, runtime.GOOS) {
-			used := DiskUsedPercent(v.DiskUsage)
-			nodes = append(nodes, metricLine(p, v.Mount+"  ·  "+v.Type, locales.For(cx).VolumeSpace(FormatBytes(float64(v.Free)), FormatBytes(float64(v.Total)))), meter(v.Mount, func() float64 { return used }, func() Level { return UsageLevel(used) }, "volume-"+v.Mount))
-		}
-		return nodes
+		return status
 	})
-}
-
-func interfaces(cx *core.Scope, s *State) core.Node {
-	p := kit.PaletteOf(cx)
-	return core.Dynamic(func(*core.Scope) core.Node {
-		v := s.Latest()
-		if v == nil || len(v.Interfaces) == 0 {
+	open := func(v sysinfo.Volume) func() {
+		n := nav.Use(cx)
+		if n == nil || runtime.GOOS == "linux" {
 			return nil
 		}
-		var rows []core.Node
-		for _, i := range v.Interfaces {
-			down, up := "—", "—"
-			if i.Rate != nil {
-				down, up = FormatRate(i.Rate.DownloadPerSec), FormatRate(i.Rate.UploadPerSec)
+		return func() {
+			// A scan of the whole system disk takes long, and the page has better places in it to start from.
+			if isSystem(v) {
+				n.Go(nav.Space)
+				return
 			}
-			row := line(kit.Glyph{Name: "network", Size: 17, Color: p.TextSecondary}, flexible(clipped(i.Name, p.Text)), flexible(kit.Tabular(kit.Text(down, 13, kit.Medium, p.Text))), flexible(kit.Tabular(kit.Text(up, 13, kit.Medium, p.Text))), flexible(kit.Tabular(kit.Text(capacity(i.Received), 13, kit.Regular, p.TextSecondary))), flexible(kit.Tabular(kit.Text(capacity(i.Sent), 13, kit.Regular, p.TextSecondary))))
-			row.Style.Padding = core.Edges{Top: 10}
-			row.Style.Borders = core.Edges{Top: 1}
-			row.Style.BorderColor = p.BorderSubtle
-			row.Tooltip = kit.TooltipOf(p, i.Name)
-			rows = append(rows, row)
+			root := v.Mount
+			if runtime.GOOS == "windows" {
+				root += `\`
+			}
+			n.GoSpace(root)
 		}
-		header := line(core.View{Style: core.Style{Width: core.Pt(17)}})
-		for _, name := range []string{locales.For(cx).Interfaces(), locales.For(cx).Download(), locales.For(cx).Upload(), locales.For(cx).ReceivedBytes(), locales.For(cx).SentBytes()} {
-			header.Children = append(header.Children, flexible(kit.Text(name, 12, kit.Medium, p.TextSecondary)))
-		}
-		return kit.Card{Padding: core.Symmetric(16, 20), Gap: 11, Children: append([]core.Node{header}, rows...)}
-	})
+	}
+	return kit.Card{TestID: "volumes", Padding: core.Edges{Top: 16, Left: 20, Right: 20, Bottom: 10}, Gap: 8, Children: []core.Node{
+		cardTitle(p, m.Volumes()),
+		core.Show{When: func() bool { return note.Get() != "" }, Then: func(*core.Scope) core.Node { return kit.TextFunc(note.Get, kit.FontBody, kit.Regular, p.TextMuted) }},
+		core.View{Children: []core.Node{core.Each(list.Get, func(v sysinfo.Volume) string { return v.Mount }, func(cx *core.Scope, volume func() sysinfo.Volume, _ func() int) core.Node {
+			v := volume()
+			name, used := volumeName(v.Mount, runtime.GOOS), func() float64 { return DiskUsedPercent(volume().DiskUsage) }
+			label := name
+			if isSystem(v) {
+				name, label = m.SystemDisk(), m.SystemDiskUsed()
+			}
+			space := func() string { return m.VolumeSpace(capacity(volume().Free), capacity(volume().Total)) }
+			figure := kit.Tabular(kit.TextFunc(space, kit.FontBody, kit.Medium, p.Text))
+			figure.Style.Width, figure.Style.FlexShrink, figure.Style.TextAlign = core.Pt(210), core.NoShrink, core.TextAlignRight
+			return pressRow(cx, p, core.RoleLink, "volume-row-"+v.Mount, func() string { return m.AboutLine(name, space()) }, kit.TooltipOf(p, v.Mount+" · "+v.Type), open(v), 38,
+				flexible(clipped(name, p.Text)), flexible(meter(label, used, func() Level { return UsageLevel(used()) }, "volume-"+v.Mount)), figure)
+		})}},
+	}}
 }
 
-func topApps(cx *core.Scope, s *State, col column) core.Node {
-	p := kit.PaletteOf(cx)
-	return core.Dynamic(func(*core.Scope) core.Node {
-		peak := 0.
-		blue, _ := kit.ActivityColors(p)
-		var nodes []core.Node
-		for _, r := range byApp(allProcesses(s.Latest()), nil, nil, processOrder{by: col, descending: true}) {
-			v := rowValue(r, col)
-			if v < 0 || len(nodes) >= 8 {
-				break
-			}
-			text := FormatRate(v)
-			switch col {
-			case colEnergy:
-				text = fmt.Sprintf("%.3f W", v)
-			case colCPU:
-				text = ProcessCPU(r.ProcessUsage)
-			case colMemory:
-				text = ProcessMemory(r.ProcessUsage)
-			}
-			if len(nodes) == 0 {
-				peak = v
-			}
-			share := 0.
-			if peak > 0 {
-				share = min(1, v/peak)
-			}
-			rank := kit.Tabular(kit.Text(fmt.Sprintf("%02d", len(nodes)+1), 11, kit.Medium, p.TextMuted))
-			bar := core.View{Style: core.Style{Width: core.Pt(64), Height: core.Pt(5), CornerRadius: 3, Background: p.CoreBarTrack}, Children: []core.Node{core.View{Style: core.Style{Width: core.Pct(float32(100 * share)), Height: core.Pt(5), CornerRadius: 3, Background: blue}}}}
-			value := kit.Tabular(kit.Text(text, 13, kit.Medium, p.Text))
-			value.Style.Width = core.Pt(84)
-			value.Style.TextAlign = core.TextAlignRight
-			row := line(rank, flexible(clipped(r.Name, p.Text)), bar, value)
-			row.Tooltip = kit.TooltipOf(p, r.Name)
-			row.Style.Height = core.Pt(29)
-			row.Style.Borders = core.Edges{Top: 1}
-			row.Style.BorderColor = p.BorderSubtle
-			row.Style.Padding = core.Symmetric(0, 4)
-			nodes = append(nodes, row)
-		}
-		title := locales.For(cx).AppsRank()
-		if col == colRead || col == colWrite {
-			title += " · " + col.title(locales.For(cx))
-		}
-		if len(nodes) == 0 {
-			msg := locales.For(cx).NoData()
-			v := s.Latest()
-			switch {
-			case v == nil || v.Skipped&sysinfo.WithProcesses != 0:
-				msg = locales.For(cx).WaitingProcesses()
-			case v.Processes == nil:
-				msg = locales.For(cx).Unreadable()
-			case v.MeasuringRates:
-				msg = locales.For(cx).Measuring()
-			}
-			if v == nil || v.Skipped&sysinfo.WithProcesses != 0 || v.MeasuringRates {
-				nodes = append(nodes, kit.RankingPlaceholder(p, 8, 29, func() string { return msg }))
-			} else {
-				nodes = append(nodes, kit.Text(msg, kit.FontBody, kit.Regular, p.TextMuted))
-			}
-		}
-		header := line(headerCell(p, locales.For(cx).AppsShort(), false, false), headerCell(p, col.title(locales.For(cx)), true, true))
-		header.Style.Padding = core.Symmetric(6, 4)
-		return kit.Card{Padding: core.Symmetric(18, 20), Gap: 8, Children: []core.Node{
-			kit.Text(title, kit.FontCardTitle, kit.Semibold, p.Text),
-			core.View{Style: core.Style{MinHeight: core.Pt(8*29 + 26)}, Children: append([]core.Node{header}, nodes...)},
-		}}
-	})
+// carries reports whether the interface has moved data of the computer's own, not what another interface sends on.
+func carries(i sysinfo.Interface) bool {
+	return i.Received+i.Sent > 0 && !sysinfo.VirtualInterface(i.Name)
 }
 
-func energyDetails(cx *core.Scope, s *State) core.Node {
-	p := kit.PaletteOf(cx)
+// shownInterfaces are the interfaces that carry the computer's traffic, the ones with the most first, and after them the others while all is set or nothing carries any; more is how many others there are.
+func shownInterfaces(list []sysinfo.Interface, all bool) (shown []sysinfo.Interface, more int) {
+	list = slices.Clone(list)
+	slices.SortFunc(list, func(a, b sysinfo.Interface) int {
+		if ca, cb := carries(a), carries(b); ca != cb {
+			if ca {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(cmp.Compare(b.Received+b.Sent, a.Received+a.Sent), cmp.Compare(a.Name, b.Name))
+	})
+	first := len(list)
+	if i := slices.IndexFunc(list, func(i sysinfo.Interface) bool { return !carries(i) }); i > 0 {
+		first = i
+	}
+	if all {
+		return list, len(list) - first
+	}
+	return list[:first], len(list) - first
+}
+
+// interfaces lists the network interfaces with what they move now and moved since the computer started.
+func interfaces(cx *core.Scope, s *State, all *core.Signal[bool]) core.Node {
+	p, m := kit.PaletteOf(cx), locales.For(cx)
+	type shown struct {
+		rows []sysinfo.Interface
+		more int
+	}
+	list := core.NewMemoFunc(cx, func() shown {
+		if v := s.Latest(); v != nil {
+			rows, more := shownInterfaces(v.Interfaces, all.Get())
+			return shown{rows, more}
+		}
+		return shown{}
+	}, nil)
+	cell := func(text func() string, quiet bool) core.Node {
+		value := kit.Tabular(kit.TextFunc(text, kit.FontBody, kit.Medium, p.Text))
+		if quiet {
+			value.Style.FontWeight, value.Style.Color = kit.Regular, p.TextSecondary
+		}
+		value.Role, value.Style.Width, value.Style.FlexShrink, value.Style.TextAlign = core.RoleCell, core.Pt(rankWidth), core.NoShrink, core.TextAlignRight
+		return value
+	}
+	return core.Show{When: func() bool { return len(list.Get().rows) > 0 }, Then: func(*core.Scope) core.Node {
+		children := []core.Node{core.View{Role: core.RoleTable, Label: m.Interfaces(), Style: core.Style{Gap: 8}, Children: []core.Node{
+			listHead(p, m.Interfaces(), listColumn{title: m.Download()}, listColumn{title: m.Upload()}, listColumn{title: m.ReceivedBytes()}, listColumn{title: m.SentBytes()}),
+			core.View{Children: []core.Node{core.Each(func() []sysinfo.Interface { return list.Get().rows }, func(i sysinfo.Interface) string { return i.Name }, func(cx *core.Scope, now func() sysinfo.Interface, _ func() int) core.Node {
+				rate := func(of func(sysinfo.NetworkIO) float64) func() string {
+					return func() string {
+						if r := now().Rate; r != nil {
+							return rateText(of(*r))
+						}
+						return unknown
+					}
+				}
+				name := now().Name
+				return pressRow(cx, p, core.RoleRow, "interface-"+name, nil, kit.TooltipOf(p, name), nil, rankRow, flexible(clipped(name, p.Text)),
+					cell(rate(func(io sysinfo.NetworkIO) float64 { return io.DownloadPerSec }), false), cell(rate(func(io sysinfo.NetworkIO) float64 { return io.UploadPerSec }), false),
+					cell(func() string { return capacity(now().Received) }, true), cell(func() string { return capacity(now().Sent) }, true))
+			})}},
+		}}, core.Show{When: func() bool { return list.Get().more > 0 }, Then: func(*core.Scope) core.Node {
+			text := func() string {
+				if all.Get() {
+					return m.InterfacesLess()
+				}
+				return m.InterfacesMore(list.Get().more)
+			}
+			return core.View{Role: core.RoleButton, TestID: "interfaces-more", Expandable: func() bool { return true }, Expanded: all.Get, OnPress: func(core.PressEvent) { all.Set(!all.GetUntracked()) },
+				Style:    core.Style{Direction: core.Row, AlignSelf: core.AlignStart, AlignItems: core.AlignCenter, Gap: 5, Padding: core.Symmetric(2, 0), CornerRadius: 5, Color: p.Accent, Cursor: core.CursorPointer, Hover: &core.Style{Color: p.TextLinkHover}, FocusVisible: kit.FocusRingOf(p, 2, 2)},
+				Children: []core.Node{kit.TextFunc(text, kit.FontBody, kit.Medium, core.CurrentColor), kit.Chevron{Open: all.Get}}}
+		}}}
+		if runtime.GOOS != "darwin" {
+			children = append(children, connectionsLink(cx, m))
+		}
+		return kit.Card{TestID: "interfaces", Padding: core.Edges{Top: 16, Left: 20, Right: 20, Bottom: 12}, Gap: 8, Children: children}
+	}}
+}
+
+func connectionsLink(cx *core.Scope, m locales.Messages) core.Node {
+	return pageLink(cx, m.NetworkConnections(), "all-connections", func(n *nav.Navigator) { n.Go(nav.Connections) })
+}
+
+// energyUse is what uses the power: the apps, where the system tells their power, else by their CPU use, beside what keeps the computer from sleeping and how hot it is.
+func energyUse(cx *core.Scope, s *State) core.Node {
+	p, m := kit.PaletteOf(cx), locales.For(cx)
 	runner := DepsKey.Use(cx).Runner
 	get := poll(cx, 10*time.Second, func(ctx context.Context) ([]string, error) { return sysinfo.Awake(ctx, runner) })
-	power := core.Dynamic(func(*core.Scope) core.Node {
-		var rows []core.Node
-		if v := s.Latest(); v != nil {
-			if b := v.Battery; b != nil && !b.Present {
-				if b.SystemWatts != nil {
-					rows = append(rows, metricLine(p, locales.For(cx).PowerInput(), fmt.Sprintf("%.2f W", *b.SystemWatts)))
-				}
-				if b.PowerWatts != nil {
-					rows = append(rows, metricLine(p, locales.For(cx).PowerBattery(), fmt.Sprintf("%.2f W", *b.PowerWatts)))
-				}
-			}
-			for _, t := range heats(locales.For(cx), v) {
-				rows = append(rows, metricLine(p, t.Name, fmt.Sprintf("%.1f °C", t.Celsius)))
-			}
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		return section(p, locales.For(cx).SensorsTitle(), func() []core.Node { return rows })
-	})
-	awake := section(p, locales.For(cx).Awake(), func() []core.Node {
+	awake := section(p, m.Awake(), func() []core.Node {
 		list, status := get()
 		if status != "" {
 			return []core.Node{kit.Text(status, kit.FontBody, kit.Regular, p.TextMuted)}
 		}
 		if len(list) == 0 {
-			return []core.Node{kit.Text(locales.For(cx).AwakeNone(), kit.FontBody, kit.Regular, p.TextMuted)}
+			return []core.Node{kit.Text(m.AwakeNone(), kit.FontBody, kit.Regular, p.TextMuted)}
 		}
 		var nodes []core.Node
-		for _, r := range sleepRequests(locales.For(cx), list) {
+		for _, r := range sleepRequests(m, list) {
 			row := kit.Text(r.who, kit.FontBody, kit.Regular, p.TextSecondary)
 			if r.what == "" {
 				nodes = append(nodes, row)
@@ -296,14 +338,47 @@ func energyDetails(cx *core.Scope, s *State) core.Node {
 		}
 		return nodes
 	})
-	var processes core.Node = processTable{Title: locales.For(cx).TopCPUProcesses(), Sorted: byCPU, TestID: "energy-page-top", Latest: s.Latest}
+	top := appRanking(cx, s, "energy-page-top", m.TopCPU(), pageRanks, colCPU)
 	if runtime.GOOS == "darwin" {
-		processes = tablePair(topApps(cx, s, colEnergy), processes)
+		top = appRanking(cx, s, "energy-page-top", m.TopPower(), pageRanks, colEnergy)
 	}
-	return core.View{Style: core.Style{Gap: 14}, Children: []core.Node{tablePair(power, awake), processes}}
+	return tablePair(top, core.View{Style: core.Style{Gap: 14, MinWidth: core.Pt(0)}, Children: []core.Node{awake, temperatures(cx, s)}})
 }
 
-// heats are the temperatures known, the CPU's and the battery's first. A Mac has dozens of sensors, many of one kind: those whose names differ only by a number are one, as hot as its hottest.
+// temperatures are the readings of the sensors, the CPU's and the battery's first and then the hottest.
+func temperatures(cx *core.Scope, s *State) core.Node {
+	p, m := kit.PaletteOf(cx), locales.For(cx)
+	return core.Dynamic(func(*core.Scope) core.Node {
+		var rows []core.Node
+		for _, t := range heats(m, s.Latest()) {
+			rows = append(rows, gaugeRow(p, t.Name, "heat-"+t.Name, t.Celsius, FormatHeat(t.Celsius)))
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		return gaugeCard(p, m.HeatShort(), "temperatures", rows)
+	})
+}
+
+// gaugeRow is a name, a bar of percent and the figure.
+func gaugeRow(p kit.Palette, name, testID string, percent float64, value string) core.Node {
+	figure := kit.Tabular(kit.Text(value, kit.FontBody, kit.Medium, p.Text))
+	figure.Style.Width, figure.Style.FlexShrink, figure.Style.TextAlign = core.Pt(52), core.NoShrink, core.TextAlignRight
+	row := line(flexible(clipped(name, p.TextSecondary)), core.View{Style: core.Style{Width: core.Pt(96), FlexShrink: core.NoShrink}, Children: []core.Node{
+		meter(name, func() float64 { return percent }, func() Level { return LevelNormal }, testID)}}, figure)
+	row.Tooltip = kit.TooltipOf(p, name)
+	return row
+}
+
+// gaugeCard lays gaugeRows out in columns.
+func gaugeCard(p kit.Palette, title, testID string, rows []core.Node) core.Node {
+	return kit.Card{TestID: testID, Padding: core.Symmetric(16, 20), Gap: 12, Style: core.Style{FlexGrow: 1}, Children: []core.Node{
+		cardTitle(p, title),
+		core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", RowGap: 10, ColumnGap: 40}, Children: rows},
+	}}
+}
+
+// heats are the temperatures known, the CPU's and the battery's first and then the hottest. A Mac has dozens of sensors, many of one kind: those whose names differ only by a number are one, as hot as its hottest.
 func heats(m locales.Messages, v *sysinfo.Vitals) []sysinfo.Sensor {
 	if v == nil {
 		return nil
@@ -331,7 +406,9 @@ func heats(m locales.Messages, v *sysinfo.Vitals) []sysinfo.Sensor {
 			list = append(list, sysinfo.Sensor{Name: name, Celsius: s.Celsius})
 		}
 	}
-	slices.SortStableFunc(list[first:], func(a, b sysinfo.Sensor) int { return cmp.Compare(a.Name, b.Name) })
+	slices.SortStableFunc(list[first:], func(a, b sysinfo.Sensor) int {
+		return cmp.Or(cmp.Compare(b.Celsius, a.Celsius), cmp.Compare(a.Name, b.Name))
+	})
 	return list
 }
 
@@ -375,50 +452,31 @@ func sleepRequests(m locales.Messages, list []string) []sleepRequest {
 	return out
 }
 
+// appTraffic ranks the apps by what they send and receive, where the system tells.
 func appTraffic(cx *core.Scope, s *State) core.Node {
 	if runtime.GOOS != "darwin" {
 		return core.Group{}
 	}
-	p := kit.PaletteOf(cx)
-	runner := DepsKey.Use(cx).Runner
-	get := TrafficRates(cx, runner)
-	return core.Dynamic(func(*core.Scope) core.Node {
-		rates, status := get()
-		if status != "" {
-			if status == locales.For(cx).NoData() {
-				return nil
+	m := locales.For(cx)
+	feed := watchTraffic(cx, DepsKey.Use(cx).Runner, true)
+	rows := core.NewMemoFunc(cx, func() []processRow {
+		return ranked(byApp(allProcesses(s.Latest()), feed.rates.Get(), nil, processOrder{by: colNetwork, descending: true}), colNetwork, pageRanks)
+	}, nil)
+	return ranking{TestID: "network-page-top", Title: m.AppTraffic(), By: colNetwork, Columns: []column{colDown, colUp}, Count: pageRanks, Bar: wideBar, Rows: rows.Get, Failed: m.PollFailed(), More: connectionsLink(cx, m),
+		State: func() listState {
+			v := s.Latest()
+			switch status := feed.status.Get(); {
+			case status == pollNone, status == pollFailed:
+				return listUnreadable
+			case status == pollReading, v == nil:
+				return listPending
+			case len(rows.Get()) > 0:
+				return listReady
+			case feed.rates.Get() == nil, v.Skipped&sysinfo.WithProcesses != 0:
+				return listMeasuring
 			}
-			return hardwareNotice(p, "network", locales.For(cx).AppTraffic()+" · "+status)
-		}
-		type item struct {
-			name string
-			sysinfo.NetworkIO
-		}
-		apps := map[string]sysinfo.NetworkIO{}
-		for _, proc := range allProcesses(s.Latest()) {
-			if r, ok := rates[proc.PID]; ok {
-				a := apps[proc.Name]
-				a.UploadPerSec += r.UploadPerSec
-				a.DownloadPerSec += r.DownloadPerSec
-				apps[proc.Name] = a
-			}
-		}
-		var list []item
-		for name, r := range apps {
-			list = append(list, item{name, r})
-		}
-		slices.SortFunc(list, func(a, b item) int {
-			return cmp.Or(cmp.Compare(b.UploadPerSec+b.DownloadPerSec, a.UploadPerSec+a.DownloadPerSec), cmp.Compare(a.name, b.name))
-		})
-		var nodes []core.Node
-		for _, i := range list[:min(len(list), 8)] {
-			nodes = append(nodes, metricLine(p, i.name, "↓ "+FormatRate(i.DownloadPerSec)+"     ↑ "+FormatRate(i.UploadPerSec)))
-		}
-		if len(nodes) == 0 {
-			return nil
-		}
-		return section(p, locales.For(cx).AppTraffic(), func() []core.Node { return nodes })
-	})
+			return listEmpty
+		}}
 }
 
 func coreDetails(cx *core.Scope, c cards) core.Node {
@@ -431,9 +489,9 @@ func coreDetails(cx *core.Scope, c cards) core.Node {
 		}
 		info := c.info()
 		split := info.EfficiencyCores > 0 && info.PerformanceCores > 0 && info.EfficiencyCores+info.PerformanceCores == len(cores)
-		head := line(flexible(kit.Text(locales.For(cx).CpuCores(), kit.FontCardTitle, kit.Semibold, p.Text)))
+		head := line(flexible(cardTitle(p, locales.For(cx).CpuCores())))
 		if split {
-			head.Children = append(head.Children, legend(p, legendItem{secondary, func() string { return locales.For(cx).EfficiencyShort() }}, legendItem{primary, func() string { return locales.For(cx).PerformanceShort() }}))
+			head.Children = append(head.Children, legend(p, legendItem{secondary, locales.For(cx).EfficiencyShort()}, legendItem{primary, locales.For(cx).PerformanceShort()}))
 		}
 		// Balance large machines across rows and retain each core's numeric reading.
 		rows := (len(cores) + 11) / 12

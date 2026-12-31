@@ -153,14 +153,25 @@ func stateText(m locales.Messages, state string) string {
 	return state
 }
 
+// connectionChoices are what the user chose to see on 连接, kept from one visit to the next while the app runs (Provide).
+type connectionChoices struct {
+	query   *core.Signal[string]
+	sorting *core.Signal[table.Sort]
+}
+
+var connectionChoicesKey = core.NewKey[*connectionChoices]("spruce.health.connections", nil)
+
+func newConnectionChoices(cx *core.Scope) *connectionChoices {
+	return &connectionChoices{query: core.NewSignal(cx, ""), sorting: core.NewSignal(cx, connectionSort())}
+}
+
 // connectionList is the 连接 page's own state.
 type connectionList struct {
 	cx      *core.Scope
 	s       *State
 	resolve func(ctx context.Context, host string) ([]string, error)
 
-	query    *core.Signal[string]
-	sorting  *core.Signal[table.Sort]
+	*connectionChoices
 	selected *core.Signal[*connectionRow]
 	hosts    *core.Signal[map[string]hostName]
 	icons    *programIcons
@@ -195,9 +206,13 @@ func connectionSort() table.Sort {
 }
 
 func newConnectionList(cx *core.Scope, s *State, read func() connections, resolve func(context.Context, string) ([]string, error)) *connectionList {
-	l := &connectionList{cx: cx, s: s, resolve: resolve, query: core.NewSignal(cx, ""), sorting: core.NewSignal(cx, connectionSort()),
+	kept := connectionChoicesKey.Use(cx)
+	if kept == nil {
+		kept = newConnectionChoices(cx)
+	}
+	l := &connectionList{cx: cx, s: s, resolve: resolve, connectionChoices: kept,
 		selected: core.NewSignal[*connectionRow](cx, nil), hosts: core.NewSignalFunc(cx, map[string]hostName{}, nil),
-		icons: newProgramIcons(cx), search: new(core.Ref), aside: newAside(cx)}
+		icons: programIconsOf(cx), search: new(core.Ref), aside: newAside(cx)}
 	l.get = hold(cx, s, read, func(c connections) bool { return c.status == pollDone })
 	return l
 }
@@ -327,7 +342,7 @@ func (l *connectionList) page(cx *core.Scope) core.Node {
 		}
 		l.selected.Set(nil)
 	}
-	useSearchAndReveal(cx, l.search, nil, nil)
+	useSearchAndReveal(cx, l.search, nil, nil, nav.Commands{})
 	columns := l.columns(m)
 	return tablePage{TestID: "connections-page", Problem: watchErrorBanner(l.s), Panel: l.inspector(all.Get), PanelShown: l.inspecting, ClosePanel: l.aside.close,
 		Header: kit.PageHeader{Route: nav.Connections, Subtitle: func() string {
@@ -398,36 +413,45 @@ func (l *connectionList) columns(m locales.Messages) []table.Column[connectionRo
 				return table.Normal
 			}}
 	}
-	remote := func(r connectionRow) string { return l.remoteText(r) }
-	name := text(string(colName), m.ProcessColumn(), 132, 0, func(r connectionRow) string { return r.App }, func(r connectionRow) string { return r.App + " · " + strconv.Itoa(int(r.PID)) }, nil)
+	remote := func(r connectionRow) string {
+		text := l.remoteText(r)
+		if text == "*" && stateText(m, r.State) == m.StateListening() {
+			return m.ListeningOn(r.Local)
+		}
+		return text
+	}
+	name := text(string(colName), m.ProcessColumn(), 146, 0, func(r connectionRow) string { return r.App }, func(r connectionRow) string { return r.App + " · " + strconv.Itoa(int(r.PID)) }, nil)
 	name.Render = func(cx *core.Scope, c table.Cell[connectionRow]) core.Node {
 		return iconAndName(cx, l.icons, c, func(r connectionRow) (string, string) { return r.Program, r.Command })
 	}
 	to := text(colRemote, m.ColumnRemote(), 0, 0, remote, func(r connectionRow) string { return r.Remote }, func(r connectionRow) table.Emphasis {
-		if remote(r) == "*" {
-			return table.Muted
+		switch text := l.remoteText(r); {
+		case text != "*":
+			return table.Normal
+		case remote(r) != text:
+			return table.Secondary
 		}
-		return table.Normal
+		return table.Muted
 	})
 	to.Flexible, to.MinWidth = true, 132
 	columns := []table.Column[connectionRow]{name, to,
-		text(colService, m.ColumnService(), 80, 6, func(r connectionRow) string { return r.Service }, func(r connectionRow) string {
+		text(colService, m.ColumnService(), 80, 3, func(r connectionRow) string { return r.Service }, func(r connectionRow) string {
 			if r.Service == "" {
 				return ""
 			}
 			return m.ConnectionServiceNote()
 		}, nil),
-		text(colLocal, m.ColumnLocal(), 132, 3, func(r connectionRow) string { return r.Local }, func(r connectionRow) string { return r.Local }, secondary),
-		text(colProtocol, m.ColumnProtocol(), 68, 2, func(r connectionRow) string { return strings.TrimRight(r.Protocol, "46") }, func(r connectionRow) string { return r.Protocol }, secondary),
-		text(colState, m.ColumnState(), 90, 1, func(r connectionRow) string { return stateText(m, r.State) }, func(r connectionRow) string { return r.State }, secondary),
+		text(colLocal, m.ColumnLocal(), 132, 8, func(r connectionRow) string { return r.Local }, func(r connectionRow) string { return r.Local }, secondary),
+		text(colProtocol, m.ColumnProtocol(), 68, 7, func(r connectionRow) string { return strings.TrimRight(r.Protocol, "46") }, func(r connectionRow) string { return r.Protocol }, secondary),
+		text(colState, m.ColumnState(), 80, 4, func(r connectionRow) string { return stateText(m, r.State) }, func(r connectionRow) string { return r.State }, secondary),
 	}
 	if runtime.GOOS == "darwin" {
 		columns = append(columns,
 			number(colLatency, m.ColumnLatency(), 68, 9, true),
-			number(colDownload, m.Download(), 96, 7, false),
-			number(colUpload, m.Upload(), 76, 8, false),
-			number(colReceived, m.ColumnReceived(), 76, 4, true),
-			number(colSent, m.ColumnSent(), 76, 5, true))
+			number(colDownload, m.Download(), 96, 1, false),
+			number(colUpload, m.Upload(), 76, 2, false),
+			number(colReceived, m.ColumnReceived(), 76, 5, true),
+			number(colSent, m.ColumnSent(), 76, 6, true))
 	}
 	pid := text(string(colPID), "PID", 60, 10, func(r connectionRow) string { return strconv.Itoa(int(r.PID)) }, nil, secondary)
 	pid.Align = table.AlignEnd

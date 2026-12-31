@@ -17,15 +17,11 @@ import (
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/health"
 	"spruce/apps/spruce/internal/ui/pages/health/healthfake"
-	"spruce/apps/spruce/internal/ui/pages/health/locales"
-	"spruce/apps/spruce/internal/ui/shared"
 	"spruce/apps/spruce/internal/ui/store/storefake"
 	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 const wait = 5 * time.Second
-
-var errBoom = errors.New("boom")
 
 var t0 = time.Date(2026, 11, 14, 9, 0, 0, 0, time.UTC)
 
@@ -132,13 +128,11 @@ func TestReadingUntilTheFirstSample(t *testing.T) {
 	svc := newService()
 	p := start(t, svc, newFakes(t))
 	p.Find(`role:header "健康监测"`)
-	p.Find("text:实时查看 CPU、内存、磁盘、网络和电池，找出最占资源的进程")
+	p.has("page-header", "正在读取…")
 	p.has("card-cpu", "正在读取…")
 	p.has("card-network", "正在读取…")
-	p.waiting("top-cpu", "正在读取…")
-	if p.Exists("id:card-battery") {
-		t.Error("a battery card shows before the first sample")
-	}
+	p.waiting("top-cpu", "正在采集进程…")
+	p.has("card-battery", "正在读取…")
 	p.WaitUntil(wait, func() bool { n, open := svc.Watches(); return n == 1 && open })
 }
 
@@ -147,61 +141,71 @@ func TestShowsEveryCardFromASample(t *testing.T) {
 	p.send(sample(0, nil))
 
 	p.has("card-cpu", "23%")
-	p.has("card-cpu", "负载 2.31 / 1.98 / 1.75")
-	if got := p.Find("id:core-bars").Props.Label; got != "各核心占用：10%、40%、5%、39%" {
-		t.Errorf("core bars %q", got)
-	}
-	p.has("card-cpu", "Apple M4 Max · 12 核（8 性能核 + 4 能效核）")
+	p.has("card-cpu", "2.31 / 1.98 / 1.75")
 
 	p.has("card-memory", "68%")
 	// Every system counts the memory in 1024s.
-	p.has("card-memory", "已用 "+health.FormatMemory(24.5e9)+"，共 "+health.FormatMemory(36e9))
-	p.has("card-memory", "已用 "+health.FormatMemory(1.2e9))
+	p.has("card-memory", health.FormatMemory(24.5e9)+" / "+health.FormatMemory(36e9))
 	p.has("card-memory", "偏高")
-	if got := p.Find("id:meter-memory").Props.Value.Now; got != 68 {
-		t.Errorf("memory meter at %v", got)
+
+	p.has("card-disk", health.FormatBytes(245e9))
+	p.has("card-disk", "可用，共 "+health.FormatBytes(494e9))
+	p.has("card-disk", health.FormatRate(1.2e6))
+	p.has("card-disk", health.FormatRate(300e3))
+	if got := p.Find("id:meter-disk").Props.Label; got != "系统磁盘已用" {
+		t.Errorf("the disk's bar is %q", got)
 	}
 
-	p.has("card-disk", health.FormatBytes(245e9)+" 可用")
-	p.has("card-disk", "读取 "+health.FormatRate(1.2e6))
-	p.has("card-disk", "写入 "+health.FormatRate(300e3))
-
-	p.has("card-network", "↓ "+health.FormatRate(2.5e6))
-	p.has("card-network", "↑ "+health.FormatRate(120e3))
+	p.has("card-network", health.FormatRate(2.62e6))
+	p.has("card-network", health.FormatRate(2.5e6))
+	p.has("card-network", health.FormatRate(120e3))
 
 	p.has("card-battery", "87%")
-	p.has("card-battery", "正在充电 · 充满还需 38 分钟")
-	p.has("card-battery", "213 次")
-	p.has("card-battery", "89%（相对设计容量）")
+	p.has("card-battery", "充满还需 38 分钟")
+	p.has("card-battery", "89%")
+	p.has("page-header", "更新于 "+t0.Local().Format("15:04:05"))
+}
 
-	p.has("card-system", "macOS 26.1")
-	p.has("card-system", "25B78")
-	p.has("card-system", "Mac16,8")
-	// Uptime is measured to the sample's time: 3 days from boot.
-	p.has("card-system", "3 天")
-	p.has("card-system", "11月11日 "+t0.Add(-72*time.Hour).Local().Format("15:04"))
+// The temperature takes the last line of the CPU's card where it is known, and the load of the last minute goes up.
+func TestTheCPUCardPutsTheTemperatureFirst(t *testing.T) {
+	p := start(t, newService(), newFakes(t))
+	p.send(sample(0, func(v *sysinfo.Vitals) { v.Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: 51.6}} }))
+	p.has("card-cpu", "温度")
+	p.has("card-cpu", "52 °C")
+	p.has("card-cpu", "负载 2.31")
+}
+
+// Every card is as high as the others in every state, and those of a row begin and end together.
+func TestTheCardsStandInRows(t *testing.T) {
+	p := start(t, newService(), newFakes(t))
+	at := func(id string) core.Bounds { return p.Find("id:" + id).WindowFrame() }
+	reading := at("card-cpu").Size.Height
+	p.send(sample(0, nil))
+	first := at("card-cpu")
+	if first.Size.Height != reading {
+		t.Errorf("the card grew from %v to %v with its figures", reading, first.Size.Height)
+	}
+	for _, row := range [][]string{{"card-cpu", "card-memory", "card-gpu"}, {"card-disk", "card-network", "card-battery"}} {
+		for _, id := range row {
+			if f := at(id); f.Origin.Y != at(row[0]).Origin.Y || f.Size != first.Size {
+				t.Errorf("%s at %v beside %v", id, f, at(row[0]))
+			}
+		}
+	}
 }
 
 func TestShowsTheCardsInEnglish(t *testing.T) {
 	p := start(t, newService(), newFakes(t), nsgotest.Locale("en"))
 	p.has("card-cpu", "Reading…")
 	p.send(sample(0, nil))
-	p.has("card-cpu", "Load 2.31 / 1.98 / 1.75")
-	p.has("card-cpu", "Apple M4 Max · 12 cores (8 performance + 4 efficiency)")
-	p.has("card-memory", health.FormatMemory(24.5e9)+" used of "+health.FormatMemory(36e9))
+	p.has("card-cpu", "Load · 1 / 5 / 15 min")
 	p.has("card-memory", "Elevated")
-	p.has("card-disk", health.FormatBytes(245e9)+" available")
-	p.has("card-battery", "Charging · 38 min until full")
-	p.has("card-battery", "213 cycles")
-	p.has("card-battery", "89% of design capacity")
-	p.has("card-system", "3 days")
-	p.has("card-system", "Nov 11, "+t0.Add(-72*time.Hour).Local().Format("3:04 PM"))
+	p.has("card-disk", "available of "+health.FormatBytes(494e9))
+	p.has("card-battery", "38 min until full")
 	p.has("alert-settings", "High CPU alerts: when one process uses more than 40% CPU for 10 minutes")
 	p.has("top-cpu", "Highest CPU use")
-	p.Find("id:top-memory-300 >> label:launchd-helper, PID 300")
-	p.Find(`text:"` + health.ProcessFootnote(locales.In("en"), runtime.GOOS) + `"`)
-	monitor := map[string]string{"darwin": "Open in Activity Monitor", "windows": "Open in Task Manager"}[runtime.GOOS]
-	p.Find(`role:button "` + monitor + `"`)
+	p.has("top-cpu", "% of one core")
+	p.Find("id:top-memory-launchd-helper >> text:launchd-helper")
 }
 
 func TestDrawsTheHistoryThenEveryNewSample(t *testing.T) {
@@ -214,8 +218,8 @@ func TestDrawsTheHistoryThenEveryNewSample(t *testing.T) {
 		}
 	}
 	p.send(sample(6, func(v *sysinfo.Vitals) { v.CPU.Percent = 40 }))
-	// Disk and network draw two series each.
-	for id, want := range map[string][]int{"chart-cpu": {4}, "chart-memory": {4}, "chart-disk": {4, 4}, "chart-network": {4, 4}} {
+	// The network draws two series.
+	for id, want := range map[string][]int{"chart-cpu": {4}, "chart-memory": {4}, "chart-network": {4, 4}} {
 		if got := p.strokes(id); !slices.Equal(got, want) {
 			t.Errorf("%s strokes %v, want %v", id, got, want)
 		}
@@ -247,13 +251,38 @@ func TestShowsUnreadableMetricsAndKeepsTheOthers(t *testing.T) {
 	p.has("top-cpu", "无法读取")
 }
 
-func TestHasNoBatteryCardWithoutABattery(t *testing.T) {
+// A computer without a battery has its power in that place, else its temperature, and five cards that fill the rows where it tells neither.
+func TestTheSixthCardWithoutABattery(t *testing.T) {
 	p := start(t, newService(), newFakes(t))
-	p.send(sample(0, func(v *sysinfo.Vitals) {
-		v.Battery = &sysinfo.BatteryStats{Present: false, State: sysinfo.BatteryUnknown}
-	}))
-	if p.Exists("id:card-battery") {
-		t.Error("a machine without a battery shows a battery card")
+	none := func(edit func(*sysinfo.Vitals)) func(*sysinfo.Vitals) {
+		return func(v *sysinfo.Vitals) {
+			v.Battery = &sysinfo.BatteryStats{Present: false, State: sysinfo.BatteryUnknown}
+			edit(v)
+		}
+	}
+	watts := 71.8
+	p.send(sample(0, none(func(v *sysinfo.Vitals) { v.Battery.SystemWatts = &watts })))
+	p.WaitForGone("id:card-battery", wait)
+	p.has("card-energy", "71.8 W")
+
+	p.send(sample(2, none(func(v *sysinfo.Vitals) {
+		v.CPU.Percent = 12
+		v.Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: 48}}
+	})))
+	p.has("card-energy", "48 °C")
+
+	p = start(t, newService(), newFakes(t))
+	p.send(sample(0, none(func(*sysinfo.Vitals) {})))
+	p.WaitForGone("id:card-battery", wait)
+	if p.Exists("id:card-energy") {
+		t.Error("a card shows a power nobody knows")
+	}
+	right := func(id string) core.Points {
+		f := p.Find("id:" + id).WindowFrame()
+		return f.Origin.X + f.Size.Width
+	}
+	if a, b := right("card-gpu"), right("card-network"); a-b > 0.5 || b-a > 0.5 {
+		t.Errorf("the rows of five cards end at %v and %v", a, b)
 	}
 }
 
@@ -279,52 +308,54 @@ func TestOffersARetryWhenWatchingFails(t *testing.T) {
 	p.has("card-cpu", "23%")
 }
 
-func TestListsTheTopProcesses(t *testing.T) {
+func TestRanksTheAppsAndOpensOne(t *testing.T) {
 	p := start(t, newService(), newFakes(t))
-	p.send(sample(0, nil))
-	for _, text := range []string{"Xcode", "PID 812", "148%", health.FormatMemory(3.1e9)} {
-		p.has("top-cpu-812", text)
+	percent, bytes := 30., uint64(2e9)
+	p.send(sample(0, func(v *sysinfo.Vitals) {
+		// A second process of Safari's, which count together.
+		v.Processes.All = append(v.Processes.All, sysinfo.ProcessUsage{PID: 91, Name: "Safari", Command: "Safari Helper", CPUPercent: &percent, Memory: &bytes})
+	}))
+	p.has("top-cpu-Xcode", "148%")
+	p.has("top-cpu-Safari", "34%")
+	p.has("top-memory-Safari", health.FormatMemory(3e9))
+	p.has("top-memory-launchd-helper", health.FormatMemory(2e9))
+	if p.Exists("id:top-cpu-launchd-helper") {
+		t.Error("an app whose CPU use is unknown has a rank")
 	}
-	for _, text := range []string{"Safari", "PID 90", "4.3%", health.FormatMemory(1e9)} {
-		p.has("top-cpu-90", text)
+	if a, b := p.Find("id:top-cpu-Xcode").WindowFrame().Origin.Y, p.Find("id:top-cpu-Safari").WindowFrame().Origin.Y; a >= b {
+		t.Error("the busiest app is not first")
 	}
-	if a, b := p.Find("id:top-cpu-812").Frame.Origin.Y, p.Find("id:top-cpu-90").Frame.Origin.Y; a >= b {
-		t.Error("the list is not in the sampler's order")
+	if got := p.Find("id:top-cpu-Safari").Props.Label; got != "Safari：34%" {
+		t.Errorf("the row is called %q", got)
 	}
-	for _, text := range []string{"launchd-helper", "PID 300", "—", health.FormatMemory(2e9)} {
-		p.has("top-memory-300", text)
+	p.Press("id:top-memory-Safari")
+	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Processes })
+	if r := p.nav.TakeProcess(); r == nil || r.App != "Safari" || r.Sort != "memory" {
+		t.Errorf("asked 进程 for %+v", r)
 	}
-	// The process cell is named for assistive technology.
-	p.Find("id:top-memory-300 >> label:launchd-helper，PID 300")
-	p.Find(`text:"` + health.ProcessFootnote(locales.In("zh-Hans"), runtime.GOOS) + `"`)
-	p.Find("text:仅可在进程页确认后退出自己的进程")
 }
 
-func TestOverviewOpensSystemMonitorWithoutQuitControls(t *testing.T) {
-	fakes := newFakes(t)
-	p := start(t, newService(), fakes)
+func TestOverviewHasNoQuitControls(t *testing.T) {
+	p := start(t, newService(), newFakes(t))
 	p.send(sample(0, nil))
-	p.Press(`role:button "在` + shared.Monitor("zh-Hans").Name + `中打开"`)
-	p.WaitUntil(wait, func() bool { m, _ := fakes.Counts(); return m == 1 })
 	if p.Exists("role:button /结束|退出|强制/") {
 		t.Error("the page offers to end a process")
 	}
+	p.Press("id:all-processes")
+	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Processes })
+}
+
+func TestProcessesOpensTheSystemMonitor(t *testing.T) {
+	name := map[string]string{"darwin": "活动监视器", "windows": "任务管理器"}[runtime.GOOS]
+	p := openHardware(t, nav.Processes, newService(), health.Deps{})
+	p.Press(`role:button "在` + name + `中打开"`)
+	p.WaitUntil(wait, func() bool { m, _ := p.fakes.Counts(); return m == 1 })
 	if p.Exists("id:open-monitor-error") {
 		t.Error("an error shows after the monitor opened")
 	}
-}
-
-func TestSaysWhenTheMonitorCannotOpen(t *testing.T) {
-	fakes := newFakes(t)
-	fakes.MonitorErr = errBoom
-	p := start(t, newService(), fakes)
-	// A memory sample without a pressure level, as on Windows, has no pressure row.
-	p.send(sample(0, func(v *sysinfo.Vitals) { v.Memory.Pressure = "" }))
-	if p.Exists(`id:card-memory >> text:"内存压力"`) {
-		t.Error("a pressure row shows without a pressure level")
-	}
+	p.fakes.MonitorErr = errors.New("boom")
 	p.Press("id:open-monitor")
-	if got := p.WaitFor("id:open-monitor-error", wait).Text; got != "无法打开"+shared.Monitor("zh-Hans").Name {
+	if got := p.WaitFor("id:open-monitor-error", wait).Text; got != "无法打开"+name {
 		t.Errorf("error %q", got)
 	}
 }
@@ -335,6 +366,11 @@ func TestShowsTheSustainedCPUAlert(t *testing.T) {
 	p := start(t, newService(), fakes)
 	p.WaitFor("id:alert-banner", wait)
 	p.Find("id:alert-banner >> text:Xcode 已经持续占用 148% CPU 有 12 分钟")
+	p.Press("id:alert-open-monitor")
+	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Processes })
+	if r := p.nav.TakeProcess(); r == nil || r.Process.PID != 812 || r.Process.Name != "Xcode" {
+		t.Errorf("asked 进程 for %+v", r)
+	}
 	fakes.Alert(nil)
 	p.WaitForGone("id:alert-banner", wait)
 }
@@ -373,15 +409,15 @@ func TestProcessRanksWaitForDemand(t *testing.T) {
 	}
 	p.send(sample(1, func(v *sysinfo.Vitals) {
 		v.CPU.Percent = 12
-		v.Processes.TopCPU = nil
+		v.Processes.All = nil
 		v.MeasuringRates = true
 	}))
 	p.waiting("top-cpu", "正在测量…")
 	p.send(sample(2, func(v *sysinfo.Vitals) {
 		v.CPU.Percent = 13
-		v.Processes.TopCPU = nil
+		v.Processes.All = nil
 	}))
-	p.has("top-cpu", "暂无可用进程")
+	p.has("top-cpu", "暂无活动")
 	p.send(sample(3, nil))
-	p.Find("id:top-cpu-812")
+	p.Find("id:top-cpu-Xcode")
 }

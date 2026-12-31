@@ -16,20 +16,16 @@ func withAlpha(c core.Color, a float32) core.Color {
 	return (c &^ 0xff) | core.Color(uint8(a*255+0.5))
 }
 
-func cpuSeries(p kit.Palette) []chartSeries {
-	return []chartSeries{{p.ChartCPU, withAlpha(p.ChartCPU, 0.16)}}
+// filled is the one line of a chart of a single figure.
+func filled(p kit.Palette) []chartSeries {
+	blue, _ := kit.ActivityColors(p)
+	return []chartSeries{{blue, withAlpha(blue, 0.12)}}
 }
 
-func memorySeries(p kit.Palette) []chartSeries {
-	return []chartSeries{{p.ChartCPU, withAlpha(p.ChartCPU, 0.16)}}
-}
-
-func diskSeries(p kit.Palette) []chartSeries {
-	return []chartSeries{{stroke: p.ChartCPU}, {stroke: p.ChartNetUp}}
-}
-
-func networkSeries(p kit.Palette) []chartSeries {
-	return []chartSeries{{stroke: p.ChartCPU}, {stroke: p.ChartNetUp}}
+// paired are the two lines of a chart that compares what comes in with what goes out.
+func paired(p kit.Palette) []chartSeries {
+	first, second := kit.ActivityColors(p)
+	return []chartSeries{{stroke: first}, {stroke: second}}
 }
 
 const (
@@ -37,7 +33,7 @@ const (
 	windowSeconds = 120
 	// minRateTop is the lowest top of a throughput chart's y axis (1 KB/s), so an idle disk or network draws a flat line at the bottom instead of magnifying noise.
 	minRateTop = 1000
-	// sparklineHeight is a sparkline's height.
+	// sparklineHeight is a sparkline's height unless it sets its own.
 	sparklineHeight core.Points = 56
 	// sparklineLine is the width of its lines.
 	sparklineLine = 1.5
@@ -49,6 +45,7 @@ type Sparkline struct {
 	Series []chartSeries
 	Max    float64
 	MinTop float64
+	Height core.Points
 	TestID string
 }
 
@@ -58,8 +55,12 @@ func (s Sparkline) Render(*core.Scope) core.Node {
 	if minTop == 0 {
 		minTop = 1
 	}
+	height := s.Height
+	if height == 0 {
+		height = sparklineHeight
+	}
 	return core.Canvas{TestID: s.TestID,
-		Style: core.Style{Height: core.Pt(sparklineHeight), MinWidth: core.Pt(0), FlexShrink: core.NoShrink},
+		Style: core.Style{Height: core.Pt(height), MinWidth: core.Pt(0), FlexShrink: core.NoShrink},
 		Draw: func(d *core.Drawing, size core.Size) {
 			c := s.Chart()
 			if len(c.X) == 0 || size.Width <= 0 || size.Height <= 0 {

@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -80,10 +82,47 @@ func relatives(list []sysinfo.ProcessUsage, p *sysinfo.ProcessUsage) []relative 
 	return out
 }
 
-// canQuit reports whether a quit of t may be asked for. It goes by the newest sample, also while the page is paused.
-func (l *processList) canQuit(t target) bool {
+// quits is the process a quit of t ends, false while none may be asked for: t itself, or an app's main process, never several. It goes by the newest sample, also while the page is paused.
+func (l *processList) quits(t target) (sysinfo.ProcessUsage, bool) {
 	p := t.Process
-	return t.App == "" && matchProcess(l.s.Newest(), p) != nil && p.Created > 0 && p.PID > 1 && p.Executable != "" && int(p.PID) != os.Getpid() && l.deps.Quit != nil
+	if t.App != "" {
+		main := mainProcess(t.App, t.members(l.s.Newest()), runtime.GOOS)
+		if main == nil {
+			return p, false
+		}
+		p = *main
+	}
+	return p, l.quittable(p)
+}
+
+func (l *processList) canQuit(t target) bool {
+	_, ok := l.quits(t)
+	return ok
+}
+
+// quittable reports whether p runs and is one Spruce may ask to quit.
+func (l *processList) quittable(p sysinfo.ProcessUsage) bool {
+	return matchProcess(l.s.Newest(), p) != nil && p.Created > 0 && p.PID > 1 && p.Executable != "" && int(p.PID) != os.Getpid() && l.deps.Quit != nil
+}
+
+// mainProcess is the process of the app called name that the others belong to, nil when it cannot be told: on macOS the program of the app's own bundle, which is in no other bundle, elsewhere the one that none of the others started.
+func mainProcess(name string, members []sysinfo.ProcessUsage, goos string) *sysinfo.ProcessUsage {
+	var main *sysinfo.ProcessUsage
+	for i, p := range members {
+		own := !slices.ContainsFunc(members, func(o sysinfo.ProcessUsage) bool { return o.PID == p.Parent && o.Created <= p.Created })
+		if goos == "darwin" {
+			bundle, program, found := strings.Cut(p.Executable, ".app/Contents/MacOS/")
+			own = found && !strings.Contains(program, "/") && !strings.Contains(bundle, ".app/") && path.Base(bundle) == name
+		}
+		if !own {
+			continue
+		}
+		if main != nil {
+			return nil
+		}
+		main = &members[i]
+	}
+	return main
 }
 
 // reveal shows the program at path, or the app bundle it is in, in the file manager.
@@ -121,7 +160,10 @@ func (l *processList) inspect(cx *core.Scope, t target) core.Node {
 	p, m := kit.PaletteOf(cx), locales.For(cx)
 	// now are the figures shown, and gone goes by the newest sample, which a paused page does not show.
 	now := core.NewMemoFunc(cx, func() sysinfo.ProcessUsage { return together(t.members(l.s.Latest())) }, nil)
-	gone := core.NewMemo(cx, func() bool { return len(t.members(l.s.Newest())) == 0 })
+	gone := core.NewMemo(cx, func() bool {
+		v := l.s.Newest()
+		return v != nil && v.Processes != nil && len(t.members(v)) == 0
+	})
 	name, detail := t.App, func() string { return m.ProcessCount(len(t.members(l.s.Latest()))) }
 	if t.App == "" {
 		name, detail = cmp.Or(t.Process.Command, t.Process.Name), func() string { return "PID " + strconv.Itoa(int(t.Process.PID)) }
@@ -161,7 +203,7 @@ func (l *processList) inspect(cx *core.Scope, t target) core.Node {
 				return float64(*u.Memory), true
 			}),
 			l.facts(p, m, t, now.Get),
-			l.family(p, m, t),
+			l.family(cx, p, m, t),
 		},
 		Footer: l.actions(cx, t),
 	}
@@ -239,8 +281,8 @@ func (l *processList) facts(p kit.Palette, m locales.Messages, t target, now fun
 	}}
 }
 
-// family lists a process's parent and children, or an app's processes. Each button stays with its process: in a list built anew, a press would go to the process that took its place.
-func (l *processList) family(p kit.Palette, m locales.Messages, t target) core.Node {
+// family lists a process's parent and children, or an app's processes, the busiest first. Each button stays with its process: in a list built anew, a press would go to the process that took its place.
+func (l *processList) family(cx *core.Scope, p kit.Palette, m locales.Messages, t target) core.Node {
 	group := func(title string, list func() []relative) core.Node {
 		return core.Show{When: func() bool { return len(list()) > 0 }, Then: func(*core.Scope) core.Node {
 			return panelPart(p, kit.Text(title, kit.FontSmall, kit.Medium, p.TextSecondary),
@@ -257,14 +299,34 @@ func (l *processList) family(p kit.Palette, m locales.Messages, t target) core.N
 		}}
 	}
 	if t.App != "" {
-		return group(m.Processes(), func() []relative {
+		// The rows stay where they are while the pointer is among them, so a press meets the process it was meant for.
+		inside := core.NewSignal(cx, false)
+		var order map[string]int
+		members := core.NewMemoFunc(cx, func() []relative {
 			var out []relative
 			for _, p := range t.members(l.s.Latest()) {
 				out = append(out, relative{ProcessUsage: p})
 			}
-			slices.SortFunc(out, func(a, b relative) int { return cmp.Compare(a.PID, b.PID) })
+			slices.SortFunc(out, func(a, b relative) int {
+				return cmp.Or(cmp.Compare(rowValue(processRow{ProcessUsage: b.ProcessUsage}, colCPU), rowValue(processRow{ProcessUsage: a.ProcessUsage}, colCPU)), cmp.Compare(a.PID, b.PID))
+			})
+			if inside.Get() && order != nil {
+				at := func(r relative) int {
+					if i, ok := order[processKey(r.ProcessUsage)]; ok {
+						return i
+					}
+					return len(order)
+				}
+				slices.SortStableFunc(out, func(a, b relative) int { return cmp.Compare(at(a), at(b)) })
+				return out
+			}
+			order = make(map[string]int, len(out))
+			for i, r := range out {
+				order[processKey(r.ProcessUsage)] = i
+			}
 			return out
-		})
+		}, nil)
+		return core.View{OnMouseEnter: func(core.MouseEvent) { inside.Set(true) }, OnMouseLeave: func(core.MouseEvent) { inside.Set(false) }, Children: []core.Node{group(m.Processes(), members.Get)}}
 	}
 	of := func(child bool) func() []relative {
 		return func() []relative {
@@ -278,10 +340,16 @@ func (l *processList) family(p kit.Palette, m locales.Messages, t target) core.N
 func (l *processList) relativeRow(cx *core.Scope, p kit.Palette, m locales.Messages, t target, r func() relative) core.Node {
 	name := func() string { return cmp.Or(r().Command, r().Name) }
 	pid := func() string { return strconv.Itoa(int(r().PID)) }
+	texts := []core.Node{clippedFunc(name, p.Text), kit.Tabular(kit.TextFunc(pid, kit.FontSmall, kit.Regular, p.TextSecondary))}
+	if t.App != "" {
+		cpu := kit.Tabular(kit.TextFunc(func() string { return ProcessCPU(r().ProcessUsage) }, kit.FontSmall, kit.Medium, p.Text))
+		cpu.Style.FlexGrow, cpu.Style.FlexShrink, cpu.Style.TextAlign = 1, core.NoShrink, core.TextAlignRight
+		texts = append(texts, cpu)
+	}
 	return core.View{Role: core.RoleButton, LabelFunc: func() string {
 		switch {
 		case t.App != "":
-			return m.ProcessName(name(), pid())
+			return m.ProcessName(name(), pid()) + m.ListSeparator() + ProcessCPU(r().ProcessUsage)
 		case r().child:
 			return m.InspectorChild(name(), pid())
 		}
@@ -289,7 +357,7 @@ func (l *processList) relativeRow(cx *core.Scope, p kit.Palette, m locales.Messa
 	}, OnPress: func(core.PressEvent) { l.relate(core.Untracked(cx, r).ProcessUsage) },
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 12, MinHeight: core.Pt(26), Padding: core.Symmetric(0, 8), CornerRadius: 7,
 			Cursor: core.CursorPointer, Hover: &core.Style{Background: p.SurfaceRowHover}, FocusVisible: kit.FocusRingOf(p, 2, -2)},
-		Children: []core.Node{clippedFunc(name, p.Text), kit.Tabular(kit.TextFunc(pid, kit.FontSmall, kit.Regular, p.TextSecondary))}}
+		Children: texts}
 }
 
 // actions are what the panel ends with: the buttons that quit a process, their confirmations, and what came of the last action.
@@ -300,10 +368,11 @@ func (l *processList) actions(cx *core.Scope, t target) core.Node {
 		text.LiveRegion = core.LiveRegionPolite
 		return text
 	}}
-	if t.App != "" {
-		return core.Show{When: func() bool { return l.note.Get() != quitNoNote }, Then: func(*core.Scope) core.Node { return panelFooter(p, note) }}
+	// The confirmation names the process that ends, also of an app.
+	title := func() string {
+		q := l.ask.Get().process
+		return fmt.Sprintf("%s   ·   PID %d", cmp.Or(q.Command, q.Name), q.PID)
 	}
-	title := fmt.Sprintf("%s   ·   PID %d", cmp.Or(t.Process.Command, t.Process.Name), t.Process.PID)
 	busy := core.NewSignal(cx, false)
 	quitButton := func(force bool) core.Node {
 		text, ask, sent := m.Quit(), m.QuitTitle(), quitSent
@@ -312,25 +381,30 @@ func (l *processList) actions(cx *core.Scope, t target) core.Node {
 			text, ask, sent = m.ForceQuit(), m.ForceQuitTitle(), forceQuitSent
 			id = "force-quit-process"
 		}
+		message := m.QuitMessage()
+		if t.App != "" {
+			text, ask, message = m.QuitApp(t.App), m.QuitAppTitle(t.App), m.QuitAppMessage()
+		}
 		disabled := func() bool { return busy.Get() || !l.canQuit(t) }
-		open := func() bool { return l.ask.Get() == quitAsk{key: t.key(), force: force} }
+		open := func() bool { q := l.ask.Get(); return q.key == t.key() && q.force == force }
 		return core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(100), MinWidth: core.Pt(0)}, Children: []core.Node{
 			kit.Button{Text: text, TestID: id, Disabled: disabled, FullWidth: true, OnPress: func() {
 				if !disabled() {
 					l.askQuit(t, force)
 				}
 			}},
-			kit.ConfirmDialog{Open: open, Title: ask, Lines: []string{title, m.QuitMessage()}, ConfirmLabel: text, Danger: true, TestID: id + "-dialog", OnCancel: func() { l.ask.Set(quitAsk{}) }, OnConfirm: func() {
+			kit.ConfirmDialog{Open: open, Title: ask, Message: core.Text{ContentFunc: func() string { return title() + "\n" + message }}, ConfirmLabel: text, Danger: true, TestID: id + "-dialog", OnCancel: func() { l.ask.Set(quitAsk{}) }, OnConfirm: func() {
 				if !open() {
 					return
 				}
+				ends := l.ask.GetUntracked().process
 				l.ask.Set(quitAsk{})
-				if disabled() {
+				if busy.GetUntracked() || !l.quittable(ends) {
 					l.note.Set(quitChanged)
 					return
 				}
 				busy.Set(true)
-				async.Do(cx, cx.Context(), func(ctx context.Context) (struct{}, error) { return struct{}{}, l.deps.Quit(ctx, t.Process, force) }, func(_ struct{}, err error) {
+				async.Do(cx, cx.Context(), func(ctx context.Context) (struct{}, error) { return struct{}{}, l.deps.Quit(ctx, ends, force) }, func(_ struct{}, err error) {
 					busy.Set(false)
 					if err != nil {
 						l.note.Set(quitFailed)
@@ -339,6 +413,13 @@ func (l *processList) actions(cx *core.Scope, t target) core.Node {
 					l.note.Set(sent)
 				})
 			}},
+		}}
+	}
+	if t.App != "" {
+		return core.Show{When: func() bool { return l.canQuit(t) || l.note.Get() != quitNoNote || busy.Get() }, Then: func(*core.Scope) core.Node {
+			return panelFooter(p, note, core.Show{When: func() bool { return l.canQuit(t) }, Then: func(*core.Scope) core.Node {
+				return core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{quitButton(false)}}
+			}})
 		}}
 	}
 	return panelFooter(p, note, core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 8}, Children: []core.Node{quitButton(false), quitButton(true)}})

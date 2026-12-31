@@ -223,7 +223,7 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 		can = core.NewSignal(app, true)
 		run := func(name string) func() { return func() { ran = append(ran, name) } }
 		app.SetMainView(func(cx *core.Scope) core.Node {
-			nav.UseCommands(cx, nav.Commands{Open: run("open"), Reveal: run("reveal"), Up: run("up"), Trash: run("trash"), Copy: run("copy"), SelectAll: run("all"),
+			nav.UseCommands(cx, nav.Commands{Open: run("open"), Reveal: run("reveal"), Up: run("up"), Trash: run("trash"), Quit: run("quit"), Copy: run("copy"), SelectAll: run("all"),
 				Can: func(nav.Command) bool { return can.Get() }})
 			return core.Text{Content: "页面"}
 		})
@@ -240,7 +240,7 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 		return
 	}
 	free := menuState{nav: n, show: n.Go, away: inSight, mac: true}
-	for _, label := range []string{"打开", "在访达中显示", "上层文件夹", "移到废纸篓"} {
+	for _, label := range []string{"打开", "在访达中显示", "上层文件夹", "移到废纸篓", "退出进程…"} {
 		it := item(t, applicationMenu("zh-Hans", free), "操作", label)
 		if it.Disabled || it.When != core.MenuNotEditing {
 			t.Errorf("%s: %+v", label, it)
@@ -251,7 +251,7 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 	copied, all := roles(free)
 	copied.OnSelect()
 	all.OnSelect()
-	if want := []string{"open", "reveal", "up", "trash", "copy", "all"}; !slices.Equal(ran, want) {
+	if want := []string{"open", "reveal", "up", "trash", "quit", "copy", "all"}; !slices.Equal(ran, want) {
 		t.Errorf("ran %q, want %q", ran, want)
 	}
 	if !item(t, applicationMenu("zh-Hans", free), "操作", "快速查看").Disabled {
@@ -301,7 +301,7 @@ func TestMenuShowsAHiddenWindowFirst(t *testing.T) {
 	var ran []string
 	run := func(name string) func() { return func() { ran = append(ran, name) } }
 	nav.Key.Provide(root, n)
-	nav.UseCommands(root, nav.Commands{Refresh: run("refresh"), Find: run("find"), Open: run("open"), Trash: run("trash"), Copy: run("copy"), SelectAll: run("all")})
+	nav.UseCommands(root, nav.Commands{Refresh: run("refresh"), Find: run("find"), Open: run("open"), Trash: run("trash"), Quit: run("quit"), Copy: run("copy"), SelectAll: run("all")})
 	var shown []nav.Route
 	menu := applicationMenu("zh-Hans", menuState{nav: n, mac: true, away: func() bool { return true }, show: func(r nav.Route) { shown = append(shown, r) }})
 	for _, path := range [][2]string{{"Spruce", "设置…"}, {"前往", "概览"}, {"操作", "移到废纸篓"}, {"显示", "重新检查"}, {"显示", "查找"}} {
