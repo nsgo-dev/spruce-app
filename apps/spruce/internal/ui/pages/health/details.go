@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
@@ -48,7 +49,7 @@ func poll[T any](cx *core.Scope, every time.Duration, read func(context.Context)
 	status := core.NewSignal(cx, pollReading)
 	w := cx.CurrentWindow()
 	cx.Effect(func() {
-		if w != nil && !w.Visible() {
+		if !onScreen(cx, w) {
 			return
 		}
 		if DepsKey.Use(cx).Runner == nil {
@@ -72,6 +73,11 @@ func poll[T any](cx *core.Scope, every time.Duration, read func(context.Context)
 		run()
 	})
 	return func() (T, string) { return value.Get(), status.Get().text(locales.For(cx)) }
+}
+
+// onScreen is whether anyone can see the window w that cx is in, tracked. A minimized window still counts as visible to NSGo.
+func onScreen(cx *core.Scope, w *core.Window) bool {
+	return (w == nil || w.Visible()) && !desktop.Minimized(cx)
 }
 
 const lineGap core.Points = 10
