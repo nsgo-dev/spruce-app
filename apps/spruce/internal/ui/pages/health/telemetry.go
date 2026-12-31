@@ -61,7 +61,7 @@ func dashboardGrid(cx *core.Scope, s *State, c cards) core.Node {
 	if runtime.GOOS == "darwin" {
 		actions = append(actions, kit.Button{Text: m.DashboardIndicators(), Variant: kit.ButtonLink, TestID: "indicator-settings-link", OnPress: func() { nav.Use(cx).GoSettings(nav.SettingsTray) }})
 	}
-	actions = append(actions, kit.Button{Text: m.DashboardAllProcesses(), Glyph: "apps", OnPress: func() { nav.Use(cx).Go(nav.Processes) }})
+	actions = append(actions, kit.Button{Text: m.DashboardAllProcesses(), Glyph: "processes", OnPress: func() { nav.Use(cx).Go(nav.Processes) }})
 	return core.View{Style: core.Style{Gap: 12}, Children: []core.Node{
 		core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 14}, Children: append([]core.Node{
 			kit.TextFunc(func() string {

@@ -270,8 +270,9 @@ func TestTitlesInBothLanguages(t *testing.T) {
 			t.Errorf("%s and %s are both called %q", r, other, en)
 		}
 		seen[en] = r
-		if r.Subtitle(root) == "" {
-			t.Errorf("%s has no subtitle", r)
+		// A subtitle says something the title and the page do not.
+		if r.Subtitle(root) == r.Title(root) {
+			t.Errorf("%s repeats its title", r)
 		}
 	}
 	for r, want := range map[Route]string{Overview: "Overview", Uninstall: "Uninstall apps", Space: "Space Lens", Settings: "Settings"} {

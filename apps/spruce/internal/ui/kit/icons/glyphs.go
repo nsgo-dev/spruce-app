@@ -113,7 +113,8 @@ var glyphs = map[string]glyph{
 	// A disk on the 空间透视 start screen.
 	"volume": {paths: `<rect x="3" y="6" width="18" height="12" rx="3" fill="currentColor" fill-opacity="0.22"/><path d="M7 14h.01M11 14h6"/>`},
 	// The applications folder.
-	"apps": {paths: `<rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/>`},
+	"processes": {paths: `<rect x="3.5" y="4.6" width="8" height="3.2" rx="1.6" fill="currentColor" fill-opacity="0.22"/><rect x="3.5" y="10.4" width="5" height="3.2" rx="1.6" fill="currentColor" fill-opacity="0.22"/><rect x="3.5" y="16.2" width="2.8" height="3.2" rx="1.4" fill="currentColor" fill-opacity="0.22"/><path d="M15.5 6.2h5M12.5 12h8M10.3 17.8h10.2"/>`},
+	"apps":      {paths: `<rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" fill-opacity="0.22"/>`},
 	// The home folder.
 	"home": {paths: `<path d="M3.8 10.8L12 3.8l8.2 7v8.2a1.5 1.5 0 0 1-1.5 1.5h-4.4v-5.7h-4.6v5.7H5.3a1.5 1.5 0 0 1-1.5-1.5z" fill="currentColor" fill-opacity="0.22"/>`},
 	// The downloads folder.

@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/shared/locales"
 )
 
 // titleStrip is the height of the sidebar's top strip, where the traffic lights sit on macOS; it drags the window. The design's is max(the window controls' bottom, 30): the controls of the platform's title bar end above 30 points on macOS (about 23) and are on the right on Windows, so it is 30, while desktop.TitleBar reports the whole bar's height (32 on macOS), which would push the sidebar down.
@@ -53,9 +54,9 @@ func (s Navigation) Render(cx *core.Scope) core.Node {
 					Color: p.TextSection}})
 			}
 		}
-		if m.Section == nav.CPU.Meta().Section {
+		if r.Reading() {
 			if r == nav.CPU {
-				group = append(group, s.hardware(cx, p, compact.Get))
+				group = append(group, s.readings(cx, p, compact.Get))
 			}
 			continue
 		}
@@ -136,77 +137,89 @@ func (s Navigation) item(cx *core.Scope, p Palette, r nav.Route, compact func() 
 		Children: []core.Node{icon, core.Text{ContentFunc: func() string { return r.Title(cx) }, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}}}}
 }
 
-// HardwareReading holds the current readings in the navigation rail.
-type HardwareReading struct{ Label, Value, Glyph string }
+// HardwareReading is the current figure of a page's tile in the sidebar. Glyph takes the place of the page's own where the figure is of another kind, such as a temperature on 能耗, and Hint is the tile's tooltip, for a figure that needs one.
+type HardwareReading struct{ Value, Glyph, Hint string }
+
+// HardwareValues are the figures of the tiles that have one.
 type HardwareValues map[nav.Route]HardwareReading
 
 var HardwareValuesKey = core.NewKey[*core.Signal[HardwareValues]]("spruce.hardware.values", nil)
 
-func (s Navigation) hardware(cx *core.Scope, p Palette, compact func() bool) core.Node {
+// readings are the tiles of the pages with a figure (nav.Route.Reading), two in a row. A tile is always called what its page is.
+func (s Navigation) readings(cx *core.Scope, p Palette, compact func() bool) core.Node {
 	values := HardwareValuesKey.Use(cx)
 	tile := func(r nav.Route) core.Node {
-		meta := r.Meta()
 		selected := func() bool { return s.Nav.Current() == r }
-		content := core.Dynamic(func(*core.Scope) core.Node {
-			tint := p.TextSecondary
-			ink := p.Text
-			if selected() {
-				tint = p.Accent
-				ink = p.Accent
-			}
-			title := func() string {
-				if values != nil {
-					if label := values.Get()[r].Label; label != "" {
-						return label
-					}
-				}
-				return r.Title(cx)
-			}
-			glyph := core.NewMemo(cx, func() string {
-				if values != nil {
-					if name := values.Get()[r].Glyph; name != "" {
-						return name
-					}
-				}
-				return meta.Glyph
-			})
-			captionText := TextFunc(title, 12, Medium, tint)
-			captionText.MaxLines = 1
-			captionText.Style.MinWidth, captionText.Style.FlexShrink = core.Pt(0), core.Shrink(1)
-			captionText.AdjustsFontSizeToFit, captionText.MinimumFontScale = true, .8
-			caption := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5}, Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node { return Glyph{Name: glyph.Get(), Size: 15, Color: tint} }), captionText}}
+		reading := func() HardwareReading {
 			if values == nil {
-				return caption
+				return HardwareReading{}
+			}
+			return values.Get()[r]
+		}
+		label := func() string {
+			title, m := r.Title(cx), locales.For(cx)
+			if values == nil {
+				return title
+			}
+			if v := reading().Value; v != "" {
+				return m.NavReading(title, v)
+			}
+			return m.NavNoReading(title)
+		}
+		glyph := core.NewMemo(cx, func() string {
+			if name := reading().Glyph; name != "" {
+				return name
+			}
+			return r.Meta().Glyph
+		})
+		hint := core.NewMemo(cx, func() string { return reading().Hint })
+		content := core.Dynamic(func(*core.Scope) core.Node {
+			tint, ink := p.TextSecondary, p.Text
+			if selected() {
+				tint, ink = p.Accent, p.Accent
+			}
+			caption := TextFunc(func() string { return r.Title(cx) }, FontSmall, Medium, tint)
+			caption.MaxLines = 1
+			caption.Style.MinWidth, caption.Style.FlexShrink = core.Pt(0), core.Shrink(1)
+			caption.AdjustsFontSizeToFit, caption.MinimumFontScale = true, .8
+			head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5, MinHeight: core.Pt(16)}, Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node { return Glyph{Name: glyph.Get(), Size: 15, Color: tint} }), caption}}
+			if values == nil {
+				return head
+			}
+			size := FontSubheading
+			if r == nav.Network || r == nav.Energy {
+				// A rate needs the room, and its neighbor in the row goes with it.
+				size = FontSmall
 			}
 			text := Tabular(TextFunc(func() string {
-				if v := values.Get()[r].Value; v != "" {
+				if v := reading().Value; v != "" {
 					return v
 				}
 				return "—"
-			}, 14, Semibold, ink))
-			if r == nav.Network || r == nav.Energy {
-				text.Style.FontSize = 12
-			}
+			}, size, Semibold, ink))
 			text.MaxLines = 1
-			return core.View{Style: core.Style{Gap: 2}, Children: []core.Node{caption, text}}
+			return core.View{Style: core.Style{Gap: 1}, Children: []core.Node{head, core.View{Style: core.Style{MinHeight: core.Pt(18), JustifyContent: core.JustifyCenter}, Children: []core.Node{text}}}}
 		})
-		return core.View{TestID: "nav-" + string(r), Role: core.RoleLink, LabelFunc: func() string { return r.Title(cx) }, Selected: selected, Disabled: s.Blocked, OnPress: func(core.PressEvent) { s.Nav.Go(r) }, StyleFunc: func() core.Style {
-			h := core.Points(58)
-			if compact() {
-				h = 48
-			}
-			st := core.Style{Height: core.Pt(h), FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0), JustifyContent: core.JustifyCenter, Padding: core.Symmetric(0, 10), CornerRadius: 10, Background: p.SurfaceCard, BorderColor: p.BorderCard, BorderWidth: 1, Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 1), Disabled: &core.Style{Cursor: core.CursorDefault}}
-			if selected() {
-				st.Background = p.SurfaceNavActive
-				st.BorderColor = p.Accent
-			} else {
-				st.Hover = HoverEntryOf(p)
-			}
-			return Pressable(st, .98)
-		}, Children: []core.Node{content}}
+		return core.View{TestID: "nav-" + string(r), Role: core.RoleLink, LabelFunc: label, Selected: selected, Disabled: s.Blocked, OnPress: func(core.PressEvent) { s.Nav.Go(r) },
+			Tooltip: core.Show{When: func() bool { return hint.Get() != "" }, Then: func(*core.Scope) core.Node { return TooltipFunc(p, hint.Get) }},
+			StyleFunc: func() core.Style {
+				h := core.Points(58)
+				if compact() {
+					h = 48
+				}
+				st := core.Style{Height: core.Pt(h), FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0), JustifyContent: core.JustifyCenter, Padding: core.Symmetric(0, 10), CornerRadius: 10, Background: p.SurfaceCard, BorderColor: p.BorderCard, BorderWidth: 1, Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 1), Disabled: &core.Style{Cursor: core.CursorDefault}}
+				if selected() {
+					st.Background = p.SurfaceNavActive
+					st.BorderColor = p.Accent
+				} else {
+					st.Hover = HoverEntryOf(p)
+				}
+				return Pressable(st, .98)
+			}, Children: []core.Node{content}}
 	}
 	pair := func(a, b nav.Route) core.Node {
 		return core.View{Style: core.Style{Direction: core.Row, Gap: 6}, Children: []core.Node{tile(a), tile(b)}}
 	}
-	return core.View{TestID: "hardware-nav", Style: core.Style{Gap: 6}, Children: []core.Node{pair(nav.CPU, nav.Memory), pair(nav.GPU, nav.Disk), pair(nav.Network, nav.Energy), s.item(cx, p, nav.Connections, compact, false), s.item(cx, p, nav.About, compact, false)}}
+	// The group's gap and this margin put 8 points between the tiles and the row after them.
+	return core.View{TestID: "hardware-nav", Style: core.Style{Gap: 6, Margin: core.Edges{Bottom: 6}}, Children: []core.Node{pair(nav.CPU, nav.Memory), pair(nav.GPU, nav.Disk), pair(nav.Network, nav.Energy)}}
 }

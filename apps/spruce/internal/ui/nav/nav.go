@@ -41,29 +41,26 @@ const (
 )
 
 // Pages lists the sidebar's pages in its order; the drill-down views (SystemJunk, DevJunk, Installers) are not among them.
-var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, Processes, CPU, Memory, GPU, Disk, Network, Energy, Connections, About, History, Settings}
+var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, Processes, Connections, CPU, Memory, GPU, Disk, Network, Energy, About, History, Settings}
 
 // Start is the page the app opens on.
 const Start = Overview
 
-// Section names a group of the sidebar; its Title is what the sidebar shows.
+// Section names a group of the sidebar; its Title is what the sidebar shows. The first group, what Spruce does for the user, has none.
 type Section string
 
 // The sidebar's groups.
 const (
-	SectionApps        Section = "apps"
-	SectionPerformance Section = "performance"
-	SectionHardware    Section = "hardware"
+	SectionMonitoring Section = "monitoring"
+	SectionHardware   Section = "hardware"
 )
 
 // Title is the group's name in the language the app shows under cx.
 func (s Section) Title(cx *core.Scope) string {
 	msgs := locales.For(cx)
 	switch s {
-	case SectionApps:
-		return msgs.SectionApps()
-	case SectionPerformance:
-		return msgs.SectionPerformance()
+	case SectionMonitoring:
+		return msgs.SectionMonitoring()
 	case SectionHardware:
 		return msgs.SectionHardware()
 	}
@@ -87,12 +84,12 @@ var metas = map[Route]Meta{
 	SystemJunk:  {Tone: tone.Green, Parent: Overview},
 	DevJunk:     {Tone: tone.Orange, Parent: Overview},
 	Installers:  {Tone: tone.Pink, Parent: Overview},
-	Uninstall:   {Tone: tone.Blue, Section: SectionApps},
-	Space:       {Tone: tone.Cyan, Section: SectionApps},
-	Maintenance: {Tone: tone.Amber, Section: SectionPerformance},
-	Health:      {Tone: tone.Red, Section: SectionPerformance},
-	Processes:   {Tone: tone.Violet, Glyph: "apps", Section: SectionPerformance},
-	Connections: {Tone: tone.Cyan, Glyph: "task/network", Section: SectionHardware},
+	Uninstall:   {Tone: tone.Blue},
+	Space:       {Tone: tone.Cyan},
+	Maintenance: {Tone: tone.Amber},
+	Health:      {Tone: tone.Red, Section: SectionMonitoring},
+	Processes:   {Tone: tone.Violet, Glyph: "processes", Section: SectionMonitoring},
+	Connections: {Tone: tone.Cyan, Glyph: "task/network", Section: SectionMonitoring},
 	CPU:         {Tone: tone.Amber, Glyph: "cpu", Section: SectionHardware},
 	Memory:      {Tone: tone.Violet, Glyph: "memory", Section: SectionHardware},
 	GPU:         {Tone: tone.Pink, Glyph: "gpu", Section: SectionHardware},
@@ -104,27 +101,27 @@ var metas = map[Route]Meta{
 	Settings:    {Tone: tone.Graphite, Footer: true},
 }
 
-// texts write each page's name and subtitle.
+// texts write each page's name and, for a page whose header has a fixed one, its subtitle.
 var texts = map[Route]struct{ title, subtitle func(locales.Messages) string }{
 	Overview:    {locales.Messages.OverviewTitle, locales.Messages.OverviewSubtitle},
 	SystemJunk:  {locales.Messages.SystemJunkTitle, locales.Messages.SystemJunkSubtitle},
 	DevJunk:     {locales.Messages.DevJunkTitle, locales.Messages.DevJunkSubtitle},
 	Installers:  {locales.Messages.InstallersTitle, locales.Messages.InstallersSubtitle},
 	Uninstall:   {locales.Messages.UninstallTitle, locales.Messages.UninstallSubtitle},
-	Space:       {locales.Messages.SpaceTitle, locales.Messages.SpaceSubtitle},
+	Space:       {locales.Messages.SpaceTitle, nil},
 	Maintenance: {locales.Messages.MaintenanceTitle, locales.Messages.MaintenanceSubtitle},
 	Health:      {locales.Messages.HealthTitle, locales.Messages.HealthSubtitle},
-	Processes:   {locales.Messages.ProcessesTitle, locales.Messages.ProcessesSubtitle},
-	Connections: {locales.Messages.ConnectionsTitle, locales.Messages.ConnectionsSubtitle},
-	CPU:         {locales.Messages.CpuTitle, locales.Messages.CpuSubtitle},
-	Memory:      {locales.Messages.MemoryTitle, locales.Messages.MemorySubtitle},
-	GPU:         {locales.Messages.GpuTitle, locales.Messages.GpuSubtitle},
-	Disk:        {locales.Messages.DiskTitle, locales.Messages.DiskSubtitle},
-	Network:     {locales.Messages.NetworkTitle, locales.Messages.NetworkSubtitle},
-	Energy:      {locales.Messages.EnergyTitle, locales.Messages.EnergySubtitle},
-	About:       {locales.Messages.AboutTitle, locales.Messages.AboutSubtitle},
+	Processes:   {locales.Messages.ProcessesTitle, nil},
+	Connections: {locales.Messages.ConnectionsTitle, nil},
+	CPU:         {locales.Messages.CpuTitle, nil},
+	Memory:      {locales.Messages.MemoryTitle, nil},
+	GPU:         {locales.Messages.GpuTitle, nil},
+	Disk:        {locales.Messages.DiskTitle, nil},
+	Network:     {locales.Messages.NetworkTitle, nil},
+	Energy:      {locales.Messages.EnergyTitle, nil},
+	About:       {locales.Messages.AboutTitle, nil},
 	History:     {locales.Messages.HistoryTitle, locales.Messages.HistorySubtitle},
-	Settings:    {locales.Messages.SettingsTitle, locales.Messages.SettingsSubtitle},
+	Settings:    {locales.Messages.SettingsTitle, nil},
 }
 
 // Meta returns what the sidebar and the header show for r.
@@ -139,9 +136,9 @@ func (r Route) Meta() Meta {
 // Title is the page's name in the language the app shows under cx; a binding that reads it follows a change.
 func (r Route) Title(cx *core.Scope) string { return r.title(locales.For(cx)) }
 
-// Subtitle is what the page's header says under its name, as Title.
+// Subtitle is what the page's header says under its name, as Title, "" for a page that says nothing there or what it shows now (kit.PageHeader).
 func (r Route) Subtitle(cx *core.Scope) string {
-	if t, ok := texts[r]; ok {
+	if t, ok := texts[r]; ok && t.subtitle != nil {
 		return t.subtitle(locales.For(cx))
 	}
 	return ""
@@ -155,6 +152,15 @@ func (r Route) title(msgs locales.Messages) string {
 		return t.title(msgs)
 	}
 	return ""
+}
+
+// Reading reports whether the sidebar shows r as a tile with its current figure.
+func (r Route) Reading() bool {
+	switch r {
+	case CPU, Memory, GPU, Disk, Network, Energy:
+		return true
+	}
+	return false
 }
 
 // IsLiveHardware reports whether r runs a live sysinfo monitor while shown.

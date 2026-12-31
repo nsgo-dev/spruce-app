@@ -49,8 +49,9 @@ func TestSidebarPageOrder(t *testing.T) {
 	a, _ := startShell(t, storefake.New(t.TempDir()), "")
 	links := a.Query("id:sidebar >> role:link")
 	want := []string{
-		"nav-overview", "nav-uninstall", "nav-space", "nav-maintenance", "nav-health", "nav-processes",
-		"nav-cpu", "nav-memory", "nav-gpu", "nav-disk", "nav-network", "nav-energy", "nav-connections", "nav-about",
+		"nav-overview", "nav-uninstall", "nav-space", "nav-maintenance",
+		"nav-health", "nav-processes", "nav-connections",
+		"nav-cpu", "nav-memory", "nav-gpu", "nav-disk", "nav-network", "nav-energy", "nav-about",
 		"nav-history", "nav-settings",
 	}
 	if len(links) != len(want) {

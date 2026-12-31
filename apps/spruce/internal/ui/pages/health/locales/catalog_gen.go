@@ -244,7 +244,6 @@ const (
 	textPowerBattery
 	textAwake
 	textAwakeNone
-	textConnectionSearch
 	textConnectionSearchHint
 	textConnectionUnknownApp
 	textConnectionLookup
@@ -252,7 +251,6 @@ const (
 	textConnectionLookingUp
 	textConnectionNoHost
 	textConnectionNote
-	textProcessSearch
 	textProcessSearchHint
 	textProcessGroup
 	textColumnName
@@ -320,7 +318,6 @@ const (
 	textReadShort
 	textLoadingShort
 	textLoadShort
-	textInputShort
 	textProcessRank
 	textWatchPaused
 	textFanSpeed
@@ -459,7 +456,6 @@ var keyOfText = [numTexts]string{
 	"powerBattery",
 	"awake",
 	"awakeNone",
-	"connectionSearch",
 	"connectionSearchHint",
 	"connectionUnknownApp",
 	"connectionLookup",
@@ -467,7 +463,6 @@ var keyOfText = [numTexts]string{
 	"connectionLookingUp",
 	"connectionNoHost",
 	"connectionNote",
-	"processSearch",
 	"processSearchHint",
 	"processGroup",
 	"columnName",
@@ -535,7 +530,6 @@ var keyOfText = [numTexts]string{
 	"readShort",
 	"loadingShort",
 	"loadShort",
-	"inputShort",
 	"processRank",
 	"watchPaused",
 	"fanSpeed",
@@ -672,7 +666,6 @@ System input
 Battery charge or discharge
 Preventing sleep
 Nothing was found to be preventing sleep
-Search connections
 Search by app, PID, address, protocol or service
 Unknown
 Look up host name
@@ -680,7 +673,6 @@ Look up this address’s name with the system’s DNS
 Looking up…
 No host name
 Services are guessed from their ports. “Look up host name” sends the address to the system’s DNS.
-Search processes
 Search by process, PID or path
 Group by app
 Name
@@ -743,12 +735,11 @@ Waiting for samples
 System volume
 GPU utilization unavailable
 Cached
-Traffic
+Download and upload together
 Efficiency
 "Read "
 Loading…
 Load · 1 / 5 / 15 min
-Power
 Top processes
 Sampling paused
 Fan speed
@@ -885,7 +876,6 @@ GPUメモリ
 バッテリーの充電/放電
 スリープを妨げているもの
 スリープを妨げているものは見つかりませんでした
-接続を検索
 アプリ、PID、アドレス、プロトコル、サービスで検索
 不明
 ホスト名を調べる
@@ -893,7 +883,6 @@ GPUメモリ
 検索中…
 ホスト名なし
 サービスはポートから推測しています。「ホスト名を調べる」を使うと、アドレスがシステムのDNSに送信されます。
-プロセスを検索
 プロセス、PID、パスで検索
 アプリ別にまとめる
 名前
@@ -956,12 +945,11 @@ GPU を読み取り中…
 システムボリューム
 GPU 使用率を取得できません
 キャッシュ
-通信合計
+ダウンロードとアップロードの合計
 高効率コア
 "読 "
 読み取り中…
 負荷 · 1 / 5 / 15 分
-入力電力
 プロセスの上位
 サンプリング中断
 ファンの回転数
@@ -1098,7 +1086,6 @@ GPU 메모리
 배터리 충전 또는 방전
 잠자기 방지
 잠자기를 방지하는 프로그램을 찾지 못했습니다
-연결 검색
 앱, PID, 주소, 프로토콜 또는 서비스로 검색
 알 수 없음
 호스트 이름 조회
@@ -1106,7 +1093,6 @@ GPU 메모리
 조회 중…
 호스트 이름 없음
 서비스는 포트를 바탕으로 추정합니다. ‘호스트 이름 조회’를 누르면 주소를 시스템의 DNS로 보냅니다.
-프로세스 검색
 프로세스, PID 또는 경로로 검색
 앱별로 묶기
 이름
@@ -1169,12 +1155,11 @@ GPU 읽는 중…
 시스템 볼륨
 GPU 사용률을 확인할 수 없음
 캐시
-트래픽 합계
+다운로드와 업로드 합계
 효율 코어
 "읽기 "
 읽는 중…
 부하 · 1 / 5 / 15분
-입력 전력
 상위 프로세스
 샘플링 중단됨
 팬 속도
@@ -1311,7 +1296,6 @@ CPU 温度
 电池充放电
 阻止睡眠
 未检测到阻止睡眠的请求
-搜索连接
 搜索应用、PID、地址、协议或服务
 未知
 查主机名
@@ -1319,7 +1303,6 @@ CPU 温度
 查询中…
 无主机名
 服务按端口推测。点击「查主机名」会向系统 DNS 查询该地址。
-搜索进程
 搜索进程、PID 或路径
 按应用分组
 名称
@@ -1382,12 +1365,11 @@ GPU 温度
 系统卷占用
 系统未提供 GPU 实时利用率
 缓存
-网络合计
+下载与上传合计
 能效核
 "读 "
 读取中…
 负载 · 1 / 5 / 15 分钟
-输入功率
 进程排行
 采集中断
 风扇转速
@@ -1524,7 +1506,6 @@ GPU 記憶體
 電池充放電
 防止睡眠
 沒有找到防止睡眠的程式
-搜尋連線
 依 App、PID、位址、通訊協定或服務搜尋
 不明
 查詢主機名稱
@@ -1532,7 +1513,6 @@ GPU 記憶體
 正在查詢…
 沒有主機名稱
 服務是依連接埠推測的。「查詢主機名稱」會將該位址傳送給系統 DNS。
-搜尋處理程序
 依處理程序、PID 或路徑搜尋
 依 App 分組
 名稱
@@ -1595,12 +1575,11 @@ App 流量
 系統卷宗用量
 系統未提供 GPU 即時使用率
 快取
-網路合計
+下載與上傳合計
 節能核心
 "讀 "
 讀取中…
 負載 · 1 / 5 / 15 分鐘
-輸入功率
 處理程序排行
 取樣中斷
 風扇轉速
@@ -4337,13 +4316,6 @@ func AwakeNone(cx *core.Scope) string { return textFor(cx, textAwakeNone) }
 // AwakeNone is the package's AwakeNone in the language of msgs.
 func (msgs Messages) AwakeNone() string { return msgs.text(textAwakeNone) }
 
-// ConnectionSearch says "Search connections"
-// in the language the app shows under cx.
-func ConnectionSearch(cx *core.Scope) string { return textFor(cx, textConnectionSearch) }
-
-// ConnectionSearch is the package's ConnectionSearch in the language of msgs.
-func (msgs Messages) ConnectionSearch() string { return msgs.text(textConnectionSearch) }
-
 // ConnectionSearchHint says "Search by app, PID, address, protocol or service"
 // in the language the app shows under cx.
 func ConnectionSearchHint(cx *core.Scope) string { return textFor(cx, textConnectionSearchHint) }
@@ -4394,13 +4366,6 @@ func ConnectionNote(cx *core.Scope) string { return textFor(cx, textConnectionNo
 
 // ConnectionNote is the package's ConnectionNote in the language of msgs.
 func (msgs Messages) ConnectionNote() string { return msgs.text(textConnectionNote) }
-
-// ProcessSearch says "Search processes"
-// in the language the app shows under cx.
-func ProcessSearch(cx *core.Scope) string { return textFor(cx, textProcessSearch) }
-
-// ProcessSearch is the package's ProcessSearch in the language of msgs.
-func (msgs Messages) ProcessSearch() string { return msgs.text(textProcessSearch) }
 
 // ProcessSearchHint says "Search by process, PID or path"
 // in the language the app shows under cx.
@@ -5210,8 +5175,10 @@ func CacheShort(cx *core.Scope) string { return textFor(cx, textCacheShort) }
 // CacheShort is the package's CacheShort in the language of msgs.
 func (msgs Messages) CacheShort() string { return msgs.text(textCacheShort) }
 
-// NetworkCombined says "Traffic"
+// NetworkCombined says "Download and upload together"
 // in the language the app shows under cx.
+//
+// The tooltip of the sidebar's network figure.
 func NetworkCombined(cx *core.Scope) string { return textFor(cx, textNetworkCombined) }
 
 // NetworkCombined is the package's NetworkCombined in the language of msgs.
@@ -5244,13 +5211,6 @@ func LoadShort(cx *core.Scope) string { return textFor(cx, textLoadShort) }
 
 // LoadShort is the package's LoadShort in the language of msgs.
 func (msgs Messages) LoadShort() string { return msgs.text(textLoadShort) }
-
-// InputShort says "Power"
-// in the language the app shows under cx.
-func InputShort(cx *core.Scope) string { return textFor(cx, textInputShort) }
-
-// InputShort is the package's InputShort in the language of msgs.
-func (msgs Messages) InputShort() string { return msgs.text(textInputShort) }
 
 // ProcessRank says "Top processes"
 // in the language the app shows under cx.
