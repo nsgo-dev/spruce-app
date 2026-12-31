@@ -59,6 +59,7 @@ var Parameters = map[string][]string{
 	"MoreFailed":            {"count"},
 	"RevealFailed":          {"fileManager"},
 	"TrashNeedsAccess":      {"trash"},
+	"TrashNotOpened":        {"trash"},
 	"TrashUnreadable":       {"trash"},
 	"TrashUnreadableLogged": {"trash"},
 	"OutcomeCleaned":        {"title", "cleaned", "failed"},
@@ -94,6 +95,7 @@ type Translation struct {
 	MoreFailed            func(count int) string
 	RevealFailed          func(fileManager string) string
 	TrashNeedsAccess      func(trash string) string
+	TrashNotOpened        func(trash string) string
 	TrashUnreadable       func(trash string) string
 	TrashUnreadableLogged func(trash string) string
 	OutcomeCleaned        func(title string, cleaned int, failed int) string
@@ -772,6 +774,7 @@ func init() {
 		i18n.MessageSpec{Key: "moreFailed", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "revealFailed", Params: []i18n.Param{{Name: "fileManager", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "trashNeedsAccess", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "trashNotOpened", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "trashUnreadable", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "trashUnreadableLogged", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "outcomeCleaned", Params: []i18n.Param{{Name: "title", Kind: i18n.ParamString}, {Name: "cleaned", Kind: i18n.ParamInt}, {Name: "failed", Kind: i18n.ParamInt}}},
@@ -839,6 +842,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.TrashNeedsAccess != nil {
 		s.TrashNeedsAccess = t.TrashNeedsAccess
+	}
+	if t.TrashNotOpened != nil {
+		s.TrashNotOpened = t.TrashNotOpened
 	}
 	if t.TrashUnreadable != nil {
 		s.TrashUnreadable = t.TrashUnreadable
@@ -1182,6 +1188,55 @@ func (msgs Messages) TrashNeedsAccess(trash string) string {
 			return "需要为 Spruce 开启「完全磁盘访问权限」才能读取" + trash
 		case "zh-Hant":
 			return "Spruce 需要「完全取用磁碟」權限才能讀取" + trash
+		}
+	}
+}
+
+// TrashNotOpened says "Couldn't open the {trash}"
+// in the language the app shows under cx.
+func TrashNotOpened(cx *core.Scope, trash string) string { return For(cx).TrashNotOpened(trash) }
+
+// TrashNotOpened is the package's TrashNotOpened in the language of msgs.
+func (msgs Messages) TrashNotOpened(trash string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TrashNotOpened(trash))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "trashNotOpened", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TrashNotOpened; f != nil {
+					return f(trash)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "trashNotOpened", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TrashNotOpened; f != nil {
+					return f(trash)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Couldn't open the " + msgs.arg(trash)
+		case "ja":
+			return trash + "を開けませんでした"
+		case "ko":
+			return trash + "을 열 수 없습니다"
+		case "zh-Hans":
+			return "无法打开" + trash
+		case "zh-Hant":
+			return "無法打開" + trash
 		}
 	}
 }

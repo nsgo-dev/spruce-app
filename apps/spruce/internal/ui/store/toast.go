@@ -20,6 +20,8 @@ type Toast struct {
 	UndoRun string
 	// ViewRun, when set, shows 查看, which opens that run in 操作历史.
 	ViewRun string
+	// Recycled is set when items went to a Recycle Bin Spruce cannot restore from, and shows 打开回收站 there (Trash.CanOpen).
+	Recycled bool
 	// Duration is how long it stays: 6 s, or 10 s with 撤销 or 查看.
 	Duration time.Duration
 }

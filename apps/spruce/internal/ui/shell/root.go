@@ -5,8 +5,10 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/i18n"
 
+	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
+	sharedlocales "spruce/apps/spruce/internal/ui/shared/locales"
 	"spruce/apps/spruce/internal/ui/shell/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
@@ -94,6 +96,15 @@ func toastLayer(cx *core.Scope, stores *store.Stores, navigator *nav.Navigator) 
 			if t.ViewRun != "" {
 				runID := t.ViewRun
 				actions = append(actions, kit.ToastAction{Text: locales.For(cx).ToastView(), TestID: "toast-details", OnPress: func() { navigator.GoHistory("", runID) }})
+			}
+			if t.Recycled && stores.Trash.CanOpen() {
+				actions = append(actions, kit.ToastAction{Text: sharedlocales.For(cx).OpenTrash(format.For(cx).Trash()), TestID: "toast-open-trash", OnPress: func() {
+					stores.Trash.Open(func(err error) {
+						if err != nil {
+							toasts.Show(store.ErrorToast(err))
+						}
+					})
+				}})
 			}
 			return kit.Toast{Text: text, Actions: actions, Duration: t.Duration, OnClose: toasts.Dismiss, Leaving: leaving.Get, OnGone: gone}
 		})}}

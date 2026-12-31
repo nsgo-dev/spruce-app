@@ -48,6 +48,8 @@ type Services struct {
 	Restorable map[string]bool
 	// RestorableItems is what 放回原处 can still put back of each run, by its ID.
 	RestorableItems map[string][]app.RestorableItem
+	// OpenTrash opens the Recycle Bin, as on Windows; nil where Spruce puts items back itself.
+	OpenTrash func(context.Context) error
 	// Overview, when set, is 概览's controller; nil leaves it unwired, as in the app before it is.
 	Overview *Overview
 
@@ -65,7 +67,7 @@ func New(home string) *Services {
 // Deps returns the fakes as store.Deps.
 func (s *Services) Deps() store.Deps {
 	d := store.Deps{Settings: settingsSvc{s}, SettingsFeed: settingsSvc{s}, History: historySvc{s}, Alerts: alertSvc{s},
-		Permissions: permissionSvc{s}, Guide: s.guide, Locations: locationSvc{s}}
+		Permissions: permissionSvc{s}, Guide: s.guide, Locations: locationSvc{s}, OpenTrash: s.OpenTrash}
 	if s.Overview != nil {
 		d.Overview = s.Overview
 	}

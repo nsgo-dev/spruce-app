@@ -2,6 +2,7 @@ package shell_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -122,6 +123,25 @@ func TestToastUndoAndView(t *testing.T) {
 
 	a.Press("id:toast-close")
 	a.WaitForGone("id:toast", wait)
+}
+
+// Where the Recycle Bin restores what Spruce moved, the toast about it opens it, and says so when it cannot.
+func TestToastOpensTheRecycleBin(t *testing.T) {
+	fakes := storefake.New(t.TempDir())
+	opened := make(chan struct{}, 1)
+	fakes.OpenTrash = func(context.Context) error {
+		opened <- struct{}{}
+		return errors.New("没有打开")
+	}
+	a, stores := startShell(t, fakes, "")
+	stores.show(store.Toast{Text: "已移到回收站 1 GB", Recycled: true, Duration: 6 * time.Second})
+	a.WaitFor("id:toast-open-trash", wait)
+	a.Press("id:toast-open-trash")
+	<-opened
+	a.WaitFor("id:toast >> text:没有打开", wait)
+	if a.Exists("id:toast-open-trash") {
+		t.Error("the error offers the Recycle Bin again")
+	}
 }
 
 func TestToastWithoutAController(t *testing.T) {

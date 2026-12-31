@@ -90,7 +90,6 @@ const (
 	textNetworkTitle
 	textEnergyTitle
 	textHistoryTitle
-	textHistorySubtitle
 	textSettingsTitle
 	textAboutTitle
 	numTexts
@@ -122,7 +121,6 @@ var keyOfText = [numTexts]string{
 	"networkTitle",
 	"energyTitle",
 	"historyTitle",
-	"historySubtitle",
 	"settingsTitle",
 	"aboutTitle",
 }
@@ -152,7 +150,6 @@ Disk
 Network
 Energy
 History
-Every maintenance run, cleanup and uninstall Spruce has done
 Settings
 About this computer
 `)
@@ -182,7 +179,6 @@ GPU
 ネットワーク
 エネルギー
 履歴
-Spruceが行ったすべてのメンテナンス、クリーンアップ、アンインストール
 設定
 コンピュータ情報
 `)
@@ -212,7 +208,6 @@ GPU
 네트워크
 에너지
 작업 기록
-Spruce가 실행한 모든 유지 관리, 정리, 앱 제거
 설정
 이 컴퓨터에 관하여
 `)
@@ -242,7 +237,6 @@ GPU
 网络
 能耗
 操作历史
-Spruce 做过的每一次维护、清理和卸载
 设置
 关于本机
 `)
@@ -272,7 +266,6 @@ GPU
 網路
 能源
 操作記錄
-Spruce 做過的每一次維護、清理和解除安裝
 設定
 關於這部電腦
 `)
@@ -556,13 +549,6 @@ func HistoryTitle(cx *core.Scope) string { return textFor(cx, textHistoryTitle) 
 
 // HistoryTitle is the package's HistoryTitle in the language of msgs.
 func (msgs Messages) HistoryTitle() string { return msgs.text(textHistoryTitle) }
-
-// HistorySubtitle says "Every maintenance run, cleanup and uninstall Spruce has done"
-// in the language the app shows under cx.
-func HistorySubtitle(cx *core.Scope) string { return textFor(cx, textHistorySubtitle) }
-
-// HistorySubtitle is the package's HistorySubtitle in the language of msgs.
-func (msgs Messages) HistorySubtitle() string { return msgs.text(textHistorySubtitle) }
 
 // SettingsTitle says "Settings"
 // in the language the app shows under cx.

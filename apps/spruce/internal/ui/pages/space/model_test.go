@@ -325,15 +325,15 @@ func TestTrashToast(t *testing.T) {
 		}), true,
 			store.Toast{Text: movedText + "，2 项未能处理", UndoRun: "run-1", ViewRun: "run-1", Duration: 10 * time.Second}},
 		{"recycle bin", with(moved, func(r *app.SpaceTrashResult) { r.Undoable = false }), false,
-			store.Toast{Text: movedText + restore, Duration: 6 * time.Second}},
+			store.Toast{Text: movedText + restore, Duration: 6 * time.Second, Recycled: true}},
 		{"recycle bin, some left", with(moved, func(r *app.SpaceTrashResult) {
 			r.Undoable, r.Failed = false, []app.SpaceFailure{{Path: "/a", Reason: msg.Raw("x")}}
 		}), false,
-			store.Toast{Text: movedText + restore, ViewRun: "run-1", Duration: 6 * time.Second}},
+			store.Toast{Text: movedText + restore, ViewRun: "run-1", Duration: 6 * time.Second, Recycled: true}},
 		{"not recorded", with(moved, func(r *app.SpaceTrashResult) { r.RunID, r.NotRecorded = "", true }), true,
 			store.Toast{Text: movedText + "。这次操作没有写入历史。", Duration: 10 * time.Second}},
 		{"recycle bin, not recorded", with(moved, func(r *app.SpaceTrashResult) { r.Undoable, r.RunID, r.NotRecorded = false, "", true }), false,
-			store.Toast{Text: movedText + restore + "。这次操作没有写入历史。", Duration: 6 * time.Second}},
+			store.Toast{Text: movedText + restore + "。这次操作没有写入历史。", Duration: 6 * time.Second, Recycled: true}},
 	}
 	for _, c := range cases {
 		if got := TrashToast("zh-Hans", c.res, c.undo); got != c.want {

@@ -57,15 +57,23 @@ func For(cx *core.Scope) Messages {
 // binding that declares them to another language.
 var Parameters = map[string][]string{
 	"LoadError":                    {"reason"},
+	"TotalTrashed":                 {"trash"},
 	"CountShown":                   {"shown", "total"},
 	"Count":                        {"count"},
 	"CountKept":                    {"count", "days"},
+	"TitleUninstall":               {"app"},
 	"RunLabel":                     {"title", "summary", "time_"},
-	"SummaryTasks":                 {"done", "left"},
-	"SummaryFreed":                 {"size", "items", "failed"},
-	"SummaryTrashed":               {"size", "trash", "items", "failed"},
-	"SummaryFreedTrashed":          {"freed", "trashed", "trash", "items", "failed"},
-	"SummaryRestored":              {"items", "size", "failed"},
+	"SummaryTasks":                 {"done"},
+	"SummaryTasksLeft":             {"left"},
+	"SummaryFreed":                 {"size", "items"},
+	"SummaryTrashed":               {"size", "trash", "items"},
+	"SummaryFreedTrashed":          {"freed", "trashed", "trash", "items"},
+	"SummaryFailed":                {"failed"},
+	"SummaryRestored":              {"items", "size"},
+	"SummaryNotRestored":           {"failed"},
+	"ItemsInTrash":                 {"trash"},
+	"ItemsMore":                    {"more"},
+	"RestoreItem":                  {"name"},
 	"NoteRestoredSome":             {"restored"},
 	"ToastRestored":                {"restored"},
 	"ToastRestoredNotRecorded":     {"restored"},
@@ -81,15 +89,23 @@ var Parameters = map[string][]string{
 type Translation struct {
 	Texts                        map[string]string
 	LoadError                    func(reason string) string
+	TotalTrashed                 func(trash string) string
 	CountShown                   func(shown int, total int) string
 	Count                        func(count int) string
 	CountKept                    func(count int, days int) string
+	TitleUninstall               func(app string) string
 	RunLabel                     func(title string, summary string, time_ string) string
-	SummaryTasks                 func(done int, left int) string
-	SummaryFreed                 func(size string, items int, failed int) string
-	SummaryTrashed               func(size string, trash string, items int, failed int) string
-	SummaryFreedTrashed          func(freed string, trashed string, trash string, items int, failed int) string
-	SummaryRestored              func(items int, size string, failed int) string
+	SummaryTasks                 func(done int) string
+	SummaryTasksLeft             func(left int) string
+	SummaryFreed                 func(size string, items int) string
+	SummaryTrashed               func(size string, trash string, items int) string
+	SummaryFreedTrashed          func(freed string, trashed string, trash string, items int) string
+	SummaryFailed                func(failed int) string
+	SummaryRestored              func(items int, size string) string
+	SummaryNotRestored           func(failed int) string
+	ItemsInTrash                 func(trash string) string
+	ItemsMore                    func(more int) string
+	RestoreItem                  func(name string) string
 	NoteRestoredSome             func(restored int) string
 	ToastRestored                func(restored int) string
 	ToastRestoredNotRecorded     func(restored int) string
@@ -111,6 +127,7 @@ const (
 	textSearch
 	textTotalFreed
 	textFilterAll
+	textFilterEvery
 	textFilterLabel
 	textToday
 	textYesterday
@@ -135,6 +152,7 @@ var keyOfText = [numTexts]string{
 	"search",
 	"totalFreed",
 	"filterAll",
+	"filterEvery",
 	"filterLabel",
 	"today",
 	"yesterday",
@@ -150,13 +168,14 @@ var keyOfText = [numTexts]string{
 
 // textsEn are the messages without arguments in en, one a line.
 var textsEn = i18n.NewTextLines(`
-Clear history
+Clear history…
 Try again
 Nothing recorded yet
 Once you run maintenance or a cleanup, each result is recorded here.
 Search history
 "Total freed "
 All
+All types
 Filter by type
 Today
 Yesterday
@@ -172,13 +191,14 @@ Put back
 
 // textsJa are the messages without arguments in ja, one a line.
 var textsJa = i18n.NewTextLines(`
-履歴を消去
+履歴を消去…
 再試行
 まだ記録がありません
 メンテナンスやクリーンアップを実行すると、結果がここに記録されます。
 履歴を検索
 "解放した容量の合計 "
 すべて
+すべての種類
 種類で絞り込む
 今日
 昨日
@@ -194,13 +214,14 @@ var textsJa = i18n.NewTextLines(`
 
 // textsKo are the messages without arguments in ko, one a line.
 var textsKo = i18n.NewTextLines(`
-작업 기록 지우기
+작업 기록 지우기…
 다시 시도
 아직 기록이 없습니다
 유지 관리나 정리를 실행하면 결과가 여기에 기록됩니다.
 작업 기록 검색
 "총 확보 공간 "
 모두
+모든 종류
 유형별 필터
 오늘
 어제
@@ -216,13 +237,14 @@ var textsKo = i18n.NewTextLines(`
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
-清空历史
+清空历史…
 重试
 还没有操作记录
 运行维护或清理后，每一次的结果都会记在这里。
 搜索记录
 "累计释放 "
 全部
+全部类型
 按类型筛选
 今天
 昨天
@@ -238,13 +260,14 @@ var textsZhHans = i18n.NewTextLines(`
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
 var textsZhHant = i18n.NewTextLines(`
-清除操作記錄
+清除操作記錄…
 重試
 還沒有操作記錄
 執行維護或清理後，每次的結果都會記錄在這裡。
 搜尋操作記錄
 "累計釋放 "
 全部
+全部類型
 依類型篩選
 今天
 昨天
@@ -335,15 +358,23 @@ func textFor(cx *core.Scope, i int) string {
 func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "loadError", Params: []i18n.Param{{Name: "reason", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "totalTrashed", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "countShown", Params: []i18n.Param{{Name: "shown", Kind: i18n.ParamInt}, {Name: "total", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "count", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "countKept", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "days", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "titleUninstall", Params: []i18n.Param{{Name: "app", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "runLabel", Params: []i18n.Param{{Name: "title", Kind: i18n.ParamString}, {Name: "summary", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "summaryTasks", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamInt}, {Name: "left", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "summaryFreed", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "items", Kind: i18n.ParamInt}, {Name: "failed", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "summaryTrashed", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}, {Name: "items", Kind: i18n.ParamInt}, {Name: "failed", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "summaryFreedTrashed", Params: []i18n.Param{{Name: "freed", Kind: i18n.ParamString}, {Name: "trashed", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}, {Name: "items", Kind: i18n.ParamInt}, {Name: "failed", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "summaryRestored", Params: []i18n.Param{{Name: "items", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}, {Name: "failed", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "summaryTasks", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "summaryTasksLeft", Params: []i18n.Param{{Name: "left", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "summaryFreed", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "items", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "summaryTrashed", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}, {Name: "items", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "summaryFreedTrashed", Params: []i18n.Param{{Name: "freed", Kind: i18n.ParamString}, {Name: "trashed", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}, {Name: "items", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "summaryFailed", Params: []i18n.Param{{Name: "failed", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "summaryRestored", Params: []i18n.Param{{Name: "items", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "summaryNotRestored", Params: []i18n.Param{{Name: "failed", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "itemsInTrash", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "itemsMore", Params: []i18n.Param{{Name: "more", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "restoreItem", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "noteRestoredSome", Params: []i18n.Param{{Name: "restored", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "toastRestored", Params: []i18n.Param{{Name: "restored", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "toastRestoredNotRecorded", Params: []i18n.Param{{Name: "restored", Kind: i18n.ParamInt}}},
@@ -386,6 +417,9 @@ func Supply(lang string, t Translation) {
 	if t.LoadError != nil {
 		s.LoadError = t.LoadError
 	}
+	if t.TotalTrashed != nil {
+		s.TotalTrashed = t.TotalTrashed
+	}
 	if t.CountShown != nil {
 		s.CountShown = t.CountShown
 	}
@@ -395,11 +429,17 @@ func Supply(lang string, t Translation) {
 	if t.CountKept != nil {
 		s.CountKept = t.CountKept
 	}
+	if t.TitleUninstall != nil {
+		s.TitleUninstall = t.TitleUninstall
+	}
 	if t.RunLabel != nil {
 		s.RunLabel = t.RunLabel
 	}
 	if t.SummaryTasks != nil {
 		s.SummaryTasks = t.SummaryTasks
+	}
+	if t.SummaryTasksLeft != nil {
+		s.SummaryTasksLeft = t.SummaryTasksLeft
 	}
 	if t.SummaryFreed != nil {
 		s.SummaryFreed = t.SummaryFreed
@@ -410,8 +450,23 @@ func Supply(lang string, t Translation) {
 	if t.SummaryFreedTrashed != nil {
 		s.SummaryFreedTrashed = t.SummaryFreedTrashed
 	}
+	if t.SummaryFailed != nil {
+		s.SummaryFailed = t.SummaryFailed
+	}
 	if t.SummaryRestored != nil {
 		s.SummaryRestored = t.SummaryRestored
+	}
+	if t.SummaryNotRestored != nil {
+		s.SummaryNotRestored = t.SummaryNotRestored
+	}
+	if t.ItemsInTrash != nil {
+		s.ItemsInTrash = t.ItemsInTrash
+	}
+	if t.ItemsMore != nil {
+		s.ItemsMore = t.ItemsMore
+	}
+	if t.RestoreItem != nil {
+		s.RestoreItem = t.RestoreItem
 	}
 	if t.NoteRestoredSome != nil {
 		s.NoteRestoredSome = t.NoteRestoredSome
@@ -445,7 +500,7 @@ func (msgs Messages) arg(s string) string {
 	return s
 }
 
-// Clear says "Clear history"
+// Clear says "Clear history…"
 // in the language the app shows under cx.
 func Clear(cx *core.Scope) string { return textFor(cx, textClear) }
 
@@ -540,7 +595,58 @@ func TotalFreed(cx *core.Scope) string { return textFor(cx, textTotalFreed) }
 // TotalFreed is the package's TotalFreed in the language of msgs.
 func (msgs Messages) TotalFreed() string { return msgs.text(textTotalFreed) }
 
-// CountShown says "Showing {shown, number} of {total, plural, one {# record} other {# records}}"
+// TotalTrashed says "Moved to the {trash} "
+// in the language the app shows under cx.
+//
+// Stands before a size in larger type, such as 1.5 GB; keeps the space at its end. {trash} is Trash or Recycle Bin.
+func TotalTrashed(cx *core.Scope, trash string) string { return For(cx).TotalTrashed(trash) }
+
+// TotalTrashed is the package's TotalTrashed in the language of msgs.
+func (msgs Messages) TotalTrashed(trash string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TotalTrashed(trash))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "totalTrashed", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TotalTrashed; f != nil {
+					return f(trash)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "totalTrashed", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TotalTrashed; f != nil {
+					return f(trash)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Moved to the " + msgs.arg(trash) + " "
+		case "ja":
+			return trash + "に移動した容量 "
+		case "ko":
+			return trash + "으로 옮긴 공간 "
+		case "zh-Hans":
+			return "已移到" + trash + " "
+		case "zh-Hant":
+			return "已移到" + trash + " "
+		}
+	}
+}
+
+// CountShown says "Showing {shown, number} of {total, number}"
 // in the language the app shows under cx.
 func CountShown(cx *core.Scope, shown int, total int) string { return For(cx).CountShown(shown, total) }
 
@@ -576,27 +682,15 @@ func (msgs Messages) CountShown(shown int, total int) string {
 		}
 		switch lang {
 		case "", "en":
-			var b strings.Builder
-			b.WriteString("Showing ")
-			b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(shown))))
-			b.WriteString(" of ")
-			switch i18n.Cardinal("en", float64(total)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(total))))
-				b.WriteString(" record")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(total))))
-				b.WriteString(" records")
-			}
-			return b.String()
+			return "Showing " + msgs.arg(i18n.FormatNumber("en", float64(shown))) + " of " + msgs.arg(i18n.FormatNumber("en", float64(total)))
 		case "ja":
 			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "件中" + i18n.FormatNumberSkeleton("ja", float64(shown), "group-off") + "件を表示"
 		case "ko":
-			return "기록 " + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(shown), "group-off") + "개 표시"
+			return i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(shown), "group-off") + "개 표시"
 		case "zh-Hans":
-			return "显示 " + i18n.FormatNumberSkeleton("zh-Hans", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 项"
+			return "显示 " + i18n.FormatNumberSkeleton("zh-Hans", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 条"
 		case "zh-Hant":
-			return "顯示 " + i18n.FormatNumberSkeleton("zh-Hant", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 筆記錄"
+			return "顯示 " + i18n.FormatNumberSkeleton("zh-Hant", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 筆"
 		}
 	}
 }
@@ -652,9 +746,9 @@ func (msgs Messages) Count(count int) string {
 		case "ko":
 			return "기록 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
-			return "共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 条记录"
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 条记录"
 		case "zh-Hant":
-			return "共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 筆記錄"
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 筆記錄"
 		}
 	}
 }
@@ -719,9 +813,9 @@ func (msgs Messages) CountKept(count int, days int) string {
 		case "ko":
 			return "기록 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개, 최근 " + i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일 동안 보관"
 		case "zh-Hans":
-			return "共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 条记录，保留最近 " + i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天"
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 条记录，保留最近 " + i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天"
 		case "zh-Hant":
-			return "共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 筆記錄，保留最近 " + i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天"
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 筆記錄，保留最近 " + i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天"
 		}
 	}
 }
@@ -734,6 +828,15 @@ func FilterAll(cx *core.Scope) string { return textFor(cx, textFilterAll) }
 
 // FilterAll is the package's FilterAll in the language of msgs.
 func (msgs Messages) FilterAll() string { return msgs.text(textFilterAll) }
+
+// FilterEvery says "All types"
+// in the language the app shows under cx.
+//
+// The filter that shows every kind of record, in a pop-up list.
+func FilterEvery(cx *core.Scope) string { return textFor(cx, textFilterEvery) }
+
+// FilterEvery is the package's FilterEvery in the language of msgs.
+func (msgs Messages) FilterEvery() string { return msgs.text(textFilterEvery) }
 
 // FilterLabel says "Filter by type"
 // in the language the app shows under cx.
@@ -796,6 +899,57 @@ func KindOther(cx *core.Scope) string { return textFor(cx, textKindOther) }
 // KindOther is the package's KindOther in the language of msgs.
 func (msgs Messages) KindOther() string { return msgs.text(textKindOther) }
 
+// TitleUninstall says "Uninstall {app}"
+// in the language the app shows under cx.
+//
+// A record's title: an app was uninstalled.
+func TitleUninstall(cx *core.Scope, app string) string { return For(cx).TitleUninstall(app) }
+
+// TitleUninstall is the package's TitleUninstall in the language of msgs.
+func (msgs Messages) TitleUninstall(app string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TitleUninstall(app))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "titleUninstall", app); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TitleUninstall; f != nil {
+					return f(app)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "titleUninstall", app); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TitleUninstall; f != nil {
+					return f(app)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Uninstall " + msgs.arg(app)
+		case "ja":
+			return app + "のアンインストール"
+		case "ko":
+			return app + " 제거"
+		case "zh-Hans":
+			return "卸载 " + app
+		case "zh-Hant":
+			return "解除安裝 " + app
+		}
+	}
+}
+
 // RunLabel says "{title}, {summary}, {time}"
 // in the language the app shows under cx.
 //
@@ -856,39 +1010,39 @@ func SummaryNone(cx *core.Scope) string { return textFor(cx, textSummaryNone) }
 // SummaryNone is the package's SummaryNone in the language of msgs.
 func (msgs Messages) SummaryNone() string { return msgs.text(textSummaryNone) }
 
-// SummaryTasks says "{done, plural, one {# task} other {# tasks}} completed{left, plural, =0 {} one {, # not completed} other {, # not completed}}"
+// SummaryTasks says "{done, plural, one {# task} other {# tasks}} completed"
 // in the language the app shows under cx.
 //
 // What a maintenance run did.
-func SummaryTasks(cx *core.Scope, done int, left int) string { return For(cx).SummaryTasks(done, left) }
+func SummaryTasks(cx *core.Scope, done int) string { return For(cx).SummaryTasks(done) }
 
 // SummaryTasks is the package's SummaryTasks in the language of msgs.
-func (msgs Messages) SummaryTasks(done int, left int) string {
+func (msgs Messages) SummaryTasks(done int) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryTasks(done, left))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryTasks(done))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryTasks", done, left); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryTasks", done); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].SummaryTasks; f != nil {
-					return f(done, left)
+					return f(done)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryTasks", done, left); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryTasks", done); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].SummaryTasks; f != nil {
-					return f(done, left)
+					return f(done)
 				}
 			}
 		}
@@ -904,123 +1058,115 @@ func (msgs Messages) SummaryTasks(done int, left int) string {
 				b.WriteString(" tasks")
 			}
 			b.WriteString(" completed")
-			switch {
-			case left == 0:
-			default:
-				switch i18n.Cardinal("en", float64(left)) {
-				case i18n.One:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(left))))
-					b.WriteString(" not completed")
-				default:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(left))))
-					b.WriteString(" not completed")
-				}
-			}
 			return b.String()
 		case "ja":
-			var b strings.Builder
-			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(done), "group-off"))
-			b.WriteString("件のタスクが完了")
-			switch {
-			case left == 0:
-			default:
-				switch i18n.Cardinal("ja", float64(left)) {
-				default:
-					b.WriteString("、")
-					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(left), "group-off"))
-					b.WriteString("件は未完了")
-				}
-			}
-			return b.String()
+			return i18n.FormatNumberSkeleton("ja", float64(done), "group-off") + "件のタスクが完了"
 		case "ko":
-			var b strings.Builder
-			b.WriteString("작업 ")
-			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(done), "group-off"))
-			b.WriteString("개 완료")
-			switch {
-			case left == 0:
-			default:
-				switch i18n.Cardinal("ko", float64(left)) {
-				default:
-					b.WriteString(", ")
-					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(left), "group-off"))
-					b.WriteString("개 미완료")
-				}
-			}
-			return b.String()
+			return "작업 " + i18n.FormatNumberSkeleton("ko", float64(done), "group-off") + "개 완료"
 		case "zh-Hans":
-			var b strings.Builder
-			b.WriteString("完成 ")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(done), "group-off"))
-			b.WriteString(" 项")
-			switch {
-			case left == 0:
-			default:
-				switch i18n.Cardinal("zh-Hans", float64(left)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(left), "group-off"))
-					b.WriteString(" 项未完成")
-				}
-			}
-			return b.String()
+			return "完成 " + i18n.FormatNumberSkeleton("zh-Hans", float64(done), "group-off") + " 项"
 		case "zh-Hant":
-			var b strings.Builder
-			b.WriteString("已完成 ")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(done), "group-off"))
-			b.WriteString(" 項任務")
-			switch {
-			case left == 0:
-			default:
-				switch i18n.Cardinal("zh-Hant", float64(left)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(left), "group-off"))
-					b.WriteString(" 項未完成")
-				}
-			}
-			return b.String()
+			return "已完成 " + i18n.FormatNumberSkeleton("zh-Hant", float64(done), "group-off") + " 項任務"
 		}
 	}
 }
 
-// SummaryFreed says "Freed {size}, {items, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+// SummaryTasksLeft says "{left, plural, one {# task} other {# tasks}} not completed"
 // in the language the app shows under cx.
 //
-// What a cleanup did.
-func SummaryFreed(cx *core.Scope, size string, items int, failed int) string {
-	return For(cx).SummaryFreed(size, items, failed)
-}
+// After what a maintenance run did.
+func SummaryTasksLeft(cx *core.Scope, left int) string { return For(cx).SummaryTasksLeft(left) }
 
-// SummaryFreed is the package's SummaryFreed in the language of msgs.
-func (msgs Messages) SummaryFreed(size string, items int, failed int) string {
+// SummaryTasksLeft is the package's SummaryTasksLeft in the language of msgs.
+func (msgs Messages) SummaryTasksLeft(left int) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryFreed(size, items, failed))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryTasksLeft(left))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryFreed", size, items, failed); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryTasksLeft", left); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SummaryTasksLeft; f != nil {
+					return f(left)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryTasksLeft", left); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SummaryTasksLeft; f != nil {
+					return f(left)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(left)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(left))))
+				b.WriteString(" task")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(left))))
+				b.WriteString(" tasks")
+			}
+			b.WriteString(" not completed")
+			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(left), "group-off") + "件は未完了"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(left), "group-off") + "개 미완료"
+		case "zh-Hans":
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(left), "group-off") + " 项未完成"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(left), "group-off") + " 項未完成"
+		}
+	}
+}
+
+// SummaryFreed says "Freed {size}, {items, plural, one {# item} other {# items}}"
+// in the language the app shows under cx.
+//
+// What a cleanup did.
+func SummaryFreed(cx *core.Scope, size string, items int) string {
+	return For(cx).SummaryFreed(size, items)
+}
+
+// SummaryFreed is the package's SummaryFreed in the language of msgs.
+func (msgs Messages) SummaryFreed(size string, items int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryFreed(size, items))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryFreed", size, items); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].SummaryFreed; f != nil {
-					return f(size, items, failed)
+					return f(size, items)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryFreed", size, items, failed); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryFreed", size, items); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].SummaryFreed; f != nil {
-					return f(size, items, failed)
+					return f(size, items)
 				}
 			}
 		}
@@ -1038,130 +1184,54 @@ func (msgs Messages) SummaryFreed(size string, items int, failed int) string {
 				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(items))))
 				b.WriteString(" items")
 			}
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("en", float64(failed)) {
-				case i18n.One:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
-					b.WriteString(" item couldn't be processed")
-				default:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
-					b.WriteString(" items couldn't be processed")
-				}
-			}
 			return b.String()
 		case "ja":
-			var b strings.Builder
-			b.WriteString(size)
-			b.WriteString("を解放、")
-			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(items), "group-off"))
-			b.WriteString("項目")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("ja", float64(failed)) {
-				default:
-					b.WriteString("、")
-					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
-					b.WriteString("項目は処理できませんでした")
-				}
-			}
-			return b.String()
+			return size + "を解放、" + i18n.FormatNumberSkeleton("ja", float64(items), "group-off") + "項目"
 		case "ko":
-			var b strings.Builder
-			b.WriteString(size)
-			b.WriteString(" 확보, 항목 ")
-			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(items), "group-off"))
-			b.WriteString("개")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("ko", float64(failed)) {
-				default:
-					b.WriteString(", ")
-					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
-					b.WriteString("개 처리하지 못함")
-				}
-			}
-			return b.String()
+			return size + " 확보, 항목 " + i18n.FormatNumberSkeleton("ko", float64(items), "group-off") + "개"
 		case "zh-Hans":
-			var b strings.Builder
-			b.WriteString("释放 ")
-			b.WriteString(size)
-			b.WriteString("，")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(items), "group-off"))
-			b.WriteString(" 项")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("zh-Hans", float64(failed)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
-					b.WriteString(" 项未能处理")
-				}
-			}
-			return b.String()
+			return "释放 " + size + "，" + i18n.FormatNumberSkeleton("zh-Hans", float64(items), "group-off") + " 项"
 		case "zh-Hant":
-			var b strings.Builder
-			b.WriteString("已釋放 ")
-			b.WriteString(size)
-			b.WriteString("，")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off"))
-			b.WriteString(" 項")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("zh-Hant", float64(failed)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
-					b.WriteString(" 項無法處理")
-				}
-			}
-			return b.String()
+			return "已釋放 " + size + "，" + i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off") + " 項"
 		}
 	}
 }
 
-// SummaryTrashed says "Moved {size} to the {trash}, {items, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+// SummaryTrashed says "Moved {size} to the {trash}, {items, plural, one {# item} other {# items}}"
 // in the language the app shows under cx.
 //
 // What a cleanup did; {trash} is Trash or Recycle Bin.
-func SummaryTrashed(cx *core.Scope, size string, trash string, items int, failed int) string {
-	return For(cx).SummaryTrashed(size, trash, items, failed)
+func SummaryTrashed(cx *core.Scope, size string, trash string, items int) string {
+	return For(cx).SummaryTrashed(size, trash, items)
 }
 
 // SummaryTrashed is the package's SummaryTrashed in the language of msgs.
-func (msgs Messages) SummaryTrashed(size string, trash string, items int, failed int) string {
+func (msgs Messages) SummaryTrashed(size string, trash string, items int) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryTrashed(size, trash, items, failed))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryTrashed(size, trash, items))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryTrashed", size, trash, items, failed); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryTrashed", size, trash, items); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].SummaryTrashed; f != nil {
-					return f(size, trash, items, failed)
+					return f(size, trash, items)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryTrashed", size, trash, items, failed); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryTrashed", size, trash, items); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].SummaryTrashed; f != nil {
-					return f(size, trash, items, failed)
+					return f(size, trash, items)
 				}
 			}
 		}
@@ -1181,138 +1251,54 @@ func (msgs Messages) SummaryTrashed(size string, trash string, items int, failed
 				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(items))))
 				b.WriteString(" items")
 			}
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("en", float64(failed)) {
-				case i18n.One:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
-					b.WriteString(" item couldn't be processed")
-				default:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
-					b.WriteString(" items couldn't be processed")
-				}
-			}
 			return b.String()
 		case "ja":
-			var b strings.Builder
-			b.WriteString(size)
-			b.WriteString("を")
-			b.WriteString(trash)
-			b.WriteString("に移動、")
-			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(items), "group-off"))
-			b.WriteString("項目")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("ja", float64(failed)) {
-				default:
-					b.WriteString("、")
-					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
-					b.WriteString("項目は処理できませんでした")
-				}
-			}
-			return b.String()
+			return size + "を" + trash + "に移動、" + i18n.FormatNumberSkeleton("ja", float64(items), "group-off") + "項目"
 		case "ko":
-			var b strings.Builder
-			b.WriteString(size)
-			b.WriteString("를 ")
-			b.WriteString(trash)
-			b.WriteString("으로 옮김, 항목 ")
-			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(items), "group-off"))
-			b.WriteString("개")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("ko", float64(failed)) {
-				default:
-					b.WriteString(", ")
-					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
-					b.WriteString("개 처리하지 못함")
-				}
-			}
-			return b.String()
+			return size + "를 " + trash + "으로 옮김, 항목 " + i18n.FormatNumberSkeleton("ko", float64(items), "group-off") + "개"
 		case "zh-Hans":
-			var b strings.Builder
-			b.WriteString("移到")
-			b.WriteString(trash)
-			b.WriteString(" ")
-			b.WriteString(size)
-			b.WriteString("，")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(items), "group-off"))
-			b.WriteString(" 项")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("zh-Hans", float64(failed)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
-					b.WriteString(" 项未能处理")
-				}
-			}
-			return b.String()
+			return "移到" + trash + " " + size + "，" + i18n.FormatNumberSkeleton("zh-Hans", float64(items), "group-off") + " 项"
 		case "zh-Hant":
-			var b strings.Builder
-			b.WriteString("已將 ")
-			b.WriteString(size)
-			b.WriteString(" 移到")
-			b.WriteString(trash)
-			b.WriteString("，")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off"))
-			b.WriteString(" 項")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("zh-Hant", float64(failed)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
-					b.WriteString(" 項無法處理")
-				}
-			}
-			return b.String()
+			return "已將 " + size + " 移到" + trash + "，" + i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off") + " 項"
 		}
 	}
 }
 
-// SummaryFreedTrashed says "Freed {freed}, moved {trashed} to the {trash}, {items, plural, one {# item} other {# items}}{failed, plural, =0 {} one {, # item couldn't be processed} other {, # items couldn't be processed}}"
+// SummaryFreedTrashed says "Freed {freed}, moved {trashed} to the {trash}, {items, plural, one {# item} other {# items}}"
 // in the language the app shows under cx.
 //
 // What a cleanup did; {trash} is Trash or Recycle Bin.
-func SummaryFreedTrashed(cx *core.Scope, freed string, trashed string, trash string, items int, failed int) string {
-	return For(cx).SummaryFreedTrashed(freed, trashed, trash, items, failed)
+func SummaryFreedTrashed(cx *core.Scope, freed string, trashed string, trash string, items int) string {
+	return For(cx).SummaryFreedTrashed(freed, trashed, trash, items)
 }
 
 // SummaryFreedTrashed is the package's SummaryFreedTrashed in the language of msgs.
-func (msgs Messages) SummaryFreedTrashed(freed string, trashed string, trash string, items int, failed int) string {
+func (msgs Messages) SummaryFreedTrashed(freed string, trashed string, trash string, items int) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryFreedTrashed(freed, trashed, trash, items, failed))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryFreedTrashed(freed, trashed, trash, items))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryFreedTrashed", freed, trashed, trash, items, failed); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryFreedTrashed", freed, trashed, trash, items); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].SummaryFreedTrashed; f != nil {
-					return f(freed, trashed, trash, items, failed)
+					return f(freed, trashed, trash, items)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryFreedTrashed", freed, trashed, trash, items, failed); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryFreedTrashed", freed, trashed, trash, items); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].SummaryFreedTrashed; f != nil {
-					return f(freed, trashed, trash, items, failed)
+					return f(freed, trashed, trash, items)
 				}
 			}
 		}
@@ -1334,144 +1320,113 @@ func (msgs Messages) SummaryFreedTrashed(freed string, trashed string, trash str
 				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(items))))
 				b.WriteString(" items")
 			}
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("en", float64(failed)) {
-				case i18n.One:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
-					b.WriteString(" item couldn't be processed")
-				default:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
-					b.WriteString(" items couldn't be processed")
-				}
-			}
 			return b.String()
 		case "ja":
-			var b strings.Builder
-			b.WriteString(freed)
-			b.WriteString("を解放、")
-			b.WriteString(trashed)
-			b.WriteString("を")
-			b.WriteString(trash)
-			b.WriteString("に移動、")
-			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(items), "group-off"))
-			b.WriteString("項目")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("ja", float64(failed)) {
-				default:
-					b.WriteString("、")
-					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
-					b.WriteString("項目は処理できませんでした")
-				}
-			}
-			return b.String()
+			return freed + "を解放、" + trashed + "を" + trash + "に移動、" + i18n.FormatNumberSkeleton("ja", float64(items), "group-off") + "項目"
 		case "ko":
-			var b strings.Builder
-			b.WriteString(freed)
-			b.WriteString(" 확보, ")
-			b.WriteString(trashed)
-			b.WriteString("를 ")
-			b.WriteString(trash)
-			b.WriteString("으로 옮김, 항목 ")
-			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(items), "group-off"))
-			b.WriteString("개")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("ko", float64(failed)) {
-				default:
-					b.WriteString(", ")
-					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
-					b.WriteString("개 처리하지 못함")
-				}
-			}
-			return b.String()
+			return freed + " 확보, " + trashed + "를 " + trash + "으로 옮김, 항목 " + i18n.FormatNumberSkeleton("ko", float64(items), "group-off") + "개"
 		case "zh-Hans":
-			var b strings.Builder
-			b.WriteString("释放 ")
-			b.WriteString(freed)
-			b.WriteString("，移到")
-			b.WriteString(trash)
-			b.WriteString(" ")
-			b.WriteString(trashed)
-			b.WriteString("，")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(items), "group-off"))
-			b.WriteString(" 项")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("zh-Hans", float64(failed)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
-					b.WriteString(" 项未能处理")
-				}
-			}
-			return b.String()
+			return "释放 " + freed + "，移到" + trash + " " + trashed + "，" + i18n.FormatNumberSkeleton("zh-Hans", float64(items), "group-off") + " 项"
 		case "zh-Hant":
-			var b strings.Builder
-			b.WriteString("已釋放 ")
-			b.WriteString(freed)
-			b.WriteString("，已將 ")
-			b.WriteString(trashed)
-			b.WriteString(" 移到")
-			b.WriteString(trash)
-			b.WriteString("，")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off"))
-			b.WriteString(" 項")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("zh-Hant", float64(failed)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
-					b.WriteString(" 項無法處理")
-				}
-			}
-			return b.String()
+			return "已釋放 " + freed + "，已將 " + trashed + " 移到" + trash + "，" + i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off") + " 項"
 		}
 	}
 }
 
-// SummaryRestored says "Put back {items, plural, one {# item} other {# items}} ({size}){failed, plural, =0 {} one {, # item couldn't be put back} other {, # items couldn't be put back}}"
+// SummaryFailed says "{failed, plural, one {# item} other {# items}} couldn't be processed"
 // in the language the app shows under cx.
-func SummaryRestored(cx *core.Scope, items int, size string, failed int) string {
-	return For(cx).SummaryRestored(items, size, failed)
-}
+//
+// After what a cleanup did.
+func SummaryFailed(cx *core.Scope, failed int) string { return For(cx).SummaryFailed(failed) }
 
-// SummaryRestored is the package's SummaryRestored in the language of msgs.
-func (msgs Messages) SummaryRestored(items int, size string, failed int) string {
+// SummaryFailed is the package's SummaryFailed in the language of msgs.
+func (msgs Messages) SummaryFailed(failed int) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryRestored(items, size, failed))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryFailed(failed))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryRestored", items, size, failed); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryFailed", failed); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SummaryFailed; f != nil {
+					return f(failed)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryFailed", failed); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SummaryFailed; f != nil {
+					return f(failed)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(failed)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
+				b.WriteString(" item")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
+				b.WriteString(" items")
+			}
+			b.WriteString(" couldn't be processed")
+			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(failed), "group-off") + "項目は処理できませんでした"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(failed), "group-off") + "개 처리하지 못함"
+		case "zh-Hans":
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off") + " 项未能处理"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off") + " 項無法處理"
+		}
+	}
+}
+
+// SummaryRestored says "Put back {items, plural, one {# item} other {# items}} ({size})"
+// in the language the app shows under cx.
+func SummaryRestored(cx *core.Scope, items int, size string) string {
+	return For(cx).SummaryRestored(items, size)
+}
+
+// SummaryRestored is the package's SummaryRestored in the language of msgs.
+func (msgs Messages) SummaryRestored(items int, size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryRestored(items, size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryRestored", items, size); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].SummaryRestored; f != nil {
-					return f(items, size, failed)
+					return f(items, size)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryRestored", items, size, failed); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryRestored", items, size); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].SummaryRestored; f != nil {
-					return f(items, size, failed)
+					return f(items, size)
 				}
 			}
 		}
@@ -1490,92 +1445,76 @@ func (msgs Messages) SummaryRestored(items int, size string, failed int) string 
 			b.WriteString(" (")
 			b.WriteString(msgs.arg(size))
 			b.WriteString(")")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("en", float64(failed)) {
-				case i18n.One:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
-					b.WriteString(" item couldn't be put back")
-				default:
-					b.WriteString(", ")
-					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
-					b.WriteString(" items couldn't be put back")
-				}
-			}
 			return b.String()
 		case "ja":
-			var b strings.Builder
-			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(items), "group-off"))
-			b.WriteString("項目（")
-			b.WriteString(size)
-			b.WriteString("）を元に戻しました")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("ja", float64(failed)) {
-				default:
-					b.WriteString("が、")
-					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
-					b.WriteString("項目は元に戻せませんでした")
-				}
-			}
-			return b.String()
+			return i18n.FormatNumberSkeleton("ja", float64(items), "group-off") + "項目（" + size + "）を元に戻しました"
 		case "ko":
-			var b strings.Builder
-			b.WriteString("항목 ")
-			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(items), "group-off"))
-			b.WriteString("개(")
-			b.WriteString(size)
-			b.WriteString(")를 원래 위치로 되돌려 놓음")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("ko", float64(failed)) {
-				default:
-					b.WriteString(", ")
-					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
-					b.WriteString("개 되돌려 놓지 못함")
-				}
-			}
-			return b.String()
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(items), "group-off") + "개(" + size + ")를 원래 위치로 되돌려 놓음"
 		case "zh-Hans":
-			var b strings.Builder
-			b.WriteString("放回 ")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(items), "group-off"))
-			b.WriteString(" 项（")
-			b.WriteString(size)
-			b.WriteString("）")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("zh-Hans", float64(failed)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
-					b.WriteString(" 项没能放回")
-				}
-			}
-			return b.String()
+			return "放回 " + i18n.FormatNumberSkeleton("zh-Hans", float64(items), "group-off") + " 项（" + size + "）"
 		case "zh-Hant":
-			var b strings.Builder
-			b.WriteString("已將 ")
-			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off"))
-			b.WriteString(" 項放回原處（")
-			b.WriteString(size)
-			b.WriteString("）")
-			switch {
-			case failed == 0:
-			default:
-				switch i18n.Cardinal("zh-Hant", float64(failed)) {
-				default:
-					b.WriteString("，")
-					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
-					b.WriteString(" 項無法放回")
+			return "已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off") + " 項放回原處（" + size + "）"
+		}
+	}
+}
+
+// SummaryNotRestored says "{failed, plural, one {# item} other {# items}} couldn't be put back"
+// in the language the app shows under cx.
+//
+// After what putting items back did.
+func SummaryNotRestored(cx *core.Scope, failed int) string { return For(cx).SummaryNotRestored(failed) }
+
+// SummaryNotRestored is the package's SummaryNotRestored in the language of msgs.
+func (msgs Messages) SummaryNotRestored(failed int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SummaryNotRestored(failed))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "summaryNotRestored", failed); ok {
+					return t
 				}
 			}
+			if s != nil {
+				if f := (*s)[lang].SummaryNotRestored; f != nil {
+					return f(failed)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "summaryNotRestored", failed); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SummaryNotRestored; f != nil {
+					return f(failed)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(failed)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
+				b.WriteString(" item")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(failed))))
+				b.WriteString(" items")
+			}
+			b.WriteString(" couldn't be put back")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(failed), "group-off") + "項目は元に戻せませんでした"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(failed), "group-off") + "개 되돌려 놓지 못함"
+		case "zh-Hans":
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off") + " 项没能放回"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off") + " 項無法放回"
 		}
 	}
 }
@@ -1595,6 +1534,167 @@ func Restoring(cx *core.Scope) string { return textFor(cx, textRestoring) }
 
 // Restoring is the package's Restoring in the language of msgs.
 func (msgs Messages) Restoring() string { return msgs.text(textRestoring) }
+
+// ItemsInTrash says "Still in the {trash}"
+// in the language the app shows under cx.
+//
+// Over the list of what a cleanup moved to the Trash and can be put back item by item.
+func ItemsInTrash(cx *core.Scope, trash string) string { return For(cx).ItemsInTrash(trash) }
+
+// ItemsInTrash is the package's ItemsInTrash in the language of msgs.
+func (msgs Messages) ItemsInTrash(trash string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ItemsInTrash(trash))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "itemsInTrash", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ItemsInTrash; f != nil {
+					return f(trash)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "itemsInTrash", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ItemsInTrash; f != nil {
+					return f(trash)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Still in the " + msgs.arg(trash)
+		case "ja":
+			return "まだ" + trash + "にある項目"
+		case "ko":
+			return "아직 " + trash + "에 있는 항목"
+		case "zh-Hans":
+			return "还在" + trash + "里"
+		case "zh-Hant":
+			return "還在" + trash + "裡"
+		}
+	}
+}
+
+// ItemsMore says "{more, plural, one {# smaller item} other {# smaller items}} not listed. The record's Put back button returns everything."
+// in the language the app shows under cx.
+func ItemsMore(cx *core.Scope, more int) string { return For(cx).ItemsMore(more) }
+
+// ItemsMore is the package's ItemsMore in the language of msgs.
+func (msgs Messages) ItemsMore(more int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ItemsMore(more))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "itemsMore", more); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ItemsMore; f != nil {
+					return f(more)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "itemsMore", more); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ItemsMore; f != nil {
+					return f(more)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(more)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(more))))
+				b.WriteString(" smaller item")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(more))))
+				b.WriteString(" smaller items")
+			}
+			b.WriteString(" not listed. The record's Put back button returns everything.")
+			return b.String()
+		case "ja":
+			return "ほかに小さい項目が" + i18n.FormatNumberSkeleton("ja", float64(more), "group-off") + "個あります。この記録の「元に戻す」でまとめて戻せます"
+		case "ko":
+			return "더 작은 항목이 " + i18n.FormatNumberSkeleton("ko", float64(more), "group-off") + "개 더 있습니다. 이 기록의 ‘되돌려 놓기’로 한꺼번에 되돌려 놓을 수 있습니다"
+		case "zh-Hans":
+			return "另有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(more), "group-off") + " 项较小的，可用这条记录的「放回原处」一起放回"
+		case "zh-Hant":
+			return "另有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(more), "group-off") + " 個較小的項目，可用這筆記錄的「放回原處」一起放回"
+		}
+	}
+}
+
+// RestoreItem says "Put {name} back"
+// in the language the app shows under cx.
+//
+// For assistive technology: the button beside one item; its text is Put back.
+func RestoreItem(cx *core.Scope, name string) string { return For(cx).RestoreItem(name) }
+
+// RestoreItem is the package's RestoreItem in the language of msgs.
+func (msgs Messages) RestoreItem(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RestoreItem(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "restoreItem", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RestoreItem; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "restoreItem", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RestoreItem; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Put " + msgs.arg(name) + " back"
+		case "ja":
+			return "「" + name + "」を元に戻す"
+		case "ko":
+			return "‘" + name + "’ 되돌려 놓기"
+		case "zh-Hans":
+			return "将「" + name + "」放回原处"
+		case "zh-Hant":
+			return "將「" + name + "」放回原處"
+		}
+	}
+}
 
 // NoteRestored says "Put back"
 // in the language the app shows under cx.

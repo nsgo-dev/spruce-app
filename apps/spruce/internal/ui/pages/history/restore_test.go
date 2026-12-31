@@ -2,7 +2,9 @@ package history_test
 
 import (
 	"context"
+	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -119,7 +121,8 @@ func TestRestorePartlyShowsWhatStayed(t *testing.T) {
 		t.Errorf("toast %+v", toast)
 	}
 	p.WaitFor("id:run-r1", wait)
-	p.Find("id:run-r1 >> text:放回 2 项（" + format.Bytes(100) + "），1 项没能放回")
+	p.Find("id:run-r1 >> text:放回 2 项（" + format.Bytes(100) + "）")
+	p.Find("id:run-r1 >> text: · 1 项没能放回")
 	p.WaitForGone("id:run-t1-restore", wait)
 	// 查看 in the toast, pressed while the page is open, opens the restore's record.
 	if p.Exists("id:run-r1 >> id:run-details") {
@@ -128,6 +131,107 @@ func TestRestorePartlyShowsWhatStayed(t *testing.T) {
 	p.nav.GoHistory("", toast.ViewRun)
 	p.WaitFor("id:run-r1 >> id:run-details", wait)
 	p.Find("id:run-r1 >> text:~/Downloads/a.dmg：原位置已有同名项目")
+}
+
+// A run lists what is still in the Trash, largest first, and puts one item back without the others.
+func TestRestoreOneItem(t *testing.T) {
+	run := trashRun("t1")
+	run.Lines = []enginehist.Line{{Text: "安装包：已移到废纸篓 3 项"}, {Text: "已移到废纸篓：~/Downloads/b.dmg", Path: filepath.FromSlash("/Users/me/Downloads/b.dmg"), Moved: true}}
+	item := func(name string, size int64) app.RestorableItem {
+		return app.RestorableItem{Path: filepath.FromSlash("/Users/me/Downloads/" + name), Size: size}
+	}
+	a, b := item("a.dmg", 900), item("b.dmg", 500)
+	svc := historyfake.New(run)
+	svc.SetRestorable("t1")
+	svc.SetRestorableItems("t1", a, b)
+	ov := storefake.NewOverview(app.OverviewState{Phase: app.OverviewIdle})
+	ov.UndoRelease = make(chan struct{})
+	ov.OnUndo = func(_ context.Context, runID string) (app.RestoreOutcome, error) {
+		r := span("r1", enginehist.KindRestore, daysAgo(0, 9, 0, 0), 1)
+		r.Summary, r.RestoreOf = &enginehist.Totals{Items: 1, Trashed: 900}, runID
+		svc.SetRestorableItems("t1", b)
+		svc.Record(r)
+		return app.RestoreOutcome{RunID: "r1", Restored: 1, Bytes: 900}, nil
+	}
+	p := startWith(t, svc, options{overview: ov, mac: true})
+	p.WaitFor("id:run-t1-restore", wait)
+	p.Press("id:run-t1-head")
+	p.WaitFor("id:run-items", wait)
+	p.Find("id:restore-item-a.dmg >> text:~" + filepath.FromSlash("/Downloads"))
+	if x, y := p.Find("id:restore-item-a.dmg").WindowFrame().Origin.Y, p.Find("id:restore-item-b.dmg").WindowFrame().Origin.Y; x >= y {
+		t.Errorf("the larger item is at %v, below the smaller at %v", x, y)
+	}
+	// The recorded line about b.dmg gives way to its place in the list.
+	if p.Exists("id:run-line-1") || !p.Exists("id:run-line-0") {
+		t.Error("an item in the list is named by a line as well")
+	}
+	if got := p.Find("id:restore-item-a.dmg-button").Props.Label; got != "将「a.dmg」放回原处" {
+		t.Errorf("button %q", got)
+	}
+	p.Press("id:restore-item-a.dmg-button")
+	p.WaitUntil(wait, func() bool { return len(ov.UndoItems()) == 1 })
+	if got := ov.UndoItems()[0]; !reflect.DeepEqual(got, []string{a.Path}) {
+		t.Errorf("put back %v", got)
+	}
+	if !p.Find("id:restore-item-a.dmg-button").Props.Busy || p.Find("id:run-t1-restore").Props.Busy {
+		t.Error("the item is not the one that is being put back")
+	}
+	if p.Enabled("id:restore-item-b.dmg-button") || p.Enabled("id:run-t1-restore") {
+		t.Error("another restore could start")
+	}
+	close(ov.UndoRelease)
+	p.WaitForGone("id:restore-item-a.dmg", wait)
+	p.Find("id:restore-item-b.dmg")
+	if got := p.WaitFor("id:run-t1-restored", wait).Text; got != " · 已放回 1 项" {
+		t.Errorf("note %q", got)
+	}
+	// The rest still goes back with the run's own button, and one item from its menu.
+	p.WaitUntil(wait, func() bool { return p.Enabled("id:run-t1-restore") })
+	p.RightClick("id:restore-item-b.dmg")
+	p.ChoosePopup("放回原处")
+	p.WaitUntil(wait, func() bool { return len(ov.UndoItems()) == 2 })
+	if got := ov.UndoItems()[1]; !reflect.DeepEqual(got, []string{b.Path}) {
+		t.Errorf("put back %v from the menu", got)
+	}
+}
+
+func TestLongListsOfItemsAreCut(t *testing.T) {
+	svc := historyfake.New(trashRun("t1"))
+	svc.SetRestorable("t1")
+	var items []app.RestorableItem
+	for i := range 53 {
+		items = append(items, app.RestorableItem{Path: filepath.FromSlash("/Users/me/x/" + strconv.Itoa(i)), Size: 1})
+	}
+	svc.SetRestorableItems("t1", items...)
+	p := startWith(t, svc, options{overview: storefake.NewOverview(app.OverviewState{Phase: app.OverviewIdle})})
+	p.WaitFor("id:run-t1-restore", wait)
+	p.Press("id:run-t1-head")
+	if got := p.WaitFor("id:run-items-more", wait).Text; got != "另有 3 项较小的，可用这条记录的「放回原处」一起放回" {
+		t.Errorf("%q", got)
+	}
+	if p.Exists("id:restore-item-50") || !p.Exists("id:restore-item-49") {
+		t.Error("the list does not end after 50")
+	}
+}
+
+// Where Windows restores, the page links to the Recycle Bin once a run moved something there; elsewhere it does not.
+func TestOpenRecycleBin(t *testing.T) {
+	opened := make(chan struct{}, 1)
+	open := func(context.Context) error { opened <- struct{}{}; return nil }
+	p := startWith(t, historyfake.New(trashRun("t1")), options{openTrash: open})
+	p.WaitFor("id:history-open-trash", wait)
+	p.Press("id:history-open-trash")
+	<-opened
+	p = startWith(t, historyfake.New(junkRun()), options{openTrash: open})
+	p.WaitFor("id:run-j1", wait)
+	if p.Exists("id:history-open-trash") {
+		t.Error("the link shows though nothing was moved to the Recycle Bin")
+	}
+	p = start(t, historyfake.New(trashRun("t1")))
+	p.WaitFor("id:run-t1", wait)
+	if p.Exists("id:history-open-trash") {
+		t.Error("the link shows where Spruce puts items back itself")
+	}
 }
 
 func TestRestoreWithoutTheControllerSaysSo(t *testing.T) {

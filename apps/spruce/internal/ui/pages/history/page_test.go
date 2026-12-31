@@ -1,6 +1,7 @@
 package history_test
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"reflect"
@@ -17,6 +18,7 @@ import (
 	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/ui/format"
+	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/history"
 	"spruce/apps/spruce/internal/ui/pages/history/historyfake"
@@ -93,6 +95,8 @@ type options struct {
 	// locale is the app's language, Simplified Chinese when "", and size the window's, 1052 by 820 when nil.
 	locale string
 	size   nsgotest.Option
+	// openTrash opens the Recycle Bin, as on Windows; nil where Spruce puts items back itself.
+	openTrash func(context.Context) error
 }
 
 func start(t *testing.T, svc *historyfake.Service) *page { return startWith(t, svc, options{}) }
@@ -115,7 +119,7 @@ func startWith(t *testing.T, svc *historyfake.Service, o options) *page {
 	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
 		p.scope = cx
 		d := fakes.Deps()
-		d.History = svc
+		d.History, d.OpenTrash = svc, o.openTrash
 		p.stores = storefake.Provide(cx, d)
 		p.nav = nav.NewNavigator(cx, nav.History)
 		if o.before != nil {
@@ -163,7 +167,6 @@ func TestListGroupsByDayAndTotals(t *testing.T) {
 	today := "id:day-" + dayKey(0)
 	p.WaitFor(today, wait)
 	p.Find("text:操作历史")
-	p.Find("text:Spruce 做过的每一次维护、清理和卸载")
 	if got := p.Find(today).Props.Label; got != "今天" {
 		t.Errorf("today's region is %q", got)
 	}
@@ -177,10 +180,16 @@ func TestListGroupsByDayAndTotals(t *testing.T) {
 		t.Errorf("today's rows %v", got)
 	}
 	p.Find("id:run-m1 >> text:维护")
-	p.Find("id:run-m1 >> text:完成 1 项，1 项未完成")
+	p.Find("id:run-m1 >> text:完成 1 项")
+	if got := p.Find("id:run-m1 >> text: · 1 项未完成").TextStyle.Color; got != kit.LightPalette.Warning {
+		t.Errorf("an unfinished task is written in %v", got)
+	}
 	p.Find("id:run-m1 >> text:10:15")
 	p.Find("id:run-j1 >> text:系统垃圾")
-	p.Find("id:run-j1 >> text:释放 " + format.Bytes(1_200_000_000) + "，34 项，1 项未能处理")
+	p.Find("id:run-j1 >> text:释放 " + format.Bytes(1_200_000_000) + "，34 项")
+	if got := p.Find("id:run-j1 >> text: · 1 项未能处理").TextStyle.Color; got != kit.LightPalette.TextMuted {
+		t.Errorf("one file in use among 34 is written in %v", got)
+	}
 	p.Find("id:day-" + dayKey(1) + " >> text:应用卸载")
 	p.Find("id:run-u1 >> text:释放 " + format.Bytes(300_000_000) + "，移到" + format.In("zh-Hans").Trash() + " " + format.Bytes(2_000_000_000) + "，3 项")
 
@@ -188,7 +197,7 @@ func TestListGroupsByDayAndTotals(t *testing.T) {
 	if got := strings.Join(p.texts("id:history-total >> text:/./"), ""); got != "累计释放 "+format.Bytes(1_500_000_000) {
 		t.Errorf("total %q", got)
 	}
-	p.WaitUntil(wait, func() bool { return p.Find("id:history-count").Text == "共 3 条记录，保留最近 180 天" })
+	p.WaitUntil(wait, func() bool { return p.Find("id:history-count").Text == "3 条记录，保留最近 180 天" })
 	if !p.Exists("id:clear-history") {
 		t.Error("清空历史 is missing")
 	}
@@ -258,9 +267,18 @@ func TestFiltersByTheKindsPresent(t *testing.T) {
 	if len(p.rows("role:region")) != 1 {
 		t.Error("other rows remain")
 	}
-	// The total stays over every clean-up.
-	p.Find("id:history-total >> text:" + format.Bytes(1_500_000_000))
+	// The total and the count are about the runs shown, not about every record.
+	total := func() string { return strings.Join(p.texts("id:history-total >> text:/./"), "") }
+	if got := total(); got != "累计释放 "+format.Bytes(300_000_000) {
+		t.Errorf("total of the uninstalls %q", got)
+	}
+	if got := p.Find("id:history-shown").Text; got != "显示 1 / 3 条" {
+		t.Errorf("count %q", got)
+	}
+	p.Press("id:chip-maintenance")
+	p.WaitForGone("id:history-total", wait)
 	p.Press("id:chip-all")
+	p.WaitForGone("id:history-shown", wait)
 	p.WaitUntil(wait, func() bool { return len(p.rows("role:region")) == 3 })
 }
 
@@ -556,7 +574,7 @@ func TestSearchesTheRuns(t *testing.T) {
 		p.Clear("id:history-search")
 		p.Type("id:history-search", tc.query)
 		shown(tc.want...)
-		if got := p.Find("id:history-count").Text; got != "显示 1 / 3 项" {
+		if got := p.WaitFor("id:history-shown", wait).Text; got != "显示 1 / 3 条" {
 			t.Errorf("%q: count %q", tc.query, got)
 		}
 	}
@@ -572,7 +590,7 @@ func TestSearchesTheRuns(t *testing.T) {
 	if got := p.WaitFor("id:history-no-matches", wait).Text; got != "没有匹配的项目" {
 		t.Errorf("no matches: %q", got)
 	}
-	if got := p.Find("id:history-count").Text; got != "显示 0 / 3 项" {
+	if got := p.Find("id:history-shown").Text; got != "显示 0 / 3 条" {
 		t.Errorf("count %q", got)
 	}
 	p.Press("id:chip-all")
@@ -580,10 +598,26 @@ func TestSearchesTheRuns(t *testing.T) {
 	p.Focus("id:history-search")
 	p.Key("Escape")
 	shown("m1", "j1", "u1")
-	p.WaitUntil(wait, func() bool { return p.Find("id:history-count").Text == "共 3 条记录，保留最近 180 天" })
+	p.WaitUntil(wait, func() bool { return p.Find("id:history-count").Text == "3 条记录，保留最近 180 天" })
 	if p.Exists("id:history-no-matches") {
 		t.Error("the whole list says nothing matches")
 	}
+}
+
+// TestSmallWindowChoosesTheKindFromAList: where the kinds do not fit beside the search they are a list to open, with the same choices.
+func TestSmallWindowChoosesTheKindFromAList(t *testing.T) {
+	p := startWith(t, historyfake.New(runs()...), options{size: nsgotest.Size(440, 680)})
+	kinds := p.WaitFor("id:history-kinds", wait)
+	if p.Exists("role:radiogroup") {
+		t.Error("the kinds show twice")
+	}
+	if f, search := kinds.WindowFrame(), p.Find("id:history-search").WindowFrame(); f.Origin.X+f.Size.Width > search.Origin.X {
+		t.Errorf("the list at %v runs into the search at %v", f, search)
+	}
+	p.Press("id:history-kinds")
+	p.WaitFor("id:chip-uninstall", wait)
+	p.Press("id:chip-uninstall")
+	p.WaitUntil(wait, func() bool { return reflect.DeepEqual(p.rows("role:region"), []string{"u1"}) })
 }
 
 // A run another page asks for shows whatever was searched for before.

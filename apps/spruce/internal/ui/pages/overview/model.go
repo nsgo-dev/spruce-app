@@ -307,6 +307,7 @@ func CleanToast(lang string, a advice.Action, out app.OverviewOutcome, canUndo b
 	if canUndo && out.Undoable {
 		t.UndoRun = out.RunID
 	}
+	t.Recycled = !canUndo && res.Trashed > 0
 	t.Duration = toastShort
 	if t.UndoRun != "" || (a == advice.ActionTrash && canUndo) {
 		t.Duration = toastLong

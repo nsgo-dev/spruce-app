@@ -7,6 +7,7 @@ moreFailed: "그 밖에 항목 {count, number, ::group-off}개를 처리하지 �
 itemGone: "이 항목은 더 이상 없습니다"
 revealFailed: "{fileManager}에서 항목을 표시할 수 없습니다"
 trashNeedsAccess: "{trash}을 읽으려면 Spruce에 전체 디스크 접근 권한이 필요합니다"
+trashNotOpened: "{trash}을 열 수 없습니다"
 trashUnreadable: "{trash}을 읽을 수 없습니다"
 trashUnreadableLogged: "{trash}을 읽을 수 없습니다. 자세한 내용은 로그에 있습니다"
 sourceSystemJunk: "시스템 정크"

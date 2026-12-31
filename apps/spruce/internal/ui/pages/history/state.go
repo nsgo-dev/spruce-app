@@ -42,19 +42,22 @@ type State struct {
 	Catalog *core.Signal[[]app.TaskView]
 	// Restorable are the IDs of the runs 放回原处 can put back, as of the last load.
 	Restorable *core.Signal[map[string]bool]
-	// Restoring is the run being put back, "" for none.
-	Restoring *core.Signal[string]
+	// Restoring is the run being put back, "" for none, and restoringItem the path of the one item of it that is, "" for the whole run.
+	Restoring     *core.Signal[string]
+	restoringItem *core.Signal[string]
 
 	// open holds the IDs of the runs shown open.
 	open *core.Signal[map[string]bool]
 
+	// home is the user's home folder.
+	home  string
 	kinds *core.Memo[[]enginehist.Kind]
 	// seq numbers the loads, so only the latest one's answer is shown.
 	seq int
 }
 
 // NewState makes the controller in cx, the page's scope, loads the catalog, and loads the runs now and on every change of the history's generation. The filter and the runs shown open are the ones Provide keeps (the page's own when it is mounted without Provide), so a visit comes back to them; a GoHistory request made since the page last took one sets the filter and opens the run it names, as does every later request while the page is open (查看 in a toast shown over it). nav is nil in tests that mount the page alone.
-func NewState(cx *core.Scope, stores *store.Stores, catalog Catalog, n *nav.Navigator) *State {
+func NewState(cx *core.Scope, stores *store.Stores, deps Deps, n *nav.Navigator) *State {
 	hist := stores.History
 	k := keptKey.Use(cx)
 	if k == nil {
@@ -70,6 +73,9 @@ func NewState(cx *core.Scope, stores *store.Stores, catalog Catalog, n *nav.Navi
 		Restorable: core.NewSignalFunc[map[string]bool](cx, nil, nil),
 		Restoring:  core.NewSignal(cx, ""),
 		open:       k.open,
+		home:       deps.Home,
+
+		restoringItem: core.NewSignal(cx, ""),
 	}
 	if n != nil {
 		take := func() {
@@ -90,7 +96,7 @@ func NewState(cx *core.Scope, stores *store.Stores, catalog Catalog, n *nav.Navi
 		})
 	}
 	s.kinds = core.NewMemoFunc(cx, func() []enginehist.Kind { return KindsIn(s.Runs.Get()) }, slices.Equal)
-	if catalog != nil {
+	if catalog := deps.Catalog; catalog != nil {
 		async.Do(cx, s.ctx, func(context.Context) ([]app.TaskView, error) { return catalog.Catalog(), nil },
 			func(tasks []app.TaskView, _ error) { s.Catalog.Set(tasks) })
 	}
@@ -148,14 +154,58 @@ func (s *State) SetOpen(id string, open bool) {
 // CanRestore reports whether the run id shows 放回原处; reading it subscribes.
 func (s *State) CanRestore(id string) bool { return s.Restorable.Get()[id] }
 
-// Restore puts back what the run id moved to the Trash, through 概览's controller (which then checks again), shows the outcome in the toast and loads the runs again. One at a time: it does nothing while anything is being cleaned or put back.
-func (s *State) Restore(id string) {
-	if s.Restoring.GetUntracked() != "" || s.stores.Overview.Busy() {
+// restorableItems is what 放回原处 can still put back of run, read in cx, the scope of its details, now and after every load; none for a run whose title names its only item.
+func (s *State) restorableItems(cx *core.Scope, run enginehist.Run) *core.Signal[[]app.RestorableItem] {
+	items := core.NewSignalFunc[[]app.RestorableItem](cx, nil, nil)
+	if onlyMoved(run, s.home) != "" {
+		return items
+	}
+	seq := 0
+	cx.Effect(func() {
+		can := s.CanRestore(run.ID)
+		seq++
+		asked := seq
+		if !can {
+			items.Set(nil)
+			return
+		}
+		s.hist.RestorableItems(cx, cx.Context(), run.ID, func(list []app.RestorableItem) {
+			if asked == seq {
+				items.Set(list)
+			}
+		})
+	})
+	return items
+}
+
+// CanRestoreNow reports whether 放回原处 can start: nothing is being cleaned or put back; reading it subscribes.
+func (s *State) CanRestoreNow() bool {
+	return s.Restoring.Get() == "" && !s.stores.Overview.Busy()
+}
+
+// RestoringRun reports whether the run id is being put back whole, and RestoringItem whether its item that was at path is; reading them subscribes.
+func (s *State) RestoringRun(id string) bool {
+	return s.Restoring.Get() == id && s.restoringItem.Get() == ""
+}
+
+// RestoringItem is RestoringRun for one item.
+func (s *State) RestoringItem(id, path string) bool {
+	return s.Restoring.Get() == id && s.restoringItem.Get() == path
+}
+
+// Restore puts back what the run id moved to the Trash, or with only just the item that was at that path, through 概览's controller (which then checks again), shows the outcome in the toast and loads the runs again. One at a time: it does nothing while anything is being cleaned or put back.
+func (s *State) Restore(id string, only ...string) {
+	if !core.Untracked(s.cx, s.CanRestoreNow) {
 		return
 	}
+	item := ""
+	if len(only) == 1 {
+		item = only[0]
+	}
+	s.restoringItem.Set(item)
 	s.Restoring.Set(id)
 	stores := s.stores
-	s.stores.Overview.Undo(s.cx, id, func(app.RestoreOutcome, error) {
+	s.stores.Overview.UndoItems(s.cx, id, only, func(app.RestoreOutcome, error) {
 		s.Restoring.Set("")
 		s.Load()
 	}, func(out app.RestoreOutcome, err error) {
@@ -191,21 +241,21 @@ func (s *State) Shown() []enginehist.Run {
 	}
 	var has func(enginehist.Run) bool
 	if q != "" {
-		has = finder(locales.For(s.cx), i18n.Language(s.cx), q, s.Catalog.Get())
+		has = finder(locales.For(s.cx), i18n.Language(s.cx), q, s.Catalog.Get(), s.home)
 	}
 	return slices.DeleteFunc(slices.Clone(runs), func(r enginehist.Run) bool {
 		return active != "" && r.Kind != active || has != nil && !has(r)
 	})
 }
 
-// Searching reports whether a search narrows the list; reading it subscribes.
-func (s *State) Searching() bool { return kit.SearchText(s.Query.Get()) != "" }
+// Narrowed reports whether the filter or a search narrows the list; reading it subscribes.
+func (s *State) Narrowed() bool { return s.Active() != "" || kit.SearchText(s.Query.Get()) != "" }
 
 // finder returns whether a run holds the search text q (kit.SearchText) in what the page shows of it in lang and its messages m: its kind's name or its own title, or a line of its details, which name the apps, folders and files it was about; a maintenance run's are its tasks by the names catalog gives them.
-func finder(m locales.Messages, lang, q string, catalog []app.TaskView) func(enginehist.Run) bool {
+func finder(m locales.Messages, lang, q string, catalog []app.TaskView, home string) func(enginehist.Run) bool {
 	has := func(s string) bool { return strings.Contains(strings.ToLower(s), q) }
 	return func(r enginehist.Run) bool {
-		if has(KindTitle(m, lang, r.Kind)) || has(RunTitle(m, lang, r)) ||
+		if has(KindTitle(m, lang, r.Kind)) || has(RunTitle(m, lang, r, catalog, home)) ||
 			slices.ContainsFunc(r.Lines, func(l enginehist.Line) bool { return has(engmsg.Line(lang, l)) || has(l.Path) }) ||
 			len(r.Lines) == 0 && slices.ContainsFunc(r.Details, has) {
 			return true

@@ -7,6 +7,7 @@ moreFailed: "ほかに{count, number, ::group-off}項目を処理できません
 itemGone: "この項目はもう存在しません"
 revealFailed: "項目を{fileManager}で表示できませんでした"
 trashNeedsAccess: "{trash}を読み取るには、Spruceに「フルディスクアクセス」が必要です"
+trashNotOpened: "{trash}を開けませんでした"
 trashUnreadable: "{trash}を読み取れませんでした"
 trashUnreadableLogged: "{trash}を読み取れませんでした。詳細はログにあります"
 sourceSystemJunk: "システムジャンク"
