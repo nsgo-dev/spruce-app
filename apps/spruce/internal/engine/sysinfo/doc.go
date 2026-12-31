@@ -35,7 +35,7 @@
 //
 // # Units and conventions
 //
-// Throughput is in bytes per second, averaged between two consecutive samples; counters that went backwards (an interface reset, a disk ejected) count as no traffic rather than a negative rate. The totals since the system started are sums of the same counters, so what a disk or interface counted is gone from them once it is. Battery capacity is in mAh or mWh, whichever the battery counts, never converted. CPU percent of the whole machine is 0 to 100. Per-process CPU percent is the share of ONE logical CPU, as in package health and Activity Monitor (a process busy on two cores is 200); Windows Task Manager divides by the number of logical CPUs instead, and the page says so.
+// Throughput is in bytes per second, averaged between two consecutive samples; counters that went backwards (an interface reset, a disk ejected) count as no traffic rather than a negative rate. What goes through a VPN or a virtual machine's bridge is counted by that interface and again by the one that carries it, so the machine's sum takes the real interfaces only. The totals since the system started are sums of the same counters, so what a disk or interface counted is gone from them once it is. Battery capacity is in mAh or mWh, whichever the battery counts, never converted. CPU percent of the whole machine is 0 to 100. Per-process CPU percent is the share of ONE logical CPU, as in package health and Activity Monitor (a process busy on two cores is 200); Windows Task Manager divides by the number of logical CPUs instead, and the page says so.
 //
 // # Errors
 //

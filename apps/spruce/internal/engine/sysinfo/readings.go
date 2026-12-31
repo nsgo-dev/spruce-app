@@ -121,11 +121,8 @@ func derive(prev *Readings, cur Readings, topN int) Vitals {
 		}
 	}
 	if cur.Network != nil {
-		v.NetworkTotals = &NetCount{}
-		for _, c := range cur.Network {
-			v.NetworkTotals.Received += c.Received
-			v.NetworkTotals.Sent += c.Sent
-		}
+		total := machineTraffic(cur.Network, VirtualInterface)
+		v.NetworkTotals = &total
 	}
 	var secs float64
 	if prev != nil {
@@ -157,10 +154,8 @@ func derive(prev *Readings, cur Readings, topN int) Vitals {
 		}
 		if prev.Network != nil && cur.Network != nil {
 			v.Interfaces = interfaceRates(prev.Network, cur.Network, secs)
-			v.Network = &NetworkIO{
-				UploadPerSec:   float64(sumDelta(prev.Network, cur.Network, func(c NetCount) uint64 { return c.Sent })) / secs,
-				DownloadPerSec: float64(sumDelta(prev.Network, cur.Network, func(c NetCount) uint64 { return c.Received })) / secs,
-			}
+			moved := machineTraffic(movedSince(prev.Network, cur.Network), VirtualInterface)
+			v.Network = &NetworkIO{UploadPerSec: float64(moved.Sent) / secs, DownloadPerSec: float64(moved.Received) / secs}
 		}
 	}
 	if cur.Processes != nil {
