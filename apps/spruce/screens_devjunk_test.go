@@ -102,7 +102,7 @@ func TestScreensDevJunk(t *testing.T) {
 	a.WaitForGone("id:confirm", wait)
 
 	a.Press("id:projects-sort-active")
-	a.WaitUntil(wait, func() bool { return a.Find("id:projects-sort-active").Props.Pressed })
+	a.WaitUntil(wait, func() bool { return a.Find("id:projects-sort-active").Props.Selected })
 	a.Screenshot("dev-projects-recent")
 	a.Press("id:projects-sort-size")
 
