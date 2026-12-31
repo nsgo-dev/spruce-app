@@ -449,6 +449,10 @@ func TestUninstallsTheAppWithTheCheckedLeftovers(t *testing.T) {
 	p.overview.OnUndo = func(context.Context, string) (app.RestoreOutcome, error) { return app.RestoreOutcome{Restored: 2}, nil }
 	p.Post(func() { p.stores.Overview.Undo(p.root, "run-1", nil, nil) })
 	p.WaitUntil(wait, func() bool { return slices.Contains(p.rows(), "Foo") })
+	// 操作历史 can put the rest of the run back later.
+	apps = p.appsCalls()
+	p.Post(func() { p.stores.Overview.Undo(p.root, "run-1", nil, nil) })
+	p.WaitUntil(wait, func() bool { return p.appsCalls() == apps+1 })
 }
 
 // A finished uninstall keeps its target picked until the list comes back, so nothing may ask to uninstall it again meanwhile.
@@ -605,8 +609,11 @@ func TestQuitsARunningAppSoItCanBeUninstalled(t *testing.T) {
 
 func TestAnAppThatStaysOpenCanBeSwitchedTo(t *testing.T) {
 	p := startRunning(t, func(context.Context, string) (app.UninstallQuit, error) { return app.UninstallQuitOpen, nil })
-	p.Press("id:quit-app")
+	p.Focus("id:quit-app")
+	p.Key("enter")
 	p.WaitFor("id:running >> text:它还开着，可能在等你确认", wait)
+	// The keyboard goes on to the button in its place.
+	p.WaitUntil(wait, func() bool { return p.Find("id:show-app").Focused })
 	p.Press("id:show-app")
 	p.WaitUntil(wait, func() bool { return slices.Equal(p.svc.Shows(), []string{"run"}) })
 	// Another app picked and Runner again: the page starts over.
@@ -627,6 +634,9 @@ func TestABackgroundProgramLeadsToTheProcesses(t *testing.T) {
 	p.Press("id:show-processes")
 	if got := p.nav.Current(); got != nav.Processes {
 		t.Errorf("on %v", got)
+	}
+	if r := p.nav.TakeProcess(); r == nil || r.Process.Name != "Runner" {
+		t.Errorf("asked for %+v", r)
 	}
 }
 

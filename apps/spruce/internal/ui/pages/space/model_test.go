@@ -355,9 +355,9 @@ func TestGrowthText(t *testing.T) {
 	}{
 		{now.Add(-30 * time.Minute), "最近 1 小时"},
 		{now.Add(-6 * time.Hour), "最近 6 小时"},
-		{now.Add(-5 * 24 * time.Hour), "从周二起"},
-		{now.Add(-20 * 24 * time.Hour), "从10月26日起"},
-		{now.AddDate(-1, 0, -1), "从2025年11月14日起"},
+		{now.Add(-5 * 24 * time.Hour), "周二以来"},
+		{now.Add(-20 * 24 * time.Hour), "10月26日以来"},
+		{now.AddDate(-1, 0, -1), "2025年11月14日以来"},
 	}
 	for _, c := range cases {
 		if got := GrowthWhen("zh-Hans", c.since, now); got != c.want {

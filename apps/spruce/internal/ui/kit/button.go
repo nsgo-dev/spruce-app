@@ -143,11 +143,24 @@ type Reread struct {
 	TestID   string
 	// Reason is why it is disabled, the button's name and tooltip in place of the shortcut.
 	Reason string
+	// Hint, when set, is the tooltip in place of the shortcut, for a button that does something else meanwhile.
+	Hint func() string
+	Ref  *core.Ref
 }
 
 // Render implements core.Node.
 func (r Reread) Render(cx *core.Scope) core.Node {
-	return Button{Variant: ButtonGhost, Text: r.Text, TextFunc: r.TextFunc, Disabled: r.Disabled, Busy: r.Busy, OnPress: r.OnPress, TestID: r.TestID, Label: r.Reason, Tooltip: cmp.Or(r.Reason, cx.KeyLabel("mod+r"))}
+	b := Button{Variant: ButtonGhost, Text: r.Text, TextFunc: r.TextFunc, Disabled: r.Disabled, Busy: r.Busy, OnPress: r.OnPress, Ref: r.Ref, TestID: r.TestID, Label: r.Reason, Tooltip: r.Reason}
+	if r.Reason != "" {
+		return b
+	}
+	shortcut, p := cx.KeyLabel("mod+r"), PaletteOf(cx)
+	return b.render(p, TooltipFunc(p, func() string {
+		if r.Hint != nil {
+			return cmp.Or(r.Hint(), shortcut)
+		}
+		return shortcut
+	}))
 }
 
 // Tooltip is the small dark label a view shows on hover (a View's Tooltip), such as a shortened path's whole text.

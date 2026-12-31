@@ -1,5 +1,6 @@
 sectionMonitoring: "모니터링"
 sectionHardware: "하드웨어"
+backTo: "{page} 페이지로 돌아가기"
 overviewTitle: "개요"
 systemJunkTitle: "시스템 정크"
 systemJunkSubtitle: "문서나 사진은 건드리지 않고 앱 캐시, 로그, 임시 파일을 정리합니다"

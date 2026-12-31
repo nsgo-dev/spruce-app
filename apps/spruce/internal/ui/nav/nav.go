@@ -136,6 +136,9 @@ func (r Route) Meta() Meta {
 // Title is the page's name in the language the app shows under cx; a binding that reads it follows a change.
 func (r Route) Title(cx *core.Scope) string { return r.title(locales.For(cx)) }
 
+// BackTo names the button that goes back to r, as Title.
+func (r Route) BackTo(cx *core.Scope) string { return locales.For(cx).BackTo(r.Title(cx)) }
+
 // Subtitle is what the page's header says under its name, as Title, "" for a page that says nothing there or what it shows now (kit.PageHeader).
 func (r Route) Subtitle(cx *core.Scope) string {
 	if t, ok := texts[r]; ok && t.subtitle != nil {
@@ -222,6 +225,7 @@ type Navigator struct {
 	spacePath   string
 	spaceView   SpaceView
 	process     *core.Signal[*ProcessRequest]
+	connections *core.Signal[bool]
 
 	// histAsked counts GoHistory's requests, so 操作历史 sees one made while it is already open.
 	histAsked *core.Signal[int]
@@ -240,7 +244,7 @@ type Navigator struct {
 
 // NewNavigator returns a navigator on start.
 func NewNavigator(cx *core.Scope, start Route) *Navigator {
-	n := &Navigator{current: core.NewSignal(cx, start), process: core.NewSignal[*ProcessRequest](cx, nil), histAsked: core.NewSignal(cx, 0), settingsAsked: core.NewSignal(cx, 0), shown: core.NewSignal(cx, 0),
+	n := &Navigator{current: core.NewSignal(cx, start), process: core.NewSignal[*ProcessRequest](cx, nil), connections: core.NewSignal(cx, false), histAsked: core.NewSignal(cx, 0), settingsAsked: core.NewSignal(cx, 0), shown: core.NewSignal(cx, 0),
 		offsets: map[Route]core.Points{}, commands: core.NewSignalFunc[[]*Commands](cx, nil, slices.Equal)}
 	n.canRefresh = core.NewMemo(cx, func() bool {
 		c := n.Commands()
@@ -402,6 +406,21 @@ func (n *Navigator) TakeProcess() *ProcessRequest {
 		n.process.Set(nil)
 	}
 	return r
+}
+
+// GoConnections opens 连接 with every connection listed, whatever the search left there leaves out.
+func (n *Navigator) GoConnections() {
+	n.connections.Set(true)
+	n.Go(Connections)
+}
+
+// TakeConnections reports whether GoConnections was called, and forgets it; reading it subscribes, as TakeProcess.
+func (n *Navigator) TakeConnections() bool {
+	asked := n.connections.Get()
+	if asked {
+		n.connections.Set(false)
+	}
+	return asked
 }
 
 // GoSettings shows 设置 on tab, as a link that names the setting it is about does (开发者垃圾's 更改文件夹 opens 清理).

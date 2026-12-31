@@ -1,5 +1,6 @@
 sectionMonitoring: "モニタリング"
 sectionHardware: "ハードウェア"
+backTo: "{page}に戻る"
 overviewTitle: "概要"
 systemJunkTitle: "システムジャンク"
 systemJunkSubtitle: "アプリのキャッシュ、ログ、一時ファイルを削除します。書類や写真には触れません"

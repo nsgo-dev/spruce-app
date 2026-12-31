@@ -223,12 +223,11 @@ func NewState(cx *core.Scope, d Deps, stores *store.Stores) *State {
 		visible := s.visible.Get()
 		cx.Untrack(func() { s.keepPickedVisible(visible) })
 	})
-	// 撤销 of one of this page's uninstalls, from the toast, the done card or 操作历史, brings the app back: the list is read again.
+	// 撤销 of one of this page's uninstalls, from the toast, the done card or 操作历史, brings the app back: the list is read again. 操作历史 can put its items back one at a time, so the run stays known.
 	cx.Effect(func() {
 		run := stores.Overview.LastUndo().RunID
 		cx.Untrack(func() {
 			if s.undoable[run] {
-				delete(s.undoable, run)
 				s.LoadApps()
 			}
 		})

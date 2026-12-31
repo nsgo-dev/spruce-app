@@ -1259,7 +1259,7 @@ func (msgs Messages) AlertSub(others int) string {
 					b.WriteString("개도 CPU를 많이 사용하고 있습니다. ")
 				}
 			}
-			b.WriteString("직접 사용하고 있는 것이 아니라면 '프로세스'에서 종료할 수 있습니다. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
+			b.WriteString("직접 사용하고 있는 것이 아니라면 ‘프로세스’에서 종료할 수 있습니다. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
 			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
@@ -1377,7 +1377,7 @@ func (msgs Messages) AlertSubUnit(others int, unit string) string {
 				}
 			}
 			b.WriteString(unit)
-			b.WriteString(" 직접 사용하고 있는 것이 아니라면 '프로세스'에서 종료할 수 있습니다. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
+			b.WriteString(" 직접 사용하고 있는 것이 아니라면 ‘프로세스’에서 종료할 수 있습니다. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
 			return b.String()
 		case "zh-Hans":
 			var b strings.Builder

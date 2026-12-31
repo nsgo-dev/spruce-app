@@ -371,6 +371,13 @@ func TestAPageOpensAnAppOrAProcess(t *testing.T) {
 	if a.Exists("id:process-inspector") {
 		t.Error("another process stands in for the one that is gone")
 	}
+
+	// The notification of an alert that is over knows the name alone.
+	a.Post(func() { n.GoProcess(sysinfo.ProcessUsage{Name: "Editor"}) })
+	a.WaitFor(app, time.Second)
+	if got := a.Find("id:process-search").Text; got != "Editor" {
+		t.Errorf("the search is %q for a process without its PID", got)
+	}
 }
 
 func TestMainProcess(t *testing.T) {

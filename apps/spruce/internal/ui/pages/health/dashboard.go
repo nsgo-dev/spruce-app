@@ -25,7 +25,7 @@ func healthPage(cx *core.Scope, s *State) core.Node {
 	if runtime.GOOS == "darwin" {
 		actions = append(actions, kit.Button{Text: m.DashboardIndicators(), Variant: kit.ButtonLink, TestID: "indicator-settings-link", OnPress: func() { nav.Use(cx).GoSettings(nav.SettingsTray) }})
 	}
-	actions = append(actions, kit.Button{Text: m.DashboardAllProcesses(), Glyph: "processes", TestID: "all-processes", OnPress: func() { nav.Use(cx).Go(nav.Processes) }})
+	actions = append(actions, kit.Button{Text: m.DashboardAllProcesses(), Glyph: "processes", TestID: "all-processes", OnPress: func() { nav.Use(cx).GoApp("", "") }})
 	return kit.Page{TestID: "health-page", ScrollKey: nav.Health, Header: kit.PageHeader{Route: nav.Health, Actions: actions, Subtitle: func() string {
 		switch v := s.Latest(); {
 		case s.Failed.Get():

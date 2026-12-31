@@ -255,17 +255,33 @@ func needsHeat(v *sysinfo.Vitals) bool {
 // heatEvery is how many samples share one reading of the sensors for the sidebar: they cost more than all the other figures beside a page together, and a temperature moves slowly.
 const heatEvery = 10
 
-// sidebarNeeds is what the sidebar asks of the next sample, on the sampler's goroutine, once a sample.
+// sidebarNeeds is what the sidebar asks of the next sample. The sampler asks on its own goroutine and as often as it likes; only the samples that came count.
 type sidebarNeeds struct {
-	heat    atomic.Bool
-	samples atomic.Uint32
+	heat atomic.Bool
+	// since is how many samples came since the sensors were last read, that one included, 0 when it is time to read them.
+	since atomic.Uint32
 }
 
 func (n *sidebarNeeds) detail() sysinfo.Detail {
-	if n.heat.Load() && (n.samples.Add(1)-1)%heatEvery == 0 {
+	if n.heat.Load() && n.since.Load() == 0 {
 		return sysinfo.WithGPU | sysinfo.WithSensors
 	}
 	return sysinfo.WithGPU
+}
+
+// saw takes note of the samples that came.
+func (n *sidebarNeeds) saw(vs []sysinfo.Vitals) {
+	since := n.since.Load()
+	for i := range vs {
+		switch {
+		case vs[i].Skipped&sysinfo.WithSensors == 0:
+			since = 1
+		case since > 0:
+			since = (since + 1) % heatEvery
+		}
+	}
+	n.since.Store(since)
+	n.heat.Store(needsHeat(&vs[len(vs)-1]))
 }
 
 // WatchSidebar keeps navigation current independently of the mounted page.
@@ -282,7 +298,7 @@ func WatchSidebar(cx *core.Scope) {
 	var energy kit.HardwareReading
 	show := func(vs []sysinfo.Vitals) {
 		last := &vs[len(vs)-1]
-		needs.heat.Store(needsHeat(last))
+		needs.saw(vs)
 		for i := range vs {
 			if e, ok := hardwareValues(cx, &vs[i])[nav.Energy]; ok {
 				energy = e

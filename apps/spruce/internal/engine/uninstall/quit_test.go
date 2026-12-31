@@ -82,6 +82,23 @@ func TestQuitAsksTheAppThenWhatIsInsideIt(t *testing.T) {
 	})
 }
 
+// An app that asks about unsaved work can close just before the wait ends; what is inside it is asked all the same.
+func TestQuitAsksTheHelperOfAnAppThatClosesLate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &fakeSession{refuse: map[int]bool{20: true}}
+		e, path := quitEngine(t, s)
+		s.open = []OpenApp{{PID: 20, Path: path}, {PID: 30, Path: filepath.Join(path, "Contents", "Library", "LoginItems", "Menu.app")}}
+		time.AfterFunc(quitWait-2*time.Second, func() { s.leave(20) })
+		got, err := e.Quit(t.Context(), "foo")
+		if err != nil || got != QuitGone {
+			t.Fatalf("Quit = %q, %v", got, err)
+		}
+		if want := []int{20, 30}; !slices.Equal(s.asked, want) {
+			t.Errorf("asked %v, want %v", s.asked, want)
+		}
+	})
+}
+
 func TestQuitOutcomes(t *testing.T) {
 	for name, c := range map[string]struct {
 		session func(path string) *fakeSession

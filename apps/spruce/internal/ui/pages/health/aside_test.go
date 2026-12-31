@@ -101,7 +101,7 @@ func TestTablePageRisesAboveTheToast(t *testing.T) {
 	}
 }
 
-// sampled is a sampler that a test takes the samples of: each asks for the detail once, as the real one does, and has sensors only when they were asked for.
+// sampled is a sampler that a test takes the samples of: each asks for the detail twice, as the real one does when a page opens between two samples, and has sensors only when they were asked for.
 type sampled struct {
 	healthfake.Service
 	mu     sync.Mutex
@@ -122,8 +122,10 @@ func (s *sampled) WatchMetrics(ctx context.Context, detail func() sysinfo.Detail
 func (s *sampled) next(v sysinfo.Vitals, heat float64) (sensors bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v.Sensors = nil
+	v.Sensors, v.Skipped = nil, sysinfo.WithSensors
+	s.detail()
 	if s.detail()&sysinfo.WithSensors != 0 {
+		v.Skipped = 0
 		sensors = true
 		v.Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: heat}}
 	}

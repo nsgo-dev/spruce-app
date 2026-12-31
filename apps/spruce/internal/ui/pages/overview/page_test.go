@@ -532,8 +532,13 @@ func TestStopped(t *testing.T) {
 	p.WaitFor("id:check-progress", wait)
 	p.set(app.OverviewState{Phase: app.OverviewIdle, CanUndo: true})
 	p.WaitFor("id:check-start", wait)
-	p.Press("id:check-start")
+	// Pressed with the keyboard, it hands the focus on to the header's button once the check runs.
+	p.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop})
+	p.Focus("id:check-start")
+	p.Key("enter")
 	p.WaitUntil(wait, func() bool { return p.checks() == 1 })
+	p.set(app.OverviewState{Phase: app.OverviewChecking, CanUndo: true})
+	p.WaitUntil(wait, func() bool { return p.Exists("id:recheck") && p.Find("id:recheck").Focused })
 }
 
 // State H: locations Spruce may not read, with the Full Disk Access guide, which checks again once granted.

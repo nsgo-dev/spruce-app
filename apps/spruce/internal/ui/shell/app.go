@@ -141,9 +141,15 @@ func App(d Deps) func(app *core.Scope) {
 						case menubar.KindGPU:
 							w.show(nav.GPU)
 						case menubar.KindProcesses:
-							w.show(nav.Processes)
+							w.show("")
+							if !w.held() {
+								w.nav.GoApp("", "")
+							}
 						case menubar.KindConnections:
-							w.show(nav.Connections)
+							w.show("")
+							if !w.held() {
+								w.nav.GoConnections()
+							}
 						case menubar.KindOverview:
 							w.show(nav.Overview)
 						case menubar.KindBattery, menubar.KindTemperature:

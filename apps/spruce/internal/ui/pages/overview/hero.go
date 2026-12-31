@@ -94,7 +94,7 @@ func message(p *page, k heroKind) []core.Node {
 	title := func(s string) core.Node { return kit.Text(s, kit.FontTitle, kit.Bold, pal.Text) }
 	check := func(text, testID string) core.Node {
 		return core.View{Style: core.Style{Margin: core.Edges{Top: 8}}, Children: []core.Node{
-			kit.Button{Text: text, Variant: kit.ButtonLight, TestID: testID, OnPress: p.checkNow, Disabled: p.cleaning}}}
+			kit.Button{Text: text, Variant: kit.ButtonLight, TestID: testID, Ref: p.checkRef, OnPress: p.checkFromCard, Disabled: p.cleaning}}}
 	}
 	switch k {
 	case heroFailed:
@@ -267,7 +267,7 @@ func actionSlot(cx *core.Scope, p *page, all *core.Memo[CleanAll]) core.Node {
 			})
 		case slotRecheck:
 			return core.Func(func(*core.Scope) core.Node {
-				return button(kit.Button{Text: p.msgs().Recheck(), TestID: "hero-recheck", OnPress: p.checkNow})
+				return button(kit.Button{Text: p.msgs().Recheck(), TestID: "hero-recheck", Ref: p.checkRef, OnPress: p.checkFromCard})
 			})
 		case slotClean:
 			reason := why.Get()

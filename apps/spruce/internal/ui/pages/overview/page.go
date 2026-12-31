@@ -77,6 +77,9 @@ type heldCard struct {
 // page is the state the page's parts share.
 type page struct {
 	cx *core.Scope
+	// checkRef is the storage card's button that checks, and keyed is set once the keyboard pressed it: the header's button, which takes its place, takes its focus.
+	checkRef *core.Ref
+	keyed    bool
 	// ctx is the page's context, taken as it is made: work for the whole page (a card's clean) ends with the page, not with the part that started it.
 	ctx    context.Context
 	stores *store.Stores
@@ -192,6 +195,12 @@ func (p *page) scan() cleanup.ScanResult {
 func (p *page) checkNow() {
 	p.checkErr.Set(nil)
 	p.ov.CheckNow(p.checkErr.Set)
+}
+
+// checkFromCard is the press of the storage card's button.
+func (p *page) checkFromCard() {
+	p.keyed = p.checkRef.HoldsFocus()
+	p.checkNow()
 }
 
 // refusal is why the last check was refused, "" when it was not.
@@ -389,7 +398,7 @@ func unanswered(st app.OverviewState) bool { return !st.Loaded }
 func Page(cx *core.Scope) core.Node {
 	stores := store.Use(cx)
 	k := keptKey.Use(cx)
-	p := &page{cx: cx, ctx: cx.Context(), stores: stores, ov: stores.Overview, nav: nav.Use(cx), deps: DepsKey.Use(cx), kept: k, choice: cleanflow.UseKept(cx),
+	p := &page{cx: cx, checkRef: new(core.Ref), ctx: cx.Context(), stores: stores, ov: stores.Overview, nav: nav.Use(cx), deps: DepsKey.Use(cx), kept: k, choice: cleanflow.UseKept(cx),
 		ref: new(core.Ref), active: core.NewSignal(cx, ""), checkErr: core.NewSignalFunc[error](cx, nil, nil), more: k.more, focus: core.NewSignal(cx, ""),
 		held: core.NewSignalFunc(cx, map[string]heldCard{}, nil), dialog: core.NewSignal[*kit.ConfirmDialog](cx, nil), now: core.NewSignal(cx, cx.WallTime()),
 		reduce: cx.Env().ReduceMotion, muted: core.NewSignal(cx, "")}
@@ -585,8 +594,19 @@ func recheckButton(cx *core.Scope, p *page) core.Node {
 			p.ov.StopCheck()
 		}
 	}
+	ref := new(core.Ref)
+	if p.keyed && core.Untracked(cx, p.checking) {
+		cx.AfterFunc(0, ref.Focus)
+	}
+	p.keyed = false
 	return core.Dynamic(func(*core.Scope) core.Node {
-		b := kit.Reread{TestID: "recheck", OnPress: press, Disabled: cleaning.Get,
+		b := kit.Reread{TestID: "recheck", OnPress: press, Disabled: cleaning.Get, Ref: ref,
+			Hint: func() string {
+				if over.Get() {
+					return p.msgs().RecheckStop()
+				}
+				return ""
+			},
 			TextFunc: func() string {
 				if over.Get() {
 					return p.msgs().RecheckStop()

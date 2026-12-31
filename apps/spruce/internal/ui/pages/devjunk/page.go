@@ -167,11 +167,14 @@ func firstTab(n *nav.Navigator, reveal string) (nav.DevTab, bool) {
 func toolsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, rev reveal) core.Node {
 	tools := l.tools
 	empty := core.NewMemo(cx, func() bool { return len(tools.Get()) == 0 })
-	failed := core.NewMemo(cx, d.Failed)
+	failed, checking := core.NewMemo(cx, d.Failed), core.NewMemo(cx, d.Checking)
 	meta := nav.DevJunk.Meta()
 	return core.Dynamic(func(*core.Scope) core.Node {
 		if empty.Get() && failed.Get() {
 			return core.Func(func(cx *core.Scope) core.Node { return cleanflow.DrillFailed(cx, d) })
+		}
+		if empty.Get() && checking.Get() {
+			return core.Group{}
 		}
 		if empty.Get() {
 			return core.Func(func(*core.Scope) core.Node {

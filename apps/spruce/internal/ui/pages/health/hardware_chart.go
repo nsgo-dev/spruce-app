@@ -20,7 +20,7 @@ func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() stri
 	p := kit.PaletteOf(cx)
 	title := kit.Text(route.Title(cx), kit.FontTitle, kit.Bold, p.Text)
 	title.Role = core.RoleHeader
-	row := line(title)
+	row := line(kit.TitleLine(title))
 	if model != nil {
 		description := kit.TextFunc(model, kit.FontBody, kit.Regular, p.TextSecondary)
 		description.MaxLines = 1
@@ -52,7 +52,7 @@ func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() stri
 		}, 12, kit.Medium, p.TextSecondary))
 		row.Children = append(row.Children, core.View{Tooltip: kit.TooltipOf(p, locales.For(cx).LastSample()), Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5}, Children: []core.Node{core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Children: []core.Node{pauseButton(m, s)}}, kit.Glyph{Name: "page/health", Size: 15, Color: p.TextMuted}, time}})
 	}
-	row.Style.Padding = core.Edges{Top: 20, Right: desktop.TitleBar(cx).Right}
+	row.Style.Padding = core.Edges{Top: kit.HeaderTop, Right: desktop.TitleBar(cx).Right}
 	row.Style.Gap = 16
 	return row
 }

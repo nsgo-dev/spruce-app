@@ -63,7 +63,7 @@ func liveData(cx *core.Scope) *previewState {
 }
 
 // picture is an icon of the menu bar at its size there, which an indicator's chart is wider than.
-func picture(icon []byte, width core.Points) core.Node {
+func picture(icon []byte, width core.Points) core.Image {
 	return core.Image{Source: core.ImageSource{Data: icon}, ElementsHidden: true, Style: core.Style{Width: core.Pt(width), Height: core.Pt(18)}}
 }
 
@@ -86,10 +86,12 @@ func indicatorLook(cx *core.Scope, live *state, layout statusLayout, k Kind, sty
 		if style == settings.TrayStyleChart {
 			width = chartWidthPx / 2
 		}
-		if p.Dark && !v.colored {
-			return core.View{Style: core.Style{Background: p.Text, CornerRadius: 5, Padding: core.All(1)}, Children: []core.Node{picture(v.icon, width)}}
+		icon := picture(v.icon, width)
+		if !v.colored {
+			// A template image: the menu bar gives it the colour of its text.
+			icon.Style.TintColor = p.Text
 		}
-		return picture(v.icon, width)
+		return icon
 	})
 }
 
