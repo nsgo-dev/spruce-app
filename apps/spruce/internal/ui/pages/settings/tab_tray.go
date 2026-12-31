@@ -52,11 +52,11 @@ func trayLayout(cx *core.Scope, st *store.Settings) core.Node {
 	errorLine := kit.ErrorLine{Text: func() string { return size.errorText() + spacing.errorText() + order.errorText() }, TestID: "tray-layout-error"}
 	layout := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 12, Padding: core.Symmetric(4, 18)}, Children: []core.Node{
 		kit.Text(m.TraySize(), 14, kit.Medium, p.Text),
-		kit.Tabs[string]{Label: m.TraySize(), Compact: true, Value: size.value, OnChange: size.change, Options: []kit.Option[string]{
+		kit.Segmented[string]{Label: m.TraySize(), Value: size.value, OnChange: size.change, Options: []kit.Option[string]{
 			{Label: m.TraySmall(), Value: "small", TestID: "tray-size-small"}, {Label: m.TrayStandard(), TestID: "tray-size-default"}, {Label: m.TrayLarge(), Value: "large", TestID: "tray-size-large"}}},
 		core.View{Style: core.Style{FlexGrow: 1}},
 		kit.Text(m.TraySpacing(), 14, kit.Medium, p.Text),
-		kit.Tabs[string]{Label: m.TraySpacing(), Compact: true, Value: spacing.value, OnChange: spacing.change, Options: []kit.Option[string]{
+		kit.Segmented[string]{Label: m.TraySpacing(), Value: spacing.value, OnChange: spacing.change, Options: []kit.Option[string]{
 			{Label: m.TrayCompact(), Value: "compact", TestID: "tray-compact"}, {Label: m.TrayStandard(), TestID: "tray-regular"}, {Label: m.TrayWide(), Value: "wide", TestID: "tray-wide"}}},
 	}}
 	preview := menubar.Preview(cx, func() enginesettings.TraySettings { return st.Value().Tray })

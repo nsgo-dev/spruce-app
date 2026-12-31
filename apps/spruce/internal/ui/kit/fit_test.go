@@ -38,8 +38,8 @@ func TestLongTextsFit(t *testing.T) {
 	for name, children := range map[string][]core.Node{
 		"page header": {kit.PageHeader{Route: nav.Maintenance, Actions: []core.Node{
 			kit.Button{Text: long("Check everything again")}, kit.Button{Text: long("Open the settings of the system")}}}},
-		"tabs":  {kit.Tabs[string]{Options: tabs, Value: pick}},
-		"chips": {kit.Chips[string]{Options: tabs, Value: pick}},
+		"tabs":      {kit.Tabs[string]{Options: tabs, Value: pick}},
+		"segmented": {kit.Segmented[string]{Options: tabs, Value: pick}},
 		"action bar": {kit.ActionBar{
 			Start:  func() kit.Stat { return kit.Stat{Label: long("Selected in this category"), Value: long("1,234 items")} },
 			End:    func() kit.Stat { return kit.Stat{Label: long("Space that will be freed"), Value: "123.4 GB"} },
@@ -92,8 +92,8 @@ func TestPageHeadersFit(t *testing.T) {
 			return core.View{TestID: "area", Style: core.Style{Width: core.Pt(mainArea), Padding: core.Symmetric(0, 32)}, Children: headers}
 		}, nsgotest.Locale(locale), nsgotest.Size(960, 3000))
 		kittest.Fits(t, a, "id:area", mainArea)
-		if locale == "en" && !a.Exists("text:See what is taking up your disk space") {
-			t.Error("Space Lens has no English subtitle")
+		if locale == "en" && !a.Exists("text:Removes apps together with the caches and settings they leave behind") {
+			t.Error("Uninstall has no English subtitle")
 		}
 	}
 }

@@ -6,8 +6,9 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// EmptyState fills a page or a list that has nothing to show, e.g. 没有找到可以清理的内容: a 56-point tile (when Glyph is set), the title, the description and an action below. The tile pops in and the rest rises after it.
+// EmptyState fills a page or a list that has nothing to show, e.g. 没有找到可以清理的内容: a 56-point tile (when Glyph is set), the title, the description and an action below. The tile pops in and the rest rises after it. The full form is for a page that is itself empty and names the next step with one Action where there is one; Compact is for a card or a panel inside a page, whose hint must not be as large as the page's title. A search that leaves nothing shows NoMatches instead.
 type EmptyState struct {
+	Compact            bool
 	Title, Description string
 	Tone               Tone
 	Glyph              string
@@ -18,18 +19,22 @@ type EmptyState struct {
 // Render implements core.Node.
 func (e EmptyState) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
+	tile := IconTile{Tone: e.Tone, Size: 56, GlyphSize: 26, Glyph: e.Glyph, Radius: 16}
+	title, body := Text(e.Title, FontTitle, Bold, p.Text), FontSubheading
+	if e.Compact {
+		tile.Size, tile.GlyphSize, tile.Radius = 40, 20, 12
+		title, body = Text(e.Title, FontCardTitle, Semibold, p.TextSecondary), FontBody
+	}
 	var children []core.Node
 	if e.Glyph != "" {
-		children = append(children, core.View{Style: core.Style{Animated: Enter(cx, EnterPop, 0)},
-			Children: []core.Node{IconTile{Tone: e.Tone, Size: 56, GlyphSize: 26, Glyph: e.Glyph, Radius: 16}}})
+		children = append(children, core.View{Style: core.Style{Animated: Enter(cx, EnterPop, 0)}, Children: []core.Node{tile}})
 	}
 	var text []core.Node
-	title := Text(e.Title, FontTitle, Bold, p.Text)
 	title.Style.TextAlign = core.TextAlignCenter
 	text = append(text, title)
 	if e.Description != "" {
 		text = append(text, core.Text{Content: e.Description, Style: core.Style{MaxWidth: core.Pt(440), TextAlign: core.TextAlignCenter,
-			LineHeightMultiple: 1.5, FontFamily: FontSans(), FontSize: FontSubheading, Color: p.TextOverlaySub}})
+			LineHeightMultiple: 1.5, FontFamily: FontSans(), FontSize: body, Color: p.TextOverlaySub}})
 	}
 	if e.Action != nil {
 		text = append(text, e.Action)

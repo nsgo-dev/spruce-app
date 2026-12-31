@@ -98,7 +98,7 @@ func (t Toast) Render(cx *core.Scope) core.Node {
 	children := []core.Node{core.Text{ContentFunc: t.Text, TestID: "toast-text", LiveRegion: core.LiveRegionPolite, Role: core.RoleText,
 		Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontFamily: FontSans(), FontSize: FontBody, Color: p.Text, LineHeightMultiple: 1.3}}}
 	for _, a := range t.Actions {
-		children = append(children, Button{Variant: ButtonLink, Text: a.Text, TestID: a.TestID, OnPress: a.OnPress, Busy: a.Busy})
+		children = append(children, Button{Variant: ButtonLink, strong: true, Text: a.Text, TestID: a.TestID, OnPress: a.OnPress, Busy: a.Busy})
 	}
 	children = append(children, IconButton{Glyph: "close", Label: locales.For(cx).ToastClose(), TestID: "toast-close", OnPress: t.OnClose}, escape)
 	// A leaving toast takes no more presses.

@@ -91,7 +91,7 @@ func (p DrillPage) view(cx *core.Scope, d *Drill, cleanRef *core.Ref) core.Node 
 			}, cleanRef)
 	}}
 	return core.Group{
-		kit.Page{TestID: "drill-" + string(p.Route), Ref: d.Page, ScrollKey: p.Route, Header: kit.PageHeader{Route: p.Route, Actions: []core.Node{DrillRecheck(d)}},
+		kit.Page{TestID: "drill-" + string(p.Route), Ref: d.Page, ScrollKey: p.Route, Header: kit.PageHeader{Route: p.Route, Reread: DrillRecheck(d)},
 			Footer: footer, Children: []core.Node{
 				DrillStatus(cx, d), DrillNotices(cx, d, DeniedText), body,
 			}},
@@ -141,7 +141,7 @@ func DrillRecheck(d *Drill) core.Node {
 	return core.Func(func(cx *core.Scope) core.Node {
 		busy := core.NewMemo(cx, d.Busy)
 		return core.Dynamic(func(*core.Scope) core.Node {
-			b := kit.Button{Variant: kit.ButtonGhost, TestID: "recheck", OnPress: d.CheckNow, Busy: d.Checking, Disabled: busy.Get,
+			b := kit.Reread{TestID: "recheck", OnPress: d.CheckNow, Busy: d.Checking, Disabled: busy.Get,
 				TextFunc: func() string {
 					if d.Checking() {
 						return locales.Checking(cx)
@@ -149,8 +149,7 @@ func DrillRecheck(d *Drill) core.Node {
 					return locales.CheckAgain(cx)
 				}}
 			if busy.Get() {
-				why := locales.CheckAgainBusy(cx)
-				b.Label, b.Tooltip = why, why
+				b.Reason = locales.CheckAgainBusy(cx)
 			}
 			return core.Func(func(*core.Scope) core.Node { return b })
 		})

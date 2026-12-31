@@ -125,9 +125,9 @@ func Page(cx *core.Scope) core.Node {
 	clear := shared.ClearHistoryDialog{Open: clearing.Get, OnClose: func() { clearing.Set(false) }, ReturnFocus: clearRef}
 
 	return core.Group{
-		kit.Page{TestID: "settings-page", ScrollKey: nav.Settings, Section: func() string { return string(tab.Get()) }, Header: kit.PageHeader{Route: nav.Settings}, Toolbar: inLanguage(func(cx *core.Scope) core.Node {
+		kit.Page{TestID: "settings-page", ScrollKey: nav.Settings, Section: func() string { return string(tab.Get()) }, Header: kit.PageHeader{Route: nav.Settings}, Tabs: inLanguage(func(cx *core.Scope) core.Node {
 			m := locales.For(cx)
-			return kit.Tabs[nav.SettingsTab]{Label: m.TabsLabel(), Options: tabsOf(m, windows), Value: tab.Get, OnChange: tab.Set, Fill: true}
+			return kit.Tabs[nav.SettingsTab]{Label: m.TabsLabel(), Options: tabsOf(m, windows), Value: tab.Get, OnChange: tab.Set}
 		}), Children: []core.Node{content}},
 		reset, clear,
 	}

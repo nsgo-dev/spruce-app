@@ -124,7 +124,7 @@ func filters(s *State) core.Node {
 		for _, k := range kinds {
 			options = append(options, kit.Option[enginehist.Kind]{Value: k, Label: KindTitle(m, lang, k), TestID: "chip-" + string(k)})
 		}
-		return kit.Chips[enginehist.Kind]{Options: options, Value: s.Active, OnChange: s.Filter.Set, Label: m.FilterLabel()}
+		return kit.Segmented[enginehist.Kind]{Options: options, Value: s.Active, OnChange: s.Filter.Set, Label: m.FilterLabel()}
 	})
 }
 

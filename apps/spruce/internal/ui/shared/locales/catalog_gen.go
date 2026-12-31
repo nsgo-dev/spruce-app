@@ -57,6 +57,8 @@ func For(cx *core.Scope) Messages {
 var Parameters = map[string][]string{
 	"RevealIn":          {"fileManager"},
 	"ListShown":         {"shown", "total"},
+	"NavReading":        {"page", "value"},
+	"NavNoReading":      {"page"},
 	"ToastNotRecorded":  {"text"},
 	"UndoneAll":         {"restored"},
 	"UndoneSome":        {"restored", "failed"},
@@ -80,6 +82,8 @@ type Translation struct {
 	Texts             map[string]string
 	RevealIn          func(fileManager string) string
 	ListShown         func(shown int, total int) string
+	NavReading        func(page string, value string) string
+	NavNoReading      func(page string) string
 	ToastNotRecorded  func(text string) string
 	UndoneAll         func(restored int) string
 	UndoneSome        func(restored int, failed int) string
@@ -108,6 +112,7 @@ const (
 	textOverlaySidebarTip
 	textCopyPath
 	textListNoMatches
+	textSearchClear
 	textToastLabel
 	textToastClose
 	textOverviewMissing
@@ -139,6 +144,7 @@ var keyOfText = [numTexts]string{
 	"overlaySidebarTip",
 	"copyPath",
 	"listNoMatches",
+	"searchClear",
 	"toastLabel",
 	"toastClose",
 	"overviewMissing",
@@ -168,6 +174,7 @@ Stop
 Finish or stop the current operation to switch pages
 Copy path
 No matching items
+Clear search
 Message
 Close
 Overview isn't connected yet
@@ -197,6 +204,7 @@ OK
 ページを切り替えるには、現在の操作を完了するか停止してください
 パスをコピー
 一致する項目がありません
+検索をクリア
 メッセージ
 閉じる
 概要はまだ利用できません
@@ -226,6 +234,7 @@ var textsKo = i18n.NewTextLines(`
 페이지를 전환하려면 현재 작업을 마치거나 중지하세요
 경로 복사
 일치하는 항목 없음
+검색 지우기
 메시지
 닫기
 개요가 아직 연결되지 않았습니다
@@ -255,6 +264,7 @@ var textsZhHans = i18n.NewTextLines(`
 完成或停止当前操作后可切换页面
 拷贝路径
 没有匹配的项目
+清除搜索
 提示
 关闭
 概览还没有接入
@@ -284,6 +294,7 @@ var textsZhHant = i18n.NewTextLines(`
 完成或停止目前的操作後才能切換頁面
 複製路徑
 沒有符合的項目
+清除搜尋
 訊息
 關閉
 總覽尚未連接
@@ -382,6 +393,8 @@ func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "revealIn", Params: []i18n.Param{{Name: "fileManager", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "listShown", Params: []i18n.Param{{Name: "shown", Kind: i18n.ParamInt}, {Name: "total", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "navReading", Params: []i18n.Param{{Name: "page", Kind: i18n.ParamString}, {Name: "value", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "navNoReading", Params: []i18n.Param{{Name: "page", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "toastNotRecorded", Params: []i18n.Param{{Name: "text", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "undoneAll", Params: []i18n.Param{{Name: "restored", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "undoneSome", Params: []i18n.Param{{Name: "restored", Kind: i18n.ParamInt}, {Name: "failed", Kind: i18n.ParamInt}}},
@@ -433,6 +446,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ListShown != nil {
 		s.ListShown = t.ListShown
+	}
+	if t.NavReading != nil {
+		s.NavReading = t.NavReading
+	}
+	if t.NavNoReading != nil {
+		s.NavNoReading = t.NavNoReading
 	}
 	if t.ToastNotRecorded != nil {
 		s.ToastNotRecorded = t.ToastNotRecorded
@@ -670,6 +689,119 @@ func ListNoMatches(cx *core.Scope) string { return textFor(cx, textListNoMatches
 
 // ListNoMatches is the package's ListNoMatches in the language of msgs.
 func (msgs Messages) ListNoMatches() string { return msgs.text(textListNoMatches) }
+
+// SearchClear says "Clear search"
+// in the language the app shows under cx.
+//
+// The button in a search field that empties it.
+func SearchClear(cx *core.Scope) string { return textFor(cx, textSearchClear) }
+
+// SearchClear is the package's SearchClear in the language of msgs.
+func (msgs Messages) SearchClear() string { return msgs.text(textSearchClear) }
+
+// NavReading says "{page}, {value}"
+// in the language the app shows under cx.
+//
+// What screen readers say for a page's tile in the sidebar: the page's name and its current figure, such as CPU, 24%.
+func NavReading(cx *core.Scope, page string, value string) string {
+	return For(cx).NavReading(page, value)
+}
+
+// NavReading is the package's NavReading in the language of msgs.
+func (msgs Messages) NavReading(page string, value string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NavReading(page, value))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "navReading", page, value); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NavReading; f != nil {
+					return f(page, value)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "navReading", page, value); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NavReading; f != nil {
+					return f(page, value)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(page) + ", " + msgs.arg(value)
+		case "ja":
+			return page + "、" + value
+		case "ko":
+			return page + ", " + value
+		case "zh-Hans":
+			return page + "，" + value
+		case "zh-Hant":
+			return page + "，" + value
+		}
+	}
+}
+
+// NavNoReading says "{page}, no reading yet"
+// in the language the app shows under cx.
+//
+// As navReading, before the first figure was read.
+func NavNoReading(cx *core.Scope, page string) string { return For(cx).NavNoReading(page) }
+
+// NavNoReading is the package's NavNoReading in the language of msgs.
+func (msgs Messages) NavNoReading(page string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NavNoReading(page))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "navNoReading", page); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NavNoReading; f != nil {
+					return f(page)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "navNoReading", page); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NavNoReading; f != nil {
+					return f(page)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(page) + ", no reading yet"
+		case "ja":
+			return page + "、まだ計測値がありません"
+		case "ko":
+			return page + ", 아직 측정값 없음"
+		case "zh-Hans":
+			return page + "，还没有读数"
+		case "zh-Hant":
+			return page + "，還沒有讀數"
+		}
+	}
+}
 
 // ToastLabel says "Message"
 // in the language the app shows under cx.

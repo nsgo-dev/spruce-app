@@ -803,7 +803,6 @@ func TestNoPermissionsSectionWhereNotRequired(t *testing.T) {
 func TestAboutShowsTheVersionAndRevealsTheDataFolder(t *testing.T) {
 	p := start(t, options{})
 	p.Find("role:header 设置")
-	p.Find("text:调整提醒、清理范围、排除的文件夹和历史记录")
 	p.tab("about")
 	p.Find("id:section-about >> text:版本 0.1.0")
 	p.Find("id:section-about >> text:\"" + dataDir + "\"")

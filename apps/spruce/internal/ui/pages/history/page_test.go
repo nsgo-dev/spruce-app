@@ -238,17 +238,17 @@ func TestFiltersByTheKindsPresent(t *testing.T) {
 	p := start(t, historyfake.New(runs()...))
 	p.WaitFor("id:chip-all", wait)
 	var labels []string
-	for _, v := range p.Query("role:toolbar 按类型筛选 >> role:button") {
+	for _, v := range p.Query("role:radiogroup 按类型筛选 >> role:radio") {
 		labels = append(labels, v.Props.Label)
 	}
 	if want := []string{"全部", "系统垃圾", "应用卸载", "维护"}; !reflect.DeepEqual(labels, want) {
 		t.Errorf("chips %q", labels)
 	}
-	if !p.Find("id:chip-all").Props.Pressed {
+	if !p.Find("id:chip-all").Props.Selected {
 		t.Error("全部 is not pressed")
 	}
 	p.Press("id:chip-uninstall")
-	if !p.Find("id:chip-uninstall").Props.Pressed || p.Find("id:chip-all").Props.Pressed {
+	if !p.Find("id:chip-uninstall").Props.Selected || p.Find("id:chip-all").Props.Selected {
 		t.Error("应用卸载 is not the pressed chip")
 	}
 	p.WaitForGone("id:day-"+dayKey(0), wait)
@@ -281,7 +281,7 @@ func TestFilterAndOpenRunsOutliveTheVisit(t *testing.T) {
 	if got := p.rows("role:region"); !reflect.DeepEqual(got, []string{"u1"}) {
 		t.Errorf("rows %v after coming back", got)
 	}
-	if !p.Find("id:chip-uninstall").Props.Pressed {
+	if !p.Find("id:chip-uninstall").Props.Selected {
 		t.Error("应用卸载 is not the pressed chip")
 	}
 

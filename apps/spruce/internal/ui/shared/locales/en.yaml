@@ -23,6 +23,15 @@ listShown:
 listNoMatches:
   message: "No matching items"
   description: "Shown in place of a list's rows when a search leaves none."
+searchClear:
+  message: "Clear search"
+  description: "The button in a search field that empties it."
+navReading:
+  message: "{page}, {value}"
+  description: "What screen readers say for a page's tile in the sidebar: the page's name and its current figure, such as CPU, 24%."
+navNoReading:
+  message: "{page}, no reading yet"
+  description: "As navReading, before the first figure was read."
 toastLabel:
   message: "Message"
   description: "The name screen readers give the short message at the bottom of the window."

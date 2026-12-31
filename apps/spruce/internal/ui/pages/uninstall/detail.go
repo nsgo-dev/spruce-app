@@ -50,7 +50,7 @@ func detail(cx *core.Scope, lang string, s *State) core.Node {
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			if picked.Get() == "" {
 				return core.Func(func(*core.Scope) core.Node {
-					return kit.EmptyState{Title: locales.In(lang).PickApp(), Tone: kit.ToneBlue, Glyph: "app", TestID: "detail-empty"}
+					return kit.EmptyState{Compact: true, Title: locales.In(lang).PickApp(), Tone: kit.ToneBlue, Glyph: "app", TestID: "detail-empty"}
 				})
 			}
 			// Each app picked fades in.
