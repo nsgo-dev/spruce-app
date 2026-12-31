@@ -122,7 +122,6 @@ const (
 	textProcessor
 	textCpuUser
 	textCpuSystem
-	textCores
 	textSystemLoad
 	textUptime
 	textTopProcesses
@@ -168,20 +167,16 @@ const (
 	textPerCoreNote
 	textUploadRateShort
 	textDownloadRateShort
-	textUsageShort
 	textAllProcesses
 	textSharedVideo
 	textPressureTitle
-	textPowerShort
 	textLeadersTitle
 	textAvailableTotal
 	textGraphicsModel
 	textAllocatedVideo
 	textUsedTotal
-	textSwapUsed
 	textCyclesShort
 	textOpenApp
-	textVideoShort
 	textUsedGraphics
 	textNoData
 	textCapacityShort
@@ -196,7 +191,6 @@ const (
 	textBattery
 	textBatteryPower
 	textIndicatorsTitle
-	textGpuMissing
 	textDashboardTitle
 	textSystemPower
 	textTrayHidden
@@ -226,7 +220,6 @@ var keyOfText = [numTexts]string{
 	"processor",
 	"cpuUser",
 	"cpuSystem",
-	"cores",
 	"systemLoad",
 	"uptime",
 	"topProcesses",
@@ -272,20 +265,16 @@ var keyOfText = [numTexts]string{
 	"perCoreNote",
 	"uploadRateShort",
 	"downloadRateShort",
-	"usageShort",
 	"allProcesses",
 	"sharedVideo",
 	"pressureTitle",
-	"powerShort",
 	"leadersTitle",
 	"availableTotal",
 	"graphicsModel",
 	"allocatedVideo",
 	"usedTotal",
-	"swapUsed",
 	"cyclesShort",
 	"openApp",
-	"videoShort",
 	"usedGraphics",
 	"noData",
 	"capacityShort",
@@ -300,7 +289,6 @@ var keyOfText = [numTexts]string{
 	"battery",
 	"batteryPower",
 	"indicatorsTitle",
-	"gpuMissing",
 	"dashboardTitle",
 	"systemPower",
 	"trayHidden",
@@ -328,7 +316,6 @@ Steady
 Processor
 User
 System
-Core load
 Load (1/5/15 min)
 Uptime
 Top processes
@@ -374,20 +361,16 @@ Fan speed
 100% = 1 core
 ↑  Upload
 ↓  Download
-Usage
 Processes
 Shared memory
 Pressure
-Power
 Top processes
 Free / Total
 GPU
 Allocated memory
 Used / Total
-Swap used
 Cycle count
 Open Spruce
-VRAM
 Video memory
 No data
 Max capacity
@@ -402,7 +385,6 @@ Status
 Battery
 Battery power
 Metrics
-GPU data unavailable
 Overview
 System power
 All indicators hidden
@@ -430,7 +412,6 @@ Spruceを終了
 プロセッサ
 ユーザー
 システム
-コアの負荷
 負荷（1/5/15分）
 稼働時間
 使用量の多いプロセス
@@ -476,20 +457,16 @@ GPUメモリの空き
 100% = 1コア
 ↑  アップロード
 ↓  ダウンロード
-使用率
 すべてのプロセス
 共有メモリ
 メモリプレッシャー
-電力
 使用量上位のプロセス
 空き  /  合計
 GPU
 割り当て済みのメモリ
 使用中  /  合計
-スワップ使用領域
 充放電回数
 Spruceを開く
-VRAM
 GPUメモリの使用量
 データなし
 最大容量
@@ -504,7 +481,6 @@ CPUコア
 バッテリー
 バッテリーの電力
 指標
-GPUのデータを取得できません
 システムの概要
 システムの電力
 すべてのインジケータが非表示です
@@ -532,7 +508,6 @@ Spruce 종료
 프로세서
 사용자
 시스템
-코어 부하
 부하(1/5/15분)
 가동 시간
 사용량이 많은 프로세스
@@ -578,20 +553,16 @@ GPU 읽는 중…
 100% = 코어 1개
 ↑  업로드
 ↓  다운로드
-사용률
 모든 프로세스
 공유 메모리
 메모리 압력
-전력
 사용량 상위 프로세스
 남음  /  전체
 GPU
 할당된 메모리
 사용됨  /  전체
-사용된 스왑 공간
 사이클 수
 Spruce 열기
-VRAM
 GPU 메모리 사용량
 데이터 없음
 최대 용량
@@ -606,7 +577,6 @@ CPU 코어
 배터리
 배터리 전력
 지표
-GPU 데이터를 사용할 수 없음
 시스템 개요
 시스템 전력
 모든 표시기가 숨겨짐
@@ -634,7 +604,6 @@ CPU
 处理器
 用户
 系统
-核心热力
 系统负载 (1/5/15m)
 已运行
 占用最高进程
@@ -649,7 +618,7 @@ App
 压缩
 缓存
 可用
-交换
+交换空间
 网络吞吐
 实时
 ↓ 下载
@@ -680,20 +649,16 @@ GPU 温度
 100% = 1 个核心
 ↑  上传
 ↓  下载
-使用率
 全部进程
 共享显存
 内存压力
-功耗
 占用最高的进程
 可用  /  总量
 图形处理器
 已分配显存
 已用  /  总量
-已用交换空间
 循环次数
 打开 Spruce
-显存
 显存占用
 暂无数据
 最大容量
@@ -708,7 +673,6 @@ GPU 温度
 电池
 电池功率
 监控指标
-系统未提供 GPU 数据
 系统概览
 系统输入
 菜单栏已隐藏
@@ -736,7 +700,6 @@ CPU
 處理器
 使用者
 系統
-核心負載
 負載（1/5/15 分鐘）
 已運作
 用量最高的處理程序
@@ -782,20 +745,16 @@ App
 100% = 1 個核心
 ↑  上傳
 ↓  下載
-使用率
 所有處理程序
 共用記憶體
 記憶體壓力
-功率
 用量最高的處理程序
 可用  /  總量
 GPU
 已配置的記憶體
 已使用  /  總量
-已使用的交換空間
 循環次數
 打開 Spruce
-顯示記憶體
 GPU 記憶體用量
 沒有資料
 最大容量
@@ -810,7 +769,6 @@ CPU 核心
 電池
 電池功率
 監測項目
-沒有 GPU 資料
 系統概覽
 系統功率
 所有指示器都已隱藏
@@ -1452,15 +1410,6 @@ func CpuSystem(cx *core.Scope) string { return textFor(cx, textCpuSystem) }
 
 // CpuSystem is the package's CpuSystem in the language of msgs.
 func (msgs Messages) CpuSystem() string { return msgs.text(textCpuSystem) }
-
-// Cores says "Core load"
-// in the language the app shows under cx.
-//
-// Heading over a small chart of the load of each processor core.
-func Cores(cx *core.Scope) string { return textFor(cx, textCores) }
-
-// Cores is the package's Cores in the language of msgs.
-func (msgs Messages) Cores() string { return msgs.text(textCores) }
 
 // CoreGroups says "Efficiency {efficiency}% · Performance {performance}%"
 // in the language the app shows under cx.
@@ -2367,13 +2316,6 @@ func DownloadRateShort(cx *core.Scope) string { return textFor(cx, textDownloadR
 // DownloadRateShort is the package's DownloadRateShort in the language of msgs.
 func (msgs Messages) DownloadRateShort() string { return msgs.text(textDownloadRateShort) }
 
-// UsageShort says "Usage"
-// in the language the app shows under cx.
-func UsageShort(cx *core.Scope) string { return textFor(cx, textUsageShort) }
-
-// UsageShort is the package's UsageShort in the language of msgs.
-func (msgs Messages) UsageShort() string { return msgs.text(textUsageShort) }
-
 // AllProcesses says "Processes"
 // in the language the app shows under cx.
 func AllProcesses(cx *core.Scope) string { return textFor(cx, textAllProcesses) }
@@ -2394,13 +2336,6 @@ func PressureTitle(cx *core.Scope) string { return textFor(cx, textPressureTitle
 
 // PressureTitle is the package's PressureTitle in the language of msgs.
 func (msgs Messages) PressureTitle() string { return msgs.text(textPressureTitle) }
-
-// PowerShort says "Power"
-// in the language the app shows under cx.
-func PowerShort(cx *core.Scope) string { return textFor(cx, textPowerShort) }
-
-// PowerShort is the package's PowerShort in the language of msgs.
-func (msgs Messages) PowerShort() string { return msgs.text(textPowerShort) }
 
 // LeadersTitle says "Top processes"
 // in the language the app shows under cx.
@@ -2437,13 +2372,6 @@ func UsedTotal(cx *core.Scope) string { return textFor(cx, textUsedTotal) }
 // UsedTotal is the package's UsedTotal in the language of msgs.
 func (msgs Messages) UsedTotal() string { return msgs.text(textUsedTotal) }
 
-// SwapUsed says "Swap used"
-// in the language the app shows under cx.
-func SwapUsed(cx *core.Scope) string { return textFor(cx, textSwapUsed) }
-
-// SwapUsed is the package's SwapUsed in the language of msgs.
-func (msgs Messages) SwapUsed() string { return msgs.text(textSwapUsed) }
-
 // CyclesShort says "Cycle count"
 // in the language the app shows under cx.
 func CyclesShort(cx *core.Scope) string { return textFor(cx, textCyclesShort) }
@@ -2457,13 +2385,6 @@ func OpenApp(cx *core.Scope) string { return textFor(cx, textOpenApp) }
 
 // OpenApp is the package's OpenApp in the language of msgs.
 func (msgs Messages) OpenApp() string { return msgs.text(textOpenApp) }
-
-// VideoShort says "VRAM"
-// in the language the app shows under cx.
-func VideoShort(cx *core.Scope) string { return textFor(cx, textVideoShort) }
-
-// VideoShort is the package's VideoShort in the language of msgs.
-func (msgs Messages) VideoShort() string { return msgs.text(textVideoShort) }
 
 // UsedGraphics says "Video memory"
 // in the language the app shows under cx.
@@ -2562,13 +2483,6 @@ func IndicatorsTitle(cx *core.Scope) string { return textFor(cx, textIndicatorsT
 
 // IndicatorsTitle is the package's IndicatorsTitle in the language of msgs.
 func (msgs Messages) IndicatorsTitle() string { return msgs.text(textIndicatorsTitle) }
-
-// GpuMissing says "GPU data unavailable"
-// in the language the app shows under cx.
-func GpuMissing(cx *core.Scope) string { return textFor(cx, textGpuMissing) }
-
-// GpuMissing is the package's GpuMissing in the language of msgs.
-func (msgs Messages) GpuMissing() string { return msgs.text(textGpuMissing) }
 
 // DashboardTitle says "Overview"
 // in the language the app shows under cx.

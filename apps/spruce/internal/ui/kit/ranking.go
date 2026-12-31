@@ -2,16 +2,17 @@ package kit
 
 import "github.com/nsgo-dev/nsgo/core"
 
-// RankingPlaceholder keeps the same row rhythm while the sampler collects
-// a baseline. Only the status line is exposed to assistive technology.
+// RankingPlaceholder holds the place of a list of processes until its first reading: an icon, a name and a figure per row. The status is for assistive technology, as the grey rows already say that something is on its way.
 func RankingPlaceholder(p Palette, count int, height core.Points, status func() string) core.Node {
-	line := func(width core.Points) core.Node {
-		return core.View{Style: core.Style{Width: core.Pt(width), Height: core.Pt(6), CornerRadius: 3, Background: p.CoreBarTrack}}
+	block := func(width, height, radius core.Points) core.Node {
+		return core.View{Style: core.Style{Width: core.Pt(width), Height: core.Pt(height), CornerRadius: radius, Background: p.SurfaceBanner}}
 	}
-	widths := [...]core.Points{86, 118, 73, 102}
-	rows := []core.Node{core.View{Style: core.Style{Height: core.Pt(height), JustifyContent: core.JustifyCenter}, Children: []core.Node{TextFunc(status, 12, Regular, p.TextMuted)}}}
-	for i := 1; i < count; i++ {
-		rows = append(rows, core.View{Style: core.Style{Height: core.Pt(height), Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Padding: core.Symmetric(0, 4)}, Children: []core.Node{line(widths[i%len(widths)]), line(42)}})
+	widths := [...]core.Points{102, 74, 118, 86, 64}
+	rows := make([]core.Node, count)
+	for i := range rows {
+		rows[i] = core.View{Style: core.Style{Height: core.Pt(height), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
+			block(16, 16, 4), block(widths[i%len(widths)], 7, 3), core.View{Style: core.Style{FlexGrow: 1}}, block(42, 7, 3),
+		}}
 	}
-	return core.View{Children: rows}
+	return core.View{Role: core.RoleStatus, LabelFunc: status, Children: rows}
 }

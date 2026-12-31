@@ -285,23 +285,25 @@ func TestPopoverDemand(t *testing.T) {
 	primes := 0
 	st := &state{prime: func() { primes++ }}
 	for _, k := range []Kind{KindDashboard, KindGPU, KindTemperature, KindBattery} {
+		primes = 0
 		end := st.request(k)
-		want := sysinfo.WithGPU | sysinfo.WithSensors
+		want, asked := sysinfo.WithGPU|sysinfo.WithSensors, 1
 		if k == KindBattery {
-			want = sysinfo.Indicators
+			want, asked = sysinfo.Indicators, 0
 		}
-		if st.detail() != want || primes != 0 {
+		if st.detail() != want || primes != asked {
 			t.Fatalf("unnecessary sampling for %s", k)
 		}
 		end()
 	}
+	primes = 0
 	endMem := st.request(KindMemory)
 	if st.detail() != sysinfo.WithProcesses {
 		t.Fatal("memory should only request processes")
 	}
 	endCPU := st.request(KindCPU)
-	if st.detail() != sysinfo.Full || primes != 1 {
-		t.Fatal("CPU should share the existing process baseline")
+	if st.detail() != sysinfo.Full || primes != 2 {
+		t.Fatal("CPU should ask for the GPU and share the processes")
 	}
 	endCPU()
 	endMem()
@@ -309,12 +311,51 @@ func TestPopoverDemand(t *testing.T) {
 		t.Fatal("sampling continued after close")
 	}
 	st.gpu.Store(true)
+	primes = 0
 	endNetwork := st.request(KindNetwork)
-	if st.detail() != sysinfo.Full || primes != 2 {
+	if st.detail() != sysinfo.Full || primes != 1 {
 		t.Fatal("no fresh baseline on reopen")
 	}
 	endNetwork()
 	if st.detail() != sysinfo.WithGPU|sysinfo.WithSensors {
 		t.Fatal("pinned indicator lost its GPU feed")
+	}
+}
+
+func TestBusiestApps(t *testing.T) {
+	disk := func(pid int32, name string, rate float64) sysinfo.ProcessUsage {
+		return sysinfo.ProcessUsage{PID: pid, Name: name, Disk: &sysinfo.DiskIO{ReadPerSec: rate}}
+	}
+	all := []sysinfo.ProcessUsage{disk(1, "Mail", 300), disk(2, "Browser", 200), disk(3, "Browser", 250), disk(4, "Idle", 0), disk(5, "Tick", .2)}
+	list := busiestApps(all, func(p sysinfo.ProcessUsage) float64 { return p.Disk.ReadPerSec })
+	if len(list) != 2 || list[0].proc.PID != 3 || list[0].usage != 450 || list[1].proc.PID != 1 {
+		t.Fatalf("%+v", list)
+	}
+}
+
+func TestStrainedReadings(t *testing.T) {
+	cpu := func(loads ...float64) (list []sysinfo.Vitals) {
+		for _, n := range loads {
+			list = append(list, sysinfo.Vitals{CPU: &sysinfo.CPUStats{Percent: n}})
+		}
+		return list
+	}
+	low := []sysinfo.Vitals{{Battery: &sysinfo.BatteryStats{Present: true, State: sysinfo.BatteryDischarging, Percent: 8}}}
+	for _, c := range []struct {
+		name string
+		kind Kind
+		list []sysinfo.Vitals
+		want bool
+	}{
+		{"a busy moment", KindCPU, cpu(20, 20, 20, 20, 100), false},
+		{"ten busy seconds", KindCPU, cpu(20, 95, 100, 100, 91, 100), true},
+		{"the first samples", KindCPU, cpu(100, 100), false},
+		{"nearly empty", KindBattery, low, true},
+		{"no reading", KindBattery, nil, false},
+		{"full memory", KindMemory, []sysinfo.Vitals{{Memory: &sysinfo.MemoryStats{Percent: 99}}}, false},
+	} {
+		if got := strained(c.kind, c.list); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
 	}
 }
