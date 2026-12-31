@@ -393,7 +393,7 @@ func diskRow(cx *core.Scope, p *page) core.Node {
 			}},
 			core.Show{When: low, Then: func(*core.Scope) core.Node {
 				return core.View{Style: core.Style{Margin: core.Edges{Right: -4}}, Children: []core.Node{
-					kit.Link{Text: p.text(locales.Messages.DiskLowLink), To: to(nav.Space), TestID: "space-link"}}}
+					kit.Link{Text: p.text(locales.Messages.DiskLowLink), OnPress: func() { p.nav.GoSpaceView(nav.SpaceDisk) }, TestID: "space-link"}}}
 			}},
 		}},
 		kit.Meter{Value: func() float64 { return UsedFraction(disk()) }, Height: 6, Label: p.msgs().DiskUsedLabel(), TestID: "disk-meter",

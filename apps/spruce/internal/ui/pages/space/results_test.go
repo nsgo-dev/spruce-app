@@ -373,6 +373,9 @@ func TestMapAndListMarkEachOther(t *testing.T) {
 	p := start(t, svc, newFakes(t), desktopOf(core.OSMacOS, false))
 	p.WaitFor(homeList, wait)
 	p.WaitFor(`id:treemap >> text:"Library"`, wait)
+	// The page's entrance ends first: a hover aims at where the row is.
+	p.Advance(time.Second)
+	p.Settle()
 	cell := func() *nsgotest.View {
 		return p.Find(`id:treemap >> role:button "打开 Library，` + spacefake.Size(60e9) + `"`)
 	}

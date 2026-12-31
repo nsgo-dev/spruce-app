@@ -139,7 +139,17 @@ func growthView(cx *core.Scope, lang string, s *State, files Files) core.Node {
 			}
 		})
 	})
-	return core.View{Role: core.RoleRegion, Label: t.GrowthTitle(), TestID: "space-growth", Busy: func() bool { return !read.Get().loaded }, Style: core.Style{Gap: 10},
+	ref := new(core.Ref)
+	cx.Effect(func() {
+		if !read.Get().loaded || s.arrive.Get() != nav.SpaceChanges {
+			return
+		}
+		cx.Untrack(func() {
+			s.arrive.Set("")
+			ref.Reveal(core.RevealOptions{})
+		})
+	})
+	return core.View{Ref: ref, Role: core.RoleRegion, Label: t.GrowthTitle(), TestID: "space-growth", Busy: func() bool { return !read.Get().loaded }, Style: core.Style{Gap: 10},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 12},
 				Children: []core.Node{kit.SectionTitleOf(pal, t.GrowthTitle()), core.Show{When: ranged.Get, Then: func(*core.Scope) core.Node { return tabs }}}},
