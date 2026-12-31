@@ -71,14 +71,16 @@ type Results struct {
 	// Large is the scan's large files, nil until the 大文件 tab first shows (or after an error, LargeErr).
 	Large    *core.Signal[[]app.SpaceEntry]
 	LargeErr *core.Signal[sentence]
+	// LargeOrder is how the large files are sorted.
+	LargeOrder *core.Signal[LargeOrder]
 	// MapQuery is the search over the open folder, "" again in the next one opened; LargeQuery the search over the large files.
 	MapQuery, LargeQuery *core.Signal[string]
 	// Cursor is the row chosen in the 空间分布 list (by entryKey): the keyboard's, a pressed row's, the folder just left's or a treemap cell's.
 	Cursor *base.Selection
 	// Chosen are the rows chosen in the 大文件 list, to move to the Trash together.
 	Chosen *base.Selection
-	// List is the 空间分布 list's, for where it is scrolled to.
-	List *core.Ref
+	// List is the 空间分布 list's, for where it is scrolled to, and LargeList the 大文件 one's.
+	List, LargeList *core.Ref
 	// View is the results', whose rows move into place after a move to the Trash.
 	View *core.Ref
 	// Confirming are the entries the move to the Trash waits to be confirmed for, nil when none.
@@ -96,6 +98,8 @@ type Results struct {
 	settle bool
 	// largeStale is set when a move to the Trash changed the large files while the 大文件 tab was not showing.
 	largeStale bool
+	// hues are the colours of the open folder's children (huesOf).
+	hues map[string]Hue
 	// positions are where the list was scrolled to in each folder left, by path, so going back up lands there again.
 	positions map[string]core.ListPosition
 }
@@ -124,11 +128,13 @@ func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, 
 		Fetching:   core.NewSignal(cx, false),
 		Large:      core.NewSignalFunc[[]app.SpaceEntry](cx, nil, nil),
 		LargeErr:   core.NewSignalFunc[sentence](cx, nil, nil),
+		LargeOrder: core.NewSignal(cx, LargeBySize),
 		MapQuery:   core.NewSignal(cx, ""),
 		LargeQuery: core.NewSignal(cx, ""),
 		Cursor:     base.NewSelection(cx, false),
 		Chosen:     base.NewSelection(cx, true),
 		List:       new(core.Ref),
+		LargeList:  new(core.Ref),
 		View:       new(core.Ref),
 		Confirming: core.NewSignalFunc[[]app.SpaceEntry](cx, nil, nil),
 		Trashing:   core.NewSignal(cx, false),
@@ -143,7 +149,9 @@ func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, 
 		}
 		return Matching(l.Children, r.MapQuery.Get(), l.Entry.Path)
 	}, nil)
-	r.large = core.NewMemoFunc(cx, func() []app.SpaceEntry { return Matching(r.Large.Get(), r.LargeQuery.Get(), r.root) }, nil)
+	r.large = core.NewMemoFunc(cx, func() []app.SpaceEntry {
+		return r.LargeOrder.Get().sort(Matching(r.Large.Get(), r.LargeQuery.Get(), r.root))
+	}, nil)
 	// A row the list no longer shows is no longer chosen, so nothing out of sight is ever moved.
 	cx.Effect(func() {
 		if shown := r.children.Get(); r.Listing.Get() != nil {
@@ -264,13 +272,18 @@ func (r *Results) loadListing(fetch func() (app.SpaceListing, error)) {
 					delete(r.positions, prev.Entry.Path)
 				}
 				r.MapQuery.Set("")
+				r.hues = nil
 			}
+			r.hues = huesOf(l.Children, r.hues)
 			r.Listing.Set(&l)
 			if prev != nil {
 				r.land(prev.Entry.Path, l)
 			}
 		})
 }
+
+// Hue is the colour of e, a child of the open folder.
+func (r *Results) Hue(e app.SpaceEntry) Hue { return r.hues[entryKey(e)] }
 
 // land puts the list where it belongs in the folder l, opened from the folder at from: back up where it was in a folder above, the row of the folder just left chosen; at the top in a folder further down. The same folder again (a move, a rescan) stays where it is.
 func (r *Results) land(from string, l app.SpaceListing) {
@@ -539,7 +552,24 @@ func (r *Results) ChosenEntries() []app.SpaceEntry {
 			out = append(out, e)
 		}
 	}
-	return out
+	return LargeBySize.sort(out)
+}
+
+// revealChosen keeps the large file chosen last in view as the bar under the list takes some of its height.
+func (r *Results) revealChosen() {
+	i := slices.IndexFunc(r.large.GetUntracked(), func(e app.SpaceEntry) bool { return any(entryKey(e)) == r.Chosen.Cursor() })
+	if i < 0 {
+		return
+	}
+	r.LargeList.Measure(func(frame, _ core.Bounds, ok bool) {
+		at, listed := r.LargeList.ListPosition()
+		if !ok || !listed {
+			return
+		}
+		if below := core.Points((i-at.Index+1)*rowHeight+listPadding) - at.Offset - frame.Size.Height; below > 0 {
+			r.LargeList.ScrollBy(core.Point{Y: below})
+		}
+	})
 }
 
 // Busy reports whether a move to the Trash or a scan runs, while the rows' buttons are dimmed and nothing more can be moved (the service refuses a move during a scan); reading it subscribes.

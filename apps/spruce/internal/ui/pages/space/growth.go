@@ -71,12 +71,7 @@ func growthView(cx *core.Scope, lang string, s *State, files Files) core.Node {
 	})
 	home := func() string {
 		v, _ := stores.Locations.Get()
-		for _, target := range v.Targets {
-			if target.ID == "home" {
-				return target.Path
-			}
-		}
-		return ""
+		return homeOf(v).Path
 	}
 	actions := growthActions{
 		clean: func(path string) string {
@@ -108,6 +103,8 @@ func growthView(cx *core.Scope, lang string, s *State, files Files) core.Node {
 		{Value: GrowthWeek, Label: GrowthWeek.Label(lang), TestID: "growth-7d"},
 		{Value: GrowthMonth, Label: GrowthMonth.Label(lang), TestID: "growth-30d"},
 	}}
+	// Without records there is nothing to choose a time range of.
+	ranged := core.NewMemo(cx, func() bool { g := read.Get(); return g.loaded && g.err == nil })
 	pal := kit.PaletteOf(cx)
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		g := read.Get()
@@ -145,7 +142,7 @@ func growthView(cx *core.Scope, lang string, s *State, files Files) core.Node {
 	return core.View{Role: core.RoleRegion, Label: t.GrowthTitle(), TestID: "space-growth", Busy: func() bool { return !read.Get().loaded }, Style: core.Style{Gap: 10},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 12},
-				Children: []core.Node{kit.SectionTitleOf(pal, t.GrowthTitle()), tabs}},
+				Children: []core.Node{kit.SectionTitleOf(pal, t.GrowthTitle()), core.Show{When: ranged.Get, Then: func(*core.Scope) core.Node { return tabs }}}},
 			body,
 			kit.ErrorLine{Text: func() string { return revealErr.Get().in(lang) }, TestID: "growth-reveal-error"},
 		}}
@@ -165,7 +162,7 @@ type growthActions struct {
 	reveal func(path string)
 }
 
-// growthRow is one location that grew, its action in a column of width: its tile and name, since when and by how much, the figures, and what to do about it.
+// growthRow is one location that grew, its action in a column of width: its tile and name, since when, by how much and from what, and what to do about it.
 func growthRow(pal kit.Palette, lang string, width core.Points, i int, g growth.Growth, name string, now time.Time, a growthActions) core.Node {
 	t := locales.In(lang)
 	id := "growth-row-" + strconv.Itoa(i)
@@ -189,11 +186,11 @@ func growthRow(pal kit.Palette, lang string, width core.Points, i int, g growth.
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 				core.Text{Content: name, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: core.Style{FontFamily: kit.FontSans(),
 					FontWeight: kit.Semibold, FontSize: kit.FontBody, Color: pal.Text}},
-				core.Text{Content: GrowthSentence(lang, g, now), TestID: id + "-text", MaxLines: 2, EllipsizeMode: core.EllipsizeTail,
+				core.Text{Content: GrowthWhen(lang, g.Since, now), TestID: id + "-text", MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
 					Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.TextMuted}},
 			}},
 			core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 2, FlexShrink: core.NoShrink}, Children: []core.Node{
-				kit.Tabular(kit.Text("+"+format.Bytes(g.After-g.Before), kit.FontCardTitle, kit.Bold, pal.Text)),
+				kit.Tabular(kit.Text(GrowthFigure(lang, g), kit.FontCardTitle, kit.Bold, pal.Text)),
 				kit.Tabular(kit.Text(format.Bytes(g.Before)+" → "+format.Bytes(g.After), kit.FontSmall, kit.Regular, pal.TextMuted)),
 			}},
 			// The action column has one width, so the figures beside it line up from row to row.

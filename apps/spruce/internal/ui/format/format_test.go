@@ -1,6 +1,7 @@
 package format
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -104,5 +105,17 @@ func TestPaths(t *testing.T) {
 		if got := ParentPath(in); got != want {
 			t.Errorf("ParentPath(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestTilde(t *testing.T) {
+	home := filepath.FromSlash("/Users/me")
+	for in, want := range map[string]string{"/Users/me": "~", "/Users/me/Library/Caches": "~/Library/Caches", "/Users/meg/x": "/Users/meg/x", "/Applications": "/Applications"} {
+		if got := Tilde(filepath.FromSlash(in), home); got != filepath.FromSlash(want) {
+			t.Errorf("Tilde(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := Tilde("/a/b", ""); got != "/a/b" {
+		t.Errorf("without a home %q", got)
 	}
 }

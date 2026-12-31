@@ -1,6 +1,7 @@
 package space_test
 
 import (
+	"cmp"
 	"context"
 	"path/filepath"
 	"slices"
@@ -366,7 +367,115 @@ func TestChosenMoveConfirmsWhereItCannotBeUndone(t *testing.T) {
 	p.Find("id:trash-confirm >> text:" + confirmText(" 2 项", 5e9) + confirmRestore)
 }
 
-// TestLargeFileLinks: a large file's folder opens on the 空间分布 tab, and 设置 opens where the size is set.
+// TestMapAndListMarkEachOther: the pointer on a row lights its cell and the pointer on a cell its row; pressing the cell the small entries share picks the largest of them in the list.
+func TestMapAndListMarkEachOther(t *testing.T) {
+	svc := spacefake.Crowded(time.Now())
+	p := start(t, svc, newFakes(t), desktopOf(core.OSMacOS, false))
+	p.WaitFor(homeList, wait)
+	p.WaitFor(`id:treemap >> text:"Library"`, wait)
+	cell := func() *nsgotest.View {
+		return p.Find(`id:treemap >> role:button "打开 Library，` + spacefake.Size(60e9) + `"`)
+	}
+	row := func() *nsgotest.View { return p.Find(homeList + ` >> role:option "Library"`).Children[0] }
+	plain := cell().Style.Effects.Shadows
+	p.Hover(homeList + ` >> role:option "Library"`)
+	p.Settle()
+	if slices.Equal(cell().Style.Effects.Shadows, plain) {
+		t.Error("the row under the pointer does not mark its cell")
+	}
+	if row().Style.Background != 0 {
+		t.Error("the row is marked twice")
+	}
+	p.Hover(`id:treemap >> role:button "打开 Library，` + spacefake.Size(60e9) + `"`)
+	p.Settle()
+	if row().Style.Background == 0 {
+		t.Error("the cell under the pointer does not mark its row")
+	}
+
+	cells := p.Query("id:treemap >> role:button")
+	if len(cells) > 60 {
+		t.Errorf("%d folders have cells of their own", len(cells))
+	}
+	p.Press(`id:treemap >> text:/其他 .* 项/`)
+	p.Settle()
+	chosen := ""
+	for _, o := range p.Query(homeList + " >> role:option") {
+		if o.Props.Selected {
+			chosen = o.Props.Label
+		}
+	}
+	if chosen == "" || p.Exists(`id:treemap >> text:"`+chosen+`"`) {
+		t.Errorf("the shared cell chose %q", chosen)
+	}
+}
+
+// TestLongPathFoldsItsMiddle: a path with no room for its folders keeps the first and the last, with the others in a menu, on one line.
+func TestLongPathFoldsItsMiddle(t *testing.T) {
+	svc := spacefake.New(time.Now())
+	anc := []app.SpaceEntry{spacefake.Root}
+	path := spacefake.Home
+	for i, name := range []string{"Library", "Developer", "CoreSimulator", "Devices", "Containers and their data"} {
+		path = filepath.Join(path, name)
+		e := spacefake.Entry(100+i, app.SpaceDir, name, 6e9)
+		e.Path = path
+		anc = append(anc, e)
+		l := app.SpaceListing{Entry: e, Ancestors: slices.Clone(anc), Children: []app.SpaceEntry{spacefake.Data}}
+		svc.SetListing(e.ID, l)
+	}
+	deep := svc.Listings[104]
+	svc.SetListing(spacefake.Projects.ID, deep)
+	p := start(t, svc, newFakes(t), nsgotest.Size(760, 680), desktopOf(core.OSMacOS, false))
+	p.WaitFor(homeList, wait)
+	if up := p.Find("id:space-up"); !up.Props.Disabled {
+		t.Error("上层文件夹 is offered at the scanned location")
+	}
+	p.Press(homeList + ` >> role:button "Projects"`)
+	p.WaitFor("id:crumb-more", wait)
+	if got := p.Find("id:space-path-current").Text; got != "Containers and their data" {
+		t.Errorf("current %q", got)
+	}
+	if h := p.Find("id:space-path").Frame.Size.Height; h > 34 {
+		t.Errorf("the path is %v tall", h)
+	}
+	p.Press("id:crumb-more")
+	if got := p.menuLabels(); len(got) == 0 || got[0] != "Library" {
+		t.Fatalf("menu %q", got)
+	}
+	p.ChoosePopup("Library")
+	p.WaitFor(`role:group "Library 的内容"`, wait)
+	p.Press("id:space-up")
+	p.WaitFor(homeList, wait)
+}
+
+// TestLargeFilesByAge: 最久未改 puts the file changed longest ago first and one whose change is unknown last.
+func TestLargeFilesByAge(t *testing.T) {
+	svc := spacefake.New(time.Now())
+	old := spacefake.Entry(8, app.SpaceFile, "old.mov", 1e9)
+	old.ModTime = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	svc.Large = append(svc.Large, old)
+	p := start(t, svc, newFakes(t))
+	p.WaitFor(homeList, wait)
+	p.Press("id:tab-large")
+	p.WaitFor("id:space-large-by-age", wait)
+	order := func() (out []string) {
+		rows := p.Query("id:space-large >> role:option")
+		slices.SortFunc(rows, func(a, b *nsgotest.View) int { return cmp.Compare(p.topOf(a), p.topOf(b)) })
+		for _, o := range rows {
+			out = append(out, o.Props.Label)
+		}
+		return out
+	}
+	if got := order(); !slices.Equal(got, []string{"big.iso", "data.bin", "old.mov"}) {
+		t.Errorf("by size %q", got)
+	}
+	p.Press("id:space-large-by-age")
+	p.Settle()
+	if got := order(); !slices.Equal(got, []string{"old.mov", "big.iso", "data.bin"}) {
+		t.Errorf("by age %q", got)
+	}
+}
+
+// TestLargeFileLinks: a large file's folder opens on the 空间分布 tab, and the size they start at opens where it is set.
 func TestLargeFileLinks(t *testing.T) {
 	svc := spacefake.New(time.Now())
 	p := start(t, svc, newFakes(t))
@@ -384,7 +493,7 @@ func TestLargeFileLinks(t *testing.T) {
 	p.Press("id:space-large-settings")
 	p.Settle()
 	if p.nav.Current() != nav.Settings || p.nav.TakeSettingsTab() != nav.SettingsCleanup {
-		t.Errorf("设置 went to %q", p.nav.Current())
+		t.Errorf("the size went to %q", p.nav.Current())
 	}
 }
 
@@ -429,8 +538,8 @@ func TestDiskScanSaysHowFarItIs(t *testing.T) {
 	}
 }
 
-// TestActionBarStaysInView: the folders a scan could not read take room from the map, not the action bar, which stays pinned at the bottom of the window.
-func TestActionBarStaysInView(t *testing.T) {
+// TestBrowserStaysInView: the folders a scan could not read take room from the map and the list, which still end inside the window.
+func TestBrowserStaysInView(t *testing.T) {
 	svc := spacefake.New(time.Now())
 	svc.Kept.Denied, svc.Kept.DeniedPaths = 3, []string{spacefake.Home + "/Library/Mail"}
 	fakes := newFakes(t)
@@ -439,8 +548,8 @@ func TestActionBarStaysInView(t *testing.T) {
 	p.WaitFor("id:denied-banner", wait)
 	p.WaitFor(homeList, wait)
 	p.Settle()
-	if bottom := p.bottom("id:rescan"); bottom > 680 {
-		t.Errorf("重新扫描 ends at %v, below the window", bottom)
+	if bottom := p.bottom("id:space-browser"); bottom > 680 {
+		t.Errorf("the browser ends at %v, below the window", bottom)
 	}
 	if h := p.Find("id:space-browser").Frame.Size.Height; h < 340 {
 		t.Errorf("the browser is %v tall", h)
@@ -454,7 +563,7 @@ func TestBrowserFillsTheWindow(t *testing.T) {
 	p.WaitFor(homeList, wait)
 	p.Settle()
 	if gap := p.top("id:page-footer") - p.bottom("id:space-browser"); gap < 0 || gap > 40 {
-		t.Errorf("%v between the browser and the action bar", gap)
+		t.Errorf("%v between the browser and the end of the page", gap)
 	}
 	if page := p.Find("id:space-page"); page.Content.Height > page.Frame.Size.Height+1 {
 		t.Errorf("the page scrolls: content %v in %v", page.Content.Height, page.Frame.Size.Height)
@@ -486,7 +595,22 @@ func TestLargeListFits(t *testing.T) {
 	if page := q.Find("id:space-page"); page.Content.Height > page.Frame.Size.Height+1 {
 		t.Errorf("the page scrolls: content %v in %v", page.Content.Height, page.Frame.Size.Height)
 	}
-	if bottom, footer := q.bottom("id:space-large"), q.top("id:page-footer"); bottom > footer {
+	// Choosing the last row in view raises the bar, and the row stays over it.
+	var last string
+	for _, o := range q.Query(`id:space-large >> role:option`) {
+		if q.topOf(o)+float32(o.Frame.Size.Height) <= q.bottom("id:space-large") {
+			last = o.Props.Label
+		}
+	}
+	q.Press(`role:checkbox "选择 ` + last + `"`)
+	q.WaitFor("id:trash-chosen", wait)
+	q.Advance(time.Second)
+	q.Settle()
+	footer := q.top("id:page-footer")
+	if bottom := q.bottom("id:space-large"); bottom > footer {
 		t.Errorf("the list ends at %v, under the action bar at %v", bottom, footer)
+	}
+	if bottom := q.bottom(`id:space-large >> role:option "` + last + `"`); bottom > footer {
+		t.Errorf("%s ends at %v, under the action bar at %v", last, bottom, footer)
 	}
 }

@@ -1,7 +1,6 @@
 package space
 
 import (
-	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -17,6 +16,9 @@ import (
 
 // rowHeight is a row's height, for the list's estimate.
 const rowHeight = 52
+
+// listPadding is over the first row and under the last.
+const listPadding = 4
 
 // Detail is what a row says under an entry's name.
 type Detail uint8
@@ -44,7 +46,12 @@ type EntryList struct {
 	Entries func() []app.SpaceEntry
 	Detail  Detail
 	// Total is the folder's size, for the shares.
-	Total     func() int64
+	Total func() int64
+	// Hue is an entry's colour in the map, which its tile and its share bar repeat, and Link what the map beside the list shares with it; nil without a map (大文件).
+	Hue func(app.SpaceEntry) Hue
+	// Home is the user's home folder, written ~ in where a large file is, and what the page calls it; nil or "" while it is not known.
+	Home      func() (path, name string)
+	Link      *mapLink
 	Actions   EntryActions
 	Selection *base.Selection
 	Checks    bool
@@ -87,8 +94,8 @@ func (l EntryList) Render(cx *core.Scope) core.Node {
 			},
 			EstimatedSize: rowHeight, Ref: l.Ref,
 			Style:     core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)},
-			ListStyle: core.Style{Padding: core.Symmetric(4, 0)},
-			ItemStyle: core.Style{Cursor: core.CursorDefault, Hover: &core.Style{Background: pal.SurfaceRowHover}, Selected: &core.Style{Background: pal.RowSelected}},
+			ListStyle: core.Style{Padding: core.Symmetric(listPadding, 0)},
+			ItemStyle: core.Style{Cursor: core.CursorDefault, Hover: &core.Style{Background: pal.SurfaceRowHover}, AriaSelected: &core.Style{Background: pal.RowSelected}},
 		}}}
 }
 
@@ -111,15 +118,29 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 		}
 		return ShareOf(entry().Size, l.Total())
 	}
+	// textWidth is the width of the column of the name and what is under it, 0 before the first layout.
+	textWidth := core.NewSignal(cx, core.Points(0))
 	sub := func() string {
 		e := entry()
 		switch {
 		case l.Detail == DetailLocation:
-			return locationLine(l.Lang, e)
+			parent := format.ParentPath(e.Path)
+			if l.Home == nil {
+				return parent
+			}
+			home, name := l.Home()
+			if parent == home && name != "" {
+				return name
+			}
+			return format.Tilde(parent, home)
 		case e.Kind == app.SpaceDir && e.Denied:
 			return t.NoAccess()
 		case e.Kind == app.SpaceDir:
-			return FormatShare(share()) + " · " + FileCount(l.Lang, e.Files)
+			// Where the row has no room for the count it goes, rather than being cut.
+			whole := FormatShare(share()) + " · " + FileCount(l.Lang, e.Files)
+			if w := textWidth.Get(); w == 0 || cx.MeasureText(whole, core.Font{Family: kit.FontSans(), Size: kit.FontSmall}).Width <= float32(w)-2 {
+				return whole
+			}
 		}
 		return FormatShare(share())
 	}
@@ -133,18 +154,32 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 	case app.SpaceFile:
 		glyph = "file"
 	}
+	// hue is the colour of the entry's own cell; one the map folds away, or draws in the plain look of high contrast, has none.
+	hue := func() (Hue, bool) {
+		if l.Hue == nil || group || pal.HighContrast || l.Link.folded.Get()[entryKey(entry())] {
+			return 0, false
+		}
+		return l.Hue(entry()), true
+	}
 	icon := core.View{AccessibilityElementsHidden: func() bool { return true },
-		Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-			CornerRadius: kit.RadiusNavIcon, Background: pal.RowIconBg, Color: iconColor},
+		StyleFunc: func() core.Style {
+			st := core.Style{Width: core.Pt(28), Height: core.Pt(28), FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+				CornerRadius: kit.RadiusNavIcon, Background: pal.RowIconBg, Color: iconColor}
+			if h, ok := hue(); ok {
+				tone := h.tone()
+				st.Background, st.Color = core.RGBA(tone[1], 0.12), core.RGB(tone[1])
+				if pal.Dark {
+					st.Background, st.Color = core.RGBA(tone[0], 0.22), core.RGB(tone[0])
+				}
+			} else if l.Hue != nil {
+				st.Color = pal.TextSecondary
+			}
+			return st
+		},
 		Children: []core.Node{kit.Glyph{Name: glyph, Size: 16, Color: core.CurrentColor}}}
 
 	textStyle := core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.Text}
 	var title core.Node = core.Text{ContentFunc: name, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: textStyle}
-	// nameWidth is the width a folded group's name has in the row, 0 before the first layout.
-	nameWidth := core.NewSignal(cx, core.Points(0))
-	if group {
-		title = core.View{OnLayout: func(b core.Bounds) { nameWidth.Set(b.Size.Width) }, Style: core.Style{MinWidth: core.Pt(0)}, Children: []core.Node{title}}
-	}
 	if kind == app.SpaceDir {
 		title = core.View{Role: core.RoleButton, LabelFunc: name, NoFocus: true, OnPress: func(core.PressEvent) { l.Actions.OnOpen(entry()) },
 			Style: core.Style{AlignSelf: core.AlignStart, MaxWidth: core.Pct(100), Cursor: core.CursorPointer, Color: pal.Text,
@@ -160,7 +195,7 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 			OnPress: func(core.PressEvent) { l.Actions.OnOpenParent(entry()) },
 			Style: core.Style{AlignSelf: core.AlignStart, MaxWidth: core.Pct(100), Cursor: core.CursorPointer, Color: pal.TextMuted,
 				Hover: &core.Style{Color: pal.TextLinkHover}},
-			Children: []core.Node{core.Text{ContentFunc: sub, MaxLines: 1, EllipsizeMode: core.EllipsizeTail,
+			Children: []core.Node{core.Text{ContentFunc: sub, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle,
 				Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, FontVariant: core.FontTabularNums}}}}
 	}
 	text := []core.Node{title, detail}
@@ -168,8 +203,11 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 		text = append(text, core.View{AccessibilityElementsHidden: func() bool { return true },
 			Style: core.Style{Height: core.Pt(4), CornerRadius: kit.RadiusPill, Background: pal.ProgressTrack, Overflow: core.Hidden, Direction: core.Row},
 			Children: []core.Node{core.View{StyleFunc: func() core.Style {
-				return core.Style{Width: core.Pct(float32(share() * 100)), Height: core.Pct(100), CornerRadius: kit.RadiusPill,
-					Gradients: []core.Gradient{kit.ToneCyan.Gradient()}}
+				st := core.Style{Width: core.Pct(float32(share() * 100)), Height: core.Pct(100), CornerRadius: kit.RadiusPill, Background: pal.TextMuted}
+				if h, ok := hue(); ok {
+					st.Background, st.Gradients = 0, []core.Gradient{h.gradient(90, false)}
+				}
+				return st
 			}}}})
 	}
 
@@ -209,37 +247,51 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 	if l.Actions.Menu != nil && !group {
 		menu = kit.RowMenu(cx, func() []desktop.MenuItem { return l.Actions.Menu(cx, entry()) })
 	}
-	return core.View{OnContextMenu: menu, Tooltip: core.Dynamic(func(*core.Scope) core.Node {
+	var changed core.Node
+	if l.Detail == DetailLocation {
+		changed = core.Text{ContentFunc: func() string { return format.In(l.Lang).Relative(entry().ModTime, time.Now()) }, MaxLines: 1,
+			Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(76), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans(), FontSize: kit.FontSmall,
+				FontVariant: core.FontTabularNums, Color: pal.TextMuted}}
+	}
+	row := core.View{OnContextMenu: menu, Tooltip: core.Dynamic(func(*core.Scope) core.Node {
 		if p := entry().Path; p != "" {
 			return kit.TooltipOf(pal, p)
 		}
 		// A folded group has no path: its name shows whole where the row cuts it, and only there.
-		if whole, width := name(), nameWidth.Get(); width > 0 && cx.MeasureText(whole, core.Font{Family: textStyle.FontFamily, Size: textStyle.FontSize}).Width > float32(width) {
+		if whole, width := name(), textWidth.Get(); width > 0 && cx.MeasureText(whole, core.Font{Family: textStyle.FontFamily, Size: textStyle.FontSize}).Width > float32(width) {
 			return kit.TooltipOf(pal, whole)
 		}
 		return nil
 	}),
-		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, MinHeight: core.Pt(rowHeight), Padding: core.Edges{Top: 6, Right: 10, Bottom: 6, Left: 14}},
+		StyleFunc: func() core.Style {
+			st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, MinHeight: core.Pt(rowHeight), Padding: core.Edges{Top: 6, Right: 10, Bottom: 6, Left: 14}}
+			// The row whose cell the pointer is on looks as if it were on the row.
+			if l.Link != nil && l.Link.onCell.Get() == entryKey(entry()) {
+				st.Background = pal.SurfaceRowHover
+			}
+			return st
+		},
 		Children: []core.Node{
 			lead,
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: text},
+			core.View{OnLayout: func(b core.Bounds) { textWidth.Set(b.Size.Width) }, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 3}, Children: text},
+			changed,
 			core.Text{ContentFunc: func() string { return format.Bytes(entry().Size) },
 				Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(64), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans(), FontSize: kit.FontBody,
 					FontVariant: core.FontTabularNums, Color: pal.Text}},
 			actions,
 		}}
-}
-
-// locationLine is a large file's detail: the folder holding it and its age.
-func locationLine(lang string, e app.SpaceEntry) string {
-	var parts []string
-	if p := format.TruncateMiddle(format.ParentPath(e.Path), 64); p != "" {
-		parts = append(parts, p)
+	if l.Link != nil {
+		// under is the key the pointer marked as it came onto the row.
+		under := ""
+		leave := func() { pointerLeft(l.Link.onRow, under) }
+		row.OnMouseEnter = func(core.MouseEvent) {
+			under = entryKey(entry())
+			l.Link.onRow.Set(under)
+		}
+		row.OnMouseLeave = func(core.MouseEvent) { leave() }
+		cx.Cleanup(leave)
 	}
-	if t := format.In(lang).Relative(e.ModTime, time.Now()); t != "" {
-		parts = append(parts, t)
-	}
-	return strings.Join(parts, " · ")
+	return row
 }
 
 // rowCheck is a 28-point checkbox in a row's glyph place, called label, chosen with the row in sel: pressing it adds the row to the rows chosen or takes it out, where pressing the row chooses it alone. The list holds the keyboard, so it takes no Tab stop.
