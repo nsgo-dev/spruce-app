@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -420,6 +420,176 @@ Drag in one app at a time
 It isn't in the list of apps
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+更新
+更新中…
+再試行
+インストール済みのアプリを読み取り中
+インストール済みのアプリを読み取り中…
+インストール済みのアプリ
+インストール済みのアプリを読み取れませんでした
+アンインストールできるアプリは見つかりませんでした
+「アプリケーション」フォルダには、システムに付属するアプリしかありません。
+インストール済みプログラムのリストに、アンインストールできるデスクトッププログラムはありません。
+システムに付属するアプリは表示されません。
+アプリを検索
+並べ替え
+名前
+サイズ
+長く使っていない順
+インストール日
+検索に一致するアプリがありません
+アンインストールできるアプリがありません
+アプリ
+起動中
+計算中…
+サイズ不明
+たった今使用
+一度も使用していません
+たった今インストール
+アンインストール…
+アプリを選択
+最終使用
+不明
+場所
+アンインストール方法
+プログラム自身のアンインストーラ
+関連ファイル
+関連ファイルを検索中
+関連ファイルを検索中…
+残されるファイルは見つかりませんでした。アンインストールではアプリ本体だけを削除します。
+再チェック
+権限がないため読み取れない場所がありました。表示されているファイルとサイズは不完全な可能性があります。
+すべて選択
+すべて選択解除
+選択
+アプリ本体
+アプリのサポートファイル
+キャッシュ
+環境設定
+サンドボックスコンテナ
+共有コンテナ
+ウィンドウの状態
+ネットワークストレージ
+Webデータ
+ログ
+Cookie
+ログイン項目
+ユーザーデータ（Roaming）
+ローカルデータ（Local）
+インストールフォルダ
+選択中
+1個のプログラム
+アンインストール
+アンインストーラを開く
+準備中…
+アンインストーラを開いています…
+アンインストーラの終了を待っています…
+待つのをやめる
+システムから管理者の許可を求められた場合は、開いたウィンドウで許可してください
+アンインストールは完了しませんでした
+アンインストールされていません
+アンインストールウィンドウがまだ開いている場合は、そこでアンインストールを完了してから「再チェック」をクリックしてください。
+再チェック
+チェック中…
+残す
+アンインストールが中断されました
+アンインストールは実行されませんでした
+関連ファイルも変更されていません。
+アンインストールは途中で停止しました。残りの項目は変更されていません
+残されたファイルは見つかりませんでした
+取り消す
+元に戻しています…
+アプリは1つずつドラッグしてください
+アプリのリストに見つかりません
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+새로 고침
+새로 고치는 중…
+다시 시도
+설치된 앱 읽는 중
+설치된 앱 읽는 중…
+설치된 앱
+설치된 앱을 읽을 수 없습니다
+제거할 수 있는 앱을 찾지 못했습니다
+응용 프로그램 폴더에 시스템에 기본으로 포함된 앱 외에 다른 앱이 없습니다.
+설치된 프로그램 목록에 제거할 수 있는 데스크톱 프로그램이 없습니다.
+시스템에 기본으로 포함된 앱은 나열되지 않습니다.
+앱 검색
+정렬 기준
+이름
+크기
+오래 쓰지 않은 순
+설치 날짜
+검색과 일치하는 앱이 없습니다
+제거할 수 있는 앱이 없습니다
+앱
+실행 중
+계산 중…
+크기 알 수 없음
+방금 전 사용함
+사용한 적 없음
+방금 전 설치함
+제거…
+앱을 선택하세요
+마지막 사용
+알 수 없음
+위치
+제거 방법
+자체 제거 프로그램
+관련 파일
+관련 파일 찾는 중
+관련 파일 찾는 중…
+앱이 남긴 파일을 찾지 못했습니다. 제거하면 앱 자체만 제거됩니다.
+다시 확인
+권한이 없어 일부 위치를 읽을 수 없으므로, 나열된 파일과 크기가 완전하지 않을 수 있습니다.
+모두 선택
+모두 선택 해제
+선택
+앱
+앱 지원 파일
+캐시
+환경설정
+샌드박스 컨테이너
+공유 컨테이너
+창 상태
+네트워크 저장소
+웹 데이터
+로그
+쿠키
+로그인 항목
+사용자 데이터(Roaming)
+로컬 데이터(Local)
+설치 폴더
+선택됨
+프로그램 1개
+제거
+제거 프로그램 열기
+준비 중…
+제거 프로그램 여는 중…
+제거 프로그램 기다리는 중…
+그만 기다리기
+시스템에서 관리자 권한을 요청하면 열리는 창에서 승인하세요
+제거를 완료하지 못했습니다
+제거되지 않음
+제거 창이 아직 열려 있으면 그 창에서 제거를 완료한 다음 ‘다시 확인’을 클릭하세요.
+다시 확인
+확인 중…
+그대로 두기
+제거가 중단되었습니다
+제거가 실행되지 않았습니다
+관련 파일도 변경되지 않았습니다.
+제거가 도중에 중지되었습니다. 나머지 항목은 변경되지 않았습니다
+앱이 남긴 파일을 찾지 못함
+실행 취소
+되돌려 놓는 중…
+앱을 한 번에 하나씩 드래그하세요
+앱 목록에 없는 항목입니다
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 刷新
@@ -505,14 +675,105 @@ Cookie
 没有在应用列表里找到它
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+重新整理
+正在重新整理…
+重試
+正在讀取已安裝的 App
+正在讀取已安裝的 App…
+已安裝的 App
+無法讀取已安裝的 App
+沒有找到可以解除安裝的 App
+「應用程式」資料夾裡除了系統內建的 App，沒有其他 App。
+已安裝的程式清單裡沒有可以解除安裝的桌面程式。
+系統內建的 App 不會列出。
+搜尋 App
+排序方式
+名稱
+大小
+最久未使用
+安裝日期
+沒有符合搜尋的 App
+沒有可以解除安裝的 App
+App
+執行中
+正在計算…
+大小不明
+剛剛使用過
+從未使用
+剛剛安裝
+解除安裝…
+選擇一個 App
+上次使用
+不明
+位置
+解除安裝方式
+內建的解除安裝程式
+相關檔案
+正在尋找相關檔案
+正在尋找相關檔案…
+沒有找到它的殘留檔案，解除安裝時只會移除 App 本身。
+重新檢查
+部分位置沒有讀取權限，列出的檔案和大小可能不完整。
+全選
+全不選
+選取
+App 本身
+App 支援檔案
+快取
+偏好設定
+沙箱容器
+共用容器
+視窗狀態
+網路儲存資料
+網頁資料
+記錄檔
+Cookie
+登入項目
+使用者資料（Roaming）
+本機資料（Local）
+安裝資料夾
+已選取
+1 個程式
+解除安裝
+打開解除安裝程式
+正在準備…
+正在打開解除安裝程式…
+正在等待解除安裝程式…
+停止等待
+如果系統要求管理者授權，請在打開的視窗中確認
+解除安裝沒有完成
+未解除安裝
+如果解除安裝視窗還開著，請在那裡完成解除安裝，再按一下「重新檢查」。
+重新檢查
+正在檢查…
+保留
+解除安裝已中斷
+解除安裝沒有執行
+它的相關檔案也沒有變更。
+解除安裝中途停止，其餘項目沒有變更
+沒有找到它的殘留檔案
+復原
+正在放回原處…
+一次只能拖入一個 App
+在 App 清單裡找不到它
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -930,8 +1191,14 @@ func (msgs Messages) FootnoteWindows(trash string) string {
 		switch lang {
 		case "", "en":
 			return "This lists desktop programs installed by an installer. Uninstall Microsoft Store apps in Windows, under Settings > Apps. Uninstalling runs the program's own uninstaller; Spruce only moves the files it leaves behind to the " + msgs.arg(trash) + "."
+		case "ja":
+			return "インストーラでインストールしたデスクトッププログラムを表示しています。Microsoft Storeのアプリは、Windowsの「設定」→「アプリ」でアンインストールしてください。アンインストールではプログラム自身のアンインストーラを実行し、Spruceは残されたファイルを" + trash + "に移動するだけです。"
+		case "ko":
+			return "설치 프로그램으로 설치한 데스크톱 프로그램을 나열합니다. Microsoft Store 앱은 Windows의 설정 > 앱에서 제거하세요. 제거할 때는 프로그램 자체의 제거 프로그램이 실행되며, Spruce는 제거한 프로그램이 남긴 파일만 " + trash + "으로 옮깁니다."
 		case "zh-Hans":
 			return "这里列出通过安装程序安装的桌面程序；Microsoft Store 应用请在 Windows「设置 → 应用」中卸载。卸载时会运行程序自带的卸载程序，Spruce 只把它留下的文件移到" + trash + "。"
+		case "zh-Hant":
+			return "這裡列出透過安裝程式安裝的桌面程式；Microsoft Store 應用程式請在 Windows 的「設定 > 應用程式」中解除安裝。解除安裝時會執行程式本身的解除安裝程式，Spruce 只會將殘留檔案移到" + trash + "。"
 		}
 	}
 }
@@ -1032,8 +1299,14 @@ func (msgs Messages) AppCount(total int) string {
 				b.WriteString(" apps")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "個のアプリ"
+		case "ko":
+			return "앱 " + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개"
 		case "zh-Hans":
 			return "共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 个应用"
+		case "zh-Hant":
+			return "共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 個 App"
 		}
 	}
 }
@@ -1087,8 +1360,14 @@ func (msgs Messages) AppsFound(found int, total int) string {
 				b.WriteString(" apps")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "個中" + i18n.FormatNumberSkeleton("ja", float64(found), "group-off") + "個のアプリ"
+		case "ko":
+			return "앱 " + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(found), "group-off") + "개 찾음"
 		case "zh-Hans":
 			return "找到 " + i18n.FormatNumberSkeleton("zh-Hans", float64(found), "group-off") + " 个，共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 个应用"
+		case "zh-Hant":
+			return "找到 " + i18n.FormatNumberSkeleton("zh-Hant", float64(found), "group-off") + " 個，共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 個 App"
 		}
 	}
 }
@@ -1180,8 +1459,14 @@ func (msgs Messages) UsedAt(when string) string {
 		switch lang {
 		case "", "en":
 			return "Used " + msgs.arg(when)
+		case "ja":
+			return "最終使用：" + when
+		case "ko":
+			return when + " 사용함"
 		case "zh-Hans":
 			return when + "使用过"
+		case "zh-Hant":
+			return when + "使用過"
 		}
 	}
 }
@@ -1239,8 +1524,14 @@ func (msgs Messages) InstalledAt(when string) string {
 		switch lang {
 		case "", "en":
 			return "Installed " + msgs.arg(when)
+		case "ja":
+			return "インストール：" + when
+		case "ko":
+			return when + " 설치함"
 		case "zh-Hans":
 			return "安装于 " + when
+		case "zh-Hant":
+			return when + "安裝"
 		}
 	}
 }
@@ -1300,8 +1591,23 @@ func (msgs Messages) ShowIn(fileManager string) string {
 		switch lang {
 		case "", "en":
 			return "Show in " + msgs.arg(fileManager)
+		case "ja":
+			return fileManager + "で表示"
+		case "ko":
+			return fileManager + "에서 보기"
 		case "zh-Hans":
 			return "在" + fileManager + "中显示"
+		case "zh-Hant":
+			var b strings.Builder
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中顯示")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中顯示")
+			}
+			return b.String()
 		}
 	}
 }
@@ -1347,8 +1653,26 @@ func (msgs Messages) ShowItemIn(name string, fileManager string) string {
 		switch lang {
 		case "", "en":
 			return "Show " + msgs.arg(name) + " in " + msgs.arg(fileManager)
+		case "ja":
+			return name + "を" + fileManager + "で表示"
+		case "ko":
+			return fileManager + "에서 " + name + " 보기"
 		case "zh-Hans":
 			return "在" + fileManager + "中显示 " + name
+		case "zh-Hant":
+			var b strings.Builder
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中顯示")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中顯示")
+			}
+			b.WriteString("「")
+			b.WriteString(name)
+			b.WriteString("」")
+			return b.String()
 		}
 	}
 }
@@ -1399,8 +1723,14 @@ func (msgs Messages) DetailsOf(name string) string {
 		switch lang {
 		case "", "en":
 			return "Details of " + msgs.arg(name)
+		case "ja":
+			return name + "の詳細"
+		case "ko":
+			return name + " 세부 정보"
 		case "zh-Hans":
 			return name + " 的详情"
+		case "zh-Hant":
+			return "「" + name + "」的詳細資料"
 		}
 	}
 }
@@ -1442,7 +1772,13 @@ func (msgs Messages) Version(version string) string {
 		switch lang {
 		case "", "en":
 			return "Version " + msgs.arg(version)
+		case "ja":
+			return "バージョン" + version
+		case "ko":
+			return "버전 " + version
 		case "zh-Hans":
+			return "版本 " + version
+		case "zh-Hant":
 			return "版本 " + version
 		}
 	}
@@ -1530,8 +1866,14 @@ func (msgs Messages) MethodNote(name string, trash string) string {
 		switch lang {
 		case "", "en":
 			return "Uninstalling opens the uninstaller that comes with “" + msgs.arg(name) + "”. Follow its steps to finish. When it ends, Spruce looks for the files it left in your user folder, and you decide whether to move them to the " + msgs.arg(trash) + "."
+		case "ja":
+			return "アンインストールすると、「" + name + "」に付属するアンインストーラが開きます。その手順に従って完了してください。終了後、Spruceがユーザーフォルダに残されたファイルを探します。" + trash + "に移動するかどうかはご自分で決められます。"
+		case "ko":
+			return "제거하면 ‘" + name + "’ 앱에 포함된 제거 프로그램이 열립니다. 안내에 따라 완료하세요. 제거 프로그램이 끝나면 Spruce에서 이 앱이 사용자 폴더에 남긴 파일을 찾으며, 파일을 " + trash + "으로 옮길지는 직접 결정합니다."
 		case "zh-Hans":
 			return "卸载时会打开「" + name + "」自带的卸载程序，请按它的提示完成。它结束后，Spruce 会查找它在你的用户文件夹里留下的文件，由你决定是否移到" + trash + "。"
+		case "zh-Hant":
+			return "解除安裝時會打開「" + name + "」內建的解除安裝程式，請依照它的步驟完成。它結束後，Spruce 會尋找它在你的使用者資料夾裡留下的殘留檔案，由你決定是否移到" + trash + "。"
 		}
 	}
 }
@@ -1603,8 +1945,14 @@ func (msgs Messages) QuitBefore(name string) string {
 		switch lang {
 		case "", "en":
 			return "Quit “" + msgs.arg(name) + "” before you uninstall it"
+		case "ja":
+			return "アンインストールの前に「" + name + "」を終了してください"
+		case "ko":
+			return "제거하기 전에 ‘" + name + "’ 앱을 종료하세요"
 		case "zh-Hans":
 			return "请先退出「" + name + "」再卸载"
+		case "zh-Hant":
+			return "請先結束「" + name + "」再解除安裝"
 		}
 	}
 }
@@ -1648,8 +1996,14 @@ func (msgs Messages) QuitFirst(name string) string {
 		switch lang {
 		case "", "en":
 			return "Quit “" + msgs.arg(name) + "” first"
+		case "ja":
+			return "先に「" + name + "」を終了してください"
+		case "ko":
+			return "먼저 ‘" + name + "’ 앱을 종료하세요"
 		case "zh-Hans":
 			return "先退出「" + name + "」"
+		case "zh-Hant":
+			return "請先結束「" + name + "」"
 		}
 	}
 }
@@ -1702,8 +2056,14 @@ func (msgs Messages) SharedWith(name string, path string) string {
 		switch lang {
 		case "", "en":
 			return "Another copy of “" + msgs.arg(name) + "” (" + msgs.arg(path) + ") may also use these files, so none of them is selected by default."
+		case "ja":
+			return "「" + name + "」の別のコピー（" + path + "）もこれらのファイルを使っている可能性があるため、デフォルトでは何も選択されていません。"
+		case "ko":
+			return "‘" + name + "’ 앱의 다른 사본(" + path + ")도 이 파일을 사용할 수 있으므로 기본적으로 아무것도 선택되어 있지 않습니다."
 		case "zh-Hans":
 			return "另有一份「" + name + "」（" + path + "）可能也在使用这些文件，所以默认都不勾选。"
+		case "zh-Hant":
+			return "另一份「" + name + "」（" + path + "）可能也在使用這些檔案，因此預設都不選取。"
 		}
 	}
 }
@@ -1768,8 +2128,14 @@ func (msgs Messages) LeftoversSelected(count int, total int, size string) string
 			b.WriteString(msgs.arg(size))
 			b.WriteString(" in total")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "項目中" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を選択、合計" + size
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개 선택됨, 총 " + size
 		case "zh-Hans":
 			return "已选 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 项，共 " + size
+		case "zh-Hant":
+			return "已選取 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 項，共 " + size
 		}
 	}
 }
@@ -1838,7 +2204,13 @@ func (msgs Messages) LeftoverLabel(kind string, name string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(kind) + ": " + msgs.arg(name)
+		case "ja":
+			return kind + "：" + name
+		case "ko":
+			return kind + ": " + name
 		case "zh-Hans":
+			return kind + "：" + name
+		case "zh-Hant":
 			return kind + "：" + name
 		}
 	}
@@ -2006,8 +2378,14 @@ func (msgs Messages) SelectedItems(count int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項"
 		}
 	}
 }
@@ -2058,8 +2436,14 @@ func (msgs Messages) ToTrash(trash string) string {
 		switch lang {
 		case "", "en":
 			return "To move to the " + msgs.arg(trash)
+		case "ja":
+			return trash + "に移動する容量"
+		case "ko":
+			return trash + "으로 옮길 용량"
 		case "zh-Hans":
 			return "将移到" + trash
+		case "zh-Hant":
+			return "將移到" + trash
 		}
 	}
 }
@@ -2110,8 +2494,14 @@ func (msgs Messages) ConfirmTitle(name string) string {
 		switch lang {
 		case "", "en":
 			return "Uninstall “" + msgs.arg(name) + "”?"
+		case "ja":
+			return "「" + name + "」をアンインストールしますか？"
+		case "ko":
+			return "‘" + name + "’ 앱을 제거할까요?"
 		case "zh-Hans":
 			return "卸载「" + name + "」"
+		case "zh-Hant":
+			return "解除安裝「" + name + "」？"
 		}
 	}
 }
@@ -2155,8 +2545,14 @@ func (msgs Messages) ConfirmApp(name string, size string, trash string) string {
 		switch lang {
 		case "", "en":
 			return "“" + msgs.arg(name) + "” (" + msgs.arg(size) + " in total) will be moved to the " + msgs.arg(trash) + ". You can put it back at any time."
+		case "ja":
+			return "「" + name + "」（合計" + size + "）を" + trash + "に移動します。いつでも元に戻せます。"
+		case "ko":
+			return "‘" + name + "’ 앱(총 " + size + ")을 " + trash + "으로 옮깁니다. 언제든지 원래 위치로 되돌려 놓을 수 있습니다."
 		case "zh-Hans":
 			return "「" + name + "」（共 " + size + "）会移到" + trash + "，可以随时放回。"
+		case "zh-Hant":
+			return "「" + name + "」（共 " + size + "）會移到" + trash + "，可以隨時放回原處。"
 		}
 	}
 }
@@ -2217,8 +2613,14 @@ func (msgs Messages) ConfirmAppAndFiles(name string, count int, size string, tra
 			b.WriteString(msgs.arg(trash))
 			b.WriteString(". You can put them back at any time.")
 			return b.String()
+		case "ja":
+			return "「" + name + "」と選択した" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個の関連ファイル（合計" + size + "）を" + trash + "に移動します。いつでも元に戻せます。"
+		case "ko":
+			return "‘" + name + "’ 앱과 선택한 관련 파일 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개(총 " + size + ")를 " + trash + "으로 옮깁니다. 언제든지 원래 위치로 되돌려 놓을 수 있습니다."
 		case "zh-Hans":
 			return "「" + name + "」和勾选的 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个相关文件（共 " + size + "）会移到" + trash + "，可以随时放回。"
+		case "zh-Hant":
+			return "「" + name + "」和選取的 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個相關檔案（共 " + size + "）會移到" + trash + "，可以隨時放回原處。"
 		}
 	}
 }
@@ -2262,8 +2664,14 @@ func (msgs Messages) ConfirmUninstaller(name string, trash string) string {
 		switch lang {
 		case "", "en":
 			return "The uninstaller that comes with “" + msgs.arg(name) + "” will open. Follow its steps to finish uninstalling. When it ends, Spruce looks for the files it left behind, and you decide whether to move them to the " + msgs.arg(trash) + "."
+		case "ja":
+			return "「" + name + "」に付属するアンインストーラが開きます。その手順に従ってアンインストールを完了してください。終了後、Spruceが残されたファイルを探します。" + trash + "に移動するかどうかはご自分で決められます。"
+		case "ko":
+			return "‘" + name + "’ 앱에 포함된 제거 프로그램이 열립니다. 안내에 따라 제거를 완료하세요. 제거 프로그램이 끝나면 Spruce에서 이 앱이 남긴 파일을 찾으며, 파일을 " + trash + "으로 옮길지는 직접 결정합니다."
 		case "zh-Hans":
 			return "将打开「" + name + "」自带的卸载程序，请按它的提示完成卸载。它结束后，Spruce 会查找它留下的文件，由你决定是否移到" + trash + "。"
+		case "zh-Hant":
+			return "將打開「" + name + "」內建的解除安裝程式，請依照它的步驟完成解除安裝。它結束後，Spruce 會尋找殘留檔案，由你決定是否移到" + trash + "。"
 		}
 	}
 }
@@ -2312,8 +2720,14 @@ func (msgs Messages) Uninstalling(name string) string {
 		switch lang {
 		case "", "en":
 			return "Uninstalling “" + msgs.arg(name) + "”…"
+		case "ja":
+			return "「" + name + "」をアンインストール中…"
+		case "ko":
+			return "‘" + name + "’ 앱 제거 중…"
 		case "zh-Hans":
 			return "正在卸载「" + name + "」…"
+		case "zh-Hant":
+			return "正在解除安裝「" + name + "」…"
 		}
 	}
 }
@@ -2355,8 +2769,14 @@ func (msgs Messages) MovingBack(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Moving to the " + msgs.arg(trash) + ". It can be put back at any time"
+		case "ja":
+			return trash + "に移動中。いつでも元に戻せます"
+		case "ko":
+			return trash + "으로 옮기는 중입니다. 언제든지 원래 위치로 되돌려 놓을 수 있습니다"
 		case "zh-Hans":
 			return "移到" + trash + "，可以随时放回"
+		case "zh-Hant":
+			return "正在移到" + trash + "，可以隨時放回原處"
 		}
 	}
 }
@@ -2400,8 +2820,14 @@ func (msgs Messages) Progress(done int, total int, size string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(done))) + "/" + msgs.arg(i18n.FormatNumber("en", float64(total))) + " processed · " + msgs.arg(size) + " freed"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "項目中" + i18n.FormatNumberSkeleton("ja", float64(done), "group-off") + "項目を処理 · " + size + "を解放"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(done), "group-off") + "개 처리됨 · " + size + " 확보"
 		case "zh-Hans":
 			return "已处理 " + i18n.FormatNumberSkeleton("zh-Hans", float64(done), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " · 已释放 " + size
+		case "zh-Hant":
+			return "已處理 " + i18n.FormatNumberSkeleton("zh-Hant", float64(done), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " · 已釋放 " + size
 		}
 	}
 }
@@ -2464,8 +2890,14 @@ func (msgs Messages) WaitingFor(name string) string {
 		switch lang {
 		case "", "en":
 			return "Waiting for the uninstaller of “" + msgs.arg(name) + "”…"
+		case "ja":
+			return "「" + name + "」のアンインストーラの終了を待っています…"
+		case "ko":
+			return "‘" + name + "’ 앱의 제거 프로그램 기다리는 중…"
 		case "zh-Hans":
 			return "正在等待「" + name + "」的卸载程序…"
+		case "zh-Hant":
+			return "正在等待「" + name + "」的解除安裝程式…"
 		}
 	}
 }
@@ -2514,8 +2946,14 @@ func (msgs Messages) WaitingSub(name string) string {
 		switch lang {
 		case "", "en":
 			return "Finish in the uninstall window of “" + msgs.arg(name) + "”"
+		case "ja":
+			return "「" + name + "」のアンインストールウィンドウで操作を完了してください"
+		case "ko":
+			return "‘" + name + "’ 앱의 제거 창에서 완료하세요"
 		case "zh-Hans":
 			return "请在「" + name + "」的卸载窗口中完成操作"
+		case "zh-Hant":
+			return "請在「" + name + "」的解除安裝視窗中完成操作"
 		}
 	}
 }
@@ -2580,8 +3018,14 @@ func (msgs Messages) NotRemovedStopped(name string) string {
 		switch lang {
 		case "", "en":
 			return "Spruce stopped waiting for the uninstaller. “" + msgs.arg(name) + "” is still among the installed programs."
+		case "ja":
+			return "アンインストーラの終了を待つのをやめました。「" + name + "」はまだインストール済みプログラムのリストにあります。"
+		case "ko":
+			return "Spruce가 제거 프로그램을 더 이상 기다리지 않습니다. ‘" + name + "’ 앱이 아직 설치된 프로그램에 있습니다."
 		case "zh-Hans":
 			return "已不再等待卸载程序，「" + name + "」仍在已安装的程序中。"
+		case "zh-Hant":
+			return "Spruce 已停止等待解除安裝程式，「" + name + "」仍在已安裝的程式中。"
 		}
 	}
 }
@@ -2623,8 +3067,14 @@ func (msgs Messages) NotRemovedExited(name string) string {
 		switch lang {
 		case "", "en":
 			return "The uninstaller has exited, but “" + msgs.arg(name) + "” is still among the installed programs."
+		case "ja":
+			return "アンインストーラは終了しましたが、「" + name + "」はまだインストール済みプログラムのリストにあります。"
+		case "ko":
+			return "제거 프로그램이 종료되었지만 ‘" + name + "’ 앱이 아직 설치된 프로그램에 있습니다."
 		case "zh-Hans":
 			return "卸载程序已退出，但「" + name + "」仍在已安装的程序中。"
+		case "zh-Hant":
+			return "解除安裝程式已結束，但「" + name + "」仍在已安裝的程式中。"
 		}
 	}
 }
@@ -2689,8 +3139,14 @@ func (msgs Messages) StillInstalled(name string) string {
 		switch lang {
 		case "", "en":
 			return "“" + msgs.arg(name) + "” is still among the installed programs"
+		case "ja":
+			return "「" + name + "」はまだインストール済みプログラムのリストにあります"
+		case "ko":
+			return "‘" + name + "’ 앱이 아직 설치된 프로그램에 있습니다"
 		case "zh-Hans":
 			return "「" + name + "」仍在已安装的程序中"
+		case "zh-Hant":
+			return "「" + name + "」仍在已安裝的程式中"
 		}
 	}
 }
@@ -2732,8 +3188,14 @@ func (msgs Messages) LeftoversTitle(name string) string {
 		switch lang {
 		case "", "en":
 			return "Files left by “" + msgs.arg(name) + "”"
+		case "ja":
+			return "「" + name + "」が残したファイル"
+		case "ko":
+			return "‘" + name + "’ 앱이 남긴 파일"
 		case "zh-Hans":
 			return "「" + name + "」留下的文件"
+		case "zh-Hant":
+			return "「" + name + "」的殘留檔案"
 		}
 	}
 }
@@ -2777,8 +3239,14 @@ func (msgs Messages) LeftoversMessage(name string, trash string) string {
 		switch lang {
 		case "", "en":
 			return "The uninstaller removed “" + msgs.arg(name) + "”. Below are the files it left in your user folder. The selected ones will be moved to the " + msgs.arg(trash) + ", and you can put them back at any time."
+		case "ja":
+			return "アンインストーラが「" + name + "」を削除しました。ユーザーフォルダに残されたファイルは次のとおりです。選択したものは" + trash + "に移動され、いつでも元に戻せます。"
+		case "ko":
+			return "제거 프로그램이 ‘" + name + "’ 앱을 제거했습니다. 아래는 이 앱이 사용자 폴더에 남긴 파일입니다. 선택한 파일은 " + trash + "으로 옮겨지며, 언제든지 원래 위치로 되돌려 놓을 수 있습니다."
 		case "zh-Hans":
 			return "卸载程序已移除「" + name + "」。下面是它在你的用户文件夹里留下的文件，勾选的会移到" + trash + "，可以随时放回。"
+		case "zh-Hant":
+			return "解除安裝程式已移除「" + name + "」。以下是它在你的使用者資料夾裡留下的殘留檔案，選取的會移到" + trash + "，可以隨時放回原處。"
 		}
 	}
 }
@@ -2831,7 +3299,13 @@ func (msgs Messages) MoveFound(trash string, size string) string {
 		switch lang {
 		case "", "en":
 			return "Move to " + msgs.arg(trash) + " (" + msgs.arg(size) + ")"
+		case "ja":
+			return trash + "に移動（" + size + "）"
+		case "ko":
+			return trash + "으로 옮기기(" + size + ")"
 		case "zh-Hans":
+			return "移到" + trash + "（" + size + "）"
+		case "zh-Hant":
 			return "移到" + trash + "（" + size + "）"
 		}
 	}
@@ -2874,8 +3348,14 @@ func (msgs Messages) DoneTitle(name string) string {
 		switch lang {
 		case "", "en":
 			return "Uninstalled “" + msgs.arg(name) + "”"
+		case "ja":
+			return "「" + name + "」をアンインストールしました"
+		case "ko":
+			return "‘" + name + "’ 앱을 제거했습니다"
 		case "zh-Hans":
 			return "已卸载「" + name + "」"
+		case "zh-Hant":
+			return "已解除安裝「" + name + "」"
 		}
 	}
 }
@@ -2917,8 +3397,14 @@ func (msgs Messages) FailedTitle(name string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't uninstall “" + msgs.arg(name) + "”"
+		case "ja":
+			return "「" + name + "」をアンインストールできませんでした"
+		case "ko":
+			return "‘" + name + "’ 앱을 제거하지 못했습니다"
 		case "zh-Hans":
 			return "没能卸载「" + name + "」"
+		case "zh-Hant":
+			return "無法解除安裝「" + name + "」"
 		}
 	}
 }
@@ -2981,7 +3467,13 @@ func (msgs Messages) AppMoved(name string, trash string) string {
 		switch lang {
 		case "", "en":
 			return "“" + msgs.arg(name) + "” was moved to the " + msgs.arg(trash)
+		case "ja":
+			return "「" + name + "」を" + trash + "に移動しました"
+		case "ko":
+			return "‘" + name + "’ 앱을 " + trash + "으로 옮김"
 		case "zh-Hans":
+			return "「" + name + "」已移到" + trash
+		case "zh-Hant":
 			return "「" + name + "」已移到" + trash
 		}
 	}
@@ -3024,8 +3516,14 @@ func (msgs Messages) UninstallerRemoved(name string) string {
 		switch lang {
 		case "", "en":
 			return "The uninstaller removed “" + msgs.arg(name) + "”"
+		case "ja":
+			return "アンインストーラが「" + name + "」を削除しました"
+		case "ko":
+			return "제거 프로그램이 ‘" + name + "’ 앱을 제거함"
 		case "zh-Hans":
 			return "卸载程序已移除「" + name + "」"
+		case "zh-Hant":
+			return "解除安裝程式已移除「" + name + "」"
 		}
 	}
 }
@@ -3081,8 +3579,14 @@ func (msgs Messages) FilesMoved(count int, trash string) string {
 			b.WriteString(" moved to the ")
 			b.WriteString(msgs.arg(trash))
 			return b.String()
+		case "ja":
+			return "関連ファイル：" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を" + trash + "に移動しました"
+		case "ko":
+			return "관련 파일: 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "相关文件：" + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项已移到" + trash
+		case "zh-Hant":
+			return "相關檔案：已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項移到" + trash
 		}
 	}
 }
@@ -3135,8 +3639,14 @@ func (msgs Messages) FilesFailed(count int) string {
 			}
 			b.WriteString(" couldn't be processed")
 			return b.String()
+		case "ja":
+			return "関連ファイル：" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目は処理できませんでした"
+		case "ko":
+			return "관련 파일: 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개 처리하지 못함"
 		case "zh-Hans":
 			return "相关文件：" + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项未能处理"
+		case "zh-Hant":
+			return "相關檔案：" + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項無法處理"
 		}
 	}
 }
@@ -3180,7 +3690,13 @@ func (msgs Messages) Failure(name string, reason string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(name) + ": " + msgs.arg(reason)
+		case "ja":
+			return name + "：" + reason
+		case "ko":
+			return name + ": " + reason
 		case "zh-Hans":
+			return name + "：" + reason
+		case "zh-Hant":
 			return name + "：" + reason
 		}
 	}
@@ -3233,8 +3749,14 @@ func (msgs Messages) MoreFailed(count int) string {
 			}
 			b.WriteString(" couldn't be processed")
 			return b.String()
+		case "ja":
+			return "ほかに" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を処理できませんでした"
+		case "ko":
+			return "그 밖에 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 처리하지 못함"
 		case "zh-Hans":
 			return "另有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项未能处理"
+		case "zh-Hant":
+			return "另有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項無法處理"
 		}
 	}
 }
@@ -3285,8 +3807,14 @@ func (msgs Messages) Skipped(count int) string {
 				b.WriteString(" items no longer existed after the search and were skipped")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目は検索後に存在しなくなったため、スキップしました"
+		case "ko":
+			return "검색 후 없어진 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 건너뜀"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项在查找后已不存在，已跳过"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項在尋找後已不存在，已略過"
 		}
 	}
 }
@@ -3335,8 +3863,14 @@ func (msgs Messages) FreedWhenEmptied(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Items moved to the " + msgs.arg(trash) + " free up space only once the " + msgs.arg(trash) + " is emptied"
+		case "ja":
+			return trash + "に移動した項目の容量は、" + trash + "を空にするまで解放されません"
+		case "ko":
+			return trash + "으로 옮긴 항목은 " + trash + "을 비워야 공간이 확보됩니다"
 		case "zh-Hans":
 			return "移到" + trash + "的项目在清空" + trash + "后才会释放空间"
+		case "zh-Hant":
+			return "移到" + trash + "的項目，要清空" + trash + "後才會釋放空間"
 		}
 	}
 }
@@ -3396,8 +3930,14 @@ func (msgs Messages) FilesKept(count int) string {
 				b.WriteString(" related files it left weren't changed")
 			}
 			return b.String()
+		case "ja":
+			return "残された" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個の関連ファイルは変更されていません"
+		case "ko":
+			return "앱이 남긴 관련 파일 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개는 변경되지 않음"
 		case "zh-Hans":
 			return "留下的 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个相关文件没有改动"
+		case "zh-Hant":
+			return "留下的 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個相關檔案沒有變更"
 		}
 	}
 }
@@ -3439,8 +3979,14 @@ func (msgs Messages) FindFailed(reason string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't look for the files it left: " + msgs.arg(reason)
+		case "ja":
+			return "残されたファイルを検索できませんでした：" + reason
+		case "ko":
+			return "앱이 남긴 파일을 검색할 수 없음: " + reason
 		case "zh-Hans":
 			return "没能查找它留下的文件：" + reason
+		case "zh-Hant":
+			return "無法尋找它的殘留檔案：" + reason
 		}
 	}
 }
@@ -3484,8 +4030,14 @@ func (msgs Messages) ToastDone(name string, size string, trash string) string {
 		switch lang {
 		case "", "en":
 			return "Uninstalled “" + msgs.arg(name) + "”. " + msgs.arg(size) + " moved to the " + msgs.arg(trash)
+		case "ja":
+			return "「" + name + "」をアンインストールしました。" + size + "を" + trash + "に移動しました"
+		case "ko":
+			return "‘" + name + "’ 앱 제거됨. " + size + "를 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "已卸载「" + name + "」，" + size + " 已移到" + trash
+		case "zh-Hant":
+			return "已解除安裝「" + name + "」，已將 " + size + " 移到" + trash
 		}
 	}
 }
@@ -3529,8 +4081,14 @@ func (msgs Messages) ToastNotRecorded(text string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(text) + ". This action wasn't written to the history."
+		case "ja":
+			return text + "。この操作は履歴に保存されませんでした。"
+		case "ko":
+			return text + ". 이 작업은 작업 기록에 저장되지 않았습니다."
 		case "zh-Hans":
 			return text + "。这次操作没有写入历史。"
+		case "zh-Hant":
+			return text + "。這次操作沒有寫入操作記錄。"
 		}
 	}
 }
@@ -3586,8 +4144,14 @@ func (msgs Messages) CopyFailed(name string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't copy “" + msgs.arg(name) + "”"
+		case "ja":
+			return "「" + name + "」をコピーできませんでした"
+		case "ko":
+			return "‘" + name + "’ 앱을 복사할 수 없음"
 		case "zh-Hans":
 			return "无法拷贝「" + name + "」"
+		case "zh-Hant":
+			return "無法複製「" + name + "」"
 		}
 	}
 }

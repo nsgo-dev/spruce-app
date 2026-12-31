@@ -15,8 +15,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -170,6 +170,50 @@ Putting back…
 Put back
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+履歴を消去
+再試行
+まだ記録がありません
+メンテナンスやクリーンアップを実行すると、結果がここに記録されます。
+履歴を検索
+"解放した容量の合計 "
+すべて
+種類で絞り込む
+今日
+昨日
+提案されたクリーンアップ
+自動クリーンアップ
+元に戻す
+そのほかの操作
+結果は記録されていません
+元に戻す
+元に戻しています…
+元に戻しました
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+작업 기록 지우기
+다시 시도
+아직 기록이 없습니다
+유지 관리나 정리를 실행하면 결과가 여기에 기록됩니다.
+작업 기록 검색
+"총 확보 공간 "
+모두
+유형별 필터
+오늘
+어제
+추천 정리
+자동 정리
+원래 위치로 되돌려 놓기
+기타 작업
+기록된 결과 없음
+되돌려 놓기
+되돌려 놓는 중…
+원래 위치로 되돌려 놓음
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 清空历史
@@ -192,14 +236,42 @@ var textsZhHans = i18n.NewTextLines(`
 已放回原处
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+清除操作記錄
+重試
+還沒有操作記錄
+執行維護或清理後，每次的結果都會記錄在這裡。
+搜尋操作記錄
+"累計釋放 "
+全部
+依類型篩選
+今天
+昨天
+依建議清理
+自動清理
+放回原處
+其他操作
+沒有記錄結果
+放回原處
+正在放回原處…
+已放回原處
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -426,8 +498,14 @@ func (msgs Messages) LoadError(reason string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't read the history: " + msgs.arg(reason)
+		case "ja":
+			return "履歴を読み取れませんでした：" + reason
+		case "ko":
+			return "작업 기록을 읽을 수 없음: " + reason
 		case "zh-Hans":
 			return "无法读取操作历史：" + reason
+		case "zh-Hant":
+			return "無法讀取操作記錄：" + reason
 		}
 	}
 }
@@ -511,8 +589,14 @@ func (msgs Messages) CountShown(shown int, total int) string {
 				b.WriteString(" records")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "件中" + i18n.FormatNumberSkeleton("ja", float64(shown), "group-off") + "件を表示"
+		case "ko":
+			return "기록 " + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(shown), "group-off") + "개 표시"
 		case "zh-Hans":
 			return "显示 " + i18n.FormatNumberSkeleton("zh-Hans", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 项"
+		case "zh-Hant":
+			return "顯示 " + i18n.FormatNumberSkeleton("zh-Hant", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 筆記錄"
 		}
 	}
 }
@@ -563,8 +647,14 @@ func (msgs Messages) Count(count int) string {
 				b.WriteString(" records")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "件"
+		case "ko":
+			return "기록 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return "共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 条记录"
+		case "zh-Hant":
+			return "共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 筆記錄"
 		}
 	}
 }
@@ -624,8 +714,14 @@ func (msgs Messages) CountKept(count int, days int) string {
 				b.WriteString(" days")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "件、過去" + i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日分を保存"
+		case "ko":
+			return "기록 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개, 최근 " + i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일 동안 보관"
 		case "zh-Hans":
 			return "共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 条记录，保留最近 " + i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天"
+		case "zh-Hant":
+			return "共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 筆記錄，保留最近 " + i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天"
 		}
 	}
 }
@@ -741,7 +837,13 @@ func (msgs Messages) RunLabel(title string, summary string, time_ string) string
 		switch lang {
 		case "", "en":
 			return msgs.arg(title) + ", " + msgs.arg(summary) + ", " + msgs.arg(time_)
+		case "ja":
+			return title + "、" + summary + "、" + time_
+		case "ko":
+			return title + ", " + summary + ", " + time_
 		case "zh-Hans":
+			return title + "，" + summary + "，" + time_
+		case "zh-Hant":
 			return title + "，" + summary + "，" + time_
 		}
 	}
@@ -817,6 +919,37 @@ func (msgs Messages) SummaryTasks(done int, left int) string {
 				}
 			}
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(done), "group-off"))
+			b.WriteString("件のタスクが完了")
+			switch {
+			case left == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(left)) {
+				default:
+					b.WriteString("、")
+					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(left), "group-off"))
+					b.WriteString("件は未完了")
+				}
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			b.WriteString("작업 ")
+			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(done), "group-off"))
+			b.WriteString("개 완료")
+			switch {
+			case left == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(left)) {
+				default:
+					b.WriteString(", ")
+					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(left), "group-off"))
+					b.WriteString("개 미완료")
+				}
+			}
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			b.WriteString("完成 ")
@@ -830,6 +963,22 @@ func (msgs Messages) SummaryTasks(done int, left int) string {
 					b.WriteString("，")
 					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(left), "group-off"))
 					b.WriteString(" 项未完成")
+				}
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("已完成 ")
+			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(done), "group-off"))
+			b.WriteString(" 項任務")
+			switch {
+			case left == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(left)) {
+				default:
+					b.WriteString("，")
+					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(left), "group-off"))
+					b.WriteString(" 項未完成")
 				}
 			}
 			return b.String()
@@ -904,6 +1053,40 @@ func (msgs Messages) SummaryFreed(size string, items int, failed int) string {
 				}
 			}
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			b.WriteString(size)
+			b.WriteString("を解放、")
+			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(items), "group-off"))
+			b.WriteString("項目")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(failed)) {
+				default:
+					b.WriteString("、")
+					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
+					b.WriteString("項目は処理できませんでした")
+				}
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			b.WriteString(size)
+			b.WriteString(" 확보, 항목 ")
+			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(items), "group-off"))
+			b.WriteString("개")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(failed)) {
+				default:
+					b.WriteString(", ")
+					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
+					b.WriteString("개 처리하지 못함")
+				}
+			}
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			b.WriteString("释放 ")
@@ -919,6 +1102,24 @@ func (msgs Messages) SummaryFreed(size string, items int, failed int) string {
 					b.WriteString("，")
 					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
 					b.WriteString(" 项未能处理")
+				}
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("已釋放 ")
+			b.WriteString(size)
+			b.WriteString("，")
+			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off"))
+			b.WriteString(" 項")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(failed)) {
+				default:
+					b.WriteString("，")
+					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
+					b.WriteString(" 項無法處理")
 				}
 			}
 			return b.String()
@@ -995,6 +1196,44 @@ func (msgs Messages) SummaryTrashed(size string, trash string, items int, failed
 				}
 			}
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			b.WriteString(size)
+			b.WriteString("を")
+			b.WriteString(trash)
+			b.WriteString("に移動、")
+			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(items), "group-off"))
+			b.WriteString("項目")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(failed)) {
+				default:
+					b.WriteString("、")
+					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
+					b.WriteString("項目は処理できませんでした")
+				}
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			b.WriteString(size)
+			b.WriteString("를 ")
+			b.WriteString(trash)
+			b.WriteString("으로 옮김, 항목 ")
+			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(items), "group-off"))
+			b.WriteString("개")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(failed)) {
+				default:
+					b.WriteString(", ")
+					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
+					b.WriteString("개 처리하지 못함")
+				}
+			}
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			b.WriteString("移到")
@@ -1012,6 +1251,26 @@ func (msgs Messages) SummaryTrashed(size string, trash string, items int, failed
 					b.WriteString("，")
 					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
 					b.WriteString(" 项未能处理")
+				}
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("已將 ")
+			b.WriteString(size)
+			b.WriteString(" 移到")
+			b.WriteString(trash)
+			b.WriteString("，")
+			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off"))
+			b.WriteString(" 項")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(failed)) {
+				default:
+					b.WriteString("，")
+					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
+					b.WriteString(" 項無法處理")
 				}
 			}
 			return b.String()
@@ -1090,6 +1349,48 @@ func (msgs Messages) SummaryFreedTrashed(freed string, trashed string, trash str
 				}
 			}
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			b.WriteString(freed)
+			b.WriteString("を解放、")
+			b.WriteString(trashed)
+			b.WriteString("を")
+			b.WriteString(trash)
+			b.WriteString("に移動、")
+			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(items), "group-off"))
+			b.WriteString("項目")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(failed)) {
+				default:
+					b.WriteString("、")
+					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
+					b.WriteString("項目は処理できませんでした")
+				}
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			b.WriteString(freed)
+			b.WriteString(" 확보, ")
+			b.WriteString(trashed)
+			b.WriteString("를 ")
+			b.WriteString(trash)
+			b.WriteString("으로 옮김, 항목 ")
+			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(items), "group-off"))
+			b.WriteString("개")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(failed)) {
+				default:
+					b.WriteString(", ")
+					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
+					b.WriteString("개 처리하지 못함")
+				}
+			}
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			b.WriteString("释放 ")
@@ -1109,6 +1410,28 @@ func (msgs Messages) SummaryFreedTrashed(freed string, trashed string, trash str
 					b.WriteString("，")
 					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
 					b.WriteString(" 项未能处理")
+				}
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("已釋放 ")
+			b.WriteString(freed)
+			b.WriteString("，已將 ")
+			b.WriteString(trashed)
+			b.WriteString(" 移到")
+			b.WriteString(trash)
+			b.WriteString("，")
+			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off"))
+			b.WriteString(" 項")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(failed)) {
+				default:
+					b.WriteString("，")
+					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
+					b.WriteString(" 項無法處理")
 				}
 			}
 			return b.String()
@@ -1182,6 +1505,41 @@ func (msgs Messages) SummaryRestored(items int, size string, failed int) string 
 				}
 			}
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(items), "group-off"))
+			b.WriteString("項目（")
+			b.WriteString(size)
+			b.WriteString("）を元に戻しました")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(failed)) {
+				default:
+					b.WriteString("が、")
+					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
+					b.WriteString("項目は元に戻せませんでした")
+				}
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			b.WriteString("항목 ")
+			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(items), "group-off"))
+			b.WriteString("개(")
+			b.WriteString(size)
+			b.WriteString(")를 원래 위치로 되돌려 놓음")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(failed)) {
+				default:
+					b.WriteString(", ")
+					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
+					b.WriteString("개 되돌려 놓지 못함")
+				}
+			}
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			b.WriteString("放回 ")
@@ -1197,6 +1555,24 @@ func (msgs Messages) SummaryRestored(items int, size string, failed int) string 
 					b.WriteString("，")
 					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
 					b.WriteString(" 项没能放回")
+				}
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("已將 ")
+			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off"))
+			b.WriteString(" 項放回原處（")
+			b.WriteString(size)
+			b.WriteString("）")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(failed)) {
+				default:
+					b.WriteString("，")
+					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
+					b.WriteString(" 項無法放回")
 				}
 			}
 			return b.String()
@@ -1278,8 +1654,14 @@ func (msgs Messages) NoteRestoredSome(restored int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(restored), "group-off") + "項目を元に戻しました"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(restored), "group-off") + "개를 원래 위치로 되돌려 놓음"
 		case "zh-Hans":
 			return "已放回 " + i18n.FormatNumberSkeleton("zh-Hans", float64(restored), "group-off") + " 项"
+		case "zh-Hant":
+			return "已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(restored), "group-off") + " 項放回原處"
 		}
 	}
 }
@@ -1331,8 +1713,14 @@ func (msgs Messages) ToastRestored(restored int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(restored), "group-off") + "項目を元に戻しました"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(restored), "group-off") + "개를 원래 위치로 되돌려 놓음"
 		case "zh-Hans":
 			return "已放回原处 " + i18n.FormatNumberSkeleton("zh-Hans", float64(restored), "group-off") + " 项"
+		case "zh-Hant":
+			return "已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(restored), "group-off") + " 項放回原處"
 		}
 	}
 }
@@ -1387,8 +1775,14 @@ func (msgs Messages) ToastRestoredNotRecorded(restored int) string {
 			}
 			b.WriteString(". This wasn't recorded in the history.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(restored), "group-off") + "項目を元に戻しました。この操作は履歴に保存されませんでした。"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(restored), "group-off") + "개를 원래 위치로 되돌려 놓음. 이 작업은 작업 기록에 저장되지 않았습니다."
 		case "zh-Hans":
 			return "已放回原处 " + i18n.FormatNumberSkeleton("zh-Hans", float64(restored), "group-off") + " 项。这次操作没有写入历史。"
+		case "zh-Hant":
+			return "已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(restored), "group-off") + " 項放回原處。這次操作沒有寫入操作記錄。"
 		}
 	}
 }
@@ -1452,8 +1846,14 @@ func (msgs Messages) ToastRestoredSome(restored int, left int) string {
 			}
 			b.WriteString(" couldn't be put back")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(restored), "group-off") + "項目を元に戻しました。" + i18n.FormatNumberSkeleton("ja", float64(left), "group-off") + "項目は元に戻せませんでした"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(restored), "group-off") + "개를 원래 위치로 되돌려 놓음, " + i18n.FormatNumberSkeleton("ko", float64(left), "group-off") + "개는 되돌려 놓지 못함"
 		case "zh-Hans":
 			return "已放回 " + i18n.FormatNumberSkeleton("zh-Hans", float64(restored), "group-off") + " 项，" + i18n.FormatNumberSkeleton("zh-Hans", float64(left), "group-off") + " 项没能放回"
+		case "zh-Hant":
+			return "已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(restored), "group-off") + " 項放回原處，" + i18n.FormatNumberSkeleton("zh-Hant", float64(left), "group-off") + " 項無法放回"
 		}
 	}
 }
@@ -1517,8 +1917,14 @@ func (msgs Messages) ToastRestoredSomeNotRecorded(restored int, left int) string
 			}
 			b.WriteString(" couldn't be put back. This wasn't recorded in the history.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(restored), "group-off") + "項目を元に戻しました。" + i18n.FormatNumberSkeleton("ja", float64(left), "group-off") + "項目は元に戻せませんでした。この操作は履歴に保存されませんでした。"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(restored), "group-off") + "개를 원래 위치로 되돌려 놓음, " + i18n.FormatNumberSkeleton("ko", float64(left), "group-off") + "개는 되돌려 놓지 못함. 이 작업은 작업 기록에 저장되지 않았습니다."
 		case "zh-Hans":
 			return "已放回 " + i18n.FormatNumberSkeleton("zh-Hans", float64(restored), "group-off") + " 项，" + i18n.FormatNumberSkeleton("zh-Hans", float64(left), "group-off") + " 项没能放回。这次操作没有写入历史。"
+		case "zh-Hant":
+			return "已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(restored), "group-off") + " 項放回原處，" + i18n.FormatNumberSkeleton("zh-Hant", float64(left), "group-off") + " 項無法放回。這次操作沒有寫入操作記錄。"
 		}
 	}
 }
@@ -1562,8 +1968,14 @@ func (msgs Messages) Times(start time.Time, end time.Time, duration string) stri
 		switch lang {
 		case "", "en":
 			return "Started " + msgs.arg(i18n.FormatDate(msgs.dated("en"), start, i18n.DateOptions{Time: i18n.MediumStyle})) + " · Ended " + msgs.arg(i18n.FormatDate(msgs.dated("en"), end, i18n.DateOptions{Time: i18n.MediumStyle})) + " · Took " + msgs.arg(duration)
+		case "ja":
+			return "開始 " + i18n.FormatDate(msgs.dated("ja"), start, i18n.DateOptions{Time: i18n.MediumStyle}) + " · 終了 " + i18n.FormatDate(msgs.dated("ja"), end, i18n.DateOptions{Time: i18n.MediumStyle}) + " · 所要時間 " + duration
+		case "ko":
+			return "시작 " + i18n.FormatDate(msgs.dated("ko"), start, i18n.DateOptions{Time: i18n.MediumStyle}) + " · 종료 " + i18n.FormatDate(msgs.dated("ko"), end, i18n.DateOptions{Time: i18n.MediumStyle}) + " · 소요 시간 " + duration
 		case "zh-Hans":
 			return "开始 " + i18n.FormatDate(msgs.dated("zh-Hans"), start, i18n.DateOptions{Time: i18n.MediumStyle}) + " · 结束 " + i18n.FormatDate(msgs.dated("zh-Hans"), end, i18n.DateOptions{Time: i18n.MediumStyle}) + " · 用时 " + duration
+		case "zh-Hant":
+			return "開始 " + i18n.FormatDate(msgs.dated("zh-Hant"), start, i18n.DateOptions{Time: i18n.MediumStyle}) + " · 結束 " + i18n.FormatDate(msgs.dated("zh-Hant"), end, i18n.DateOptions{Time: i18n.MediumStyle}) + " · 耗時 " + duration
 		}
 	}
 }

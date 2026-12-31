@@ -30,12 +30,12 @@
   <img src="../../docs/assets/overview-ready.png" alt="Spruce 개요 화면: 확보 가능한 공간과 추천 카드">
 </p>
 
-앱과 명령줄은 영어와 간체 중국어를 지원합니다. Settings → General에서 언어를 고르지 않으면 시스템 언어를 따릅니다. 아래 인용된 라벨은 영어 UI를 기준으로 합니다.
+앱과 명령줄은 영어, 중국어 간체, 중국어 번체, 일본어, 한국어를 지원합니다. 「설정 → 일반」에서 언어를 고르지 않으면 시스템 언어를 따릅니다.
 
 ## 기능
 
 - **개요 및 추천 카드.** 실행 시와 백그라운드에서 시스템 정크, 개발자 파일, 설치 프로그램을 자동 점검하고, 이유와 결과가 명시된 추천 카드로 제시합니다.
-- **실행 취소 및 기록 (macOS).** 휴지통 이동은 토스트에서 즉시 취소하거나, 「History」에서 30일 이내 항목을 기존 파일 덮어쓰기 없이 복원할 수 있습니다.
+- **실행 취소 및 기록 (macOS).** 휴지통 이동은 토스트에서 즉시 취소하거나, 「작업 기록」에서 30일 이내 항목을 기존 파일 덮어쓰기 없이 복원할 수 있습니다.
 - **공간 분석 및 증가 추적.** 폴더별 트리맵과 대용량 파일 목록을 제공하며, 90일간 일일 스냅샷을 기록해 24시간·7일·30일 용량 변화를 보여줍니다.
 - **개발자 정리.** 유휴 프로젝트의 빌드 산출물(Node, Rust, Maven, Gradle, Python, .NET, SwiftPM, Flutter 등)을 Git 상태와 함께 감지하고, Xcode·Homebrew·npm·Cargo 등 도구 캐시는 각 도구의 명령으로 정리합니다.
 - **시스템 정크 및 앱 제거.** 쿠키와 로그인 정보를 건드리지 않고 캐시·로그·충돌 보고서를 정리하며, 앱과 잔여 파일을 함께 제거합니다(macOS는 휴지통, Windows는 기본 제거 후 휴지통).
@@ -82,7 +82,7 @@ Windows (PowerShell):
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-각 릴리스에 `checksums.txt`가 포함됩니다. 「Settings → About」(설정 → 정보)에서 업데이트를 확인하거나 설치 스크립트를 다시 실행하거나 새 버전을 다운로드하세요. 자동 확인은 기본적으로 꺼져 있으며, 확인할 때는 GitHub에 최신 버전만 문의하고 디스크 정보는 보내지 않습니다. macOS의 전체 디스크 접근 권한은 선택 사항이며 Safari/메일/메시지 DB 최적화, 휴지통 읽기, 일부 잔여 파일 및 컨테이너 스냅샷에만 필요합니다.
+각 릴리스에 `checksums.txt`가 포함됩니다. 「설정 → 정보」에서 업데이트를 확인하거나 설치 스크립트를 다시 실행하거나 새 버전을 다운로드하세요. 자동 확인은 기본적으로 꺼져 있으며, 확인할 때는 GitHub에 최신 버전만 문의하고 디스크 정보는 보내지 않습니다. macOS의 전체 디스크 접근 권한은 선택 사항이며 Safari/메일/메시지 DB 최적화, 휴지통 읽기, 일부 잔여 파일 및 컨테이너 스냅샷에만 필요합니다.
 
 ## 명령줄
 
@@ -119,4 +119,4 @@ make check  # 전체 CI 검증 스위트 실행(apps/spruce/scripts/check.sh)
 
 ## 라이선스
 
-[MIT](../../LICENSE). 포함된 Inter 폰트는 SIL Open Font License 1.1([Inter-LICENSE.txt](../../apps/spruce/resources/fonts/Inter-LICENSE.txt))을 따릅니다. 서드파티 라이브러리 라이선스와 고지는 앱 내 「Settings → About → Open source licenses」 및 각 패키지에 포함된 `THIRD_PARTY_NOTICES.txt`에서 확인할 수 있습니다.
+[MIT](../../LICENSE). 포함된 Inter 폰트는 SIL Open Font License 1.1([Inter-LICENSE.txt](../../apps/spruce/resources/fonts/Inter-LICENSE.txt))을 따릅니다. 서드파티 라이브러리 라이선스와 고지는 앱 내 「설정 → 정보 → 오픈 소스 라이선스」 및 각 패키지에 포함된 `THIRD_PARTY_NOTICES.txt`에서 확인할 수 있습니다.

@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -362,6 +362,164 @@ On macOS an app only needs to be moved to the Trash; it needs no uninstaller
 This app no longer exists; refresh the list
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+詳細はありません
+キャンセルされました
+項目が選択されていません
+この操作は履歴に保存されませんでした
+この項目はもう存在しません
+システムジャンク
+開発者ジャンク
+インストーラ
+コマンドライン
+このクリーンアップ機能はまだ利用できません
+自動クリーンアップを開始できませんでした。詳細はログにあります
+別のSpruceがクリーンアップ中です。あとでもう一度お試しください
+Spruceのデータフォルダに書き込めないため、クリーンアップを開始しませんでした。ディスクの空き容量とフォルダのアクセス権を確認してください。
+別のSpruceがクリーンアップ中かどうかを確認できませんでした。あとでもう一度お試しください
+Spruceの終了処理中のため、クリーンアップを開始しませんでした
+すでにクリーンアップを実行中です。完了してからもう一度お試しください
+結果が変わっている可能性があります。クリーンアップの前に再チェックしてください
+スキャンを完了できませんでした。詳細はログにあります
+クリーンアップを開始できませんでした。詳細はログにあります
+クリーンアップは途中で停止しました。残りの項目は変更されていません
+クリーンアップ中です。完了してから再チェックしてください
+ほかの項目をクリーンアップ中です。完了してからもう一度お試しください
+まだ結果がありません。先にチェックを実行してください
+すべてクリーンアップ
+このコンピュータでは項目を元に戻せません
+この記録の項目はもう元に戻せません
+この記録の項目を元に戻しています。お待ちください
+この記録の項目はすべて元に戻しました
+クリーンアップ中にSpruceが終了したため、この記録は次回の起動時に追加されました
+履歴を消去できませんでした
+履歴を消去しましたが、関連する記録の一部を削除できませんでした。詳細はログにあります
+すでにメンテナンスを実行中です。完了してからもう一度お試しください
+メンテナンスタスクが変更されました。「メンテナンス」ページを開き直して、もう一度お試しください
+メンテナンスタスクが選択されていません
+メンテナンスを開始できませんでした。詳細はログにあります
+「システム設定」→「一般」→「ログイン項目」でSpruceを許可してください
+「ログイン時にSpruceを開く」の設定を変更できませんでした
+設定を保存できませんでした。詳細はログにあります
+デフォルトの設定に戻せませんでした。詳細はログにあります
+以前の設定を読み直しました。もう一度変更してください
+以前の設定を読み取れませんでした。上書きを避けるため、この変更は保存していません。データフォルダのアクセス権を確認してください。
+設定ファイルが壊れていたため、元のファイルは別のファイルとして保存しました。除外するフォルダのリストは空になっています。フォルダを追加し直してください。
+診断情報を準備できませんでした。詳細はログにあります
+フォルダを選択してください
+すでにスキャンを実行中です。完了してからもう一度お試しください
+スキャン中です。完了してからもう一度お試しください
+このフォルダはもう存在しません
+このフォルダを読み取る権限がありません
+解析できるのはフォルダだけです
+スキャン結果が古くなっています。再スキャンしてください
+このフォルダはスキャン結果にもう含まれていません
+開けるのはフォルダだけです
+今回のスキャン結果に含まれていません。再スキャンしてください
+もう存在しません
+この項目を読み取れませんでした
+スキャン後に置き換えられています。再スキャンしてください
+この項目を移動する権限がありません
+この場所は「設定」の除外リストに含まれています
+移動できるのは、ホームフォルダまたはスキャンしたフォルダ内の項目だけです
+ここはシステムの場所です。Spruceはここにある項目を移動しません
+システムまたはホームフォルダの固定された場所のため、移動できません
+この項目を移動できるか確認できませんでした
+インストール済みのアプリを読み取れませんでした。詳細はログにあります
+アプリのサイズを読み取れませんでした。詳細はログにあります
+関連ファイルを検索できませんでした。詳細はログにあります
+アンインストールを開始できませんでした。詳細はログにあります
+アンインストーラを実行できませんでした。詳細はログにあります
+インストール済みのプログラムを読み取れませんでした。詳細はログにあります
+アンインストールは途中で停止しました。残りの項目は変更されていません
+すでにアンインストールを実行中です。完了してからもう一度お試しください
+アプリのリストが変わりました。更新してから選び直してください
+関連ファイルの情報が古くなっています。アプリを選び直してください
+先にアンインストーラを実行し、終了してから関連ファイルをクリーンアップしてください
+macOSではアプリをゴミ箱に移動するだけで済み、アンインストーラは必要ありません
+このアプリはもう存在しません。リストを更新してください
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+자세한 정보 없음
+취소됨
+선택한 항목이 없습니다
+이 작업은 작업 기록에 저장되지 않았습니다
+이 항목은 더 이상 없습니다
+시스템 정크
+개발자 정크
+설치 파일
+명령줄
+이 정리 기능은 아직 사용할 수 없습니다
+자동 정리를 시작할 수 없습니다. 자세한 내용은 로그에 있습니다
+다른 Spruce가 정리하는 중입니다. 나중에 다시 시도하세요
+Spruce의 데이터 폴더에 쓸 수 없어 정리를 시작하지 않았습니다. 디스크 공간과 폴더의 권한을 확인하세요.
+다른 Spruce가 정리 중인지 확인할 수 없습니다. 나중에 다시 시도하세요
+Spruce가 종료되는 중이어서 정리를 시작하지 않았습니다
+이미 정리가 실행 중입니다. 끝나면 다시 시도하세요
+결과가 변경되었을 수 있습니다. 정리하기 전에 다시 확인하세요
+스캔을 완료할 수 없습니다. 자세한 내용은 로그에 있습니다
+정리를 시작할 수 없습니다. 자세한 내용은 로그에 있습니다
+정리가 도중에 중지되었습니다. 나머지 항목은 변경되지 않았습니다
+정리 중입니다. 끝나면 다시 확인하세요
+다른 항목을 정리하는 중입니다. 끝나면 다시 시도하세요
+아직 결과가 없습니다. 먼저 확인을 실행하세요
+모두 정리
+이 컴퓨터에서는 항목을 원래 위치로 되돌려 놓을 수 없습니다
+이 기록의 항목은 더 이상 원래 위치로 되돌려 놓을 수 없습니다
+이 기록의 항목을 원래 위치로 되돌려 놓는 중입니다. 잠시 기다리세요
+이 기록의 항목을 모두 원래 위치로 되돌려 놓았습니다
+정리하는 동안 Spruce가 종료되었습니다. 이 기록은 다음에 열었을 때 추가되었습니다
+작업 기록을 지울 수 없습니다
+작업 기록을 지웠지만 관련 기록 일부를 삭제하지 못했습니다. 자세한 내용은 로그에 있습니다
+이미 유지 관리가 실행 중입니다. 끝나면 다시 시도하세요
+유지 관리 작업이 변경되었습니다. 유지 관리 페이지를 다시 열고 시도하세요
+선택한 유지 관리 작업이 없습니다
+유지 관리를 시작할 수 없습니다. 자세한 내용은 로그에 있습니다
+시스템 설정 → 일반 → 로그인 항목에서 Spruce를 허용하세요
+로그인 시 Spruce를 여는 설정을 변경할 수 없습니다
+설정을 저장할 수 없습니다. 자세한 내용은 로그에 있습니다
+기본 설정을 복원할 수 없습니다. 자세한 내용은 로그에 있습니다
+이전 설정을 다시 읽었습니다. 한 번 더 변경하세요
+이전 설정을 읽을 수 없어, 덮어쓰지 않도록 이번 변경을 저장하지 않았습니다. 데이터 폴더의 권한을 확인하세요.
+설정 파일이 손상되어 원본을 별도 파일로 저장했습니다. 제외할 폴더 목록이 비워졌습니다. 폴더를 다시 추가하세요.
+진단 정보를 준비할 수 없습니다. 자세한 내용은 로그에 있습니다
+폴더를 선택하세요
+이미 스캔이 실행 중입니다. 끝나면 다시 시도하세요
+스캔 중입니다. 끝나면 다시 시도하세요
+이 폴더는 더 이상 없습니다
+이 폴더를 읽을 권한이 없습니다
+폴더만 분석할 수 있습니다
+스캔 결과가 오래되었습니다. 다시 스캔하세요
+이 폴더는 더 이상 스캔 결과에 없습니다
+폴더만 열 수 있습니다
+이번 스캔 결과에 없습니다. 다시 스캔하세요
+더 이상 없음
+이 항목을 읽을 수 없음
+스캔 후 다른 항목으로 바뀌었습니다. 다시 스캔하세요
+이 항목을 옮길 권한 없음
+설정의 제외 목록에 있는 위치입니다
+홈 폴더나 스캔한 폴더에 있는 항목만 옮길 수 있습니다
+시스템 위치입니다. Spruce는 이곳의 항목을 옮기지 않습니다
+시스템이나 홈 폴더의 고정 위치이므로 옮길 수 없습니다
+이 항목을 옮길 수 있는지 확인할 수 없습니다
+설치된 앱을 읽을 수 없습니다. 자세한 내용은 로그에 있습니다
+앱의 크기를 읽을 수 없습니다. 자세한 내용은 로그에 있습니다
+관련 파일을 검색할 수 없습니다. 자세한 내용은 로그에 있습니다
+제거를 시작할 수 없습니다. 자세한 내용은 로그에 있습니다
+제거 프로그램을 실행할 수 없습니다. 자세한 내용은 로그에 있습니다
+설치된 프로그램을 읽을 수 없습니다. 자세한 내용은 로그에 있습니다
+제거가 도중에 중지되었습니다. 나머지 항목은 변경되지 않았습니다
+이미 제거가 실행 중입니다. 끝나면 다시 시도하세요
+앱 목록이 변경되었습니다. 새로 고친 후 다시 선택하세요
+관련 파일이 오래되었습니다. 앱을 다시 선택하세요
+먼저 이 앱의 제거 프로그램을 실행하고, 끝난 후에 관련 파일을 정리하세요
+macOS에서는 앱을 휴지통으로 옮기기만 하면 되며, 제거 프로그램이 필요하지 않습니다
+이 앱은 더 이상 없습니다. 목록을 새로 고치세요
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 没有更多信息
@@ -441,14 +599,99 @@ macOS 上的应用直接移到废纸篓即可，不需要卸载程序
 这个应用已经不存在了，请刷新列表
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+沒有更多資訊
+已取消
+沒有選取任何項目
+這次操作沒有寫入操作記錄
+這個項目已經不存在
+系統垃圾
+開發者垃圾
+安裝檔
+命令列
+這項清理功能尚未提供
+自動清理無法開始，詳情已寫入記錄檔
+另一個 Spruce 正在清理，請稍後再試
+無法寫入 Spruce 的資料目錄，因此沒有開始清理。請檢查磁碟空間和資料目錄的權限。
+無法確認是否有另一個 Spruce 正在清理，請稍後再試
+Spruce 正在結束，因此沒有開始清理
+已有清理正在進行，請等它完成後再試
+檢查結果可能已經改變，請重新檢查後再清理
+掃描無法完成，詳情已寫入記錄檔
+清理無法開始，詳情已寫入記錄檔
+清理中途停止，其餘項目沒有變更
+正在清理，完成後再重新檢查
+正在清理其他項目，完成後再試
+還沒有檢查結果，請先檢查
+全部清理
+這台電腦上無法將項目放回原處
+這筆記錄裡的項目已無法放回原處
+正在將這筆記錄裡的項目放回原處，請稍候
+這筆記錄裡的項目都已放回原處
+Spruce 在清理時結束，這筆記錄是下次打開時補上的
+無法清除操作記錄
+操作記錄已清除，但有些相關記錄無法刪除，詳情已寫入記錄檔
+已有維護正在進行，請等它完成後再試
+維護任務已更新，請重新打開「維護」頁面後再試
+沒有選取任何維護任務
+維護無法開始，詳情已寫入記錄檔
+請在「系統設定 → 一般 → 登入項目」中允許 Spruce
+無法變更「登入時打開 Spruce」
+無法儲存設定，詳情已寫入記錄檔
+無法還原預設值，詳情已寫入記錄檔
+已重新讀取你先前的設定，請再變更一次
+無法讀取你先前的設定，為了避免覆寫，這次變更沒有儲存。請檢查資料目錄的權限。
+設定檔已損毀，原檔案已另外保存。排除的資料夾清單已清空，請重新加入。
+無法準備診斷資訊，詳情已寫入記錄檔
+請選擇一個資料夾
+已有掃描正在進行，請等它完成後再試
+正在掃描，請等掃描完成後再試
+這個資料夾已經不存在
+沒有讀取這個資料夾的權限
+只能分析資料夾
+掃描結果已過期，請重新掃描
+這個資料夾已不在掃描結果裡
+只能打開資料夾
+不在這次掃描的結果裡，請重新掃描
+已經不存在
+無法讀取這個項目
+掃描後已被取代，請重新掃描
+沒有移動這個項目的權限
+這個位置在「設定」的排除清單中
+只能移動個人資料夾或掃描過的資料夾裡的項目
+這是系統位置，Spruce 不會移動這裡的項目
+這是系統或個人資料夾的固定位置，無法移動
+無法確認這個項目能不能移動
+無法讀取已安裝的 App，詳情已寫入記錄檔
+無法讀取 App 的大小，詳情已寫入記錄檔
+無法尋找相關檔案，詳情已寫入記錄檔
+解除安裝無法開始，詳情已寫入記錄檔
+無法執行解除安裝程式，詳情已寫入記錄檔
+無法讀取已安裝的程式，詳情已寫入記錄檔
+解除安裝中途停止，其餘項目沒有變更
+已有解除安裝正在進行，請等它完成後再試
+App 清單已變更，請重新整理後再選擇
+相關檔案已過期，請重新選擇 App
+請先執行它的解除安裝程式，完成後再清理相關檔案
+在 macOS 上，App 只要移到垃圾桶即可，不需要解除安裝程式
+這個 App 已經不存在，請重新整理清單
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -739,7 +982,13 @@ func (msgs Messages) ItemReason(path string, reason string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(path) + ": " + msgs.arg(reason)
+		case "ja":
+			return path + "：" + reason
+		case "ko":
+			return path + ": " + reason
 		case "zh-Hans":
+			return path + "：" + reason
+		case "zh-Hant":
 			return path + "：" + reason
 		}
 	}
@@ -791,8 +1040,14 @@ func (msgs Messages) MoreFailed(count int) string {
 				b.WriteString(" more items couldn't be processed")
 			}
 			return b.String()
+		case "ja":
+			return "ほかに" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を処理できませんでした"
+		case "ko":
+			return "그 밖에 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 처리하지 못함"
 		case "zh-Hans":
 			return "另有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项未能处理"
+		case "zh-Hant":
+			return "另有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項無法處理"
 		}
 	}
 }
@@ -843,8 +1098,25 @@ func (msgs Messages) RevealFailed(fileManager string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't show the item in " + msgs.arg(fileManager)
+		case "ja":
+			return "項目を" + fileManager + "で表示できませんでした"
+		case "ko":
+			return fileManager + "에서 항목을 표시할 수 없습니다"
 		case "zh-Hans":
 			return "无法在" + fileManager + "中显示"
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("無法")
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中顯示")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中顯示")
+			}
+			b.WriteString("這個項目")
+			return b.String()
 		}
 	}
 }
@@ -888,8 +1160,14 @@ func (msgs Messages) TrashNeedsAccess(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Spruce needs Full Disk Access to read the " + msgs.arg(trash)
+		case "ja":
+			return trash + "を読み取るには、Spruceに「フルディスクアクセス」が必要です"
+		case "ko":
+			return trash + "을 읽으려면 Spruce에 전체 디스크 접근 권한이 필요합니다"
 		case "zh-Hans":
 			return "需要为 Spruce 开启「完全磁盘访问权限」才能读取" + trash
+		case "zh-Hant":
+			return "Spruce 需要「完全取用磁碟」權限才能讀取" + trash
 		}
 	}
 }
@@ -931,8 +1209,14 @@ func (msgs Messages) TrashUnreadable(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't read the " + msgs.arg(trash)
+		case "ja":
+			return trash + "を読み取れませんでした"
+		case "ko":
+			return trash + "을 읽을 수 없습니다"
 		case "zh-Hans":
 			return "无法读取" + trash
+		case "zh-Hant":
+			return "無法讀取" + trash
 		}
 	}
 }
@@ -976,8 +1260,14 @@ func (msgs Messages) TrashUnreadableLogged(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't read the " + msgs.arg(trash) + "; details are in the log"
+		case "ja":
+			return trash + "を読み取れませんでした。詳細はログにあります"
+		case "ko":
+			return trash + "을 읽을 수 없습니다. 자세한 내용은 로그에 있습니다"
 		case "zh-Hans":
 			return "无法读取" + trash + "，详情已记录到日志"
+		case "zh-Hant":
+			return "無法讀取" + trash + "，詳情已寫入記錄檔"
 		}
 	}
 }
@@ -1163,6 +1453,40 @@ func (msgs Messages) OutcomeCleaned(title string, cleaned int, failed int) strin
 				}
 			}
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			b.WriteString(title)
+			b.WriteString("：")
+			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(cleaned), "group-off"))
+			b.WriteString("項目をクリーンアップしました")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(failed)) {
+				default:
+					b.WriteString("が、")
+					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
+					b.WriteString("項目は処理できませんでした")
+				}
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			b.WriteString(title)
+			b.WriteString(": 항목 ")
+			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(cleaned), "group-off"))
+			b.WriteString("개 정리")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(failed)) {
+				default:
+					b.WriteString(", ")
+					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
+					b.WriteString("개 처리하지 못함")
+				}
+			}
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			b.WriteString(title)
@@ -1177,6 +1501,23 @@ func (msgs Messages) OutcomeCleaned(title string, cleaned int, failed int) strin
 					b.WriteString("，")
 					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
 					b.WriteString(" 项未能处理")
+				}
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString(title)
+			b.WriteString("：已清理 ")
+			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(cleaned), "group-off"))
+			b.WriteString(" 項")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(failed)) {
+				default:
+					b.WriteString("，")
+					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
+					b.WriteString(" 項無法處理")
 				}
 			}
 			return b.String()
@@ -1254,6 +1595,44 @@ func (msgs Messages) OutcomeTrashed(title string, trashed int, trash string, fai
 				}
 			}
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			b.WriteString(title)
+			b.WriteString("：")
+			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(trashed), "group-off"))
+			b.WriteString("項目を")
+			b.WriteString(trash)
+			b.WriteString("に移動しました")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(failed)) {
+				default:
+					b.WriteString("が、")
+					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
+					b.WriteString("項目は処理できませんでした")
+				}
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			b.WriteString(title)
+			b.WriteString(": 항목 ")
+			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(trashed), "group-off"))
+			b.WriteString("개를 ")
+			b.WriteString(trash)
+			b.WriteString("으로 옮김")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(failed)) {
+				default:
+					b.WriteString(", ")
+					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
+					b.WriteString("개 처리하지 못함")
+				}
+			}
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			b.WriteString(title)
@@ -1270,6 +1649,24 @@ func (msgs Messages) OutcomeTrashed(title string, trashed int, trash string, fai
 					b.WriteString("，")
 					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
 					b.WriteString(" 项未能处理")
+				}
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString(title)
+			b.WriteString("：已將 ")
+			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(trashed), "group-off"))
+			b.WriteString(" 項移到")
+			b.WriteString(trash)
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(failed)) {
+				default:
+					b.WriteString("，")
+					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
+					b.WriteString(" 項無法處理")
 				}
 			}
 			return b.String()
@@ -1358,6 +1755,48 @@ func (msgs Messages) OutcomeCleanedTrashed(title string, cleaned int, trashed in
 				}
 			}
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			b.WriteString(title)
+			b.WriteString("：")
+			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(cleaned), "group-off"))
+			b.WriteString("項目をクリーンアップし、")
+			b.WriteString(i18n.FormatNumberSkeleton("ja", float64(trashed), "group-off"))
+			b.WriteString("項目を")
+			b.WriteString(trash)
+			b.WriteString("に移動しました")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(failed)) {
+				default:
+					b.WriteString("が、")
+					b.WriteString(i18n.FormatNumberSkeleton("ja", float64(failed), "group-off"))
+					b.WriteString("項目は処理できませんでした")
+				}
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			b.WriteString(title)
+			b.WriteString(": 항목 ")
+			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(cleaned), "group-off"))
+			b.WriteString("개 정리, 항목 ")
+			b.WriteString(i18n.FormatNumberSkeleton("ko", float64(trashed), "group-off"))
+			b.WriteString("개를 ")
+			b.WriteString(trash)
+			b.WriteString("으로 옮김")
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(failed)) {
+				default:
+					b.WriteString(", ")
+					b.WriteString(i18n.FormatNumberSkeleton("ko", float64(failed), "group-off"))
+					b.WriteString("개 처리하지 못함")
+				}
+			}
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			b.WriteString(title)
@@ -1376,6 +1815,26 @@ func (msgs Messages) OutcomeCleanedTrashed(title string, cleaned int, trashed in
 					b.WriteString("，")
 					b.WriteString(i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off"))
 					b.WriteString(" 项未能处理")
+				}
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString(title)
+			b.WriteString("：已清理 ")
+			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(cleaned), "group-off"))
+			b.WriteString(" 項，已將 ")
+			b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(trashed), "group-off"))
+			b.WriteString(" 項移到")
+			b.WriteString(trash)
+			switch {
+			case failed == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(failed)) {
+				default:
+					b.WriteString("，")
+					b.WriteString(i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off"))
+					b.WriteString(" 項無法處理")
 				}
 			}
 			return b.String()
@@ -1435,8 +1894,14 @@ func (msgs Messages) OutcomeFailed(title string, failed int) string {
 				b.WriteString(" items couldn't be processed")
 			}
 			return b.String()
+		case "ja":
+			return title + "：" + i18n.FormatNumberSkeleton("ja", float64(failed), "group-off") + "項目は処理できませんでした"
+		case "ko":
+			return title + ": 항목 " + i18n.FormatNumberSkeleton("ko", float64(failed), "group-off") + "개 처리하지 못함"
 		case "zh-Hans":
 			return title + "：" + i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off") + " 项未能处理"
+		case "zh-Hant":
+			return title + "：" + i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off") + " 項無法處理"
 		}
 	}
 }
@@ -1527,8 +1992,14 @@ func (msgs Messages) CardCleaned(title string, count int, size string) string {
 			b.WriteString(", freed ")
 			b.WriteString(msgs.arg(size))
 			return b.String()
+		case "ja":
+			return title + "：" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目をクリーンアップし、" + size + "を解放しました"
+		case "ko":
+			return title + ": 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개 정리, " + size + " 확보"
 		case "zh-Hans":
 			return title + "：已清理 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项，释放 " + size
+		case "zh-Hant":
+			return title + "：已清理 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項，釋放 " + size
 		}
 	}
 }
@@ -1588,8 +2059,14 @@ func (msgs Messages) RuleTook(rule string, count int, size string) string {
 			b.WriteString(msgs.arg(size))
 			b.WriteString(")")
 			return b.String()
+		case "ja":
+			return rule + "：" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目（" + size + "）"
+		case "ko":
+			return rule + ": 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개(" + size + ")"
 		case "zh-Hans":
 			return rule + "：" + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项（" + size + "）"
+		case "zh-Hant":
+			return rule + "：" + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項（" + size + "）"
 		}
 	}
 }
@@ -1642,8 +2119,14 @@ func (msgs Messages) DeletedNotRestorable(count int) string {
 				b.WriteString(" items this cleanup deleted permanently can't be put back")
 			}
 			return b.String()
+		case "ja":
+			return "このクリーンアップで完全に削除した" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目は元に戻せません"
+		case "ko":
+			return "이번 정리에서 영구 삭제한 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개는 되돌려 놓을 수 없음"
 		case "zh-Hans":
 			return "这次清理里直接删除的 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项无法放回"
+		case "zh-Hant":
+			return "這次清理永久刪除的 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項無法放回原處"
 		}
 	}
 }
@@ -1722,8 +2205,14 @@ func (msgs Messages) MoreNotRestored(count int) string {
 				b.WriteString(" more items couldn't be put back")
 			}
 			return b.String()
+		case "ja":
+			return "ほかに" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を元に戻せませんでした"
+		case "ko":
+			return "그 밖에 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 되돌려 놓지 못함"
 		case "zh-Hans":
 			return "另有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项没能放回"
+		case "zh-Hant":
+			return "另有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項無法放回原處"
 		}
 	}
 }
@@ -1765,8 +2254,14 @@ func (msgs Messages) RestoreStopped(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Putting items back stopped partway; the remaining items are still in the " + msgs.arg(trash)
+		case "ja":
+			return "項目を元に戻す処理は途中で停止しました。残りの項目はまだ" + trash + "にあります"
+		case "ko":
+			return "되돌려 놓기가 도중에 중지되었습니다. 나머지 항목은 아직 " + trash + "에 있습니다"
 		case "zh-Hans":
 			return "放回在中途停止，其余项目还在" + trash + "里"
+		case "zh-Hant":
+			return "放回原處中途停止，其餘項目還在" + trash + "裡"
 		}
 	}
 }
@@ -1822,8 +2317,14 @@ func (msgs Messages) RecoveredTrashed(count int, trash string) string {
 			b.WriteString(" to the ")
 			b.WriteString(msgs.arg(trash))
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を" + trash + "に移動しました"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "已移到" + trash + " " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return "已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項移到" + trash
 		}
 	}
 }
@@ -1875,8 +2376,14 @@ func (msgs Messages) RecoveredDeleted(count int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を削除しました"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 삭제함"
 		case "zh-Hans":
 			return "已删除 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return "已刪除 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項"
 		}
 	}
 }
@@ -2135,8 +2642,14 @@ func (msgs Messages) MoveFailed(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't move it to the " + msgs.arg(trash) + "; details are in the log"
+		case "ja":
+			return trash + "に移動できませんでした。詳細はログにあります"
+		case "ko":
+			return trash + "으로 옮기지 못했습니다. 자세한 내용은 로그에 있습니다"
 		case "zh-Hans":
 			return "没能移到" + trash + "，详情已记录到日志"
+		case "zh-Hant":
+			return "無法移到" + trash + "，詳情已寫入記錄檔"
 		}
 	}
 }
@@ -2180,7 +2693,13 @@ func (msgs Messages) MovedItem(trash string, path string) string {
 		switch lang {
 		case "", "en":
 			return "Moved to the " + msgs.arg(trash) + ": " + msgs.arg(path)
+		case "ja":
+			return trash + "に移動しました：" + path
+		case "ko":
+			return trash + "으로 옮김: " + path
 		case "zh-Hans":
+			return "已移到" + trash + "：" + path
+		case "zh-Hant":
 			return "已移到" + trash + "：" + path
 		}
 	}
@@ -2236,8 +2755,14 @@ func (msgs Messages) MoreMoved(count int, trash string) string {
 			b.WriteString(" to the ")
 			b.WriteString(msgs.arg(trash))
 			return b.String()
+		case "ja":
+			return "ほかに" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を" + trash + "に移動しました"
+		case "ko":
+			return "그 밖에 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "另有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项已移到" + trash
+		case "zh-Hant":
+			return "另有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項已移到" + trash
 		}
 	}
 }
@@ -2301,8 +2826,24 @@ func (msgs Messages) LockedTopLevel(fileManager string) string {
 		switch lang {
 		case "", "en":
 			return "Use " + msgs.arg(fileManager) + " for items at the top level of your home folder or a disk"
+		case "ja":
+			return "ホームフォルダやディスクの最上位にある項目は、" + fileManager + "で操作してください"
+		case "ko":
+			return "홈 폴더나 디스크의 최상위 항목은 " + fileManager + "에서 처리하세요"
 		case "zh-Hans":
 			return "个人文件夹和磁盘最上一层的项目请在" + fileManager + "中处理"
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("個人資料夾或磁碟最上層的項目，請")
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中處理")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中處理")
+			}
+			return b.String()
 		}
 	}
 }
@@ -2413,8 +2954,14 @@ func (msgs Messages) UninstallerRemoved(app string) string {
 		switch lang {
 		case "", "en":
 			return "Ran the uninstaller of “" + msgs.arg(app) + "”; it is gone from the installed programs"
+		case "ja":
+			return "「" + app + "」のアンインストーラを実行しました。インストール済みプログラムのリストからなくなりました"
+		case "ko":
+			return "‘" + app + "’ 앱의 제거 프로그램을 실행했으며, 설치된 프로그램에서 제거됨"
 		case "zh-Hans":
 			return "已运行「" + app + "」的卸载程序，它已从已安装的程序中移除"
+		case "zh-Hant":
+			return "已執行「" + app + "」的解除安裝程式，它已從已安裝的程式中移除"
 		}
 	}
 }
@@ -2456,8 +3003,14 @@ func (msgs Messages) UninstallerOpened(app string) string {
 		switch lang {
 		case "", "en":
 			return "Opened the uninstaller of “" + msgs.arg(app) + "” without waiting for it to finish"
+		case "ja":
+			return "「" + app + "」のアンインストーラを開きましたが、終了までは待ちませんでした"
+		case "ko":
+			return "‘" + app + "’ 앱의 제거 프로그램을 열고 끝날 때까지 기다리지 않음"
 		case "zh-Hans":
 			return "已打开「" + app + "」的卸载程序，没有等它结束"
+		case "zh-Hant":
+			return "已打開「" + app + "」的解除安裝程式，沒有等它完成"
 		}
 	}
 }
@@ -2499,8 +3052,14 @@ func (msgs Messages) UninstallerStill(app string) string {
 		switch lang {
 		case "", "en":
 			return "Ran the uninstaller of “" + msgs.arg(app) + "”, but it is still among the installed programs"
+		case "ja":
+			return "「" + app + "」のアンインストーラを実行しましたが、まだインストール済みプログラムのリストにあります"
+		case "ko":
+			return "‘" + app + "’ 앱의 제거 프로그램을 실행했지만, 아직 설치된 프로그램에 있음"
 		case "zh-Hans":
 			return "已运行「" + app + "」的卸载程序，但它仍在已安装的程序中"
+		case "zh-Hant":
+			return "已執行「" + app + "」的解除安裝程式，但它仍在已安裝的程式中"
 		}
 	}
 }
@@ -2542,8 +3101,14 @@ func (msgs Messages) AppMoved(app string, trash string) string {
 		switch lang {
 		case "", "en":
 			return "Moved “" + msgs.arg(app) + "” to the " + msgs.arg(trash)
+		case "ja":
+			return "「" + app + "」を" + trash + "に移動しました"
+		case "ko":
+			return "‘" + app + "’ 앱을 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "已将「" + app + "」移到" + trash
+		case "zh-Hant":
+			return "已將「" + app + "」移到" + trash
 		}
 	}
 }
@@ -2601,8 +3166,14 @@ func (msgs Messages) AppFilesMoved(app string, count int, trash string) string {
 			b.WriteString(" to the ")
 			b.WriteString(msgs.arg(trash))
 			return b.String()
+		case "ja":
+			return "「" + app + "」の関連ファイル：" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を" + trash + "に移動しました"
+		case "ko":
+			return "‘" + app + "’ 앱의 관련 파일: 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "「" + app + "」的相关文件：已移到" + trash + " " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return "「" + app + "」的相關檔案：已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項移到" + trash
 		}
 	}
 }
@@ -2658,8 +3229,14 @@ func (msgs Messages) AppFilesNotMoved(app string, count int) string {
 				b.WriteString(" items couldn't be processed")
 			}
 			return b.String()
+		case "ja":
+			return "「" + app + "」の関連ファイル：" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目は処理できませんでした"
+		case "ko":
+			return "‘" + app + "’ 앱의 관련 파일: 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개 처리하지 못함"
 		case "zh-Hans":
 			return "「" + app + "」的相关文件：" + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项未能处理"
+		case "zh-Hant":
+			return "「" + app + "」的相關檔案：" + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項無法處理"
 		}
 	}
 }

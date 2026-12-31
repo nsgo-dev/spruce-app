@@ -15,8 +15,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -322,6 +322,114 @@ Waiting for access…
 Couldn't open System Settings
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+ディスク
+よく使う場所
+ほかのフォルダを選択…
+選択中…
+フォルダを選択するウィンドウを開けませんでした
+一度に解析できるフォルダは1つだけです
+解析できるのはフォルダだけです
+最近の変化
+期間
+24時間
+7日間
+30日間
+Spruceは主な場所のサイズを1日に1回記録し、90日間保存します。1〜2日たつと、増えている場所がここに表示されます。
+容量の変化の記録を読み取れませんでした
+1日に1回記録し、90日間保存します。
+クリーンアップ
+スキャン
+準備中…
+停止
+場所を変更
+表示方法
+容量マップ
+大きなファイル
+場所
+選択中
+合計
+前回のスキャン
+再スキャン
+再スキャン中
+このフォルダを検索
+大きなファイルを検索
+アクセス権なし
+クリックして開く
+このフォルダを読み取る権限がありません
+Spruceに読み取る権限がないため、このフォルダのサイズは結果に含まれていません
+このフォルダは空です
+大きなファイルは見つかりませんでした
+この大きさに達するファイルはここにはありません
+開く
+クイックルック
+この項目はたった今まで変更されていたため、使用中の可能性があります。
+移動したあとで取り消せます。
+原因不明
+選択した項目をコピーできませんでした
+これらのフォルダのサイズは結果に含まれていません
+「フルディスクアクセス」をオンにして再スキャンすると、これらのフォルダも集計できます
+フルディスクアクセスはオンです。再スキャンすると、これらのフォルダも集計できます
+アクセスを許可
+許可を待っています…
+システム設定を開けませんでした
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+디스크
+자주 쓰는 위치
+다른 폴더 선택…
+선택 중…
+폴더 선택 창을 열 수 없습니다
+폴더는 한 번에 하나만 분석할 수 있습니다
+폴더만 분석할 수 있습니다
+최근 변화
+기간
+24시간
+7일
+30일
+Spruce는 하루에 한 번 주요 위치의 크기를 기록하고 90일 동안 보관합니다. 하루 이틀 지나면 늘어나는 위치가 여기에 표시됩니다.
+공간 변화 기록을 읽을 수 없습니다
+하루에 한 번 기록하고 90일 동안 보관합니다.
+정리
+스캔
+준비 중…
+중지
+위치 변경
+보기 방식
+공간 지도
+큰 파일
+위치
+선택됨
+총
+마지막 스캔
+다시 스캔
+다시 스캔하는 중
+이 폴더 검색
+큰 파일 검색
+읽을 권한 없음
+클릭하여 열기
+이 폴더를 읽을 권한이 없습니다
+Spruce에 읽을 권한이 없어 이 폴더의 크기는 결과에 포함되지 않습니다
+이 폴더는 비어 있습니다
+큰 파일을 찾지 못했습니다
+여기에는 그만큼 큰 파일이 없습니다
+열기
+훑어보기
+방금 전까지도 변경되고 있었으므로 사용 중일 수 있습니다.
+옮긴 후에 실행 취소할 수 있습니다.
+알 수 없는 이유
+선택한 항목을 복사할 수 없습니다
+이 폴더의 크기는 결과에 포함되지 않습니다
+이 폴더도 포함하려면 전체 디스크 접근 권한을 켜고 다시 스캔하세요
+전체 디스크 접근 권한이 켜져 있습니다. 이 폴더도 포함하려면 다시 스캔하세요
+접근 허용
+허용 대기 중…
+시스템 설정을 열 수 없습니다
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 磁盘
@@ -376,14 +484,74 @@ Spruce 没有读取它的权限，它的大小没有算进结果
 无法打开系统设置
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+磁碟
+常用位置
+選擇其他資料夾…
+正在選擇…
+無法打開選擇資料夾的視窗
+一次只能分析一個資料夾
+只能分析資料夾
+最近的變化
+時間範圍
+24 小時
+7 天
+30 天
+Spruce 每天記錄一次主要位置的大小，記錄保留 90 天。過一兩天，這裡就會顯示哪些位置正在變大。
+無法讀取空間變化的記錄
+每天記錄一次，保留 90 天。
+前往清理
+掃描
+正在準備…
+停止
+更換位置
+檢視方式
+空間分布
+大型檔案
+位置
+已選取
+共
+上次掃描
+重新掃描
+正在重新掃描
+搜尋這個資料夾
+搜尋大型檔案
+沒有讀取權限
+按一下打開
+沒有讀取這個資料夾的權限
+Spruce 沒有讀取它的權限，因此結果不包含它的大小
+這個資料夾是空的
+沒有找到大型檔案
+這裡沒有達到這個大小的檔案
+打開
+快速查看
+它剛剛還有變更，可能正在使用。
+移動後可以復原。
+原因不明
+無法複製選取的項目
+結果不包含這些資料夾的大小
+開啟「完全取用磁碟」權限後重新掃描，就能計入這些資料夾
+已開啟「完全取用磁碟」權限，重新掃描即可計入這些資料夾
+授予權限
+正在等待授權…
+無法打開系統設定
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -757,7 +925,13 @@ func (msgs Messages) VolumeUsage(free string, total string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(free) + " free of " + msgs.arg(total)
+		case "ja":
+			return total + "中" + free + "空き"
+		case "ko":
+			return total + " 중 " + free + " 남음"
 		case "zh-Hans":
+			return "可用 " + free + "，共 " + total
+		case "zh-Hant":
 			return "可用 " + free + "，共 " + total
 		}
 	}
@@ -800,8 +974,14 @@ func (msgs Messages) VolumeUsed(percent int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(percent))) + "% used"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(percent)) + "%使用"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(percent)) + "% 사용"
 		case "zh-Hans":
 			return "已用 " + i18n.FormatNumber("zh-Hans", float64(percent)) + "%"
+		case "zh-Hant":
+			return "已用 " + i18n.FormatNumber("zh-Hant", float64(percent)) + "%"
 		}
 	}
 }
@@ -847,7 +1027,13 @@ func (msgs Messages) VolumeLabel(name string, usage string, used string) string 
 		switch lang {
 		case "", "en":
 			return msgs.arg(name) + ", " + msgs.arg(usage) + ", " + msgs.arg(used)
+		case "ja":
+			return name + "、" + usage + "、" + used
+		case "ko":
+			return name + ", " + usage + ", " + used
 		case "zh-Hans":
+			return name + "，" + usage + "，" + used
+		case "zh-Hant":
 			return name + "，" + usage + "，" + used
 		}
 	}
@@ -931,8 +1117,14 @@ func (msgs Messages) GrowthNone(window string) string {
 		switch lang {
 		case "", "en":
 			return "No location grew noticeably in the last " + msgs.arg(window) + "."
+		case "ja":
+			return "過去" + window + "に大きく増えた場所はありません。"
+		case "ko":
+			return "지난 " + window + " 동안 눈에 띄게 늘어난 위치가 없습니다."
 		case "zh-Hans":
 			return "最近 " + window + "没有明显变大的位置。"
+		case "zh-Hant":
+			return "最近 " + window + "沒有明顯變大的位置。"
 		}
 	}
 }
@@ -1006,8 +1198,14 @@ func (msgs Messages) GrowthHoursAgo(hours int) string {
 				b.WriteString(" hours ago")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumber("ja", float64(hours)) + "時間前"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(hours)) + "시간 전"
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(hours)) + " 小时前"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(hours)) + " 小時前"
 		}
 	}
 }
@@ -1051,8 +1249,14 @@ func (msgs Messages) GrowthWeekday(since time.Time) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatDate(msgs.dated("en"), since, i18n.DateOptions{Skeleton: "EEEE"}))
+		case "ja":
+			return i18n.FormatDate(msgs.dated("ja"), since, i18n.DateOptions{Skeleton: "EEEE"})
+		case "ko":
+			return i18n.FormatDate(msgs.dated("ko"), since, i18n.DateOptions{Skeleton: "EEEE"})
 		case "zh-Hans":
 			return i18n.FormatDate(msgs.dated("zh-Hans"), since, i18n.DateOptions{Skeleton: "EEE"})
+		case "zh-Hant":
+			return i18n.FormatDate(msgs.dated("zh-Hant"), since, i18n.DateOptions{Skeleton: "EEE"})
 		}
 	}
 }
@@ -1098,8 +1302,14 @@ func (msgs Messages) GrowthSince(size string, when string) string {
 		switch lang {
 		case "", "en":
 			return "Up " + msgs.arg(size) + " from " + msgs.arg(when)
+		case "ja":
+			return when + "から" + size + "増加"
+		case "ko":
+			return when + "부터 " + size + " 늘었음"
 		case "zh-Hans":
 			return "从" + when + "到现在涨了 " + size
+		case "zh-Hant":
+			return when + "到現在增加了 " + size
 		}
 	}
 }
@@ -1143,8 +1353,14 @@ func (msgs Messages) GrowthSinceAtLeast(size string, when string) string {
 		switch lang {
 		case "", "en":
 			return "Up at least " + msgs.arg(size) + " from " + msgs.arg(when)
+		case "ja":
+			return when + "から少なくとも" + size + "増加"
+		case "ko":
+			return when + "부터 " + size + " 이상 늘었음"
 		case "zh-Hans":
 			return "从" + when + "到现在至少涨了 " + size
+		case "zh-Hant":
+			return when + "到現在至少增加了 " + size
 		}
 	}
 }
@@ -1204,7 +1420,13 @@ func (msgs Messages) Analyzing(name string) string {
 		switch lang {
 		case "", "en":
 			return "Analyzing “" + msgs.arg(name) + "”…"
+		case "ja":
+			return "「" + name + "」を解析中…"
+		case "ko":
+			return "‘" + name + "’ 분석 중…"
 		case "zh-Hans":
+			return "正在分析「" + name + "」…"
+		case "zh-Hant":
 			return "正在分析「" + name + "」…"
 		}
 	}
@@ -1265,8 +1487,14 @@ func (msgs Messages) Scanned(files int, size string) string {
 			b.WriteString(" scanned · ")
 			b.WriteString(msgs.arg(size))
 			return b.String()
+		case "ja":
+			return i18n.FormatNumber("ja", float64(files)) + "個のファイルをスキャン · " + size
+		case "ko":
+			return "파일 " + i18n.FormatNumber("ko", float64(files)) + "개 스캔함 · " + size
 		case "zh-Hans":
 			return "已扫描 " + i18n.FormatNumber("zh-Hans", float64(files)) + " 个文件 · " + size
+		case "zh-Hant":
+			return "已掃描 " + i18n.FormatNumber("zh-Hant", float64(files)) + " 個檔案 · " + size
 		}
 	}
 }
@@ -1322,7 +1550,13 @@ func (msgs Messages) ReturnTo(name string) string {
 		switch lang {
 		case "", "en":
 			return "Back to “" + msgs.arg(name) + "”"
+		case "ja":
+			return "「" + name + "」に戻る"
+		case "ko":
+			return "‘" + name + "’ 위치로 돌아가기"
 		case "zh-Hans":
+			return "返回「" + name + "」"
+		case "zh-Hant":
 			return "返回「" + name + "」"
 		}
 	}
@@ -1417,8 +1651,14 @@ func (msgs Messages) SelectedItems(count int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項"
 		}
 	}
 }
@@ -1518,8 +1758,14 @@ func (msgs Messages) SearchShown(shown int, total int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "項目中" + i18n.FormatNumberSkeleton("ja", float64(shown), "group-off") + "項目を表示"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(shown), "group-off") + "개 표시"
 		case "zh-Hans":
 			return "显示 " + i18n.FormatNumberSkeleton("zh-Hans", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 项"
+		case "zh-Hant":
+			return "顯示 " + i18n.FormatNumberSkeleton("zh-Hant", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 項"
 		}
 	}
 }
@@ -1561,8 +1807,14 @@ func (msgs Messages) ContentsOf(name string) string {
 		switch lang {
 		case "", "en":
 			return "Contents of " + msgs.arg(name)
+		case "ja":
+			return name + "の内容"
+		case "ko":
+			return name + "의 내용"
 		case "zh-Hans":
 			return name + " 的内容"
+		case "zh-Hant":
+			return "「" + name + "」的內容"
 		}
 	}
 }
@@ -1606,8 +1858,14 @@ func (msgs Messages) MapOf(name string) string {
 		switch lang {
 		case "", "en":
 			return "Space map of " + msgs.arg(name)
+		case "ja":
+			return name + "の容量マップ"
+		case "ko":
+			return name + "의 공간 지도"
 		case "zh-Hans":
 			return name + " 的空间分布图"
+		case "zh-Hant":
+			return "「" + name + "」的空間分布圖"
 		}
 	}
 }
@@ -1660,8 +1918,14 @@ func (msgs Messages) OtherItems(count int) string {
 				b.WriteString(" other items")
 			}
 			return b.String()
+		case "ja":
+			return "ほか" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目"
+		case "ko":
+			return "다른 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return "其他 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return "其他 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項"
 		}
 	}
 }
@@ -1714,8 +1978,14 @@ func (msgs Messages) SmallFiles(count int) string {
 				b.WriteString(" small files")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個の小さなファイル"
+		case "ko":
+			return "작은 파일 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个小文件"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個小檔案"
 		}
 	}
 }
@@ -1766,8 +2036,14 @@ func (msgs Messages) FileCount(files int) string {
 				b.WriteString(" files")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumber("ja", float64(files)) + "個のファイル"
+		case "ko":
+			return "파일 " + i18n.FormatNumber("ko", float64(files)) + "개"
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(files)) + " 个文件"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(files)) + " 個檔案"
 		}
 	}
 }
@@ -1827,8 +2103,14 @@ func (msgs Messages) OpenCell(name string, size string) string {
 		switch lang {
 		case "", "en":
 			return "Open " + msgs.arg(name) + ", " + msgs.arg(size)
+		case "ja":
+			return name + "を開く、" + size
+		case "ko":
+			return name + " 열기, " + size
 		case "zh-Hans":
 			return "打开 " + name + "，" + size
+		case "zh-Hant":
+			return "打開「" + name + "」，" + size
 		}
 	}
 }
@@ -1895,8 +2177,14 @@ func (msgs Messages) LargeNote(size string, name string, settings string) string
 		switch lang {
 		case "", "en":
 			return "Files of " + msgs.arg(size) + " or more in “" + msgs.arg(name) + "”, 200 at most. You can change the size in " + msgs.arg(settings) + "."
+		case "ja":
+			return "「" + name + "」内の" + size + "以上のファイルを最大200個まで表示します。サイズは「" + settings + "」で変更できます。"
+		case "ko":
+			return "‘" + name + "’에 있는 " + size + " 이상의 파일을 최대 200개까지 표시합니다. 크기는 " + settings + "에서 변경할 수 있습니다."
 		case "zh-Hans":
 			return "「" + name + "」中 " + size + " 以上的文件，最多列出 200 个。可以在" + settings + "中调整大小。"
+		case "zh-Hant":
+			return "「" + name + "」中 " + size + " 以上的檔案，最多列出 200 個。你可以在「" + settings + "」中變更大小。"
 		}
 	}
 }
@@ -1954,8 +2242,14 @@ func (msgs Messages) OpenFolderInMap(path string) string {
 		switch lang {
 		case "", "en":
 			return "Open " + msgs.arg(path) + " in the space map"
+		case "ja":
+			return path + "を容量マップで開く"
+		case "ko":
+			return "공간 지도에서 " + path + " 열기"
 		case "zh-Hans":
 			return "在空间分布中打开 " + path
+		case "zh-Hant":
+			return "在空間分布中打開 " + path
 		}
 	}
 }
@@ -2015,8 +2309,23 @@ func (msgs Messages) ShowIn(fileManager string) string {
 		switch lang {
 		case "", "en":
 			return "Show in " + msgs.arg(fileManager)
+		case "ja":
+			return fileManager + "で表示"
+		case "ko":
+			return fileManager + "에서 보기"
 		case "zh-Hans":
 			return "在" + fileManager + "中显示"
+		case "zh-Hant":
+			var b strings.Builder
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中顯示")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中顯示")
+			}
+			return b.String()
 		}
 	}
 }
@@ -2062,8 +2371,26 @@ func (msgs Messages) ShowItemIn(name string, fileManager string) string {
 		switch lang {
 		case "", "en":
 			return "Show " + msgs.arg(name) + " in " + msgs.arg(fileManager)
+		case "ja":
+			return name + "を" + fileManager + "で表示"
+		case "ko":
+			return fileManager + "에서 " + name + " 보기"
 		case "zh-Hans":
 			return "在" + fileManager + "中显示 " + name
+		case "zh-Hant":
+			var b strings.Builder
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中顯示")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中顯示")
+			}
+			b.WriteString("「")
+			b.WriteString(name)
+			b.WriteString("」")
+			return b.String()
 		}
 	}
 }
@@ -2107,7 +2434,13 @@ func (msgs Messages) MoveToTrash(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Move to " + msgs.arg(trash)
+		case "ja":
+			return trash + "に移動"
+		case "ko":
+			return trash + "으로 옮기기"
 		case "zh-Hans":
+			return "移到" + trash
+		case "zh-Hant":
 			return "移到" + trash
 		}
 	}
@@ -2154,8 +2487,14 @@ func (msgs Messages) MoveItemToTrash(name string, trash string) string {
 		switch lang {
 		case "", "en":
 			return "Move " + msgs.arg(name) + " to " + msgs.arg(trash)
+		case "ja":
+			return name + "を" + trash + "に移動"
+		case "ko":
+			return name + " " + trash + "으로 옮기기"
 		case "zh-Hans":
 			return "将 " + name + " 移到" + trash
+		case "zh-Hant":
+			return "將「" + name + "」移到" + trash
 		}
 	}
 }
@@ -2199,8 +2538,14 @@ func (msgs Messages) SelectItem(name string) string {
 		switch lang {
 		case "", "en":
 			return "Select " + msgs.arg(name)
+		case "ja":
+			return name + "を選択"
+		case "ko":
+			return name + " 선택"
 		case "zh-Hans":
 			return "选择 " + name
+		case "zh-Hant":
+			return "選取「" + name + "」"
 		}
 	}
 }
@@ -2246,7 +2591,13 @@ func (msgs Messages) ConfirmTwo(move string, back string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(move) + " " + msgs.arg(back)
+		case "ja":
+			return move + back
+		case "ko":
+			return move + " " + back
 		case "zh-Hans":
+			return move + back
+		case "zh-Hant":
 			return move + back
 		}
 	}
@@ -2293,7 +2644,13 @@ func (msgs Messages) ConfirmThree(move string, recent string, back string) strin
 		switch lang {
 		case "", "en":
 			return msgs.arg(move) + " " + msgs.arg(recent) + " " + msgs.arg(back)
+		case "ja":
+			return move + recent + back
+		case "ko":
+			return move + " " + recent + " " + back
 		case "zh-Hans":
+			return move + recent + back
+		case "zh-Hant":
 			return move + recent + back
 		}
 	}
@@ -2338,8 +2695,14 @@ func (msgs Messages) ConfirmItem(name string, size string, trash string) string 
 		switch lang {
 		case "", "en":
 			return "“" + msgs.arg(name) + "” (" + msgs.arg(size) + ") will be moved to the " + msgs.arg(trash) + "."
+		case "ja":
+			return "「" + name + "」（" + size + "）を" + trash + "に移動します。"
+		case "ko":
+			return "‘" + name + "’(" + size + ") 항목을 " + trash + "으로 옮깁니다."
 		case "zh-Hans":
 			return "将把「" + name + "」（" + size + "）移到" + trash + "。"
+		case "zh-Hant":
+			return "「" + name + "」（" + size + "）會移到" + trash + "。"
 		}
 	}
 }
@@ -2397,8 +2760,14 @@ func (msgs Messages) ConfirmItems(count int, size string, trash string) string {
 			b.WriteString(msgs.arg(trash))
 			b.WriteString(".")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目（" + size + "）を" + trash + "に移動します。"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개(" + size + ")를 " + trash + "으로 옮깁니다."
 		case "zh-Hans":
 			return "将把 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项（" + size + "）移到" + trash + "。"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項（" + size + "）會移到" + trash + "。"
 		}
 	}
 }
@@ -2442,8 +2811,14 @@ func (msgs Messages) RecentItem(when string) string {
 		switch lang {
 		case "", "en":
 			return "It was still being changed " + msgs.arg(when) + " and may be in use."
+		case "ja":
+			return "この項目は" + when + "まで変更されていたため、使用中の可能性があります。"
+		case "ko":
+			return when + "까지도 변경되고 있었으므로 사용 중일 수 있습니다."
 		case "zh-Hans":
 			return "它" + when + "还在修改，可能正在使用。"
+		case "zh-Hant":
+			return "它最近還有變更（" + when + "），可能正在使用。"
 		}
 	}
 }
@@ -2501,8 +2876,14 @@ func (msgs Messages) RecentFiles(count int) string {
 				b.WriteString(" of the files were still being changed within the last hour and may be in use.")
 			}
 			return b.String()
+		case "ja":
+			return "そのうち" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個のファイルは1時間以内に変更されていたため、使用中の可能性があります。"
+		case "ko":
+			return "이 중 파일 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개는 지난 1시간 안에도 변경되고 있었으므로 사용 중일 수 있습니다."
 		case "zh-Hans":
 			return "其中 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个文件一小时内还在修改，可能正在使用。"
+		case "zh-Hant":
+			return "其中 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個檔案在最近一小時內還有變更，可能正在使用。"
 		}
 	}
 }
@@ -2551,8 +2932,14 @@ func (msgs Messages) CanRestore(trash string) string {
 		switch lang {
 		case "", "en":
 			return "If you need to, you can put items back where they were from the " + msgs.arg(trash) + "."
+		case "ja":
+			return "必要なら、" + trash + "から元の場所に戻せます。"
+		case "ko":
+			return "필요하면 " + trash + "에서 항목을 원래 위치로 되돌려 놓을 수 있습니다."
 		case "zh-Hans":
 			return "需要时可以从" + trash + "放回原处。"
+		case "zh-Hant":
+			return "需要時可以從" + trash + "放回原處。"
 		}
 	}
 }
@@ -2594,8 +2981,14 @@ func (msgs Messages) Moved(size string, trash string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(size) + " moved to the " + msgs.arg(trash)
+		case "ja":
+			return size + "を" + trash + "に移動しました"
+		case "ko":
+			return size + "를 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "已移到" + trash + " " + size
+		case "zh-Hant":
+			return "已將 " + size + " 移到" + trash
 		}
 	}
 }
@@ -2639,8 +3032,14 @@ func (msgs Messages) MovedRestore(size string, trash string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(size) + " moved to the " + msgs.arg(trash) + ". If you need to, you can restore it from the " + msgs.arg(trash)
+		case "ja":
+			return size + "を" + trash + "に移動しました。必要なら" + trash + "から復元できます"
+		case "ko":
+			return size + "를 " + trash + "으로 옮김. 필요하면 " + trash + "에서 복원할 수 있음"
 		case "zh-Hans":
 			return "已移到" + trash + " " + size + "，需要时可以在" + trash + "里还原"
+		case "zh-Hant":
+			return "已將 " + size + " 移到" + trash + "，需要時可以從" + trash + "還原"
 		}
 	}
 }
@@ -2698,8 +3097,14 @@ func (msgs Messages) MovedFailed(size string, trash string, failed int) string {
 			}
 			b.WriteString(" couldn't be processed")
 			return b.String()
+		case "ja":
+			return size + "を" + trash + "に移動しました。" + i18n.FormatNumberSkeleton("ja", float64(failed), "group-off") + "項目は処理できませんでした"
+		case "ko":
+			return size + "를 " + trash + "으로 옮김. 항목 " + i18n.FormatNumberSkeleton("ko", float64(failed), "group-off") + "개 처리하지 못함"
 		case "zh-Hans":
 			return "已移到" + trash + " " + size + "，" + i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off") + " 项未能处理"
+		case "zh-Hant":
+			return "已將 " + size + " 移到" + trash + "，" + i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off") + " 項無法處理"
 		}
 	}
 }
@@ -2757,8 +3162,14 @@ func (msgs Messages) MovedNotUndoable(size string, trash string, count int) stri
 			}
 			b.WriteString(" can't be undone")
 			return b.String()
+		case "ja":
+			return size + "を" + trash + "に移動しました。そのうち" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目の移動は取り消せません"
+		case "ko":
+			return size + "를 " + trash + "으로 옮김. 이 중 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개는 실행 취소할 수 없음"
 		case "zh-Hans":
 			return "已移到" + trash + " " + size + "，其中 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项不能撤销"
+		case "zh-Hant":
+			return "已將 " + size + " 移到" + trash + "，其中 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項的移動無法復原"
 		}
 	}
 }
@@ -2802,8 +3213,14 @@ func (msgs Messages) ToastNotRecorded(text string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(text) + ". This action wasn't written to the history."
+		case "ja":
+			return text + "。この操作は履歴に保存されませんでした。"
+		case "ko":
+			return text + ". 이 작업은 작업 기록에 저장되지 않았습니다."
 		case "zh-Hans":
 			return text + "。这次操作没有写入历史。"
+		case "zh-Hant":
+			return text + "。這次操作沒有寫入操作記錄。"
 		}
 	}
 }
@@ -2845,8 +3262,14 @@ func (msgs Messages) Locked(name string, reason string) string {
 		switch lang {
 		case "", "en":
 			return "“" + msgs.arg(name) + "” can't be moved: " + msgs.arg(reason)
+		case "ja":
+			return "「" + name + "」は移動できません：" + reason
+		case "ko":
+			return "‘" + name + "’ 항목을 옮길 수 없음: " + reason
 		case "zh-Hans":
 			return "「" + name + "」不能移走：" + reason
+		case "zh-Hant":
+			return "「" + name + "」無法移動：" + reason
 		}
 	}
 }
@@ -2890,8 +3313,14 @@ func (msgs Messages) NotMoved(name string, reason string) string {
 		switch lang {
 		case "", "en":
 			return "“" + msgs.arg(name) + "” wasn't moved: " + msgs.arg(reason)
+		case "ja":
+			return "「" + name + "」は移動されませんでした：" + reason
+		case "ko":
+			return "‘" + name + "’ 항목을 옮기지 않음: " + reason
 		case "zh-Hans":
 			return "「" + name + "」没有移走：" + reason
+		case "zh-Hant":
+			return "「" + name + "」沒有移動：" + reason
 		}
 	}
 }
@@ -2948,8 +3377,14 @@ func (msgs Messages) NoneMoved(count int, reason string) string {
 			b.WriteString(": ")
 			b.WriteString(msgs.arg(reason))
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目はどれも移動されませんでした：" + reason
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 하나도 옮기지 않음: " + reason
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项都没有移走：" + reason
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項都沒有移動：" + reason
 		}
 	}
 }
@@ -3000,8 +3435,14 @@ func (msgs Messages) PreviewFailed(name string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't show “" + msgs.arg(name) + "” in Quick Look"
+		case "ja":
+			return "「" + name + "」をクイックルックで表示できませんでした"
+		case "ko":
+			return "‘" + name + "’ 항목을 훑어보기로 표시할 수 없습니다"
 		case "zh-Hans":
 			return "无法快速查看「" + name + "」"
+		case "zh-Hant":
+			return "無法快速查看「" + name + "」"
 		}
 	}
 }
@@ -3060,8 +3501,14 @@ func (msgs Messages) DeniedFolders(count int) string {
 			}
 			b.WriteString(" couldn't be read for lack of permission")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumber("ja", float64(count)) + "個のフォルダは権限がないため読み取れませんでした"
+		case "ko":
+			return "권한이 없어 폴더 " + i18n.FormatNumber("ko", float64(count)) + "개를 읽을 수 없습니다"
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(count)) + " 个文件夹无权读取"
+		case "zh-Hant":
+			return "有 " + i18n.FormatNumber("zh-Hant", float64(count)) + " 個資料夾沒有讀取權限"
 		}
 	}
 }
@@ -3103,7 +3550,13 @@ func (msgs Messages) DeniedExample(path string) string {
 		switch lang {
 		case "", "en":
 			return "For example, " + msgs.arg(path)
+		case "ja":
+			return "例：" + path
+		case "ko":
+			return "예: " + path
 		case "zh-Hans":
+			return "例如 " + path
+		case "zh-Hant":
 			return "例如 " + path
 		}
 	}

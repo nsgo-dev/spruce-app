@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -877,6 +877,498 @@ Canceled
 Couldn't be put back. You can put it back from the Trash yourself
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+Xcodeのビルドキャッシュ
+DerivedData内のビルドの中間ファイルとインデックス。次回のビルド時に再生成されます
+次回のビルド時に再生成されます
+Xcodeのアーカイブ
+Xcodeがアプリのパッケージ作成時に残したアーカイブ
+リリース済みバージョンのシンボルファイルが含まれています。削除すると、それらのバージョンのクラッシュレポートをシンボル化できなくなります。ゴミ箱に移動します
+デバイスサポートファイル
+実機でのデバッグ時にコピーされたシステムシンボル。次にデバイスを接続すると再びコピーされます。各プラットフォームの最新バージョンはデフォルトで残します
+次にデバイスを接続すると再びコピーされます。各プラットフォームの最新バージョンはデフォルトで残します
+利用できないシミュレータ
+「xcrun simctl delete unavailable」を実行し、システムランタイムがなくなって起動できないシミュレータを削除します
+システムランタイムがなくなって起動できないシミュレータを削除します
+シミュレータのキャッシュ
+シミュレータのシステムライブラリのキャッシュ。シミュレータの起動時に再生成されます
+シミュレータの起動時に再生成されます
+Xcodeのキャッシュ
+Xcodeとxcodebuild自身のキャッシュ。自動的に再生成されます
+自動的に再生成されます
+Homebrewのキャッシュ
+Homebrewがダウンロードしたパッケージ。再インストール時に再ダウンロードされます
+再インストール時に再ダウンロードされます
+「brew cleanup -s --prune=all」を実行し、ダウンロードキャッシュと、アップグレード済みソフトウェアの古いバージョンを削除します
+ダウンロードキャッシュと、アップグレード済みソフトウェアの古いバージョンを削除します
+npmのキャッシュ
+npmがダウンロードしたパッケージ。依存関係のインストール時に再ダウンロードされます
+依存関係のインストール時に再ダウンロードされます
+「npm cache clean --force」を実行し、npmがダウンロードしたパッケージをすべて削除します
+npmがダウンロードしたパッケージをすべて削除します
+Yarnのキャッシュ
+Yarnがダウンロードしたパッケージ。依存関係のインストール時に再ダウンロードされます
+依存関係のインストール時に再ダウンロードされます
+pnpmストア
+「pnpm store prune」を実行し、どのプロジェクトからも参照されていないパッケージだけを削除します。実際に解放される容量は、表示されているサイズより少ないことがあります
+どのプロジェクトからも参照されていないパッケージだけを削除します。実際に解放される容量は、表示されているサイズより少ないことがあります
+pnpmのメタデータキャッシュ
+pnpmがダウンロードしたパッケージ情報。依存関係のインストール時に再取得されます
+依存関係のインストール時に再取得されます
+Bunのキャッシュ
+Bunがダウンロードしたパッケージ。依存関係のインストール時に再ダウンロードされます
+依存関係のインストール時に再ダウンロードされます
+node-gypのキャッシュ
+Nodeのネイティブモジュールをコンパイルするためのヘッダファイル。必要なときに再ダウンロードされます
+必要なときに再ダウンロードされます
+Playwrightのブラウザ
+Playwrightとplaywright-goがダウンロードしたテスト用ブラウザ
+削除すると、テストを実行する前にブラウザを再ダウンロードする必要があります（npx playwright install）
+Cypressのキャッシュ
+Cypressがダウンロードしたテストプログラム
+削除すると、テストを実行する前にCypressを再ダウンロードする必要があります（npx cypress install）
+Electronのキャッシュ
+ダウンロードしたElectronのバイナリ。アプリのパッケージ作成時に再ダウンロードされます
+アプリのパッケージ作成時に再ダウンロードされます
+electron-builderのキャッシュ
+electron-builderがダウンロードしたパッケージ作成ツール。アプリのパッケージ作成時に再ダウンロードされます
+アプリのパッケージ作成時に再ダウンロードされます
+TypeScriptのキャッシュ
+エディタが自動的にダウンロードした型定義。必要なときに再ダウンロードされます
+必要なときに再ダウンロードされます
+Denoのキャッシュ
+Denoがダウンロードしたモジュールとコンパイルキャッシュ。実行時に再生成されます
+実行時に再生成されます
+Goのビルドキャッシュ
+Goのビルドキャッシュ。次回のビルド時に再生成されます
+次回のビルド時に再生成されます
+「go clean -cache」を実行し、Goのビルドキャッシュを消去します
+Goのビルドキャッシュを消去します
+Goのモジュールキャッシュ
+削除すると、ビルド時にGoの依存関係をすべて再ダウンロードする必要があります
+「go clean -modcache」を実行し、ダウンロードしたGoモジュールをすべて削除します
+ダウンロードしたGoモジュールをすべて削除します
+Goツールのキャッシュ
+gopls、goimports、golangci-lint、staticcheckの解析キャッシュ。使用時に再生成されます
+使用時に再生成されます
+Cargoのキャッシュ
+Cargoがダウンロードしたcrateのアーカイブと展開後のソース。ビルド時に再ダウンロードされます。Git依存関係のチェックアウトはデフォルトでは選択されません
+ビルド時に再ダウンロードされます。Git依存関係のチェックアウトはデフォルトでは選択されません
+Rustツールのキャッシュ
+sccacheのコンパイルキャッシュとrust-analyzerのキャッシュ。使用時に再生成されます
+使用時に再生成されます
+pipのキャッシュ
+pipがダウンロードしたパッケージとビルドしたwheel。インストール時に再ダウンロードされます
+インストール時に再ダウンロードされます
+「pip cache purge」を実行し、pipのダウンロードキャッシュを消去します
+pipのダウンロードキャッシュを消去します
+uvのキャッシュ
+uvがダウンロードしたPythonパッケージ。インストール時に再ダウンロードされます
+インストール時に再ダウンロードされます
+Poetryのキャッシュ
+Poetryがダウンロードしたパッケージとビルドしたwheel。インストール時に再ダウンロードされます。プロジェクトの仮想環境はデフォルトでは選択されません
+インストール時に再ダウンロードされます。プロジェクトの仮想環境はデフォルトでは選択されません
+Gradleのキャッシュ
+Gradleがダウンロードした依存関係とビルドキャッシュ。ビルド時に再ダウンロードされます
+ビルド時に再ダウンロードされます
+Gradle Wrapperの古いバージョン
+Gradle Wrapperがダウンロードしたディストリビューション。最新バージョンはリストに含まれません
+最新バージョンはリストに含まれません
+これらのバージョンを使うプロジェクトでは、ビルド時に再ダウンロードされます
+Mavenのローカルリポジトリ
+Mavenがダウンロードしたすべての依存関係
+削除すると、Mavenでのビルド時にすべての依存関係を再ダウンロードする必要があります
+CocoaPodsのキャッシュ
+CocoaPodsがダウンロードしたライブラリ。「pod install」の実行時に再ダウンロードされます
+「pod install」の実行時に再ダウンロードされます
+Swift Package Managerのキャッシュ
+SwiftPMがダウンロードしたパッケージ。依存関係の解決時に再ダウンロードされます
+依存関係の解決時に再ダウンロードされます
+JetBrains IDEのキャッシュ
+IDEのインデックスとキャッシュ。デフォルトでは、古いバージョンのものが選択され、各IDEの最新バージョンのものは残ります
+各IDEの最新バージョンのインデックスとキャッシュはデフォルトで残します
+VS Codeのキャッシュ
+VS CodeのWebキャッシュ、コンパイルキャッシュ、ダウンロードした拡張機能のパッケージ。自動的に再生成されます
+自動的に再生成されます
+VS Codeが起動中です。クリーンアップの前に終了してください
+Bazelのキャッシュ
+Bazelのダウンロードキャッシュとビルドキャッシュ
+削除すると、Bazelは依存関係を再ダウンロードし、すべてをビルドし直す必要があります
+Xcodesのキャッシュ
+Xcodesアプリのキャッシュ。自動的に再生成されます
+自動的に再生成されます
+miseのキャッシュ
+miseがダウンロードしたツールのパッケージとプラグインのキャッシュ。必要なときに再ダウンロードされます
+必要なときに再ダウンロードされます
+NuGetのキャッシュ
+NuGetのダウンロードキャッシュ。パッケージの復元時に再ダウンロードされます
+パッケージの復元時に再ダウンロードされます
+NuGetのグローバルパッケージ
+NuGetがこのコンピュータに復元したすべてのパッケージ
+削除すると、すべての.NETプロジェクトで依存関係を復元し直す必要があります
+node_modules
+インストール済みのnpmの依存関係。プロジェクトでもう一度インストール（npm install）すると復元されます
+フロントエンドのビルドキャッシュ
+.next、.nuxt、.svelte-kit、.turbo、.parcel-cache、.angular/cache、.expo。次回のビルド時に再生成されます
+Rustのtarget
+cargoのビルド成果物。次回のビルド時に再生成されます
+Mavenのtarget
+Mavenのビルド成果物。次回のビルド時に再生成されます
+Gradleのビルド成果物
+プロジェクト内のbuildフォルダと.gradleフォルダ。次回のビルド時に再生成されます
+CocoaPodsのPods
+「pod install」でインストールされた依存関係。もう一度「pod install」を実行すると復元されます
+プロジェクト内のDerivedData
+プロジェクトフォルダ内のXcodeのビルド成果物。次回のビルド時に再生成されます
+SwiftPMの.build
+Swiftパッケージのビルド成果物。次回のビルド時に再生成されます
+Pythonのキャッシュ
+__pycache__、.pytest_cache、.mypy_cache、.ruff_cache、.tox。プロジェクトの実行時に再生成されます。仮想環境は含まれません
+.NETのbinとobj
+.NETプロジェクトのビルド成果物。次回のビルド時に再生成されます
+Zigのキャッシュ
+zig-cacheと.zig-cache。次回のビルド時に再生成されます
+DartとFlutterのビルド成果物
+.dart_toolとbuild。次回のビルド時に再生成されます
+これらのプロジェクトは「書類」や「デスクトップ」などの保護されたフォルダにあります。ビルド成果物はゴミ箱に移動され、完全に削除されることはありません
+これらのプロジェクトは「ドキュメント」や「デスクトップ」などの保護されたフォルダにあります。ビルド成果物はごみ箱に移動され、完全に削除されることはありません
+このプラットフォームの最新バージョン（デフォルトで残します）
+最新バージョン（デフォルトで残します）
+未コミットの変更あり
+Gitの状態を判定できませんでした
+プロジェクトに未コミットの変更があります
+ビルド成果物のフォルダに、バージョン管理されているファイルがあります
+プロジェクトに未コミットの変更があるため、スキップしました
+ビルド成果物のフォルダにバージョン管理されているファイルがあるため、スキップしました
+Gitの状態を確認できないため、自動クリーンアップではスキップしました
+アプリのキャッシュ
+アプリが読み込みを速くするために保存している一時データ。削除しても、必要なときに再生成されます
+インターネット一時ファイルとグラフィックスカードのシェーダーキャッシュ。削除しても、必要なときに再生成されます
+起動中のアプリのキャッシュ
+これらのアプリは起動中です。クリーンアップの前に終了することをおすすめします
+アプリが起動中です
+ブラウザのキャッシュ
+ブラウザが保存しているWebページ、スクリプト、グラフィックスのキャッシュ。Cookie、履歴、ログイン情報は含まれません
+起動中のブラウザのキャッシュ
+ブラウザが起動中です。クリーンアップの前に終了してください
+どのアプリが起動中かを判定できませんでした
+完了していないダウンロード
+ダウンロードの中断によって「ダウンロード」フォルダに残された、1日を超えて変更されていない一時ファイル
+ログ
+アプリの動作記録。通常は、問題を調べるときにだけ必要です
+クラッシュレポート
+アプリがクラッシュまたはハングしたときに作成される診断レポート
+一時ファイル
+アプリが残した一時ファイル。過去24時間に変更されていないものだけを表示し、使用中のファイルは自動的にスキップします
+エラーレポート
+Windowsのエラーレポートと、アプリがクラッシュ時に残すダンプファイル
+インターネット一時ファイル
+Windowsのエラーレポート
+クラッシュダンプ
+空にすると復元できません。デフォルトでは選択されません
+自動クリーンアップではコマンドを実行しません
+「設定」で除外されているため、スキップしました
+スキャン後に変更されたため、スキップしました
+ごみ箱に入りきらないため、移動しませんでした
+ごみ箱には移動されず、Windowsによって完全に削除されました
+クリーンアップが中断されたため、内容の一部は削除されていません
+保護された場所にあるため、スキップしました
+削除する権限がありません
+クリーンアップが中断されました
+削除できませんでした
+ディスクイメージ
+.dmgのディスクイメージ。通常、アプリをインストールしたあとは不要です
+インストーラ
+.pkgのインストーラ。通常、アプリをインストールしたあとは不要です
+.exeや.msiなどのインストーラ。通常、アプリをインストールしたあとは不要です
+圧縮ファイル
+インストーラと思われる名前の.zipファイルと.xipファイル
+システムイメージ
+.isoのディスクイメージ
+最近ダウンロードした、または使用中のインストーラ
+過去7日間にダウンロードしたものか、マウントされたままのディスクイメージ。まだ必要かもしれません
+どのディスクイメージが使用中かを判定できませんでした
+ディスクイメージ
+インストーラ
+圧縮ファイル
+システムイメージ
+キャンセルされました
+この部分はチェック中またはクリーンアップ中です。あとでもう一度お試しください
+この部分を最後までチェックできませんでした。詳細はログにあります
+アプリの名前で一致
+ログイン時に起動するバックグラウンド項目。実行するプログラムはアプリ内にあります
+ログイン時に起動するバックグラウンド項目。この項目が実行するプログラムも一緒に削除されます
+ログイン時に起動するバックグラウンド項目（識別子で一致）。実行するプログラムはアプリ内にありません。確認してから選択してください
+移動できませんでした
+管理者の許可が得られなかったため、アンインストーラは実行されませんでした
+ホームフォルダ
+ダウンロード
+アプリケーション
+デスクトップ
+書類
+ムービー
+ミュージック
+ピクチャ
+ゴミ箱
+シミュレータ
+ゴミ箱から削除されているため、元に戻せません
+元の場所に新しい内容が作成されているため、元に戻しませんでした
+元の場所に同じ名前の項目があります
+元のフォルダはもう存在しません
+ゴミ箱の項目が置き換えられているため、元に戻しませんでした
+元に戻す権限がありません。ゴミ箱からご自分で戻せます
+このコンピュータでは項目を元に戻せません
+キャンセルされました
+元に戻せませんでした。ゴミ箱からご自分で戻せます
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+Xcode 빌드 캐시
+DerivedData에 있는 중간 빌드 파일과 색인입니다. 다음에 빌드할 때 다시 만들어집니다
+다음에 빌드할 때 다시 만들어집니다
+Xcode 아카이브
+Xcode가 앱을 패키징할 때 남긴 아카이브입니다
+출시된 버전의 심볼 파일이 들어 있습니다. 삭제하면 해당 버전의 충돌 보고서를 더 이상 심볼화할 수 없습니다. 휴지통으로 옮겨집니다
+기기 지원 파일
+기기에서 디버깅할 때 복사된 시스템 심볼입니다. 기기를 다음에 연결할 때 다시 복사됩니다. 플랫폼별 최신 버전은 기본적으로 보관됩니다
+기기를 다음에 연결할 때 다시 복사됩니다. 플랫폼별 최신 버전은 기본적으로 보관됩니다
+사용할 수 없는 시뮬레이터
+xcrun simctl delete unavailable 명령을 실행해 시스템 런타임이 더 이상 없어 시작할 수 없는 시뮬레이터를 삭제합니다
+시스템 런타임이 더 이상 없어 시작할 수 없는 시뮬레이터를 삭제합니다
+시뮬레이터 캐시
+시뮬레이터의 시스템 라이브러리 캐시입니다. 시뮬레이터를 시작할 때 다시 만들어집니다
+시뮬레이터를 시작할 때 다시 만들어집니다
+Xcode 캐시
+Xcode와 xcodebuild 자체의 캐시입니다. 자동으로 다시 만들어집니다
+자동으로 다시 만들어집니다
+Homebrew 캐시
+Homebrew가 다운로드한 패키지입니다. 다시 설치할 때 다시 다운로드됩니다
+다시 설치할 때 다시 다운로드됩니다
+brew cleanup -s --prune=all 명령을 실행해 다운로드 캐시와 업그레이드한 소프트웨어의 이전 버전을 삭제합니다
+다운로드 캐시와 업그레이드한 소프트웨어의 이전 버전을 삭제합니다
+npm 캐시
+npm이 다운로드한 패키지입니다. 의존성을 설치할 때 다시 다운로드됩니다
+의존성을 설치할 때 다시 다운로드됩니다
+npm cache clean --force 명령을 실행해 npm이 다운로드한 패키지를 지웁니다
+npm이 다운로드한 패키지를 지웁니다
+Yarn 캐시
+Yarn이 다운로드한 패키지입니다. 의존성을 설치할 때 다시 다운로드됩니다
+의존성을 설치할 때 다시 다운로드됩니다
+pnpm 저장소
+pnpm store prune 명령을 실행해 더 이상 어떤 프로젝트에서도 참조하지 않는 패키지만 삭제합니다. 실제로 확보되는 공간은 표시된 크기보다 작을 수 있습니다
+더 이상 어떤 프로젝트에서도 참조하지 않는 패키지만 삭제합니다. 실제로 확보되는 공간은 표시된 크기보다 작을 수 있습니다
+pnpm 메타데이터 캐시
+pnpm이 다운로드한 패키지 정보입니다. 의존성을 설치할 때 다시 가져옵니다
+의존성을 설치할 때 다시 가져옵니다
+Bun 캐시
+Bun이 다운로드한 패키지입니다. 의존성을 설치할 때 다시 다운로드됩니다
+의존성을 설치할 때 다시 다운로드됩니다
+node-gyp 캐시
+네이티브 Node 모듈을 컴파일하는 데 쓰는 헤더 파일입니다. 필요할 때 다시 다운로드됩니다
+필요할 때 다시 다운로드됩니다
+Playwright 브라우저
+Playwright와 playwright-go가 다운로드한 테스트용 브라우저입니다
+삭제한 후에는 브라우저를 다시 다운로드해야(npx playwright install) 테스트를 실행할 수 있습니다
+Cypress 캐시
+Cypress가 다운로드한 테스트 프로그램입니다
+삭제한 후에는 Cypress를 다시 다운로드해야(npx cypress install) 테스트를 실행할 수 있습니다
+Electron 캐시
+다운로드한 Electron 바이너리입니다. 앱을 패키징할 때 다시 다운로드됩니다
+앱을 패키징할 때 다시 다운로드됩니다
+electron-builder 캐시
+electron-builder가 다운로드한 패키징 도구입니다. 앱을 패키징할 때 다시 다운로드됩니다
+앱을 패키징할 때 다시 다운로드됩니다
+TypeScript 캐시
+편집기가 자동으로 다운로드한 타입 정의입니다. 필요할 때 다시 다운로드됩니다
+필요할 때 다시 다운로드됩니다
+Deno 캐시
+Deno가 다운로드한 모듈과 컴파일 캐시입니다. 실행할 때 다시 만들어집니다
+실행할 때 다시 만들어집니다
+Go 빌드 캐시
+Go의 빌드 캐시입니다. 다음에 빌드할 때 다시 만들어집니다
+다음에 빌드할 때 다시 만들어집니다
+go clean -cache 명령을 실행해 Go의 빌드 캐시를 비웁니다
+Go의 빌드 캐시를 비웁니다
+Go 모듈 캐시
+삭제한 후에는 빌드할 때 Go 의존성을 모두 다시 다운로드해야 합니다
+go clean -modcache 명령을 실행해 다운로드한 Go 모듈을 모두 삭제합니다
+다운로드한 Go 모듈을 모두 삭제합니다
+Go 도구 캐시
+gopls, goimports, golangci-lint, staticcheck의 분석 캐시입니다. 사용할 때 다시 만들어집니다
+사용할 때 다시 만들어집니다
+Cargo 캐시
+Cargo가 다운로드한 crate 압축 파일과 압축을 푼 소스입니다. 빌드할 때 다시 다운로드됩니다. Git 의존성의 체크아웃은 기본적으로 선택되지 않습니다
+빌드할 때 다시 다운로드됩니다. Git 의존성의 체크아웃은 기본적으로 선택되지 않습니다
+Rust 도구 캐시
+sccache의 컴파일 캐시와 rust-analyzer의 캐시입니다. 사용할 때 다시 만들어집니다
+사용할 때 다시 만들어집니다
+pip 캐시
+pip이 다운로드한 패키지와 빌드한 wheel입니다. 설치할 때 다시 다운로드됩니다
+설치할 때 다시 다운로드됩니다
+pip cache purge 명령을 실행해 pip의 다운로드 캐시를 비웁니다
+pip의 다운로드 캐시를 비웁니다
+uv 캐시
+uv가 다운로드한 Python 패키지입니다. 설치할 때 다시 다운로드됩니다
+설치할 때 다시 다운로드됩니다
+Poetry 캐시
+Poetry가 다운로드한 패키지와 빌드한 wheel입니다. 설치할 때 다시 다운로드됩니다. 프로젝트의 가상 환경은 기본적으로 선택되지 않습니다
+설치할 때 다시 다운로드됩니다. 프로젝트의 가상 환경은 기본적으로 선택되지 않습니다
+Gradle 캐시
+Gradle이 다운로드한 의존성과 빌드 캐시입니다. 빌드할 때 다시 다운로드됩니다
+빌드할 때 다시 다운로드됩니다
+Gradle Wrapper 이전 버전
+Gradle Wrapper가 다운로드한 배포판입니다. 최신 버전은 목록에 없습니다
+최신 버전은 목록에 없습니다
+이 버전을 사용하는 프로젝트는 빌드할 때 다시 다운로드합니다
+Maven 로컬 저장소
+Maven이 다운로드한 모든 의존성입니다
+삭제한 후에는 Maven으로 빌드할 때 의존성을 모두 다시 다운로드해야 합니다
+CocoaPods 캐시
+CocoaPods가 다운로드한 라이브러리입니다. pod install을 실행할 때 다시 다운로드됩니다
+pod install을 실행할 때 다시 다운로드됩니다
+Swift Package Manager 캐시
+SwiftPM이 다운로드한 패키지입니다. 의존성을 해결할 때 다시 다운로드됩니다
+의존성을 해결할 때 다시 다운로드됩니다
+JetBrains IDE 캐시
+IDE의 색인과 캐시입니다. 이전 버전의 항목은 기본적으로 선택되고, IDE별 최신 버전의 항목은 기본적으로 보관됩니다
+IDE별 최신 버전의 색인과 캐시는 기본적으로 보관됩니다
+VS Code 캐시
+VS Code의 웹 캐시, 컴파일 캐시, 다운로드한 확장 프로그램 패키지입니다. 자동으로 다시 만들어집니다
+자동으로 다시 만들어집니다
+VS Code가 실행 중입니다. 정리하기 전에 종료하세요
+Bazel 캐시
+Bazel의 다운로드 및 빌드 캐시입니다
+삭제한 후에는 Bazel이 의존성을 다시 다운로드하고 전체를 다시 빌드해야 합니다
+Xcodes 캐시
+Xcodes 앱의 캐시입니다. 자동으로 다시 만들어집니다
+자동으로 다시 만들어집니다
+mise 캐시
+mise가 다운로드한 도구 패키지와 플러그인 캐시입니다. 필요할 때 다시 다운로드됩니다
+필요할 때 다시 다운로드됩니다
+NuGet 캐시
+NuGet의 다운로드 캐시입니다. 패키지를 복원할 때 다시 다운로드됩니다
+패키지를 복원할 때 다시 다운로드됩니다
+NuGet 전역 패키지
+NuGet이 이 컴퓨터에 복원한 모든 패키지입니다
+삭제한 후에는 모든 .NET 프로젝트에서 의존성을 다시 복원해야 합니다
+node_modules
+설치된 npm 의존성입니다. 프로젝트에서 다시 설치하면(npm install) 복원됩니다
+프런트엔드 빌드 캐시
+.next, .nuxt, .svelte-kit, .turbo, .parcel-cache, .angular/cache, .expo입니다. 다음에 빌드할 때 다시 만들어집니다
+Rust target
+cargo의 빌드 산출물입니다. 다음에 빌드할 때 다시 만들어집니다
+Maven target
+Maven의 빌드 산출물입니다. 다음에 빌드할 때 다시 만들어집니다
+Gradle 빌드 산출물
+프로젝트의 build 및 .gradle 폴더입니다. 다음에 빌드할 때 다시 만들어집니다
+CocoaPods Pods
+pod install로 설치한 의존성입니다. pod install을 다시 실행하면 복원됩니다
+프로젝트의 DerivedData
+프로젝트 폴더에 있는 Xcode 빌드 산출물입니다. 다음에 빌드할 때 다시 만들어집니다
+SwiftPM .build
+Swift 패키지의 빌드 산출물입니다. 다음에 빌드할 때 다시 만들어집니다
+Python 캐시
+__pycache__, .pytest_cache, .mypy_cache, .ruff_cache, .tox입니다. 프로젝트를 실행할 때 다시 만들어집니다. 가상 환경은 포함되지 않습니다
+.NET bin 및 obj
+.NET 프로젝트의 빌드 산출물입니다. 다음에 빌드할 때 다시 만들어집니다
+Zig 캐시
+zig-cache와 .zig-cache입니다. 다음에 빌드할 때 다시 만들어집니다
+Dart 및 Flutter 빌드 산출물
+.dart_tool과 build입니다. 다음에 빌드할 때 다시 만들어집니다
+문서, 데스크탑 등 보호된 폴더에 있는 프로젝트입니다. 빌드 산출물은 휴지통으로 옮겨지며 영구 삭제되지 않습니다
+문서, 바탕 화면 등 보호된 폴더에 있는 프로젝트입니다. 빌드 산출물은 휴지통으로 옮겨지며 영구 삭제되지 않습니다
+이 플랫폼의 최신 버전, 기본적으로 보관
+최신 버전, 기본적으로 보관
+커밋하지 않은 변경 있음
+Git 상태를 알 수 없음
+프로젝트에 커밋하지 않은 변경이 있음
+빌드 산출물 폴더에 버전 관리 중인 파일이 있음
+프로젝트에 커밋하지 않은 변경이 있어 건너뜀
+빌드 산출물 폴더에 버전 관리 중인 파일이 있어 건너뜀
+Git 상태를 확인할 수 없어 자동 정리에서 건너뜀
+앱 캐시
+앱이 로딩 속도를 높이려고 보관하는 임시 데이터입니다. 삭제하면 필요할 때 다시 만들어집니다
+임시 인터넷 파일과 그래픽 카드의 셰이더 캐시입니다. 삭제하면 필요할 때 다시 만들어집니다
+실행 중인 앱의 캐시
+실행 중인 앱입니다. 정리하기 전에 종료하는 것이 좋습니다
+앱이 실행 중
+브라우저 캐시
+브라우저가 보관하는 웹 페이지, 스크립트, 그래픽 캐시입니다. 쿠키, 방문 기록, 로그인 정보는 포함되지 않습니다
+실행 중인 브라우저의 캐시
+브라우저가 실행 중입니다. 정리하기 전에 종료하세요
+어떤 앱이 실행 중인지 확인할 수 없습니다
+완료되지 않은 다운로드
+다운로드가 중단되어 다운로드 폴더에 남은 임시 파일로, 1일 넘게 변경되지 않았습니다
+로그
+앱이 실행되면서 남긴 로그입니다. 보통 문제를 해결할 때만 필요합니다
+충돌 보고서
+앱이 충돌하거나 멈췄을 때 만들어진 진단 보고서입니다
+임시 파일
+앱이 남긴 임시 파일입니다. 지난 24시간 동안 변경되지 않은 파일만 나열되며, 사용 중인 파일은 자동으로 건너뜁니다
+오류 보고서
+Windows 오류 보고서와 앱이 충돌할 때 남긴 덤프 파일입니다
+임시 인터넷 파일
+Windows 오류 보고서
+충돌 덤프
+비우면 복구할 수 없으며, 기본적으로 선택되지 않습니다
+자동 정리는 명령을 실행하지 않음
+설정에서 제외되어 건너뜀
+스캔 후 변경되어 건너뜀
+휴지통에 담을 수 없어 옮기지 않음
+휴지통으로 옮겨지지 않고 Windows에 의해 영구 삭제됨
+정리가 중단되어 일부 내용이 삭제되지 않음
+보호된 위치에 있어 건너뜀
+삭제할 권한 없음
+정리가 중단됨
+삭제하지 못함
+디스크 이미지
+.dmg 디스크 이미지입니다. 앱을 설치한 후에는 보통 더 이상 필요하지 않습니다
+설치 프로그램
+.pkg 설치 프로그램입니다. 앱을 설치한 후에는 보통 더 이상 필요하지 않습니다
+.exe, .msi 등의 설치 프로그램입니다. 앱을 설치한 후에는 보통 더 이상 필요하지 않습니다
+압축 파일
+이름이 설치 파일과 비슷한 .zip 및 .xip 파일입니다
+시스템 이미지
+.iso 디스크 이미지입니다
+최근에 다운로드했거나 사용 중인 설치 파일
+지난 7일 동안 다운로드한 파일이거나 아직 마운트되어 있는 디스크 이미지입니다. 아직 필요할 수 있습니다
+어떤 디스크 이미지가 사용 중인지 확인할 수 없습니다
+디스크 이미지
+설치 프로그램
+압축 파일
+시스템 이미지
+취소됨
+이 부분을 확인하거나 정리하는 중입니다. 나중에 다시 시도하세요
+이 부분을 끝까지 확인하지 못했습니다. 자세한 내용은 로그에 있습니다
+앱 이름이 일치함
+로그인할 때 시작되는 백그라운드 항목입니다. 이 항목이 실행하는 프로그램이 앱 안에 있습니다
+로그인할 때 시작되는 백그라운드 항목입니다. 이 항목이 실행하는 프로그램도 함께 제거됩니다
+로그인할 때 시작되는 백그라운드 항목으로, 식별자가 일치합니다. 이 항목이 실행하는 프로그램이 앱 안에 있지 않습니다. 선택하기 전에 확인하세요
+옮기지 못함
+관리자 승인을 받지 못했습니다. 제거 프로그램이 실행되지 않았습니다
+홈 폴더
+다운로드
+응용 프로그램
+데스크탑
+문서
+동영상
+음악
+그림
+휴지통
+시뮬레이터
+휴지통에서 제거되어 되돌려 놓을 수 없음
+원래 위치에 새 내용이 만들어져 되돌려 놓지 않음
+원래 위치에 같은 이름의 항목이 있음
+원래 폴더가 더 이상 없음
+휴지통의 항목이 다른 항목으로 바뀌어 되돌려 놓지 않음
+되돌려 놓을 권한이 없습니다. 휴지통에서 직접 되돌려 놓을 수 있습니다
+이 컴퓨터에서는 항목을 원래 위치로 되돌려 놓을 수 없음
+취소됨
+되돌려 놓지 못했습니다. 휴지통에서 직접 되돌려 놓을 수 있습니다
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 Xcode 编译缓存
@@ -1123,14 +1615,266 @@ Windows 错误报告
 没能放回，可以在废纸篓里手动放回
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+Xcode 編譯快取
+DerivedData 裡的編譯中間檔和索引，下次編譯時會重新產生
+下次編譯時會重新產生
+Xcode 封存檔
+Xcode 打包 App 時留下的封存檔
+包含已發布版本的符號檔，刪除後就無法再符號化這些版本的當機報告；會移到垃圾桶
+裝置支援檔案
+在裝置上除錯時複製的系統符號，再次連接時會重新複製；每個平台最新的版本預設保留
+再次連接裝置時會重新複製；每個平台最新的版本預設保留
+無法使用的模擬器
+執行 xcrun simctl delete unavailable，刪除系統執行環境已不存在、無法再啟動的模擬器
+刪除系統執行環境已不存在、無法再啟動的模擬器
+模擬器快取
+模擬器的系統函式庫快取，啟動模擬器時會重新產生
+啟動模擬器時會重新產生
+Xcode 快取
+Xcode 和 xcodebuild 本身的快取，會自動重新產生
+會自動重新產生
+Homebrew 快取
+Homebrew 下載的套件，重新安裝時會再次下載
+重新安裝時會再次下載
+執行 brew cleanup -s --prune=all，刪除下載快取和已升級軟體的舊版本
+刪除下載快取和已升級軟體的舊版本
+npm 快取
+npm 下載的套件，安裝相依套件時會重新下載
+安裝相依套件時會重新下載
+執行 npm cache clean --force，清除 npm 下載的套件
+清除 npm 下載的套件
+Yarn 快取
+Yarn 下載的套件，安裝相依套件時會重新下載
+安裝相依套件時會重新下載
+pnpm 儲存區
+執行 pnpm store prune，只刪除已經沒有任何專案引用的套件；實際釋放的空間可能小於顯示的大小
+只刪除已經沒有任何專案引用的套件；實際釋放的空間可能小於顯示的大小
+pnpm 中繼資料快取
+pnpm 下載的套件資訊，安裝相依套件時會重新取得
+安裝相依套件時會重新取得
+Bun 快取
+Bun 下載的套件，安裝相依套件時會重新下載
+安裝相依套件時會重新下載
+node-gyp 快取
+編譯原生 Node 模組用的標頭檔，需要時會重新下載
+需要時會重新下載
+Playwright 瀏覽器
+Playwright 和 playwright-go 下載的測試用瀏覽器
+刪除後要重新下載瀏覽器（npx playwright install）才能執行測試
+Cypress 快取
+Cypress 下載的測試程式
+刪除後要重新下載 Cypress（npx cypress install）才能執行測試
+Electron 快取
+下載的 Electron 執行檔，打包 App 時會重新下載
+打包 App 時會重新下載
+electron-builder 快取
+electron-builder 下載的打包工具，打包 App 時會重新下載
+打包 App 時會重新下載
+TypeScript 快取
+編輯器自動下載的型別定義，需要時會重新下載
+需要時會重新下載
+Deno 快取
+Deno 下載的模組和編譯快取，執行時會重新產生
+執行時會重新產生
+Go 編譯快取
+Go 的編譯快取，下次編譯時會重新產生
+下次編譯時會重新產生
+執行 go clean -cache，清除 Go 的編譯快取
+清除 Go 的編譯快取
+Go 模組快取
+刪除後，建置時要重新下載所有 Go 相依套件
+執行 go clean -modcache，刪除下載的所有 Go 模組
+刪除下載的所有 Go 模組
+Go 工具快取
+gopls、goimports、golangci-lint 和 staticcheck 的分析快取，使用時會重新產生
+使用時會重新產生
+Cargo 快取
+Cargo 下載的 crate 壓縮檔和解壓縮後的原始碼，建置時會重新下載；Git 相依套件的簽出內容預設不選取
+建置時會重新下載；Git 相依套件的簽出內容預設不選取
+Rust 工具快取
+sccache 的編譯快取和 rust-analyzer 的快取，使用時會重新產生
+使用時會重新產生
+pip 快取
+pip 下載的套件和建置的 wheel，安裝時會重新下載
+安裝時會重新下載
+執行 pip cache purge，清除 pip 的下載快取
+清除 pip 的下載快取
+uv 快取
+uv 下載的 Python 套件，安裝時會重新下載
+安裝時會重新下載
+Poetry 快取
+Poetry 下載的套件和建置的 wheel，安裝時會重新下載；專案的虛擬環境預設不選取
+安裝時會重新下載；專案的虛擬環境預設不選取
+Gradle 快取
+Gradle 下載的相依套件和建置快取，建置時會重新下載
+建置時會重新下載
+Gradle Wrapper 舊版本
+Gradle Wrapper 下載的發行版，最新的版本不在清單中
+最新的版本不在清單中
+使用這些版本的專案在建置時會重新下載
+Maven 本機儲存庫
+Maven 下載的所有相依套件
+刪除後，Maven 建置時要重新下載所有相依套件
+CocoaPods 快取
+CocoaPods 下載的函式庫，執行 pod install 時會重新下載
+執行 pod install 時會重新下載
+Swift Package Manager 快取
+SwiftPM 下載的套件，解析相依套件時會重新下載
+解析相依套件時會重新下載
+JetBrains IDE 快取
+IDE 的索引和快取；舊版本的預設選取，每個 IDE 最新版本的預設保留
+每個 IDE 最新版本的索引和快取預設保留
+VS Code 快取
+VS Code 的網頁快取、編譯快取和下載的擴充功能套件，會自動重新產生
+會自動重新產生
+VS Code 正在執行，請先結束再清理
+Bazel 快取
+Bazel 的下載和建置快取
+刪除後，Bazel 要重新下載相依套件並重新建置所有內容
+Xcodes 快取
+Xcodes App 的快取，會自動重新產生
+會自動重新產生
+mise 快取
+mise 下載的工具套件和外掛程式快取，需要時會重新下載
+需要時會重新下載
+NuGet 快取
+NuGet 的下載快取，還原套件時會重新下載
+還原套件時會重新下載
+NuGet 全域套件
+NuGet 還原到這台電腦的所有套件
+刪除後，每個 .NET 專案都要重新還原相依套件
+node_modules
+安裝的 npm 相依套件，在專案裡重新安裝（npm install）就會恢復
+前端建置快取
+.next、.nuxt、.svelte-kit、.turbo、.parcel-cache、.angular/cache 和 .expo，下次建置時會重新產生
+Rust target
+cargo 的建置產物，下次編譯時會重新產生
+Maven target
+Maven 的建置產物，下次建置時會重新產生
+Gradle 建置產物
+專案裡的 build 和 .gradle 資料夾，下次建置時會重新產生
+CocoaPods Pods
+pod install 安裝的相依套件，重新執行 pod install 就會恢復
+專案裡的 DerivedData
+專案資料夾裡的 Xcode 建置產物，下次編譯時會重新產生
+SwiftPM .build
+Swift 套件的建置產物，下次編譯時會重新產生
+Python 快取
+__pycache__、.pytest_cache、.mypy_cache、.ruff_cache 和 .tox，執行專案時會重新產生；不包括虛擬環境
+.NET bin 和 obj
+.NET 專案的建置產物，下次編譯時會重新產生
+Zig 快取
+zig-cache 和 .zig-cache，下次編譯時會重新產生
+Dart 和 Flutter 建置產物
+.dart_tool 和 build，下次建置時會重新產生
+這些專案在文件、桌面等受保護的資料夾裡，建置產物會移到垃圾桶，不會永久刪除
+這些專案在文件、桌面等受保護的資料夾裡，建置產物會移到資源回收筒，不會永久刪除
+這個平台最新的版本，預設保留
+最新版本，預設保留
+有未提交的變更
+無法確定 Git 狀態
+專案有未提交的變更
+建置產物資料夾裡有納入版本控制的檔案
+專案有未提交的變更，已略過
+建置產物資料夾裡有納入版本控制的檔案，已略過
+無法確認 Git 狀態，自動清理已略過
+App 快取
+App 為了加快載入而保存的暫存資料，刪除後會在需要時重新產生
+網際網路暫存檔和顯示卡的著色器快取，刪除後會在需要時重新產生
+執行中 App 的快取
+這些 App 正在執行，建議先結束再清理
+App 正在執行
+瀏覽器快取
+瀏覽器保存的網頁、指令碼和圖形快取，不包括 Cookie、瀏覽記錄和登入資訊
+執行中瀏覽器的快取
+瀏覽器正在執行，請先結束再清理
+無法確認哪些 App 正在執行
+未完成的下載項目
+下載中斷後留在「下載項目」裡的暫存檔，超過 1 天沒有變更
+記錄檔
+App 執行時留下的記錄檔，通常只有在排查問題時才用得到
+當機報告
+App 當機或沒有回應時產生的診斷報告
+暫存檔
+App 留下的暫存檔，只列出最近 24 小時內沒有變更的，正在使用的檔案會自動略過
+錯誤報告
+Windows 錯誤報告和 App 當機時留下的傾印檔
+網際網路暫存檔
+Windows 錯誤報告
+當機傾印檔
+清空後無法復原，預設不選取
+自動清理不會執行指令
+已在設定中排除，已略過
+掃描後有變更，已略過
+資源回收筒放不下，沒有移動
+沒有移到資源回收筒，已被 Windows 永久刪除
+清理已中斷，部分內容沒有刪除
+在受保護的位置，已略過
+沒有刪除的權限
+清理已中斷
+無法刪除
+磁碟映像檔
+.dmg 磁碟映像檔，App 裝好後通常就不再需要
+安裝檔
+.pkg 安裝檔，App 裝好後通常就不再需要
+.exe、.msi 等安裝檔，App 裝好後通常就不再需要
+壓縮檔
+名稱像安裝檔的 .zip 和 .xip 檔案
+系統映像檔
+.iso 光碟映像檔
+最近下載或使用中的安裝檔
+最近 7 天內下載的，或仍掛載中的磁碟映像檔，你可能還需要
+無法確認哪些磁碟映像檔正在使用
+磁碟映像檔
+安裝檔
+壓縮檔
+系統映像檔
+已取消
+這個部分正在檢查或清理，請稍後再試
+無法完成這個部分的檢查，詳情已寫入記錄檔
+依 App 名稱比對
+登入時啟動的背景項目，它執行的程式在 App 裡
+登入時啟動的背景項目，它執行的程式也會一起移除
+登入時啟動的背景項目，依識別碼比對；它執行的程式不在 App 裡，請確認後再選取
+無法移動
+沒有取得管理者授權，解除安裝程式沒有執行
+個人資料夾
+下載項目
+應用程式
+桌面
+文件
+影片
+音樂
+圖片
+垃圾桶
+模擬器
+已從垃圾桶移除，無法放回原處
+原位置已產生新的內容，沒有放回原處
+原位置已有同名的項目
+原本的資料夾已經不存在
+垃圾桶裡的項目已被取代，沒有放回原處
+沒有放回原處的權限，你可以從垃圾桶自行放回
+這台電腦上無法將項目放回原處
+已取消
+無法放回原處，你可以從垃圾桶自行放回
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -2683,8 +3427,14 @@ func (msgs Messages) ArtifactTrashTitle(kind string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(kind) + " (moves to the Trash)"
+		case "ja":
+			return kind + "（ゴミ箱に移動）"
+		case "ko":
+			return kind + "(휴지통으로 옮기기)"
 		case "zh-Hans":
 			return kind + "（移到废纸篓）"
+		case "zh-Hant":
+			return kind + "（移到垃圾桶）"
 		}
 	}
 }
@@ -2730,8 +3480,14 @@ func (msgs Messages) ArtifactTrashTitleWindows(kind string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(kind) + " (moves to the Recycle Bin)"
+		case "ja":
+			return kind + "（ごみ箱に移動）"
+		case "ko":
+			return kind + "(휴지통으로 옮기기)"
 		case "zh-Hans":
 			return kind + "（移到回收站）"
+		case "zh-Hant":
+			return kind + "（移到資源回收筒）"
 		}
 	}
 }
@@ -2824,8 +3580,14 @@ func (msgs Messages) UnavailableSimulators(count int) string {
 				b.WriteString(" unavailable simulators")
 			}
 			return b.String()
+		case "ja":
+			return "利用できないシミュレータ" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "台"
+		case "ko":
+			return "사용할 수 없는 시뮬레이터 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 台不可用的模拟器"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個無法使用的模擬器"
 		}
 	}
 }
@@ -2869,7 +3631,13 @@ func (msgs Messages) Notes(first string, second string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(first) + " · " + msgs.arg(second)
+		case "ja":
+			return first + " · " + second
+		case "ko":
+			return first + " · " + second
 		case "zh-Hans":
+			return first + " · " + second
+		case "zh-Hant":
 			return first + " · " + second
 		}
 	}
@@ -2923,8 +3691,14 @@ func (msgs Messages) ChangedWithinDays(days int) string {
 				b.WriteString(" days")
 			}
 			return b.String()
+		case "ja":
+			return "過去" + i18n.FormatNumberSkeleton("ja", float64(days), "group-off") + "日以内に変更あり"
+		case "ko":
+			return "최근 " + i18n.FormatNumberSkeleton("ko", float64(days), "group-off") + "일 이내에 변경됨"
 		case "zh-Hans":
 			return "最近 " + i18n.FormatNumberSkeleton("zh-Hans", float64(days), "group-off") + " 天内有改动"
+		case "zh-Hant":
+			return "最近 " + i18n.FormatNumberSkeleton("zh-Hant", float64(days), "group-off") + " 天內有變更"
 		}
 	}
 }
@@ -3033,8 +3807,14 @@ func (msgs Messages) CommandFailed(command string, output string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(command) + " failed: " + msgs.arg(output)
+		case "ja":
+			return "「" + command + "」が失敗しました：" + output
+		case "ko":
+			return command + " 명령 실패: " + output
 		case "zh-Hans":
 			return command + " 没有成功：" + output
+		case "zh-Hant":
+			return command + " 執行失敗：" + output
 		}
 	}
 }
@@ -3078,8 +3858,14 @@ func (msgs Messages) CommandExited(command string, code string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(command) + " failed (exit code " + msgs.arg(code) + ")"
+		case "ja":
+			return "「" + command + "」が失敗しました（終了コード" + code + "）"
+		case "ko":
+			return command + " 명령 실패(종료 코드 " + code + ")"
 		case "zh-Hans":
 			return command + " 没有成功（退出码 " + code + "）"
+		case "zh-Hant":
+			return command + " 執行失敗（結束碼 " + code + "）"
 		}
 	}
 }
@@ -3121,8 +3907,14 @@ func (msgs Messages) CommandTimedOut(command string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(command) + " took too long and was stopped"
+		case "ja":
+			return "「" + command + "」は時間がかかりすぎたため停止しました"
+		case "ko":
+			return command + " 명령이 너무 오래 걸려 중지됨"
 		case "zh-Hans":
 			return command + " 运行超时，已停止"
+		case "zh-Hant":
+			return command + " 執行太久，已停止"
 		}
 	}
 }
@@ -3164,8 +3956,14 @@ func (msgs Messages) CommandNotRun(command string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't run " + msgs.arg(command)
+		case "ja":
+			return "「" + command + "」を実行できませんでした"
+		case "ko":
+			return command + " 명령을 실행할 수 없음"
 		case "zh-Hans":
 			return "无法运行 " + command
+		case "zh-Hant":
+			return "無法執行 " + command
 		}
 	}
 }
@@ -3297,8 +4095,14 @@ func (msgs Messages) BrowserRunning(browser string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(browser) + " is running. Quit it first"
+		case "ja":
+			return browser + "が起動中です。先に終了してください"
+		case "ko":
+			return browser + " 브라우저가 실행 중입니다. 먼저 종료하세요"
 		case "zh-Hans":
 			return browser + " 正在运行，请先退出"
+		case "zh-Hant":
+			return browser + " 正在執行，請先結束"
 		}
 	}
 }
@@ -3438,8 +4242,14 @@ func (msgs Messages) ShaderCache(maker string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(maker) + " shader cache"
+		case "ja":
+			return maker + "のシェーダーキャッシュ"
+		case "ko":
+			return maker + " 셰이더 캐시"
 		case "zh-Hans":
 			return maker + " 着色器缓存"
+		case "zh-Hant":
+			return maker + " 著色器快取"
 		}
 	}
 }
@@ -3501,7 +4311,13 @@ func (msgs Messages) TrashTitle(trash string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(trash)
+		case "ja":
+			return trash
+		case "ko":
+			return trash
 		case "zh-Hans":
+			return trash
+		case "zh-Hant":
 			return trash
 		}
 	}
@@ -3544,8 +4360,14 @@ func (msgs Messages) TrashDescription(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Everything in the " + msgs.arg(trash)
+		case "ja":
+			return trash + "内のすべての項目"
+		case "ko":
+			return trash + "에 있는 모든 항목"
 		case "zh-Hans":
 			return trash + "里的全部项目"
+		case "zh-Hant":
+			return trash + "裡的所有項目"
 		}
 	}
 }
@@ -3594,8 +4416,14 @@ func (msgs Messages) TrashNeedsAccess(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Spruce needs Full Disk Access to read the " + msgs.arg(trash) + ". Turn it on, then check again"
+		case "ja":
+			return trash + "を読み取るには、Spruceに「フルディスクアクセス」が必要です。オンにしてから再チェックしてください"
+		case "ko":
+			return trash + "을 읽으려면 Spruce에 전체 디스크 접근 권한이 필요합니다. 권한을 켠 다음 다시 확인하세요"
 		case "zh-Hans":
 			return "需要为 Spruce 开启「完全磁盘访问权限」才能读取" + trash + "，开启后重新检查"
+		case "zh-Hant":
+			return "Spruce 需要「完全取用磁碟」權限才能讀取" + trash + "，開啟後請重新檢查"
 		}
 	}
 }
@@ -3637,8 +4465,14 @@ func (msgs Messages) TrashSizeUnknown(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't read the size of the " + msgs.arg(trash)
+		case "ja":
+			return trash + "のサイズを読み取れませんでした"
+		case "ko":
+			return trash + "의 크기를 읽을 수 없습니다"
 		case "zh-Hans":
 			return "无法读取" + trash + "的大小"
+		case "zh-Hant":
+			return "無法讀取" + trash + "的大小"
 		}
 	}
 }
@@ -3691,8 +4525,14 @@ func (msgs Messages) TrashItems(count int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
 		case "zh-Hans":
 			return "共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+		case "zh-Hant":
+			return "共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項"
 		}
 	}
 }
@@ -3736,8 +4576,14 @@ func (msgs Messages) EmptyFailed(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Emptying the " + msgs.arg(trash) + " didn't finish"
+		case "ja":
+			return trash + "を空にする処理は完了しませんでした"
+		case "ko":
+			return trash + " 비우기를 완료하지 못함"
 		case "zh-Hans":
 			return "清空" + trash + "没有完成"
+		case "zh-Hant":
+			return "清空" + trash + "沒有完成"
 		}
 	}
 }
@@ -3779,8 +4625,14 @@ func (msgs Messages) EmptyNeedsAccess(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Spruce needs Full Disk Access to empty the " + msgs.arg(trash)
+		case "ja":
+			return trash + "を空にするには、Spruceに「フルディスクアクセス」が必要です"
+		case "ko":
+			return trash + "을 비우려면 Spruce에 전체 디스크 접근 권한이 필요합니다"
 		case "zh-Hans":
 			return "需要为 Spruce 开启「完全磁盘访问权限」才能清空" + trash
+		case "zh-Hant":
+			return "Spruce 需要「完全取用磁碟」權限才能清空" + trash
 		}
 	}
 }
@@ -3822,8 +4674,14 @@ func (msgs Messages) EmptyInterrupted(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Cleaning was interrupted, and the " + msgs.arg(trash) + " wasn't emptied"
+		case "ja":
+			return "クリーンアップが中断されたため、" + trash + "は空になっていません"
+		case "ko":
+			return "정리가 중단되어 " + trash + "을 비우지 않음"
 		case "zh-Hans":
 			return "清理被中断，" + trash + "没有清空"
+		case "zh-Hant":
+			return "清理已中斷，" + trash + "沒有清空"
 		}
 	}
 }
@@ -3876,8 +4734,14 @@ func (msgs Messages) NoEmptyTrash(trash string) string {
 		switch lang {
 		case "", "en":
 			return "Automatic cleanup doesn't empty the " + msgs.arg(trash)
+		case "ja":
+			return "自動クリーンアップでは" + trash + "を空にしません"
+		case "ko":
+			return "자동 정리는 " + trash + "을 비우지 않음"
 		case "zh-Hans":
 			return "自动清理不会清空" + trash
+		case "zh-Hant":
+			return "自動清理不會清空" + trash
 		}
 	}
 }
@@ -3975,8 +4839,14 @@ func (msgs Messages) FilesLeft(count int) string {
 				b.WriteString(" files couldn't be deleted")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個のファイルを削除できませんでした"
+		case "ko":
+			return "파일 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 삭제하지 못함"
 		case "zh-Hans":
 			return "有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个文件未能删除"
+		case "zh-Hant":
+			return "有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個檔案無法刪除"
 		}
 	}
 }
@@ -4029,8 +4899,14 @@ func (msgs Messages) FilesLeftInUse(count int) string {
 				b.WriteString(" files couldn't be deleted, possibly because they are in use")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個のファイルを削除できませんでした。使用中の可能性があります"
+		case "ko":
+			return "파일 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 삭제하지 못함, 사용 중일 수 있음"
 		case "zh-Hans":
 			return "有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个文件未能删除，可能正在使用"
+		case "zh-Hant":
+			return "有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個檔案無法刪除，可能正在使用"
 		}
 	}
 }
@@ -4244,8 +5120,14 @@ func (msgs Messages) Mounted(kind string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(kind) + " · Mounted"
+		case "ja":
+			return kind + " · マウント中"
+		case "ko":
+			return kind + " · 마운트됨"
 		case "zh-Hans":
 			return kind + " · 已挂载"
+		case "zh-Hant":
+			return kind + " · 已掛載"
 		}
 	}
 }
@@ -4310,8 +5192,14 @@ func (msgs Messages) CategoryStale(category string) string {
 		switch lang {
 		case "", "en":
 			return "“" + msgs.arg(category) + "” wasn't cleaned: the results of the check may have changed. Check again before cleaning"
+		case "ja":
+			return "「" + category + "」はクリーンアップされませんでした：チェック結果が変わっている可能性があります。クリーンアップの前に再チェックしてください"
+		case "ko":
+			return "‘" + category + "’ 카테고리를 정리하지 않음: 확인 결과가 변경되었을 수 있습니다. 정리하기 전에 다시 확인하세요"
 		case "zh-Hans":
 			return "「" + category + "」没有清理：检查结果可能已经变化，请重新检查后再清理"
+		case "zh-Hant":
+			return "「" + category + "」沒有清理：檢查結果可能已經改變，請重新檢查後再清理"
 		}
 	}
 }
@@ -4383,8 +5271,14 @@ func (msgs Messages) AppHoldsExcluded(app string) string {
 		switch lang {
 		case "", "en":
 			return "“" + msgs.arg(app) + "” contains items you excluded in Settings. Spruce won't move it"
+		case "ja":
+			return "「" + app + "」には「設定」で除外した項目が含まれているため、Spruceは移動しません"
+		case "ko":
+			return "‘" + app + "’ 앱에 설정에서 제외한 항목이 있습니다. Spruce는 이 앱을 옮기지 않습니다"
 		case "zh-Hans":
 			return "「" + app + "」里有你在设置中排除的项目，Spruce 不会移动它"
+		case "zh-Hant":
+			return "「" + app + "」裡有你在設定中排除的項目，Spruce 不會移動它"
 		}
 	}
 }
@@ -4426,8 +5320,14 @@ func (msgs Messages) AppRunningUnknown(app string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't determine whether “" + msgs.arg(app) + "” is running. Try again later"
+		case "ja":
+			return "「" + app + "」が起動中かどうかを判定できませんでした。あとでもう一度お試しください"
+		case "ko":
+			return "‘" + app + "’ 앱이 실행 중인지 확인할 수 없습니다. 나중에 다시 시도하세요"
 		case "zh-Hans":
 			return "无法确认「" + app + "」是否正在运行，请稍后再试"
+		case "zh-Hant":
+			return "無法確認「" + app + "」是否正在執行，請稍後再試"
 		}
 	}
 }
@@ -4469,8 +5369,14 @@ func (msgs Messages) QuitApp(app string) string {
 		switch lang {
 		case "", "en":
 			return "Quit “" + msgs.arg(app) + "” before uninstalling it"
+		case "ja":
+			return "アンインストールの前に「" + app + "」を終了してください"
+		case "ko":
+			return "제거하기 전에 ‘" + app + "’ 앱을 종료하세요"
 		case "zh-Hans":
 			return "请先退出「" + app + "」再卸载"
+		case "zh-Hant":
+			return "請先結束「" + app + "」再解除安裝"
 		}
 	}
 }
@@ -4514,8 +5420,31 @@ func (msgs Messages) AppNeedsAdmin(app string, trash string, fileManager string)
 		switch lang {
 		case "", "en":
 			return "Moving “" + msgs.arg(app) + "” to the " + msgs.arg(trash) + " requires administrator rights. In " + msgs.arg(fileManager) + ", drag it to the " + msgs.arg(trash) + ". The system will ask you for an administrator password."
+		case "ja":
+			return "「" + app + "」を" + trash + "に移動するには管理者権限が必要です。" + fileManager + "で" + trash + "にドラッグしてください。システムから管理者のパスワードを求められます。"
+		case "ko":
+			return "‘" + app + "’ 앱을 " + trash + "으로 옮기려면 관리자 권한이 필요합니다. " + fileManager + "에서 앱을 " + trash + "으로 드래그하세요. 시스템에서 관리자 암호를 묻습니다."
 		case "zh-Hans":
 			return "需要管理员权限才能把「" + app + "」移到" + trash + "。请在" + fileManager + "中把它拖到" + trash + "，系统会请你输入管理员密码。"
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("將「")
+			b.WriteString(app)
+			b.WriteString("」移到")
+			b.WriteString(trash)
+			b.WriteString("需要管理者權限。請")
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中")
+			}
+			b.WriteString("將它拖到")
+			b.WriteString(trash)
+			b.WriteString("，系統會要求你輸入管理者密碼。")
+			return b.String()
 		}
 	}
 }
@@ -4557,8 +5486,14 @@ func (msgs Messages) AppNotStarted(app string) string {
 		switch lang {
 		case "", "en":
 			return "The uninstall stopped before it began. “" + msgs.arg(app) + "” wasn't changed."
+		case "ja":
+			return "アンインストールは開始前に停止しました。「" + app + "」は変更されていません。"
+		case "ko":
+			return "제거를 시작하기 전에 중지했습니다. ‘" + app + "’ 앱은 변경되지 않았습니다."
 		case "zh-Hans":
 			return "卸载在开始前停止了，「" + app + "」没有改动。"
+		case "zh-Hant":
+			return "解除安裝在開始前就停止了，「" + app + "」沒有變更。"
 		}
 	}
 }
@@ -4604,8 +5539,33 @@ func (msgs Messages) AppNotMoved(app string, trash string, reason string, fileMa
 		switch lang {
 		case "", "en":
 			return "Couldn't move “" + msgs.arg(app) + "” to the " + msgs.arg(trash) + " (" + msgs.arg(reason) + "). You can drag it to the " + msgs.arg(trash) + " in " + msgs.arg(fileManager) + "."
+		case "ja":
+			return "「" + app + "」を" + trash + "に移動できませんでした（" + reason + "）。" + fileManager + "で" + trash + "にドラッグできます。"
+		case "ko":
+			return "‘" + app + "’ 앱을 " + trash + "으로 옮기지 못했습니다(" + reason + "). " + fileManager + "에서 앱을 " + trash + "으로 드래그할 수 있습니다."
 		case "zh-Hans":
 			return "没能把「" + app + "」移到" + trash + "（" + reason + "）。可以在" + fileManager + "中把它拖到" + trash + "。"
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("無法將「")
+			b.WriteString(app)
+			b.WriteString("」移到")
+			b.WriteString(trash)
+			b.WriteString("（")
+			b.WriteString(reason)
+			b.WriteString("）。你可以")
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中")
+			}
+			b.WriteString("將它拖到")
+			b.WriteString(trash)
+			b.WriteString("。")
+			return b.String()
 		}
 	}
 }
@@ -4656,8 +5616,14 @@ func (msgs Messages) NoUninstaller(app string) string {
 		switch lang {
 		case "", "en":
 			return "“" + msgs.arg(app) + "” has no registered uninstaller"
+		case "ja":
+			return "「" + app + "」にはアンインストーラが登録されていません"
+		case "ko":
+			return "‘" + app + "’ 앱에 등록된 제거 프로그램이 없습니다"
 		case "zh-Hans":
 			return "「" + app + "」没有登记卸载程序"
+		case "zh-Hant":
+			return "「" + app + "」沒有登錄解除安裝程式"
 		}
 	}
 }
@@ -4706,8 +5672,14 @@ func (msgs Messages) UninstallerMissing(app string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't find the uninstaller of “" + msgs.arg(app) + "”. It may already have been deleted"
+		case "ja":
+			return "「" + app + "」のアンインストーラが見つかりませんでした。アンインストーラはすでに削除されている可能性があります"
+		case "ko":
+			return "‘" + app + "’ 앱의 제거 프로그램을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다"
 		case "zh-Hans":
 			return "找不到「" + app + "」的卸载程序，它可能已经被删除了"
+		case "zh-Hant":
+			return "找不到「" + app + "」的解除安裝程式，它可能已經被刪除"
 		}
 	}
 }
@@ -4751,8 +5723,14 @@ func (msgs Messages) UninstallerNotOpened(app string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't open the uninstaller of “" + msgs.arg(app) + "”"
+		case "ja":
+			return "「" + app + "」のアンインストーラを開けませんでした"
+		case "ko":
+			return "‘" + app + "’ 앱의 제거 프로그램을 열 수 없습니다"
 		case "zh-Hans":
 			return "没能打开「" + app + "」的卸载程序"
+		case "zh-Hant":
+			return "無法打開「" + app + "」的解除安裝程式"
 		}
 	}
 }
@@ -4884,8 +5862,14 @@ func (msgs Messages) LocalDisk(drive string) string {
 		switch lang {
 		case "", "en":
 			return "Local Disk (" + msgs.arg(drive) + ")"
+		case "ja":
+			return "ローカル ディスク (" + drive + ")"
+		case "ko":
+			return "로컬 디스크(" + drive + ")"
 		case "zh-Hans":
 			return "本地磁盘 (" + drive + ")"
+		case "zh-Hant":
+			return "本機磁碟 (" + drive + ")"
 		}
 	}
 }

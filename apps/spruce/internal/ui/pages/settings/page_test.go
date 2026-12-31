@@ -1698,14 +1698,12 @@ func TestDroppedFoldersJoinTheirList(t *testing.T) {
 	}
 }
 
-// The language applies as it is chosen, offers only what this build ships, each under its own name, and an unknown one follows the system.
+// The language applies as it is chosen, offers every one this build ships under its own name, and an unknown one follows the system.
 func TestLanguageIsStored(t *testing.T) {
 	p := start(t, options{})
-	for id, label := range map[string]string{"language-system": "跟随系统", "language-en": "English", "language-zh-Hans": "简体中文"} {
+	for id, label := range map[string]string{"language-system": "跟随系统", "language-en": "English", "language-zh-Hans": "简体中文",
+		"language-zh-Hant": "繁體中文", "language-ja": "日本語", "language-ko": "한국어"} {
 		p.Find("id:" + id + " >> text:" + label)
-	}
-	if p.Exists("id:language-ja") {
-		t.Error("offers a language this build does not ship")
 	}
 	p.Press("id:language-en")
 	p.WaitUntil(wait, func() bool { return p.svc.Get().General.Language == "en" })
