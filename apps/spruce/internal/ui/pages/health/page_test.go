@@ -120,6 +120,14 @@ func sample(sec int, edit func(*sysinfo.Vitals)) sysinfo.Vitals {
 	return v
 }
 
+// waiting checks that a ranking says to assistive technology why its rows are still grey.
+func (p *page) waiting(id, status string) {
+	p.t.Helper()
+	if !p.Exists("id:" + id + " >> label:\"" + status + "\"") {
+		p.t.Errorf("%s does not say %q", id, status)
+	}
+}
+
 func TestReadingUntilTheFirstSample(t *testing.T) {
 	svc := newService()
 	p := start(t, svc, newFakes(t))
@@ -127,7 +135,7 @@ func TestReadingUntilTheFirstSample(t *testing.T) {
 	p.Find("text:实时查看 CPU、内存、磁盘、网络和电池，找出最占资源的进程")
 	p.has("card-cpu", "正在读取…")
 	p.has("card-network", "正在读取…")
-	p.has("top-cpu", "正在读取…")
+	p.waiting("top-cpu", "正在读取…")
 	if p.Exists("id:card-battery") {
 		t.Error("a battery card shows before the first sample")
 	}
@@ -361,14 +369,14 @@ func TestProcessRanksWaitForDemand(t *testing.T) {
 		v.CPU.Percent = 11
 	}))
 	for _, id := range []string{"top-cpu", "top-memory"} {
-		p.has(id, "正在采集进程…")
+		p.waiting(id, "正在采集进程…")
 	}
 	p.send(sample(1, func(v *sysinfo.Vitals) {
 		v.CPU.Percent = 12
 		v.Processes.TopCPU = nil
 		v.MeasuringRates = true
 	}))
-	p.has("top-cpu", "正在测量…")
+	p.waiting("top-cpu", "正在测量…")
 	p.send(sample(2, func(v *sysinfo.Vitals) {
 		v.CPU.Percent = 13
 		v.Processes.TopCPU = nil
