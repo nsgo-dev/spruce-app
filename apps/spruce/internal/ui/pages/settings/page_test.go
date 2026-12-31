@@ -959,12 +959,18 @@ func TestUpdateDownloadInstallAndFailure(t *testing.T) {
 			}
 			p.Answer(0)
 			p.status("正在下载 42%")
+			if !p.Exists("id:update-meter") {
+				t.Error("no bar shows how far the download is")
+			}
 			if p.Enabled("id:check-updates") {
 				t.Error("检查更新… can be pressed during a download")
 			}
 			// NSGo installs what the user accepted at once: its failure is NSGo's own alert, and the update stays ready.
 			finish <- nil
 			p.status("更新已就绪")
+			if p.Exists("id:update-meter") {
+				t.Error("the bar stays once the update is here")
+			}
 			p.WaitUntil(wait, func() bool { return len(p.Alerts()) == 1 })
 			p.Answer(1)
 

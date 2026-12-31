@@ -2,18 +2,18 @@ package shell
 
 import (
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/updater"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/ui/pages/uninstall"
 	"spruce/apps/spruce/internal/ui/store"
+	"spruce/apps/spruce/internal/ui/updates"
 )
 
 // taskProgress shows on the Dock icon or the taskbar button how far what the user started has gone: a clean, an uninstall or a check. Scheduled checks and the automatic rules show nothing. An update's download shows through the same call of NSGo's, so nothing is said until it ends.
 func taskProgress(cx *core.Scope, o *store.Overview) {
 	cx.Effect(func() {
-		if phase := updater.Status(cx).Phase; phase == updater.PhaseDownloading || phase == updater.PhaseInstalling {
+		if updates.Updating(cx) {
 			return
 		}
 		cx.SetTaskProgress(progressOf(cx, o))

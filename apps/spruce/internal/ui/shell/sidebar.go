@@ -17,5 +17,5 @@ type Sidebar struct {
 
 func (s Sidebar) Render(cx *core.Scope) core.Node {
 	health.WatchSidebar(cx)
-	return kit.Navigation{Nav: s.Nav, Blocked: s.Block.Blocked}
+	return kit.Navigation{Nav: s.Nav, Blocked: s.Block.Blocked, Notice: updateProgress(s)}
 }

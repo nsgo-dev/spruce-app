@@ -129,6 +129,11 @@ func versionGroup(cx *core.Scope, version string, deps Deps) core.Node {
 				}
 				return lineStyle(p.TextMuted)
 			}},
+			core.Show{When: func() bool { return updates.Updating(cx) }, Then: func(*core.Scope) core.Node {
+				return core.View{Style: core.Style{MaxWidth: core.Pt(280), Margin: core.Edges{Top: 6}}, Children: []core.Node{inLanguage(func(cx *core.Scope) core.Node {
+					return updates.Meter(cx, locales.UpdateDownloading(cx), "update-meter")
+				})}}
+			}},
 			kit.ErrorLine{TestID: "updates-error", Text: func() string {
 				if s := browserError(cx, pageFailed)(); s != "" {
 					return s

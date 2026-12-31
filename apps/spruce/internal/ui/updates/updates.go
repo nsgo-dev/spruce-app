@@ -43,8 +43,7 @@ func Checking(cx *core.Scope) bool { return key.Use(cx).checking.Get() }
 
 // Busy reports whether Check would do nothing now, as an update is being looked for, downloaded or installed; reading it subscribes.
 func Busy(cx *core.Scope) bool {
-	phase := updater.Status(cx).Phase
-	return Checking(cx) || phase == updater.PhaseDownloading || phase == updater.PhaseInstalling
+	return Checking(cx) || Updating(cx)
 }
 
 // Check looks for a newer version now, whether or not automatic checks are on, and NSGo's alerts say what it found. A copy that cannot (see Supported) opens the download page instead. While Busy it does nothing, so a second click never brings a second alert.
