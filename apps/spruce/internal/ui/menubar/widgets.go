@@ -1,11 +1,8 @@
 package menubar
 
 import (
-	"fmt"
-
 	"github.com/nsgo-dev/nsgo/core"
 
-	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit"
 )
 
@@ -51,40 +48,81 @@ func kvRow(cx *core.Scope, label string, value func() string) core.View {
 	}
 }
 
-// sectionHeading renders a compact section title with optional right-aligned subtitle.
-func sectionHeading(cx *core.Scope, title string, right func() string) core.Node {
-	pal := kit.PaletteOf(cx)
-	children := []core.Node{
-		core.Text{
-			Content: title,
-			Style: core.Style{
-				FontFamily: kit.FontSans(),
-				FontWeight: kit.Semibold,
-				FontSize:   13,
-				Color:      pal.TextSecondary,
-			},
-		},
-	}
-	if right != nil {
-		children = append(children, kit.Tabular(core.Text{
-			ContentFunc: right, MaxLines: 1,
-			Style: core.Style{FontFamily: kit.FontSans(), MinWidth: core.Pt(0), FlexShrink: core.Shrink(1), FontSize: 12, Color: pal.TextMuted},
-		}))
-	}
-	return core.View{
-		Style: core.Style{
-			Direction:      core.Row,
-			AlignItems:     core.AlignCenter,
-			JustifyContent: core.JustifySpaceBetween,
-			Gap:            8,
-		},
-		Children: children,
-	}
+func headingText(p kit.Palette, title string) core.Text {
+	text := kit.Text(title, 13, kit.Semibold, p.TextSecondary)
+	text.MaxLines = 1
+	return text
 }
 
-func formatCPUProcess(p sysinfo.ProcessUsage) string {
-	if p.CPUPercent == nil {
-		return "—"
+func swatch(tint core.Color) core.Node {
+	return core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 2, Background: tint, FlexShrink: core.NoShrink}}
+}
+
+// sectionHeading renders a compact section title with a note at the right.
+func sectionHeading(cx *core.Scope, title string, right func() string) core.Node {
+	p := kit.PaletteOf(cx)
+	note := kit.Tabular(kit.TextFunc(right, 12, kit.Regular, p.TextMuted))
+	note.MaxLines, note.Style.MinWidth, note.Style.FlexShrink = 1, core.Pt(0), core.Shrink(1)
+	return horizontal(8, headingText(p, title), spacer(), note)
+}
+
+// fact is one reading of a detail panel.
+type fact struct {
+	label, value string
+	// key is the colour of the reading in the chart above, 0 for none.
+	key core.Color
+	// alert replaces the colour of the value, 0 for the usual one.
+	alert core.Color
+	// wide says that the value needs the row for itself.
+	wide bool
+}
+
+// halfLabel is how wide a label may be to leave its value enough room in half a row.
+const halfLabel = 86
+
+// narrow goes by the label alone, so rows never regroup as their figures change.
+func (f fact) narrow() bool {
+	width := 0.
+	if f.key != 0 {
+		width += 13
 	}
-	return fmt.Sprintf("%.1f%%", *p.CPUPercent)
+	for _, r := range f.label {
+		if r < 0x1100 {
+			width += 6.6
+		} else {
+			width += 12
+		}
+	}
+	return !f.wide && width <= halfLabel
+}
+
+// factRows puts two short readings on a row and gives every other one a row of its own.
+func factRows(cx *core.Scope, facts []fact) core.Node {
+	p := kit.PaletteOf(cx)
+	cell := func(f fact) core.Node {
+		row := kvRow(cx, f.label, func() string { return f.value })
+		if f.alert != 0 {
+			value := row.Children[1].(core.Text)
+			value.Style.Color = f.alert
+			row.Children[1] = value
+		}
+		row.Style.FlexGrow, row.Style.FlexBasis, row.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
+		if f.key == 0 {
+			return row
+		}
+		keyed := horizontal(6, swatch(f.key), row)
+		keyed.Style.FlexGrow, keyed.Style.FlexBasis, keyed.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
+		return keyed
+	}
+	var rows []core.Node
+	for i := 0; i < len(facts); i++ {
+		if i+1 < len(facts) && facts[i].narrow() && facts[i+1].narrow() {
+			line := core.View{Style: core.Style{Width: core.Pt(1), Height: core.Pt(11), Background: p.BorderSubtle, FlexShrink: core.NoShrink}}
+			rows = append(rows, horizontal(10, cell(facts[i]), line, cell(facts[i+1])))
+			i++
+			continue
+		}
+		rows = append(rows, horizontal(0, cell(facts[i])))
+	}
+	return core.View{Style: core.Style{Gap: 6}, Children: rows}
 }

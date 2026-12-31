@@ -2,6 +2,7 @@ package menubar
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -11,12 +12,17 @@ import (
 
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/kit/kittest"
 	"spruce/apps/spruce/internal/ui/pages/health/healthfake"
 	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 func panelSamples() []sysinfo.Vitals {
 	var list []sysinfo.Vitals
+	var all []sysinfo.ProcessUsage
+	for i, name := range []string{"Xcode", "Spotlight", "Safari", "Terminal", "Music"} {
+		all = append(all, sysinfo.ProcessUsage{PID: int32(812 + i), Name: name, Disk: &sysinfo.DiskIO{ReadPerSec: float64(5-i) * 81e3, WritePerSec: 12e3}})
+	}
 	for i := range maxHistory {
 		sample := healthfake.Sample(time.Date(2026, 11, 14, 9, 2, 0, 0, time.UTC).Add(time.Duration(i-maxHistory+1) * 2 * time.Second))
 		x := float64(i)
@@ -31,6 +37,7 @@ func panelSamples() []sysinfo.Vitals {
 		sample.Network.DownloadPerSec *= 1 + 0.7*math.Sin(x/3) + 0.2*math.Cos(x*1.7)
 		sample.GPU = &sysinfo.GPUStats{Model: "Apple M4 Max", MemoryAllocated: 2400000000, RendererPercent: 31, UtilizationPercent: 20 + 13*math.Sin(x/3), MemoryInUse: 12e8}
 		sample.Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: 52 + 6*math.Sin(x/3)}, {Name: "GPU", Celsius: 49}}
+		sample.Processes.All = all
 		for j, name := range []string{"Terminal", "Music", "Preview"} {
 			mem := uint64(15e8 - j*2e8)
 			sample.Processes.TopMemory = append(sample.Processes.TopMemory, sysinfo.ProcessUsage{PID: int32(600 + j), Memory: &mem, Name: name})
@@ -73,7 +80,7 @@ func TestMonitorPanel(t *testing.T) {
 	a.Press("id:summary-cpu")
 	a.WaitFor("id:popover-cpu-matrix", 5*time.Second)
 	a.Screenshot("menubar-cpu")
-	a.WaitFor("id:core-rings", 5*time.Second)
+	a.WaitFor("id:core-bars", 5*time.Second)
 	a.Press("id:inspect-812")
 	if inspected != 812 {
 		t.Fatal(inspected)
@@ -220,7 +227,7 @@ func TestPopoverLoadingLayout(t *testing.T) {
 			var st *state
 			ready := panelSamples()
 			light := ready[len(ready)-1]
-			light.Processes, light.GPU, light.Skipped = nil, nil, sysinfo.Full
+			light.Processes, light.GPU, light.Sensors, light.Skipped = nil, nil, nil, sysinfo.Full
 			a := testlang.Start(t, func(cx *core.Scope) core.Node {
 				st = newState(cx)
 				info := healthfake.Info()
@@ -228,7 +235,7 @@ func TestPopoverLoadingLayout(t *testing.T) {
 				st.samples.Set([]sysinfo.Vitals{light})
 				return monitorPanel(cx, st, k, Config{}, nil)
 			}, nsgotest.Size(328, 740))
-			a.WaitFor("text:正在采集进程…", 5*time.Second)
+			a.WaitFor("label:正在采集进程…", 5*time.Second)
 			a.Settle()
 			height := a.Find("id:monitor-panel").Frame.Size.Height
 			footer := a.Find("id:panel-open").Frame.Origin.Y
@@ -242,5 +249,53 @@ func TestPopoverLoadingLayout(t *testing.T) {
 				t.Errorf("footer moved from %v to %v", footer, got)
 			}
 		})
+	}
+}
+
+// Every tab as it opens, and a processor that has been full since the app started.
+func TestPanelTabs(t *testing.T) {
+	full := panelSamples()
+	busy := panelSamples()[18:]
+	for i := range busy {
+		cpu := *busy[i].CPU
+		cpu.Percent, cpu.UserPercent, cpu.SystemPercent = 100, 61, 39
+		cpu.PerCore = slices.Repeat([]float64{100}, 12)
+		busy[i].CPU, busy[i].Processes, busy[i].Sensors, busy[i].Skipped = &cpu, nil, nil, sysinfo.WithProcesses|sysinfo.WithSensors
+	}
+	show := func(name, lang string, list []sysinfo.Vitals, k Kind, dark bool) {
+		t.Run(name, func(t *testing.T) {
+			a := testlang.Start(t, func(cx *core.Scope) core.Node {
+				if dark {
+					cx.SetAppearance(core.AppearanceDark)
+				}
+				st := newState(cx)
+				info := healthfake.Info()
+				st.info.Set(&info)
+				st.samples.Set(list)
+				return core.Dynamic(func(cx *core.Scope) core.Node {
+					p := kit.PaletteOf(cx)
+					return core.View{Style: core.Style{Background: p.SurfaceSidebar, FlexGrow: 1, AlignItems: core.AlignCenter, Padding: core.All(12)}, Children: []core.Node{
+						core.View{Style: core.Style{CornerRadius: 15, Overflow: core.Hidden, BorderWidth: 1, BorderColor: p.BorderCard}, Children: []core.Node{monitorPanel(cx, st, k, Config{}, nil)}}}}
+				})
+			}, nsgotest.Size(356, 680), nsgotest.Locale(lang))
+			a.WaitFor("id:monitor-panel", 5*time.Second)
+			a.Settle()
+			a.Screenshot("panel-" + name)
+			if h := a.Find("id:monitor-panel").Frame.Size.Height; h > panelMaxHeight {
+				t.Errorf("%v points high", h)
+			}
+			kittest.Fits(t, a, "id:monitor-panel", 356)
+		})
+	}
+	for _, k := range panelKinds {
+		show(string(k), "zh-Hans", full, k, false)
+		show(string(k)+"-en", "en", full, k, false)
+	}
+	show("cpu-busy", "zh-Hans", busy, KindCPU, false)
+	show("cpu-busy-dark", "zh-Hans", busy, KindCPU, true)
+	for _, lang := range []string{"zh-Hant", "ja", "ko"} {
+		show("cpu-"+lang, lang, full, KindCPU, false)
+		show("memory-"+lang, lang, full, KindMemory, true)
+		show("gpu-"+lang, lang, full, KindGPU, false)
 	}
 }

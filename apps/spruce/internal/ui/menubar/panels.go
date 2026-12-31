@@ -20,60 +20,77 @@ import (
 func heatTitle(v *sysinfo.Vitals) string     { return metricValue(KindTemperature, v) }
 func heatFraction(v *sysinfo.Vitals) float64 { return clamp01(scalar(KindTemperature, v) / 100) }
 
-// The network panel reads numeric socket counters only while visible.
-func trafficLeaders(cx *core.Scope, st *state, network bool) core.Node {
+// trafficLeaders are the apps that move the most data. The network's counters are read only while the panel shows.
+func trafficLeaders(cx *core.Scope, st *state, network bool, inspect func(sysinfo.ProcessUsage)) core.Node {
 	window := cx.CurrentWindow()
 	return core.Show{When: func() bool { return window != nil && window.Visible() && (!network || st.runner != nil) }, Then: func(cx *core.Scope) core.Node {
-		pal := kit.PaletteOf(cx)
-		var get func() (map[int32]sysinfo.NetworkIO, string)
 		title := locales.For(cx).TopDisk()
+		var traffic func() (map[int32]sysinfo.NetworkIO, string)
 		if network {
 			title = locales.For(cx).TopNetwork()
-			get = health.TrafficRates(cx, st.runner)
+			traffic = health.TrafficRates(cx, st.runner)
 		}
-		return section(cx, sectionHeading(cx, title, nil), core.View{Style: core.Style{MinHeight: core.Pt(99)}, Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
-			current := st.latest()
-			if current == nil || current.Skipped&sysinfo.WithProcesses != 0 {
-				return kit.Text(locales.For(cx).ProcessesPending(), 12, kit.Regular, pal.TextMuted)
+		return leaderList(cx, st, title, "", func(cx *core.Scope) ([]leader, string, bool) {
+			v := st.latest()
+			if v == nil || v.Skipped&sysinfo.WithProcesses != 0 {
+				return nil, locales.For(cx).ProcessesPending(), true
 			}
-			if current.Processes == nil {
-				return kit.Text(locales.For(cx).ProcessError(), 12, kit.Regular, pal.TextMuted)
+			if v.Processes == nil {
+				return nil, locales.For(cx).ProcessError(), false
 			}
-			var rates map[int32]sysinfo.NetworkIO
-			if get != nil {
-				var status string
-				rates, status = get()
+			rate := func(p sysinfo.ProcessUsage) float64 {
+				if p.Disk == nil {
+					return 0
+				}
+				return p.Disk.ReadPerSec + p.Disk.WritePerSec
+			}
+			if network {
+				rates, status := traffic()
 				if status != "" {
-					return kit.Text(status, 12, kit.Regular, pal.TextMuted)
+					return nil, status, status == healthmsg.For(cx).Measuring()
 				}
-			} else if current.MeasuringRates {
-				return kit.Text(locales.For(cx).Measuring(), 12, kit.Regular, pal.TextMuted)
+				rate = func(p sysinfo.ProcessUsage) float64 { r := rates[p.PID]; return r.DownloadPerSec + r.UploadPerSec }
+			} else if v.MeasuringRates {
+				return nil, locales.For(cx).Measuring(), true
 			}
-			sums := map[string]float64{}
-			for _, p := range current.Processes.All {
-				if network {
-					if r, ok := rates[p.PID]; ok {
-						sums[p.Name] += r.DownloadPerSec + r.UploadPerSec
-					}
-				} else if p.Disk != nil {
-					sums[p.Name] += p.Disk.ReadPerSec + p.Disk.WritePerSec
-				}
+			list := busiestApps(v.Processes.All, rate)
+			if len(list) == 0 {
+				return nil, locales.For(cx).RatesNone(), false
 			}
-			var names []string
-			for name := range sums {
-				names = append(names, name)
-			}
-			slices.SortFunc(names, func(a, b string) int { return cmp.Or(cmp.Compare(sums[b], sums[a]), cmp.Compare(a, b)) })
-			if len(names) == 0 {
-				return kit.Text(locales.For(cx).RatesNone(), kit.FontSmall, kit.Regular, pal.TextMuted)
-			}
-			var rows []core.Node
-			for _, name := range names[:min(len(names), 5)] {
-				rows = append(rows, kvRow(cx, name, func() string { return formatRate(sums[name]) }))
-			}
-			return core.View{Style: core.Style{Gap: 6}, Children: rows}
-		})}})
+			return list, "", false
+		}, inspect)
 	}}
+}
+
+// busiestApps adds up the processes of the same name and stands each app for its busiest process. An app that moves less than a byte per second is left out.
+func busiestApps(all []sysinfo.ProcessUsage, rate func(sysinfo.ProcessUsage) float64) []leader {
+	apps, most := map[string]*leader{}, map[string]float64{}
+	for _, p := range all {
+		n := rate(p)
+		if n <= 0 {
+			continue
+		}
+		app := apps[p.Name]
+		if app == nil {
+			app = &leader{}
+			apps[p.Name] = app
+		}
+		app.usage += n
+		if n > most[p.Name] {
+			app.proc, most[p.Name] = p, n
+		}
+	}
+	var list []leader
+	for _, app := range apps {
+		if app.usage >= 1 {
+			app.value = formatRate(app.usage)
+			list = append(list, *app)
+		}
+	}
+	slices.SortFunc(list, func(a, b leader) int {
+		return cmp.Or(cmp.Compare(b.usage, a.usage), cmp.Compare(a.proc.Name, b.proc.Name))
+	})
+	return list
 }
 
 const (
@@ -127,11 +144,15 @@ func monitorPanel(cx *core.Scope, st *state, initial Kind, cfg Config, hide func
 		k := active.Get()
 		if k == KindDashboard {
 			return horizontal(7, kit.Logo(22), kit.Text("Spruce", 16, kit.Semibold, p.Text), spacer(), kit.Tabular(kit.TextFunc(func() string {
-				if v := st.latest(); v != nil {
-					return v.At.Local().Format("15:04:05")
+				v, info := st.latest(), st.info.Get()
+				if v == nil {
+					return locales.For(cx).Reading()
 				}
-				return locales.For(cx).Loading()
-			}, 12, kit.Regular, p.TextSecondary)))
+				if info == nil || info.BootTime.IsZero() {
+					return ""
+				}
+				return locales.For(cx).Uptime() + "  " + formatUptime(locales.For(cx), info.BootTime, v.At)
+			}, 12, kit.Regular, p.TextMuted)))
 		}
 		info := indicatorInfo(cx, k)
 		strip := base.Tabs{Label: locales.For(cx).IndicatorsTitle(), Style: core.Style{Direction: core.Row, Gap: 2, Padding: core.All(2), CornerRadius: 9, Background: p.SurfaceBanner}, Children: tabs}
@@ -202,9 +223,39 @@ func headline(p kit.Palette, k Kind, st *state) core.Node {
 	}
 	suffix := kit.TextFunc(unit, 13, kit.Semibold, p.TextMuted)
 	suffix.Style.Margin = core.Edges{Bottom: 3}
-	row := horizontal(1, kit.Tabular(kit.TextFunc(number, 27, kit.Bold, p.Text)), suffix)
+	figure := kit.Tabular(kit.TextFunc(number, 27, kit.Bold, p.Text))
+	figure.StyleFunc = func() core.Style {
+		if strained(k, st.samples.Get()) {
+			return core.Style{Color: p.Warning}
+		}
+		return core.Style{}
+	}
+	row := horizontal(1, figure, suffix)
 	row.Style.AlignItems = core.AlignEnd
 	return row
+}
+
+// strained is whether a reading deserves the warning colour: a processor that has been nearly full for ten seconds rather than for one busy moment, or a battery that is about to run out.
+func strained(k Kind, samples []sysinfo.Vitals) bool {
+	const busy, moment = 90, 5
+	switch k {
+	case KindCPU:
+		if len(samples) < moment {
+			return false
+		}
+		for i := range samples[len(samples)-moment:] {
+			if scalar(k, &samples[len(samples)-moment+i]) < busy {
+				return false
+			}
+		}
+		return true
+	case KindBattery:
+		if len(samples) == 0 || samples[len(samples)-1].Battery == nil {
+			return false
+		}
+		return health.BatteryLevel(*samples[len(samples)-1].Battery) != health.LevelNormal
+	}
+	return false
 }
 
 func seriesFor(k Kind, samples []sysinfo.Vitals, p kit.Palette) []TelemetrySeries {
@@ -229,18 +280,15 @@ func seriesFor(k Kind, samples []sysinfo.Vitals, p kit.Palette) []TelemetrySerie
 func detailPanel(cx *core.Scope, st *state, k Kind, inspect func(sysinfo.ProcessUsage)) core.Node {
 	p := kit.PaletteOf(cx)
 	chart := activityChart{Height: 48, TestID: "popover-" + string(k) + "-matrix", Tint: p.TextMuted, Series: func() []TelemetrySeries { return seriesFor(k, st.samples.Get(), p) }}
-	nodes := []core.Node{chart}
-	if k == KindCPU {
-		nodes = append(nodes, processorStats(cx, st), processList(cx, st, k, inspect), gpuMeters(cx, st), processorFoot(cx, st))
-	} else {
-		stats := sectionHeading(cx, locales.For(cx).LastMinute(), func() string { return extremes(cx, k, st.samples.Get()) })
-		nodes = append(nodes, stats, core.Dynamic(func(cx *core.Scope) core.Node { return breakdown(cx, st, k) }))
-		switch k {
-		case KindMemory:
-			nodes = append(nodes, processList(cx, st, k, inspect))
-		case KindNetwork, KindDisk:
-			nodes = append(nodes, trafficLeaders(cx, st, k == KindNetwork))
-		}
+	caption := sectionHeading(cx, locales.For(cx).LastMinute(), func() string { return extremes(cx, k, st.samples.Get()) })
+	nodes := []core.Node{core.View{Style: core.Style{Gap: 6}, Children: []core.Node{chart, caption}}, core.Dynamic(func(cx *core.Scope) core.Node { return breakdown(cx, st, k) })}
+	switch k {
+	case KindCPU:
+		nodes = append(nodes, coreSection(cx, st), leaderList(cx, st, locales.For(cx).LeadersTitle(), locales.For(cx).PerCoreNote(), func(cx *core.Scope) ([]leader, string, bool) { return leaders(cx, st, k) }, inspect))
+	case KindMemory:
+		nodes = append(nodes, leaderList(cx, st, locales.For(cx).LeadersTitle(), "", func(cx *core.Scope) ([]leader, string, bool) { return leaders(cx, st, k) }, inspect))
+	case KindNetwork, KindDisk:
+		nodes = append(nodes, trafficLeaders(cx, st, k == KindNetwork, inspect))
 	}
 	return core.View{Style: core.Style{Gap: 10}, Children: nodes}
 }
@@ -266,23 +314,43 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 	if v == nil {
 		return kit.Text(locales.For(cx).Reading(), 12, kit.Regular, p.TextMuted)
 	}
-	var rows []core.Node
-	add := func(label, value string) { rows = append(rows, kvRow(cx, label, func() string { return value })) }
+	var facts []fact
+	add := func(label, value string) { facts = append(facts, fact{label: label, value: value}) }
+	wide := func(label, value string) { facts = append(facts, fact{label: label, value: value, wide: true}) }
 	c := colorsFor(p)
 	key := func(label, value string, tint core.Color) {
-		line := kvRow(cx, label, func() string { return value })
-		line.Style.FlexGrow = 1
-		rows = append(rows, horizontal(7, core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 2, Background: tint}}, line))
+		facts = append(facts, fact{label: label, value: value, key: tint})
 	}
 	bytes := func(n uint64) string { return format.Bytes(int64(n)) }
 	// Every system counts the memory in 1024s.
 	memory := func(n uint64) string { return format.BytesIn(int64(n), true) }
 	switch k {
+	case KindCPU:
+		if cpu := v.CPU; cpu != nil {
+			key(locales.For(cx).CpuUser(), reading(k, cpu.UserPercent), c.primary)
+			key(locales.For(cx).CpuSystem(), reading(k, cpu.SystemPercent), c.secondary)
+			if t, ok := v.CPUHeat(); ok {
+				wide(locales.For(cx).Temperature(), reading(KindTemperature, t))
+			} else if v.Skipped&sysinfo.WithSensors != 0 {
+				// The sensors come with the next sample: hold the row, so the panel doesn't grow then.
+				wide(locales.For(cx).Temperature(), "—")
+			}
+			if l := cpu.Load; l != nil {
+				wide(locales.For(cx).LoadShort(), fmt.Sprintf("%.2f   %.2f   %.2f", l.One, l.Five, l.Fifteen))
+			}
+		}
 	case KindMemory:
 		if m := v.Memory; m != nil {
-			add(locales.For(cx).UsedTotal(), memory(m.Used)+"  /  "+memory(m.Total))
+			wide(locales.For(cx).UsedTotal(), memory(m.Used)+"  /  "+memory(m.Total))
 			if m.Pressure != "" {
-				add(locales.For(cx).PressureTitle(), health.PressureText(healthmsg.For(cx), m.Pressure))
+				pressure := fact{label: locales.For(cx).PressureTitle(), value: health.PressureText(healthmsg.For(cx), m.Pressure), wide: true}
+				switch health.PressureLevel(m.Pressure) {
+				case health.LevelWarning:
+					pressure.alert = p.Warning
+				case health.LevelCritical:
+					pressure.alert = p.Danger
+				}
+				facts = append(facts, pressure)
 			}
 			key(locales.For(cx).AppsShort(), memory(m.App), c.primary)
 			key(locales.For(cx).MemoryWired(), memory(m.Wired), c.secondary)
@@ -290,7 +358,7 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 			add(locales.For(cx).MemoryCached(), memory(m.Cached))
 			add(locales.For(cx).MemoryAvailable(), memory(m.Available))
 			if m.Swap != nil {
-				add(locales.For(cx).SwapUsed(), memory(m.Swap.Used))
+				add(locales.For(cx).MemorySwap(), memory(m.Swap.Used))
 			}
 		}
 	case KindGPU:
@@ -299,7 +367,7 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 		}
 		if g := v.GPU; g != nil {
 			if g.Model != "" {
-				add(locales.For(cx).GraphicsModel(), g.Model)
+				wide(locales.For(cx).GraphicsModel(), g.Model)
 			}
 			if g.MemoryInUse > 0 {
 				add(locales.For(cx).UsedGraphics(), memory(g.MemoryInUse))
@@ -307,9 +375,15 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 			if g.MemoryAllocated > 0 {
 				add(locales.For(cx).AllocatedVideo(), memory(g.MemoryAllocated))
 			}
+			if g.RendererPercent > 0 {
+				add(locales.For(cx).RendererUse(), reading(k, g.RendererPercent))
+			}
+			if g.TilerPercent > 0 {
+				add(locales.For(cx).TilerUse(), reading(k, g.TilerPercent))
+			}
 			if g.Device == nil || g.Device.Temperature == nil {
 				if t, ok := v.GPUHeat(); ok {
-					add(locales.For(cx).GraphicsHeat(), fmt.Sprintf("%.0f °C", t))
+					add(locales.For(cx).GraphicsHeat(), reading(KindTemperature, t))
 				}
 			}
 			if g.SharedMemory > 0 {
@@ -336,7 +410,7 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 		}
 	case KindDisk:
 		if d := v.Disk; d != nil {
-			add(locales.For(cx).AvailableTotal(), bytes(d.Free)+"  /  "+bytes(d.Total))
+			wide(locales.For(cx).AvailableTotal(), bytes(d.Free)+"  /  "+bytes(d.Total))
 		}
 		if d := v.DiskIO; d != nil {
 			key(locales.For(cx).DiskRead(), formatRate(d.ReadPerSec), c.primary)
@@ -350,7 +424,7 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 		shown := 0
 		for _, it := range v.Interfaces {
 			if r := it.Rate; r != nil && r.DownloadPerSec+r.UploadPerSec > 0 {
-				add(it.Name, "↓ "+formatRate(r.DownloadPerSec)+"   ↑ "+formatRate(r.UploadPerSec))
+				wide(it.Name, "↓ "+formatRate(r.DownloadPerSec)+"   ↑ "+formatRate(r.UploadPerSec))
 				shown++
 				if shown >= 3 {
 					break
@@ -360,12 +434,12 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 	case KindTemperature:
 		sensors := v.Temperatures()
 		for _, sensor := range sensors[:min(8, len(sensors))] {
-			add(sensor.Name, fmt.Sprintf("%.1f °C", sensor.Celsius))
+			add(sensor.Name, fmt.Sprintf("%.1f°C", sensor.Celsius))
 		}
 	case KindBattery:
 		if b := v.Battery; b != nil && b.Present {
 			if caption := health.BatteryCaption(healthmsg.For(cx), *b); caption != "" {
-				add(locales.For(cx).StateTitle(), caption)
+				wide(locales.For(cx).StateTitle(), caption)
 			}
 			if b.HealthPercent != nil {
 				add(locales.For(cx).CapacityShort(), reading(k, *b.HealthPercent))
@@ -380,11 +454,11 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 				add(locales.For(cx).SystemPower(), fmt.Sprintf("%.1f W", *b.SystemWatts))
 			}
 		} else if b != nil {
-			add(locales.For(cx).Battery(), locales.For(cx).BatteryMissing())
+			wide(locales.For(cx).Battery(), locales.For(cx).BatteryMissing())
 		}
 	}
-	if len(rows) == 0 {
+	if len(facts) == 0 {
 		return kit.Text(locales.For(cx).MissingMetric(indicatorInfo(cx, k).name), 12, kit.Regular, p.TextMuted)
 	}
-	return core.View{Style: core.Style{Padding: core.Symmetric(0, 5), Gap: 5}, Children: rows}
+	return factRows(cx, facts)
 }

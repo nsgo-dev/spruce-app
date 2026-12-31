@@ -289,10 +289,11 @@ func (s *state) detail() sysinfo.Detail {
 func (s *state) request(k Kind) func() {
 	gpu := k == KindDashboard || k == KindGPU || k == KindCPU || k == KindTemperature
 	procs := k == KindCPU || k == KindMemory || k == KindNetwork || k == KindDisk
-	if gpu {
-		s.gpuPanels.Add(1)
+	first := gpu && s.gpuPanels.Add(1) == 1
+	if procs && s.panels.Add(1) == 1 {
+		first = true
 	}
-	if procs && s.panels.Add(1) == 1 && s.prime != nil {
+	if first && s.prime != nil {
 		s.prime()
 	}
 	return func() {

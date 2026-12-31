@@ -40,6 +40,11 @@ func (c activityChart) Render(cx *core.Scope) core.Node {
 					topLayer = j
 				}
 			}
+			if topLayer < 0 && !recorded(series, i) {
+				// A stub marks a moment before the first sample, which is not a reading of zero.
+				d.BeginPath().RoundRect(x, height-3, bar, 2, 1).SetFillColor(withAlpha(c.Tint, .22)).Fill()
+				continue
+			}
 			y := height
 			sum := 0.
 			for j, band := range series {
@@ -58,6 +63,15 @@ func (c activityChart) Render(cx *core.Scope) core.Node {
 			}
 		}
 	}}
+}
+
+func recorded(series []TelemetrySeries, column int) bool {
+	for _, band := range series {
+		if len(band.Values)-maxHistory+column >= 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func clamp01(v float64) float64 {

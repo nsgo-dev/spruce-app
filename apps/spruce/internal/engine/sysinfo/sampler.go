@@ -248,19 +248,27 @@ func (s *Sampler) run(ctx context.Context, gen uint64) {
 		return
 	}
 	s.noteErrors(prev.Skipped, prev.Errors, false)
-	timer := time.NewTimer(s.cfg.Interval / 2)
+	wait := s.cfg.Interval / 2
+	timer, next := time.NewTimer(wait), time.Now().Add(wait)
 	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-s.prime:
+			missing := prev.Skipped&s.demand() != 0
 			s.seedProcesses(ctx, &prev)
+			// Someone just opened a page or a panel that shows what the last samples left out, so the next one comes as soon as it can hold a rate.
+			if soon := s.cfg.Interval / 4; missing && time.Until(next) > soon {
+				timer.Reset(soon)
+				next = time.Now().Add(soon)
+			}
 			continue
 		case <-timer.C:
 		}
 		// Reset before reading, so the cadence does not drift by the time a reading takes.
 		timer.Reset(s.cfg.Interval)
+		next = time.Now().Add(s.cfg.Interval)
 		cur := s.read(ctx, gen)
 		if ctx.Err() != nil {
 			return

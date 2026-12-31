@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"spruce/apps/spruce/internal/engine/health"
@@ -491,6 +492,34 @@ func TestSamplerPageJoinsIndicators(t *testing.T) {
 			t.Fatalf("history holds %+v", v)
 		}
 	}
+}
+
+// A page or a panel that opens right after a sample doesn't wait the whole interval for what that sample left out.
+func TestSamplerAnswersANewPageSoon(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := DefaultConfig()
+		s, err := New(cfg, newFakeSource(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, light, leave := s.subscribe(func() Detail { return Indicators })
+		<-light
+		opened := time.Now()
+		_, full, unsubscribe := s.Subscribe()
+		if v := <-full; v.Skipped != 0 || v.Processes == nil {
+			t.Errorf("sample %+v", v)
+		}
+		if waited := time.Since(opened); waited != cfg.Interval/4 {
+			t.Errorf("waited %v", waited)
+		}
+		<-full
+		if waited := time.Since(opened); waited != cfg.Interval/4+cfg.Interval {
+			t.Errorf("the second sample came after %v", waited)
+		}
+		unsubscribe()
+		leave()
+		s.runs.Wait()
+	})
 }
 
 func TestSamplerKeepsTheRunBetweenPages(t *testing.T) {
