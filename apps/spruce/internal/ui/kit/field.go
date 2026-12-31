@@ -58,6 +58,10 @@ func (f Field) Render(cx *core.Scope) core.Node {
 	return core.View{
 		StyleFunc: func() core.Style {
 			border := p.InputBorder
+			if f.Glyph != "" && !p.HighContrast {
+				// Its glyph and placeholder already tell a search from its surroundings; the edge of a field without them has to.
+				border = p.BorderCard
+			}
 			if is(f.Invalid) {
 				border = p.Warning
 			}
