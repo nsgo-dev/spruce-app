@@ -28,7 +28,7 @@ func inLanguage(build func(cx *core.Scope, lang string) core.Node) core.Node {
 	})
 }
 
-// Page is the 空间透视 page. A link that asked it for a folder (空间变化's 在空间透视中查看, Navigator.GoSpace) starts scanning that folder as it opens; an undo of one of its moves scans its location again.
+// Page is the 空间透视 page. A link that asked it for a folder or a disk (Navigator.GoSpace) starts scanning that as it opens, one that asked for a view (Navigator.GoSpaceView) shows that; an undo of one of its moves scans its location again.
 func Page(cx *core.Scope) core.Node {
 	deps := DepsKey.Use(cx)
 	s := stateKey.Use(cx)
@@ -40,12 +40,21 @@ func Page(cx *core.Scope) core.Node {
 		if path := n.TakeSpacePath(); path != "" {
 			s.ScanPath(path)
 		}
+		s.Open(n.TakeSpaceView())
 	}
 	if stores := store.Use(cx); stores != nil {
 		// As the page opens and after every undo: an undo of one of its moves may have come while another page showed.
 		cx.Effect(func() {
 			stores.Overview.LastUndo()
 			cx.Untrack(func() { s.Undone(stores.Overview.Undid) })
+		})
+		cx.Effect(func() {
+			if s.Scanning.Get() == nil {
+				return
+			}
+			if known, ok := stores.Locations.Get(); ok {
+				cx.Untrack(func() { s.name(known) })
+			}
 		})
 	}
 	// The menu's 重新检查 (Cmd+R) scans the location of the results again.
@@ -175,10 +184,24 @@ func commands(s *State) nav.Commands {
 
 // scanningView takes the page's place while a scan of a new location runs: the ring, which fills against the disk's used space for a disk and spins for a folder (a walk cannot know its length in advance), the files and space counted so far, the folder being read and 停止 (Escape too).
 func scanningView(cx *core.Scope, lang string, s *State) core.Node {
+	var last string
+	name := core.NewMemo(cx, func() string {
+		if req := s.Scanning.Get(); req != nil {
+			last = engmsg.Named(lang, req.Label, req.Name)
+		}
+		return last
+	})
+	return core.Dynamic(func(*core.Scope) core.Node {
+		name := name.Get()
+		return core.Func(func(cx *core.Scope) core.Node { return scanningOf(cx, lang, s, name) })
+	})
+}
+
+// scanningOf is scanningView of the location called name.
+func scanningOf(cx *core.Scope, lang string, s *State, name string) core.Node {
 	t := locales.In(lang)
 	pal := kit.PaletteOf(cx)
-	req := s.Scanning.GetUntracked()
-	title := t.Analyzing(engmsg.Named(lang, req.Label, req.Name))
+	title := t.Analyzing(name)
 	return core.View{Role: core.RoleGroup, Label: title, Busy: func() bool { return true }, TestID: "space-scanning",
 		Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12, Padding: core.Symmetric(24, 0)},
 		Children: []core.Node{

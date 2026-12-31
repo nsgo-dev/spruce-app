@@ -112,6 +112,11 @@ func TestLinksAreTakenOnce(t *testing.T) {
 		t.Error("GoSpace")
 	}
 
+	n.GoSpaceView(SpaceChanges)
+	if n.Current() != Space || n.TakeSpaceView() != SpaceChanges || n.TakeSpaceView() != "" {
+		t.Error("GoSpaceView")
+	}
+
 	asked = n.SettingsAsked()
 	n.GoSettings(SettingsAuto)
 	if n.Current() != Settings || n.TakeSettingsTab() != SettingsAuto || n.TakeSettingsTab() != "" {
@@ -156,6 +161,7 @@ func TestScrollOffsetsAreKeptPerPageUntilALinkAsksForSomething(t *testing.T) {
 		"GoHistory":       {History, func() { n.GoHistory("", "run-1") }},
 		"GoSettings(tab)": {Settings, func() { n.GoSettings(SettingsAuto) }},
 		"GoSpace(path)":   {Space, func() { n.GoSpace("/tmp") }},
+		"GoSpaceView":     {Space, func() { n.GoSpaceView(SpaceDisk) }},
 	} {
 		n.SetScrollOffset(c.r, 300)
 		c.visit()

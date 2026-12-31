@@ -1,12 +1,15 @@
 package space
 
 import (
+	"slices"
+
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/space/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
@@ -53,6 +56,20 @@ func startView(cx *core.Scope, lang string, s *State, files Files) core.Node {
 	}
 	// The picker answers to this view's scope; once the view goes, an answer that did not come would leave 选择其他文件夹 disabled on the State, which outlives the page.
 	cx.Cleanup(func() { s.Choosing.Set(false) })
+	startup := new(core.Ref)
+	cx.Effect(func() {
+		v, ok := locs.Get()
+		if !ok || s.arrive.Get() != nav.SpaceDisk {
+			return
+		}
+		i := slices.IndexFunc(v.Volumes, func(v app.SpaceVolume) bool { return v.Startup })
+		// The disk's card comes in with the answer that ran this effect, so it takes the focus after it.
+		cx.AfterFunc(0, func() {
+			if i >= 0 && s.atDisk(v.Volumes[i]) {
+				startup.Focus()
+			}
+		})
+	})
 	return dropToScan(cx, lang, s, nil).On(cx, core.View{TestID: "space-start", Busy: func() bool { _, ok := locs.Get(); return !ok }, Style: core.Style{Gap: 22},
 		Children: []core.Node{
 			kit.ErrorLine{Text: func() string { return s.Err.Get().in(lang) }, TestID: "space-error"},
@@ -62,7 +79,9 @@ func startView(cx *core.Scope, lang string, s *State, files Files) core.Node {
 				targets := func() []app.SpaceTarget { v, _ := locs.Get(); return v.Targets }
 				return core.Group{
 					cardSection(t.Disks(), volumeColumns, func() int { return 0 }, volumes, func(v app.SpaceVolume) string { return v.Path },
-						func(cx *core.Scope, v func() app.SpaceVolume) core.Node { return volumeCard(cx, pal, lang, v, s) }),
+						func(cx *core.Scope, v func() app.SpaceVolume) core.Node {
+							return volumeCard(cx, pal, lang, v, s, startup)
+						}),
 					cardSection(t.CommonLocations(), targetColumns, func() int { return len(volumes()) }, targets, func(t app.SpaceTarget) string { return t.Path },
 						func(cx *core.Scope, target func() app.SpaceTarget) core.Node {
 							return targetCard(pal, lang, core.Untracked(cx, target), func() string { v, _ := locs.Get(); return homeOf(v).Path }, s)
@@ -110,8 +129,8 @@ func cardChevron(pal kit.Palette) core.Node {
 	return kit.Glyph{Name: "chevron-right", Size: 16, Color: pal.TextMuted}
 }
 
-// volumeCard is a disk: its tile (cyan for the startup disk), name, free and total space, and how full it is, red from 90%.
-func volumeCard(cx *core.Scope, pal kit.Palette, lang string, v func() app.SpaceVolume, s *State) core.Node {
+// volumeCard is a disk: its tile (cyan for the startup disk, whose card startup refers to), name, free and total space, and how full it is, red from 90%.
+func volumeCard(cx *core.Scope, pal kit.Palette, lang string, v func() app.SpaceVolume, s *State, startup *core.Ref) core.Node {
 	t := locales.In(lang)
 	usage := func() VolumeUsage { return UsageOf(lang, v()) }
 	name := func() string { v := v(); return engmsg.Named(lang, v.Label, v.Name) }
@@ -128,10 +147,11 @@ func volumeCard(cx *core.Scope, pal kit.Palette, lang string, v func() app.Space
 	// The path is the card's key, and the disk the system runs from stays the same.
 	at := core.Untracked(cx, v)
 	tone := kit.ToneSlate
+	var ref *core.Ref
 	if at.Startup {
-		tone = kit.ToneCyan
+		tone, ref = kit.ToneCyan, startup
 	}
-	return core.View{Role: core.RoleButton, LabelFunc: func() string {
+	return core.View{Ref: ref, Role: core.RoleButton, LabelFunc: func() string {
 		u := usage()
 		return locales.In(lang).VolumeLabel(name(), u.Text, UsedText(lang, u.Share))
 	}, TestID: "volume-" + at.Path,

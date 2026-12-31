@@ -14,6 +14,7 @@ import (
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/space/locales"
 )
 
@@ -80,6 +81,8 @@ type State struct {
 	Err *core.Signal[sentence]
 	// Choosing is set while the system's folder picker is open.
 	Choosing *core.Signal[bool]
+	// arrive is what a link opened the page on (Navigator.GoSpaceView) until the start screen has shown it, "" for nothing.
+	arrive *core.Signal[nav.SpaceView]
 	// results is the controller of the results showing, nil while none show, for the action bar pinned under them.
 	results *core.Signal[*Results]
 
@@ -150,6 +153,7 @@ func NewState(cx *core.Scope, svc Service) *State {
 		Progress: core.NewSignalFunc[*app.SpaceProgress](cx, nil, nil),
 		Err:      core.NewSignalFunc[sentence](cx, nil, nil),
 		Choosing: core.NewSignal(cx, false),
+		arrive:   core.NewSignal[nav.SpaceView](cx, ""),
 		results:  core.NewSignal[*Results](cx, nil),
 		undo:     undoWatchFor(svc),
 	}
@@ -347,6 +351,49 @@ func (s *State) Return() {
 	s.Err.Set(nil)
 	s.Picking.Set(false)
 	s.rescanIfUndone()
+}
+
+// Open is called as the page opens with what the link that opened it asked for, "" for none: the start screen then shows, over the results, until they are found to be what was asked for (atDisk). A scan that runs is not for a link to hide.
+func (s *State) Open(view nav.SpaceView) {
+	if s.Scanning.GetUntracked() != nil {
+		view = ""
+	}
+	s.arrive.Set(view)
+	if view != "" {
+		s.Picking.Set(true)
+	}
+}
+
+// atDisk ends the arrival at the startup disk, startup, and reports whether its card is what to show: a kept scan of the disk shows instead.
+func (s *State) atDisk(startup app.SpaceVolume) bool {
+	s.arrive.Set("")
+	if cur := s.Current.GetUntracked(); cur != nil && samePath(startup.Path, cur.Root.Path) {
+		s.Return()
+		return false
+	}
+	return true
+}
+
+// name gives the running scan what is known of its location when it was asked for by path alone (ScanPath): the name the start screen shows, and for a disk how much there is to count.
+func (s *State) name(known app.SpaceLocations) {
+	r := s.Scanning.GetUntracked()
+	if r == nil || r.Expected > 0 {
+		return
+	}
+	next := *r
+	for _, t := range known.Targets {
+		if samePath(t.Path, r.Path) {
+			next.Name, next.Label = t.Name, t.Label
+		}
+	}
+	for _, v := range known.Volumes {
+		if samePath(v.Path, r.Path) {
+			next.Name, next.Label, next.Expected = v.Name, v.Label, max(0, v.Total-v.Free)
+		}
+	}
+	if next.Name != r.Name || next.Expected != r.Expected {
+		s.Scanning.Set(&next)
+	}
 }
 
 // ScanPath scans the folder path, named after it (空间变化's 在空间透视中查看), in place of a scan that runs: the user asked for this folder.

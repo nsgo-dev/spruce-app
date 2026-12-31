@@ -195,6 +195,17 @@ const (
 	DevTools    DevTab = "tools"
 )
 
+// SpaceView is what a link opens 空间透视 on when it asks for no folder to scan.
+type SpaceView string
+
+// What GoSpaceView opens.
+const (
+	// SpaceDisk is the startup disk: its scan when 空间透视 keeps one, else the start screen, on the disk's card.
+	SpaceDisk SpaceView = "disk"
+	// SpaceChanges is 最近变化 on the start screen.
+	SpaceChanges SpaceView = "changes"
+)
+
 // Navigator holds the current page, where a drill-down view was entered from, and what a link asked the page it opens to show first (a 设置 tab, a category to reveal, a history filter, a 开发者 tab, an 概览 card, a 空间透视 folder). Each of those is read once by the page it is for (Take…), so the next visit opens plainly.
 type Navigator struct {
 	current     *core.Signal[Route]
@@ -206,6 +217,7 @@ type Navigator struct {
 	devTab      DevTab
 	card        string
 	spacePath   string
+	spaceView   SpaceView
 	process     *core.Signal[*sysinfo.ProcessUsage]
 
 	// histAsked counts GoHistory's requests, so 操作历史 sees one made while it is already open.
@@ -333,7 +345,7 @@ func (n *Navigator) TakeOverviewCard() string {
 	return c
 }
 
-// GoSpace opens 空间透视 and starts its scan of path (空间变化's 在空间透视中查看).
+// GoSpace opens 空间透视 and starts its scan of path, a folder (空间变化's 在空间透视中查看) or where a disk is mounted.
 func (n *Navigator) GoSpace(path string) {
 	n.spacePath = path
 	delete(n.offsets, Space)
@@ -345,6 +357,20 @@ func (n *Navigator) TakeSpacePath() string {
 	p := n.spacePath
 	n.spacePath = ""
 	return p
+}
+
+// GoSpaceView opens 空间透视 on view without starting a scan. A scan that runs goes on, and shows instead.
+func (n *Navigator) GoSpaceView(view SpaceView) {
+	n.spaceView = view
+	delete(n.offsets, Space)
+	n.Go(Space)
+}
+
+// TakeSpaceView returns what GoSpaceView asked for, or "", and forgets it; 空间透视 reads it once as it opens.
+func (n *Navigator) TakeSpaceView() SpaceView {
+	v := n.spaceView
+	n.spaceView = ""
+	return v
 }
 
 // GoProcess carries the sampled identity so a reused PID cannot select a different process.

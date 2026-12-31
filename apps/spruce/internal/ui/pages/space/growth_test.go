@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/core"
+
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
@@ -269,6 +271,93 @@ func TestGoSpaceScansTheFolderAsThePageOpens(t *testing.T) {
 	if p.nav.TakeSpacePath() != "" {
 		t.Error("the folder was not taken")
 	}
+}
+
+// visit opens the page through a link.
+func (p *page) visit(link func(*nav.Navigator)) {
+	p.Post(func() {
+		link(p.nav)
+		p.shown.Set(true)
+	})
+}
+
+// A disk asked for by its path is scanned under its name, with its used space to measure the scan against.
+func TestGoSpaceNamesTheDiskItScans(t *testing.T) {
+	svc := spacefake.New(time.Now())
+	svc.OnScan = func(ctx context.Context, _ string, progress func(app.SpaceProgress)) (app.SpaceSummary, error) {
+		progress(app.SpaceProgress{Files: 10, Bytes: 95e9})
+		<-ctx.Done()
+		return app.SpaceSummary{}, ctx.Err()
+	}
+	p := &page{svc: svc, files: &spacefake.Files{}, fakes: newFakes(t)}
+	p.fakes.Locations = spacefake.Locations()
+	mount(t, p, false)
+	p.visit(func(n *nav.Navigator) { n.GoSpace("/") })
+	p.WaitFor("text:正在分析「Macintosh HD」…", wait)
+	p.waitTicking("text:25%")
+}
+
+// A link to 最近变化 opens the start screen over the kept results, which stay one press away; a plain visit shows them.
+func TestGoSpaceViewShowsRecentChanges(t *testing.T) {
+	svc := spacefake.New(time.Now())
+	p := &page{svc: svc, files: &spacefake.Files{}, fakes: growthFakes(t, time.Now())}
+	p.fakes.Locations = spacefake.Locations()
+	mount(t, p, false)
+	p.visit(func(n *nav.Navigator) { n.GoSpaceView(nav.SpaceChanges) })
+	p.WaitFor("id:growth-row-0", wait)
+	if p.nav.TakeSpaceView() != "" {
+		t.Error("the request was not taken")
+	}
+	p.Press("id:return-results")
+	p.WaitFor(homeList, wait)
+	p.leave()
+	p.visit(func(n *nav.Navigator) { n.Go(nav.Space) })
+	p.WaitFor(homeList, wait)
+	if got := svc.Scans(); len(got) != 0 {
+		t.Errorf("scans %v", got)
+	}
+}
+
+// A link to the startup disk shows its kept scan, else the start screen with the disk's card focused, and scans nothing.
+func TestGoSpaceViewShowsTheStartupDisk(t *testing.T) {
+	svc := spacefake.New(time.Now())
+	p := &page{svc: svc, files: &spacefake.Files{}, fakes: newFakes(t)}
+	p.fakes.Locations = spacefake.Locations()
+	mount(t, p, false, desktopOf(core.OSMacOS, false))
+	p.visit(func(n *nav.Navigator) { n.GoSpaceView(nav.SpaceDisk) })
+	p.WaitFor("id:volume-/", wait)
+	p.WaitUntil(wait, func() bool { p.Advance(20 * time.Millisecond); return p.Find("id:volume-/").Focused })
+	if got := svc.Scans(); len(got) != 0 {
+		t.Errorf("scans %v", got)
+	}
+
+	disk := spacefake.New(time.Now())
+	sum := spacefake.Summary(time.Now())
+	sum.Root.Path = "/"
+	disk.Kept = &sum
+	q := &page{svc: disk, files: &spacefake.Files{}, fakes: newFakes(t)}
+	q.fakes.Locations = spacefake.Locations()
+	mount(t, q, false)
+	q.visit(func(n *nav.Navigator) { n.GoSpaceView(nav.SpaceDisk) })
+	q.WaitFor(homeList, wait)
+	if q.Exists("id:space-start") {
+		t.Error("the start screen shows over the disk's kept scan")
+	}
+}
+
+// A link does not hide a scan that runs.
+func TestGoSpaceViewLeavesARunningScan(t *testing.T) {
+	svc := &spacefake.Service{Listings: spacefake.Listings(), OnScan: func(ctx context.Context, _ string, _ func(app.SpaceProgress)) (app.SpaceSummary, error) {
+		<-ctx.Done()
+		return app.SpaceSummary{}, ctx.Err()
+	}}
+	p := start(t, svc, newFakes(t))
+	p.WaitFor("id:target-home", wait)
+	p.Press("id:target-home")
+	p.WaitFor("id:space-scanning", wait)
+	p.leave()
+	p.visit(func(n *nav.Navigator) { n.GoSpaceView(nav.SpaceChanges) })
+	p.WaitFor("id:space-scanning", wait)
 }
 
 // growthFakes are fakes whose controller lists two locations that grew, the first covered by the 应用缓存 card.

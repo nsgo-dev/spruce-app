@@ -151,7 +151,7 @@ func growthSection(cx *core.Scope, p *page) core.Node {
 				kit.SectionTitleOf(pal, p.msgs().GrowthTitle()),
 				kit.Text(p.msgs().GrowthPeriod(), kit.FontSection, kit.Regular, pal.TextMuted),
 				core.View{Style: core.Style{AutoMargin: core.SideLeft, Margin: core.Edges{Right: -4, Top: -4, Bottom: -4}}, Children: []core.Node{
-					kit.Link{Text: p.text(locales.Messages.GrowthAll), To: to(nav.Space), TestID: "growth-more"}}},
+					kit.Link{Text: p.text(locales.Messages.GrowthAll), OnPress: func() { p.nav.GoSpaceView(nav.SpaceChanges) }, TestID: "growth-more"}}},
 			}},
 			kit.Card{Clip: true, Children: []core.Node{body}},
 		}}

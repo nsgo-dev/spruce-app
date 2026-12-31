@@ -583,7 +583,7 @@ func TestLowDisk(t *testing.T) {
 		t.Error("says the notifications are blocked while they are allowed")
 	}
 	p.Press("id:space-link")
-	if p.nav.Current() != nav.Space {
+	if p.nav.Current() != nav.Space || p.nav.TakeSpaceView() != nav.SpaceDisk {
 		t.Errorf("看看是什么占用了空间 went to %q", p.nav.Current())
 	}
 }

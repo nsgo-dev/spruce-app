@@ -573,7 +573,7 @@ func TestLargeFilesTab(t *testing.T) {
 		t.Errorf("large calls %d", svc.LargeCalls())
 	}
 	p.Find(`role:group "大文件" >> text:big.iso`)
-	p.Find(`role:group "大文件" >> text:"` + spacefake.Native("~/Projects") + `"`)
+	p.WaitFor(`role:group "大文件" >> text:"`+spacefake.Native("~/Projects")+`"`, wait)
 	p.Find("id:space-large-settings >> text:" + spacefake.Size(500e6) + " 以上")
 	if p.Exists("id:space-large-most") {
 		t.Error("two files are called the largest of more")
