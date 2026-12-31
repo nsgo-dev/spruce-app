@@ -948,12 +948,12 @@ func (o *Overview) staleLocked(r *OverviewResult, s settings.AppSettings, now ti
 	return scancache.Stale(scancache.File{SavedAt: r.CheckedAt, SettingsKey: r.SettingsKey, AppVersion: o.version}, scancache.Key(s), o.cfg.AppVersion, now)
 }
 
-// Undo puts back what the run runID moved to the Trash, then checks again in the foreground (the cards are not pieced back together). A foreground check that runs meanwhile may have passed the restored items already, so it is stopped and run again.
-func (o *Overview) Undo(ctx context.Context, runID string) (RestoreOutcome, error) {
+// Undo puts back what the run runID moved to the Trash, or with only just the items that were at those paths, then checks again in the foreground (the cards are not pieced back together). A foreground check that runs meanwhile may have passed the restored items already, so it is stopped and run again.
+func (o *Overview) Undo(ctx context.Context, runID string, only ...string) (RestoreOutcome, error) {
 	if o.cfg.Restore == nil {
 		return RestoreOutcome{}, fail(msg.New("app.restoreUnavailable", nil))
 	}
-	out, err := o.cfg.Restore.Run(ctx, runID)
+	out, err := o.cfg.Restore.Run(ctx, runID, only...)
 	if err == nil && out.Restored > 0 {
 		o.mu.Lock()
 		o.diskDue = true

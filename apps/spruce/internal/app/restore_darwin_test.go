@@ -522,6 +522,57 @@ func TestRestoreStoppedPartWayIsNotWhole(t *testing.T) {
 	}
 }
 
+// TestRestoreSomeItemsKeepsTheRunOffered: 放回原处 for one item records only that item, and the run stays offered with the others until they are back too.
+func TestRestoreSomeItemsKeepsTheRunOffered(t *testing.T) {
+	home, bin, l := trashHome(t)
+	root := filepath.Join(home, "Downloads")
+	s := newExecCleaner(t, root, &binDeleter{bin: bin}, []string{"a.dmg", "b.dmg", "c.dmg"}, nil)
+	store := &fakeStore{}
+	c := NewCleanup(store, home, slog.New(slog.DiscardHandler), schedule.NewActivity(nil))
+	SetLedger(c, l)
+	RegisterCleaner(c, CleanerInstallers, s)
+	run, err := c.CleanWith(t.Context(), CleanerInstallers, cleanup.CleanRequest{CategoryIDs: []string{"installers"}}, CleanOptions{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHistory(store, l, slog.New(slog.DiscardHandler))
+	paths := func() []string {
+		var out []string
+		for _, i := range h.RestorableItems(run.RunID, time.Now()) {
+			out = append(out, filepath.Base(i.Path))
+		}
+		slices.Sort(out)
+		return out
+	}
+	if got := paths(); !slices.Equal(got, []string{"a.dmg", "b.dmg", "c.dmg"}) {
+		t.Fatalf("offered %v", got)
+	}
+	r := NewRestore(l, trash.SystemRestorer(), store, schedule.NewActivity(nil), home, slog.New(slog.DiscardHandler))
+	out, err := r.Run(t.Context(), run.RunID, filepath.Join(root, "b.dmg"))
+	if err != nil || out.Restored != 1 || out.Failed != 0 {
+		t.Fatalf("outcome %+v, err %v", out, err)
+	}
+	if rec := store.appended[len(store.appended)-1]; rec.Summary.Items != 1 || rec.Summary.Failed != 0 {
+		t.Errorf("restore run %+v", rec)
+	}
+	if !h.Restorable(store.appended, time.Now())[run.RunID] {
+		t.Error("putting one item back hid the run")
+	}
+	if got := paths(); !slices.Equal(got, []string{"a.dmg", "c.dmg"}) {
+		t.Errorf("offered after one came back %v", got)
+	}
+	if out, err := r.Run(t.Context(), run.RunID); err != nil || out.Restored != 2 {
+		t.Errorf("the rest: %+v, err %v", out, err)
+	}
+	if h.Restorable(store.appended, time.Now())[run.RunID] || len(paths()) != 0 {
+		t.Error("the run is offered with nothing left")
+	}
+	h.canRestore = false
+	if h.RestorableItems(run.RunID, time.Now()) != nil {
+		t.Error("items offered where nothing can be put back")
+	}
+}
+
 func TestRecoverInterruptedAddsTheMissingRun(t *testing.T) {
 	home, bin, l := trashHome(t)
 	root := filepath.Join(home, "Library", "Caches")

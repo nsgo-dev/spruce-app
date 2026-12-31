@@ -360,6 +360,40 @@ func TestRestoreStoppedPartWayStaysOffered(t *testing.T) {
 	}
 }
 
+// TestRestoreOnlySomeLeavesTheRestOffered: a restore of named items touches no other, and what it left is put back by the next.
+func TestRestoreOnlySomeLeavesTheRestOffered(t *testing.T) {
+	f := newFixture(t)
+	a := f.trash(t, f.item(t, "a"), cleanup.KindCache)
+	b := f.trash(t, f.item(t, "b"), cleanup.KindCache)
+	c := f.trash(t, f.item(t, "c"), cleanup.KindCache)
+	if _, err := f.l.Record("run", time.Now(), []cleanup.Moved{a, b, c}); err != nil {
+		t.Fatal(err)
+	}
+	outs, err := f.l.Restore(t.Context(), "run", trash.SystemRestorer(), b.Path, filepath.Join(filepath.Dir(b.Path), "never moved"))
+	if err != nil || len(outs) != 1 || outs[0].Move.Path != b.Path || outs[0].Err != nil {
+		t.Fatalf("outcomes %+v, err %v", outs, err)
+	}
+	if _, err := os.Lstat(b.Path); err != nil {
+		t.Error("the named item is not back:", err)
+	}
+	if _, err := os.Lstat(a.Path); err == nil {
+		t.Error("another item came back too")
+	}
+	var left []string
+	for _, m := range f.l.Offered("run", time.Now()) {
+		left = append(left, m.Path)
+	}
+	if !slices.Equal(left, []string{a.Path, c.Path}) {
+		t.Errorf("still offered %v", left)
+	}
+	if outs, err := f.l.Restore(t.Context(), "run", trash.SystemRestorer()); err != nil || len(outs) != 2 {
+		t.Errorf("the rest: %+v, err %v", outs, err)
+	}
+	if left := f.l.Offered("run", time.Now()); len(left) != 0 {
+		t.Errorf("offered after everything came back %v", left)
+	}
+}
+
 func TestRestoreRefusesExpiredAndBusy(t *testing.T) {
 	f := newFixture(t)
 	m := f.trash(t, f.item(t, "a"), cleanup.KindCache)

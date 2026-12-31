@@ -23,6 +23,7 @@ type Service struct {
 	ch       chan history.Run
 	// restorable are the IDs of the runs 放回原处 can put back.
 	restorable map[string]bool
+	items      map[string][]app.RestorableItem
 }
 
 // New returns a service holding runs.
@@ -91,6 +92,23 @@ func (s *Service) SetRestorable(ids ...string) {
 	for _, id := range ids {
 		s.restorable[id] = true
 	}
+}
+
+// RestorableItems answers what SetRestorableItems gave the run runID.
+func (s *Service) RestorableItems(runID string, _ time.Time) []app.RestorableItem {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.items[runID])
+}
+
+// SetRestorableItems makes items what 放回原处 can still put back of the run runID, from now on.
+func (s *Service) SetRestorableItems(runID string, items ...app.RestorableItem) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.items == nil {
+		s.items = map[string][]app.RestorableItem{}
+	}
+	s.items[runID] = items
 }
 
 // FailList makes the next List calls return errs, one each.

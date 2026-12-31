@@ -41,6 +41,7 @@ type Overview struct {
 	checks, stops, disks int
 	cleans               []CleanCall
 	undos                []string
+	undoItems            [][]string
 	windows              []time.Duration
 }
 
@@ -133,10 +134,18 @@ func (o *Overview) Clean(ctx context.Context, req cleanup.CleanRequest, origin a
 	return app.OverviewOutcome{}, nil
 }
 
+// UndoItems returns the paths each Undo so far was for, nil for one of the whole run.
+func (o *Overview) UndoItems() [][]string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.Clone(o.undoItems)
+}
+
 // Undo implements store.OverviewService.
-func (o *Overview) Undo(ctx context.Context, runID string) (app.RestoreOutcome, error) {
+func (o *Overview) Undo(ctx context.Context, runID string, only ...string) (app.RestoreOutcome, error) {
 	o.mu.Lock()
 	o.undos = append(o.undos, runID)
+	o.undoItems = append(o.undoItems, only)
 	release, fn := o.UndoRelease, o.OnUndo
 	o.mu.Unlock()
 	if release != nil {

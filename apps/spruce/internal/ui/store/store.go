@@ -39,6 +39,8 @@ type HistoryService interface {
 	Subscribe() (<-chan history.Run, func(), bool)
 	// Restorable returns the IDs of the runs among runs that 放回原处 can put back at now.
 	Restorable(runs []history.Run, now time.Time) map[string]bool
+	// RestorableItems returns what 放回原处 still offers of one run at now, largest first.
+	RestorableItems(runID string, now time.Time) []app.RestorableItem
 }
 
 // AlertService is the CPU monitor: *app.Health.
@@ -151,6 +153,12 @@ func (h *History) Load(cx *core.Scope, ctx context.Context, limit int, done func
 func (h *History) Restorable(cx *core.Scope, ctx context.Context, runs []history.Run, done func(map[string]bool)) {
 	async.Do(cx, ctx, func(context.Context) (map[string]bool, error) { return h.svc.Restorable(runs, time.Now()), nil },
 		func(ids map[string]bool, _ error) { done(ids) })
+}
+
+// RestorableItems reads, on a goroutine, what 放回原处 still offers of the run runID and calls done in cx, the caller's scope, with ctx the caller's.
+func (h *History) RestorableItems(cx *core.Scope, ctx context.Context, runID string, done func([]app.RestorableItem)) {
+	async.Do(cx, ctx, func(context.Context) ([]app.RestorableItem, error) { return h.svc.RestorableItems(runID, time.Now()), nil },
+		func(items []app.RestorableItem, _ error) { done(items) })
 }
 
 // Alerts holds the current CPU alerts, most CPU first, without the processes the user chose to ignore for this session.
