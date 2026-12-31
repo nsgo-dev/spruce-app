@@ -402,7 +402,7 @@ func searched(cx *core.Scope, lang, label, testID string, query *core.Signal[str
 				kit.SearchField{Label: label, TestID: testID + "-search", Value: query.Get, OnChange: query.Set, Ref: ref},
 				core.Show{When: searching, Then: func(cx *core.Scope) core.Node {
 					return core.Text{TestID: testID + "-shown", LiveRegion: core.LiveRegionPolite, ContentFunc: func() string { return locales.In(lang).SearchShown(len(shown()), total()) },
-						Style: core.Style{FlexShrink: core.NoShrink, FontFamily: kit.FontSans(), FontSize: kit.FontSmall, FontVariant: core.FontTabularNums, Color: kit.PaletteOf(cx).TextMuted}}
+						Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontFamily: kit.FontSans(), FontSize: kit.FontSmall, FontVariant: core.FontTabularNums, Color: kit.PaletteOf(cx).TextMuted}}
 				}},
 			}},
 		core.Show{When: none.Get, Then: func(*core.Scope) core.Node { return kit.NoMatches{TestID: testID + "-no-matches"} },

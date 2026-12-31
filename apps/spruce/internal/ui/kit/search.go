@@ -56,7 +56,7 @@ func (f SearchField) Render(cx *core.Scope) core.Node {
 	return core.View{
 		OnFocusIn:  func() { focused.Set(true) },
 		OnFocusOut: func() { focused.Set(false) },
-		Style:      core.Style{Direction: core.Row, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(140), MinWidth: core.Pt(0)},
+		Style:      core.Style{Direction: core.Row, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(140), MinWidth: core.Pt(120)},
 		Children: []core.Node{
 			field,
 			core.Show{When: focused.Get, Then: func(cx *core.Scope) core.Node {

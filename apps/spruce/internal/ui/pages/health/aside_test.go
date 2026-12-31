@@ -151,7 +151,10 @@ func TestSidebarKeepsTheTemperatureWithoutABattery(t *testing.T) {
 		if svc.next(v, 48) {
 			read++
 		}
-		a.WaitUntil(5*time.Second, func() bool { a.Advance(50 * time.Millisecond); return values.GetUntracked()[nav.CPU].Value == FormatPercent(percent) })
+		a.WaitUntil(5*time.Second, func() bool {
+			a.Advance(50 * time.Millisecond)
+			return values.GetUntracked()[nav.CPU].Value == FormatPercent(percent)
+		})
 		return values.GetUntracked()[nav.Energy]
 	}
 	step(nil)
