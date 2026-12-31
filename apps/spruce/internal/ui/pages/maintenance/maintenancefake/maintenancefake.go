@@ -12,26 +12,34 @@ import (
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
-// Task returns a catalog entry with a description derived from its title.
+// Task returns a catalog entry, described by the engine's own message for a task of the Mac catalog and after its title for another.
 func Task(id, title string, icon maintenance.Icon, defaultOn bool, needsAdmin bool, seconds int) app.TaskView {
-	return app.TaskView{ID: id, Title: msg.Raw(title), Description: msg.Raw(title + "的说明"), Icon: icon, DefaultOn: defaultOn, NeedsAdmin: needsAdmin, EstimatedSeconds: seconds}
+	description := msg.Raw(title + "的说明")
+	if key := descriptions[id]; key != "" {
+		description = msg.New("maintenance."+key, nil)
+	}
+	return app.TaskView{ID: id, Title: msg.Raw(title), Description: description, Icon: icon, DefaultOn: defaultOn, NeedsAdmin: needsAdmin, EstimatedSeconds: seconds}
 }
 
-// MacCatalog is the design's six macOS cards.
+// descriptions name the messages of the Mac tasks.
+var descriptions = map[string]string{"dns": "dnsDescription", "spotlight": "spotlightDescription", "quicklook": "quickLookDescription", "icons": "iconsDescription",
+	"launchservices": "launchServicesDescription", "databases": "databasesDescription"}
+
+// MacCatalog is the six macOS tasks.
 func MacCatalog() []app.TaskView {
 	db := Task("databases", "优化应用数据库", maintenance.IconDatabase, false, false, 45)
-	db.Hint = msg.Raw("需要先退出 Safari 和邮件")
+	db.Hint = msg.New("maintenance.databasesHint", nil)
 	return []app.TaskView{
 		Task("dns", "刷新 DNS 缓存", maintenance.IconNetwork, true, true, 5),
 		Task("spotlight", "校验 Spotlight 索引", maintenance.IconSearch, false, true, 30),
 		Task("quicklook", "刷新 QuickLook 预览", maintenance.IconPreview, true, false, 5),
-		Task("icons", "重建图标缓存", maintenance.IconIcons, true, true, 20),
+		Task("icons", "重建图标缓存", maintenance.IconIcons, true, false, 20),
 		Task("launchservices", "修复「打开方式」", maintenance.IconOpenWith, true, false, 30),
 		db,
 	}
 }
 
-// WindowsCatalog is the Windows catalog's shape: five cards and no Full Disk Access task.
+// WindowsCatalog is the Windows catalog's shape: five tasks and no Full Disk Access task.
 func WindowsCatalog() []app.TaskView {
 	return []app.TaskView{
 		Task("dns", "刷新 DNS 缓存", maintenance.IconNetwork, true, false, 10),

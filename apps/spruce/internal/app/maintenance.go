@@ -15,12 +15,12 @@ import (
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
 
-// TaskView is one card of the 维护 page.
+// TaskView is one task of the 维护 page.
 type TaskView struct {
 	ID          string  `json:"id"`
 	Title       msg.Msg `json:"title"`
 	Description msg.Msg `json:"description"`
-	// Hint, when set, replaces Description in the accent colour (a prerequisite such as "需要先退出 Safari 和邮件").
+	// Hint, when set, is a prerequisite the page shows under Description, such as "需要先退出 Safari、邮件和信息".
 	Hint             msg.Msg          `json:"hint,omitzero"`
 	Icon             maintenance.Icon `json:"icon"`
 	DefaultOn        bool             `json:"defaultOn"`

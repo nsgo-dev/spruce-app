@@ -47,12 +47,11 @@ type Palette struct {
 	ToastBase       core.Color
 	ToastSheen      core.Color
 
-	BorderSubtle   core.Color
-	BorderCard     core.Color
-	BorderDialog   core.Color
-	BorderBanner   core.Color
-	BorderWarning  core.Color
-	BorderCardHint core.Color
+	BorderSubtle  core.Color
+	BorderCard    core.Color
+	BorderDialog  core.Color
+	BorderBanner  core.Color
+	BorderWarning core.Color
 
 	SwitchOn    core.Color
 	SwitchOff   core.Color
@@ -153,12 +152,11 @@ var DarkPalette = Palette{
 	ToastBase:          core.RGBA(0x222832, 0.97),
 	ToastSheen:         core.RGBA(0xffffff, 0.1),
 
-	BorderSubtle:   core.RGB(0x303743),
-	BorderCard:     core.RGB(0x363c46),
-	BorderDialog:   core.RGBA(0xffffff, 0.18),
-	BorderBanner:   core.RGBA(0xffd278, 0.35),
-	BorderWarning:  core.RGBA(0xffd278, 0.35),
-	BorderCardHint: core.RGBA(0xffd278, 0.5),
+	BorderSubtle:  core.RGB(0x303743),
+	BorderCard:    core.RGB(0x363c46),
+	BorderDialog:  core.RGBA(0xffffff, 0.18),
+	BorderBanner:  core.RGBA(0xffd278, 0.35),
+	BorderWarning: core.RGBA(0xffd278, 0.35),
 
 	SwitchOn:    core.RGB(0x3278ef),
 	SwitchOff:   core.RGBA(0xffffff, 0.38),
@@ -257,12 +255,11 @@ var LightPalette = Palette{
 	ToastBase:          core.RGBA(0xffffff, 0.96),
 	ToastSheen:         core.RGBA(0x1a365c, 0.02),
 
-	BorderSubtle:   core.RGB(0xdde3ec),
-	BorderCard:     core.RGB(0xe0e6ee),
-	BorderDialog:   core.RGBA(0x1a365c, 0.14),
-	BorderBanner:   core.RGBA(0x3674df, 0.35),
-	BorderWarning:  core.RGBA(0xb45309, 0.3),
-	BorderCardHint: core.RGBA(0x3674df, 0.48),
+	BorderSubtle:  core.RGB(0xdde3ec),
+	BorderCard:    core.RGB(0xe0e6ee),
+	BorderDialog:  core.RGBA(0x1a365c, 0.14),
+	BorderBanner:  core.RGBA(0x3674df, 0.35),
+	BorderWarning: core.RGBA(0xb45309, 0.3),
 
 	SwitchOn:    core.RGB(0x2867db),
 	SwitchOff:   core.RGB(0x7f8da2),

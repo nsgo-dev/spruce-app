@@ -46,7 +46,7 @@ launchServicesFailed: "「このアプリケーションで開く」の項目を
 launchServicesMissing: "このMacにLaunch Servicesのツールが見つからないため、このタスクは実行できません。"
 databasesTitle: "アプリのデータベースを最適化"
 databasesDescription: "Safari、メール、メッセージのデータベースを圧縮して高速化します"
-databasesHint: "先にSafariとメールを終了してください"
+databasesHint: "先にSafari、メール、メッセージを終了してください"
 appMail: "メール"
 appMessages: "メッセージ"
 fullDiskAccess: "Spruceの「フルディスクアクセス」をオンにしてから、もう一度実行してください。"

@@ -5,11 +5,10 @@ import "github.com/nsgo-dev/nsgo/core"
 // CardVariant is a card's surface.
 type CardVariant uint8
 
-// The card surfaces: the glass card, the quieter one, and the dashed one of a 维护 task with a prerequisite.
+// The card surfaces: the glass card and the quieter one.
 const (
 	CardDefault CardVariant = iota
 	CardMuted
-	CardHint
 )
 
 // Card is the translucent rounded card of the design (.task-card, .category-card, GlassCard): its children in a column Gap apart inside Padding. Clip keeps its children inside its corners, as a list card does.
@@ -30,8 +29,6 @@ func cardSurface(p Palette, v CardVariant) core.Style {
 	switch v {
 	case CardMuted:
 		return core.Style{Background: p.SurfaceCardMuted, BorderWidth: 1, BorderColor: p.BorderCard}
-	case CardHint:
-		return core.Style{Background: p.SurfaceCardMuted, BorderWidth: 1, BorderColor: p.BorderCardHint, BorderStyle: core.BorderDashed}
 	}
 	return core.Style{Background: p.SurfaceCard, BorderWidth: 1, BorderColor: p.BorderCard}
 }

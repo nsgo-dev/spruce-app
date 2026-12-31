@@ -3,8 +3,10 @@ package maintenance
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/engmsg"
@@ -17,20 +19,35 @@ var fullDiskAccessTasks = map[string]bool{"databases": true}
 // NeedsFullDiskAccess reports whether the task with ID id needs Full Disk Access.
 func NeedsFullDiskAccess(id string) bool { return fullDiskAccessTasks[id] }
 
-// FormatEstimate turns the summed EstimatedSeconds of the selected tasks into the footer's 预计用时.
-func FormatEstimate(lang string, seconds int) string {
-	m := locales.In(lang)
-	switch {
-	case seconds <= 0:
-		return m.EstimateNone()
-	case seconds < 60:
-		return m.EstimateUnder()
+// OKCount counts the tasks that need nothing more (IsIssue): they applied their change, or found nothing to change.
+func OKCount(results []taskresult.Result) int {
+	n := 0
+	for _, r := range results {
+		if !IsIssue(r) {
+			n++
+		}
 	}
-	return m.EstimateAbout(int(float64(seconds)/60 + 0.5))
+	return n
 }
 
-// OKCount is the done card's big number: the tasks that applied a change or found nothing to change.
-func OKCount(s app.RunSummary) int { return s.Applied + s.Unchanged }
+// Last is how a task ended the last time it ran.
+type Last struct {
+	Result taskresult.Result
+	At     time.Time
+}
+
+// LastResults finds how each task ended last among runs, newest first.
+func LastResults(runs []history.Run) map[string]Last {
+	last := map[string]Last{}
+	for _, run := range runs {
+		for _, r := range run.Results {
+			if _, ok := last[r.TaskID]; !ok {
+				last[r.TaskID] = Last{Result: r, At: run.EndedAt}
+			}
+		}
+	}
+	return last
+}
 
 // IsIssue reports whether a result needs the user's attention: it did not complete, or it completed only in part and its message says what is left.
 func IsIssue(r taskresult.Result) bool {
@@ -127,14 +144,16 @@ func taskMessage(lang string, r taskresult.Result) string {
 	return strings.TrimSuffix(text, "，"+StatusLabel("zh-Hans", r))
 }
 
-// DoneTitle is the done card's heading.
+// DoneTitle is the done card's heading. It says 维护完成 only when no task needs attention.
 func DoneTitle(lang string, s app.RunSummary) string {
-	m := locales.In(lang)
+	m, done := locales.In(lang), OKCount(s.Results)
 	switch {
 	case s.Interrupted:
 		return m.DoneInterrupted()
-	case OKCount(s) == 0:
+	case done == 0:
 		return m.DoneNothing()
+	case done < len(s.Results):
+		return m.DoneSome(done, len(s.Results)-done)
 	}
 	return m.DoneTitle()
 }
@@ -176,27 +195,22 @@ func total(tasks []app.TaskView, p RunProgress) int {
 	return len(tasks)
 }
 
-// RunStatusText is the progress line of a run, e.g. "刷新 DNS 缓存 · 已完成 1/5", or "正在准备…" before the first task starts.
-func RunStatusText(lang string, tasks []app.TaskView, p RunProgress) string {
+// CurrentTask names the task a run is at, or says 正在准备… before the first one starts.
+func CurrentTask(lang string, tasks []app.TaskView, p RunProgress) string {
 	for _, t := range tasks {
 		if t.ID == p.Current {
-			return locales.In(lang).RunningTask(engmsg.Render(lang, t.Title), p.Done, total(tasks, p))
+			return engmsg.Render(lang, t.Title)
 		}
 	}
 	return locales.In(lang).Preparing()
 }
 
-// LiveText is what the page's status line announces while a run goes on.
+// LiveText is what the page's status line announces while a run goes on, e.g. "刷新 DNS 缓存 · 已完成 1/5".
 func LiveText(lang string, tasks []app.TaskView, p RunProgress) string {
 	if p.Current == "" {
 		return locales.In(lang).RunningLive(total(tasks, p))
 	}
-	return RunStatusText(lang, tasks, p)
-}
-
-// RunSub is the run overlay's second line.
-func RunSub(lang string, tasks []app.TaskView, p RunProgress) string {
-	return locales.In(lang).RunningSub(total(tasks, p))
+	return locales.In(lang).RunningTask(CurrentTask(lang, tasks, p), p.Done, total(tasks, p))
 }
 
 // AwaitingAdmin reports whether an admin task has yet to finish: admin tasks run first, together behind one system prompt, so until they finish the user may have a prompt to answer.
