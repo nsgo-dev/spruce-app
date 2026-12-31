@@ -101,11 +101,15 @@ func tableNote(cx *core.Scope, text func() string) core.Node {
 // total is a figure of a table's footer.
 func total(p kit.Palette, name string, value func() string) core.Node {
 	return core.Show{When: func() bool { return value() != "" }, Then: func(*core.Scope) core.Node {
-		// In a narrow footer the names give way, not the figures.
+		// In a narrow footer the names give way, not the figures; an abbreviation has nothing to give.
+		shrink := core.Shrink(1)
+		if name == "CPU" {
+			shrink = core.NoShrink
+		}
 		label := kit.Text(name, kit.FontSmall, kit.Regular, p.TextSecondary)
 		label.MaxLines, label.EllipsizeMode = 1, core.EllipsizeTail
 		label.Style.FlexShrink, label.Style.MinWidth = core.Shrink(1), core.Pt(0)
-		return core.HStack(core.Style{Gap: 6, AlignItems: core.AlignCenter, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, label, kit.Tabular(kit.TextFunc(value, kit.FontSmall, kit.Semibold, p.Text)))
+		return core.HStack(core.Style{Gap: 6, AlignItems: core.AlignCenter, FlexShrink: shrink, MinWidth: core.Pt(0)}, label, kit.Tabular(kit.TextFunc(value, kit.FontSmall, kit.Semibold, p.Text)))
 	}}
 }
 

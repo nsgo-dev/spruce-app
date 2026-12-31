@@ -382,9 +382,12 @@ func factRow(p kit.Palette, items []fact, widths []float32) core.View {
 			grow = widths[i]
 		}
 		item := column(i, grow)
-		var name core.Node = kit.Text(v.name, 12, kit.Regular, p.TextSecondary)
+		label := kit.Text(v.name, 12, kit.Regular, p.TextSecondary)
+		var name core.Node = label
 		if v.color != 0 {
-			name = core.HStack(core.Style{AlignItems: core.AlignCenter, Gap: 6}, swatch(v.color), name)
+			label.MaxLines, label.EllipsizeMode = 1, core.EllipsizeTail
+			label.Style.FlexShrink, label.Style.MinWidth = core.Shrink(1), core.Pt(0)
+			name = core.HStack(core.Style{AlignItems: core.AlignCenter, Gap: 6}, swatch(v.color), label)
 		}
 		item.Children = []core.Node{name, kit.Tabular(kit.Text(v.value, 16, kit.Semibold, p.Text))}
 		if i > 0 {
