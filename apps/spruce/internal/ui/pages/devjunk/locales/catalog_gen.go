@@ -59,12 +59,6 @@ var Parameters = map[string][]string{
 	"ProjectsSummary":     {"count", "size"},
 	"FilterIdle":          {"days"},
 	"ProjectItems":        {"name"},
-	"ConfirmSummary":      {"count", "size"},
-	"ConfirmProjects":     {"count", "names"},
-	"ConfirmProjectsMore": {"count", "names"},
-	"ConfirmCommands":     {"count", "commands"},
-	"ConfirmPermanent":    {"count"},
-	"ConfirmTrash":        {"count", "trash"},
 	"OverlayItems":        {"count"},
 	"OverlayItemsCommand": {"count"},
 	"Denied":              {"count"},
@@ -80,12 +74,6 @@ type Translation struct {
 	ProjectsSummary     func(count int, size string) string
 	FilterIdle          func(days int) string
 	ProjectItems        func(name string) string
-	ConfirmSummary      func(count int, size string) string
-	ConfirmProjects     func(count int, names string) string
-	ConfirmProjectsMore func(count int, names string) string
-	ConfirmCommands     func(count int, commands string) string
-	ConfirmPermanent    func(count int) string
-	ConfirmTrash        func(count int, trash string) string
 	OverlayItems        func(count int) string
 	OverlayItemsCommand func(count int) string
 	Denied              func(count int) string
@@ -112,12 +100,9 @@ const (
 	textHoldDirty
 	textHoldTracked
 	textNoRoots
-	textGoToSettings
-	textRootsNotSet
 	textRootsEmpty
 	textToolsEmptyTitle
 	textToolsEmptyDescription
-	textListSeparator
 	numTexts
 )
 
@@ -139,12 +124,9 @@ var keyOfText = [numTexts]string{
 	"holdDirty",
 	"holdTracked",
 	"noRoots",
-	"goToSettings",
-	"rootsNotSet",
 	"rootsEmpty",
 	"toolsEmptyTitle",
 	"toolsEmptyDescription",
-	"listSeparator",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -163,13 +145,10 @@ Git status unknown
 Not a Git repository
 This project has uncommitted changes. Commit or discard them before you clean it.
 The build output folders have files under version control. Deleting them would leave changes in the repository.
-No project folders are set up yet, so only developer tool caches were checked.
-Go to Settings
-No project folders are set up, so Spruce didn't look for build output in projects.
-No build output was found in the project folders.
+No project folders yet
+No build output found in the project folders
 No developer tool caches found
 The developer tool caches are already clean.
-", "
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
@@ -188,13 +167,10 @@ Gitの状態は不明
 Gitリポジトリではありません
 このプロジェクトには未コミットの変更があります。クリーンアップの前に、変更をコミットするか破棄してください。
 ビルド成果物のフォルダに、バージョン管理されているファイルがあります。削除すると、リポジトリに変更が残ります。
-プロジェクトフォルダがまだ設定されていないため、開発ツールのキャッシュだけをチェックしました。
-設定を開く
-プロジェクトフォルダが設定されていないため、プロジェクトのビルド成果物は検索していません。
-プロジェクトフォルダにビルド成果物は見つかりませんでした。
+プロジェクトフォルダがまだありません
+プロジェクトフォルダにビルド成果物は見つかりませんでした
 開発ツールのキャッシュは見つかりませんでした
 クリーンアップが必要な開発ツールのキャッシュはありません。
-、
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
@@ -213,13 +189,10 @@ Git 상태 알 수 없음
 Git 저장소 아님
 이 프로젝트에 커밋하지 않은 변경이 있습니다. 정리하기 전에 커밋하거나 폐기하세요.
 빌드 산출물 폴더에 버전 관리 중인 파일이 있습니다. 삭제하면 저장소에 변경이 생깁니다.
-아직 설정한 프로젝트 폴더가 없어 개발 도구 캐시만 확인했습니다.
-설정으로 이동
-설정한 프로젝트 폴더가 없어 프로젝트의 빌드 산출물을 찾지 않았습니다.
-프로젝트 폴더에서 빌드 산출물을 찾지 못했습니다.
+아직 프로젝트 폴더가 없습니다
+프로젝트 폴더에서 빌드 산출물을 찾지 못했습니다
 개발 도구 캐시를 찾지 못했습니다
 개발 도구 캐시가 이미 깨끗합니다.
-", "
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -238,13 +211,10 @@ var textsZhHans = i18n.NewTextLines(`
 不是 Git 仓库
 有未提交的改动。提交或丢弃改动后才能清理。
 构建产物文件夹里有纳入版本控制的文件，删除后仓库会出现改动。
-还没有设置项目文件夹，只检查了开发工具的缓存。
-去设置
-没有设置项目文件夹，所以没有查找项目的构建产物。
-项目文件夹里没有找到构建产物。
+还没有项目文件夹
+项目文件夹里没有找到构建产物
 没有找到开发工具的缓存
 开发工具的缓存都已经很干净了。
-、
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
@@ -263,13 +233,10 @@ var textsZhHant = i18n.NewTextLines(`
 不是 Git 儲存庫
 這個專案有未提交的變更。請先提交或捨棄變更再清理。
 建置產物資料夾裡有納入版本控制的檔案，刪除後儲存庫會出現變更。
-還沒有設定專案資料夾，因此只檢查了開發工具的快取。
-前往設定
-沒有設定專案資料夾，因此 Spruce 沒有尋找專案的建置產物。
-專案資料夾裡沒有找到建置產物。
+還沒有專案資料夾
+專案資料夾裡沒有找到建置產物
 沒有找到開發工具的快取
 開發工具的快取已經很乾淨了。
-、
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -352,12 +319,6 @@ func init() {
 		i18n.MessageSpec{Key: "projectsSummary", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "filterIdle", Params: []i18n.Param{{Name: "days", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "projectItems", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "confirmSummary", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "confirmProjects", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "names", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "confirmProjectsMore", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "names", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "confirmCommands", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "commands", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "confirmPermanent", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "confirmTrash", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "overlayItems", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "overlayItemsCommand", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "denied", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
@@ -405,24 +366,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ProjectItems != nil {
 		s.ProjectItems = t.ProjectItems
-	}
-	if t.ConfirmSummary != nil {
-		s.ConfirmSummary = t.ConfirmSummary
-	}
-	if t.ConfirmProjects != nil {
-		s.ConfirmProjects = t.ConfirmProjects
-	}
-	if t.ConfirmProjectsMore != nil {
-		s.ConfirmProjectsMore = t.ConfirmProjectsMore
-	}
-	if t.ConfirmCommands != nil {
-		s.ConfirmCommands = t.ConfirmCommands
-	}
-	if t.ConfirmPermanent != nil {
-		s.ConfirmPermanent = t.ConfirmPermanent
-	}
-	if t.ConfirmTrash != nil {
-		s.ConfirmTrash = t.ConfirmTrash
 	}
 	if t.OverlayItems != nil {
 		s.OverlayItems = t.OverlayItems
@@ -786,28 +729,16 @@ func (msgs Messages) ProjectItems(name string) string {
 	}
 }
 
-// NoRoots says "No project folders are set up yet, so only developer tool caches were checked."
+// NoRoots says "No project folders yet"
 // in the language the app shows under cx.
+//
+// Title of the Projects tab while no folder is set up to look in.
 func NoRoots(cx *core.Scope) string { return textFor(cx, textNoRoots) }
 
 // NoRoots is the package's NoRoots in the language of msgs.
 func (msgs Messages) NoRoots() string { return msgs.text(textNoRoots) }
 
-// GoToSettings says "Go to Settings"
-// in the language the app shows under cx.
-func GoToSettings(cx *core.Scope) string { return textFor(cx, textGoToSettings) }
-
-// GoToSettings is the package's GoToSettings in the language of msgs.
-func (msgs Messages) GoToSettings() string { return msgs.text(textGoToSettings) }
-
-// RootsNotSet says "No project folders are set up, so Spruce didn't look for build output in projects."
-// in the language the app shows under cx.
-func RootsNotSet(cx *core.Scope) string { return textFor(cx, textRootsNotSet) }
-
-// RootsNotSet is the package's RootsNotSet in the language of msgs.
-func (msgs Messages) RootsNotSet() string { return msgs.text(textRootsNotSet) }
-
-// RootsEmpty says "No build output was found in the project folders."
+// RootsEmpty says "No build output found in the project folders"
 // in the language the app shows under cx.
 func RootsEmpty(cx *core.Scope) string { return textFor(cx, textRootsEmpty) }
 
@@ -827,389 +758,6 @@ func ToolsEmptyDescription(cx *core.Scope) string { return textFor(cx, textTools
 
 // ToolsEmptyDescription is the package's ToolsEmptyDescription in the language of msgs.
 func (msgs Messages) ToolsEmptyDescription() string { return msgs.text(textToolsEmptyDescription) }
-
-// ListSeparator says ", "
-// in the language the app shows under cx.
-//
-// Between the names of projects, and between commands, in a list after a colon.
-func ListSeparator(cx *core.Scope) string { return textFor(cx, textListSeparator) }
-
-// ListSeparator is the package's ListSeparator in the language of msgs.
-func (msgs Messages) ListSeparator() string { return msgs.text(textListSeparator) }
-
-// ConfirmSummary says "This will clean up {count, plural, one {# item} other {# items}}, {size} in total."
-// in the language the app shows under cx.
-func ConfirmSummary(cx *core.Scope, count int, size string) string {
-	return For(cx).ConfirmSummary(count, size)
-}
-
-// ConfirmSummary is the package's ConfirmSummary in the language of msgs.
-func (msgs Messages) ConfirmSummary(count int, size string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfirmSummary(count, size))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "confirmSummary", count, size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ConfirmSummary; f != nil {
-					return f(count, size)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "confirmSummary", count, size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ConfirmSummary; f != nil {
-					return f(count, size)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			b.WriteString("This will clean up ")
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" item")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" items")
-			}
-			b.WriteString(", ")
-			b.WriteString(msgs.arg(size))
-			b.WriteString(" in total.")
-			return b.String()
-		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目（合計" + size + "）をクリーンアップします。"
-		case "ko":
-			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개, 총 " + size + "를 정리합니다."
-		case "zh-Hans":
-			return "将清理 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项，共 " + size + "。"
-		case "zh-Hant":
-			return "將清理 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項，共 " + size + "。"
-		}
-	}
-}
-
-// ConfirmProjects says "{count, plural, one {Project} other {Projects}}: {names}"
-// in the language the app shows under cx.
-//
-// The projects a clean covers, by name.
-func ConfirmProjects(cx *core.Scope, count int, names string) string {
-	return For(cx).ConfirmProjects(count, names)
-}
-
-// ConfirmProjects is the package's ConfirmProjects in the language of msgs.
-func (msgs Messages) ConfirmProjects(count int, names string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfirmProjects(count, names))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "confirmProjects", count, names); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ConfirmProjects; f != nil {
-					return f(count, names)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "confirmProjects", count, names); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ConfirmProjects; f != nil {
-					return f(count, names)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString("Project")
-			default:
-				b.WriteString("Projects")
-			}
-			b.WriteString(": ")
-			b.WriteString(msgs.arg(names))
-			return b.String()
-		case "ja":
-			return "プロジェクト：" + names
-		case "ko":
-			return "프로젝트: " + names
-		case "zh-Hans":
-			return "项目：" + names
-		case "zh-Hant":
-			return "專案：" + names
-		}
-	}
-}
-
-// ConfirmProjectsMore says "{count, number} projects, including {names}"
-// in the language the app shows under cx.
-//
-// The projects a clean covers when there are more than the names listed.
-func ConfirmProjectsMore(cx *core.Scope, count int, names string) string {
-	return For(cx).ConfirmProjectsMore(count, names)
-}
-
-// ConfirmProjectsMore is the package's ConfirmProjectsMore in the language of msgs.
-func (msgs Messages) ConfirmProjectsMore(count int, names string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfirmProjectsMore(count, names))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "confirmProjectsMore", count, names); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ConfirmProjectsMore; f != nil {
-					return f(count, names)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "confirmProjectsMore", count, names); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ConfirmProjectsMore; f != nil {
-					return f(count, names)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(i18n.FormatNumber("en", float64(count))) + " projects, including " + msgs.arg(names)
-		case "ja":
-			return "プロジェクト：" + names + "など" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個"
-		case "ko":
-			return "프로젝트: " + names + " 등 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
-		case "zh-Hans":
-			return "项目：" + names + " 等 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个"
-		case "zh-Hant":
-			return "專案：" + names + " 等 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個"
-		}
-	}
-}
-
-// ConfirmCommands says "Run {count, plural, one {# cleanup command} other {# cleanup commands}}: {commands}"
-// in the language the app shows under cx.
-//
-// Safety text: the developer tools' own commands that will run.
-func ConfirmCommands(cx *core.Scope, count int, commands string) string {
-	return For(cx).ConfirmCommands(count, commands)
-}
-
-// ConfirmCommands is the package's ConfirmCommands in the language of msgs.
-func (msgs Messages) ConfirmCommands(count int, commands string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfirmCommands(count, commands))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "confirmCommands", count, commands); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ConfirmCommands; f != nil {
-					return f(count, commands)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "confirmCommands", count, commands); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ConfirmCommands; f != nil {
-					return f(count, commands)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			b.WriteString("Run ")
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" cleanup command")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" cleanup commands")
-			}
-			b.WriteString(": ")
-			b.WriteString(msgs.arg(commands))
-			return b.String()
-		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個のクリーンアップコマンドを実行：" + commands
-		case "ko":
-			return "정리 명령 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개 실행: " + commands
-		case "zh-Hans":
-			return "运行 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个清理命令：" + commands
-		case "zh-Hant":
-			return "執行 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個清理指令：" + commands
-		}
-	}
-}
-
-// ConfirmPermanent says "Permanently delete {count, plural, one {# item. It} other {# items. They}} can't be recovered."
-// in the language the app shows under cx.
-//
-// Safety text: what is deleted for good.
-func ConfirmPermanent(cx *core.Scope, count int) string { return For(cx).ConfirmPermanent(count) }
-
-// ConfirmPermanent is the package's ConfirmPermanent in the language of msgs.
-func (msgs Messages) ConfirmPermanent(count int) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfirmPermanent(count))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "confirmPermanent", count); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ConfirmPermanent; f != nil {
-					return f(count)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "confirmPermanent", count); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ConfirmPermanent; f != nil {
-					return f(count)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			b.WriteString("Permanently delete ")
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" item. It")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" items. They")
-			}
-			b.WriteString(" can't be recovered.")
-			return b.String()
-		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を完全に削除します。復元できません。"
-		case "ko":
-			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 영구 삭제합니다. 복구할 수 없습니다."
-		case "zh-Hans":
-			return "永久删除 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项，无法恢复"
-		case "zh-Hant":
-			return "永久刪除 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項，無法復原"
-		}
-	}
-}
-
-// ConfirmTrash says "Move {count, plural, one {# item to the {trash}. It} other {# items to the {trash}. They}} can be put back."
-// in the language the app shows under cx.
-//
-// Safety text: what goes to the Trash or Recycle Bin.
-func ConfirmTrash(cx *core.Scope, count int, trash string) string {
-	return For(cx).ConfirmTrash(count, trash)
-}
-
-// ConfirmTrash is the package's ConfirmTrash in the language of msgs.
-func (msgs Messages) ConfirmTrash(count int, trash string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfirmTrash(count, trash))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "confirmTrash", count, trash); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ConfirmTrash; f != nil {
-					return f(count, trash)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "confirmTrash", count, trash); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ConfirmTrash; f != nil {
-					return f(count, trash)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			b.WriteString("Move ")
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" item to the ")
-				b.WriteString(msgs.arg(trash))
-				b.WriteString(". It")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" items to the ")
-				b.WriteString(msgs.arg(trash))
-				b.WriteString(". They")
-			}
-			b.WriteString(" can be put back.")
-			return b.String()
-		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を" + trash + "に移動します。元に戻せます。"
-		case "ko":
-			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개를 " + trash + "으로 옮깁니다. 원래 위치로 되돌려 놓을 수 있습니다."
-		case "zh-Hans":
-			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项移到" + trash + "，可以放回"
-		case "zh-Hant":
-			return "將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項移到" + trash + "，可以放回原處"
-		}
-	}
-}
 
 // OverlayItems says "{count, plural, one {# item} other {# items}}"
 // in the language the app shows under cx.

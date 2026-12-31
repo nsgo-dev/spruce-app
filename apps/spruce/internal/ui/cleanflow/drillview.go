@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/i18n"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engmsg"
 	"spruce/apps/spruce/internal/ui/cleanflow/locales"
@@ -19,14 +20,12 @@ import (
 type DrillPage struct {
 	Route nav.Route
 	Toast Toaster
-	// Notice, when set, is the line above the list, e.g. where the source's items go.
-	Notice func() string
 	// ListLabel names the list for assistive technology; SizeLabel labels the checked size beside 清理.
 	ListLabel, SizeLabel func(cx *core.Scope) string
 	// EmptyTitle and EmptyDescription are the view when the check found nothing of the source.
 	EmptyTitle, EmptyDescription func(cx *core.Scope) string
 	// Empty, when set and returning a node, replaces that empty state (安装包 without folders to search); it is called again when what it reads changes.
-	Empty func(cx *core.Scope) core.Node
+	Empty func(cx *core.Scope, d *Drill) core.Node
 	// Reveal shows an item in Finder or Explorer: Files.Reveal.
 	Reveal func(ctx context.Context, path string) error
 }
@@ -50,6 +49,10 @@ func (p DrillPage) view(cx *core.Scope, d *Drill, cleanRef *core.Ref) core.Node 
 				// A source that failed found nothing because it was not read; its notice says so, and the clean empty state would say the opposite.
 				return core.Func(func(cx *core.Scope) core.Node { return DrillFailed(cx, d) })
 			}
+			if empty.Get() && d.Checking() {
+				// Nothing is known to be missing until the check, whose progress the status row shows, has looked.
+				return core.Group{}
+			}
 			if empty.Get() {
 				def := kit.EmptyState{Title: textOf(cx, p.EmptyTitle), Description: textOf(cx, p.EmptyDescription), Tone: meta.Tone, Glyph: meta.Glyph, TestID: "drill-empty"}
 				if p.Empty == nil {
@@ -58,7 +61,7 @@ func (p DrillPage) view(cx *core.Scope, d *Drill, cleanRef *core.Ref) core.Node 
 				// What Empty reads (the settings) decides again when it changes.
 				return core.Func(func(*core.Scope) core.Node {
 					return core.Dynamic(func(cx *core.Scope) core.Node {
-						n := p.Empty(cx)
+						n := p.Empty(cx, d)
 						if n == nil {
 							n = def
 						}
@@ -68,8 +71,7 @@ func (p DrillPage) view(cx *core.Scope, d *Drill, cleanRef *core.Ref) core.Node 
 			}
 			return core.Func(func(*core.Scope) core.Node {
 				return core.Group{
-					kit.Notice{Text: p.Notice},
-					CategoryList{Categories: d.Categories, Selection: d.Selection.Get, OnChange: d.Change, Label: textOf(cx, p.ListLabel), Reveal: p.Reveal,
+					CategoryList{Categories: d.Categories, Selection: d.Selection.Get, OnChange: d.Change, OnRecommend: func() { d.Recommend(d.cats.GetUntracked()) }, CanUndo: d.CanUndo, Label: textOf(cx, p.ListLabel), Reveal: p.Reveal,
 						Disabled: d.Cleaning, Open: d.Open, OnOpen: d.SetOpen, Expand: d.Reveal, Scroll: d.ScrollTo, TestID: "category-list"},
 				}
 			})
@@ -84,7 +86,7 @@ func (p DrillPage) view(cx *core.Scope, d *Drill, cleanRef *core.Ref) core.Node 
 				return kit.Stat{Label: locales.Selected(cx), Value: locales.Items(cx, totals().Count)}
 			},
 			func() kit.Stat { return kit.Stat{Label: textOf(cx, p.SizeLabel), Value: format.Bytes(totals().Bytes)} },
-			func() int { return totals().Count }, func() {
+			d.Categories, func() {
 				cats := d.cats.GetUntracked()
 				sel := d.Selection.GetUntracked()
 				d.RequestClean(cats, CleanPlanDialog, func(lang string) string { return CleanSub(lang, cats, sel) }, cleanRef)
@@ -115,16 +117,24 @@ func DeniedText(lang string, denied int64) string {
 	return locales.In(lang).Denied(int(denied))
 }
 
-// DrillBar is a drill-down view's action bar, which the view pins under its page (kit.Page's Footer, which rises above the shell's toast): the two figures beside 清理, which is disabled while count is 0 or CanClean says no (naming why while another clean runs, Drill.BusyElsewhere), and over it why 清理 waits while the Trash is checked and the toast offers 撤销 (Drill.TrashWait).
-func DrillBar(d *Drill, start, end func() kit.Stat, count func() int, clean func(), ref *core.Ref) core.Node {
+// DrillBar is a drill-down view's action bar, which the view pins under its page (kit.Page's Footer, which rises above the shell's toast): the two figures and what they hold (BarNotes) beside the clean of what is checked among cats, named after what it does (ActionLabel) and disabled while nothing is or CanClean says no (naming why while another clean runs, Drill.BusyElsewhere), and over it why 清理 waits while the Trash is checked and the toast offers 撤销 (Drill.TrashWait).
+func DrillBar(d *Drill, start, end func() kit.Stat, cats func() []cleanup.Category, clean func(), ref *core.Ref) core.Node {
 	return core.Func(func(cx *core.Scope) core.Node {
 		elsewhere := core.NewMemo(cx, d.BusyElsewhere)
+		count := core.NewMemo(cx, func() int { return SelectedTotals(cats(), d.Selection.Get()).Count })
+		label := core.NewMemo(cx, func() string {
+			if count.Get() == 0 {
+				return locales.Clean(cx)
+			}
+			return ActionLabel(i18n.Language(cx), advice.ActionOf(d.Scan(), Refs(cats(), d.Selection.Get())), d.CanUndo(), false, 0)
+		})
+		notes := func() []string { return BarNotes(i18n.Language(cx), cats(), d.Selection.Get()) }
 		bar := core.Dynamic(func(*core.Scope) core.Node {
-			b := kit.ActionButton{Label: locales.Clean(cx), OnPress: clean, Ref: ref, TestID: "clean", Disabled: func() bool { return !d.CanClean(count()) }}
+			b := kit.ActionButton{LabelFunc: label.Get, OnPress: clean, Ref: ref, TestID: "clean", Disabled: func() bool { return !d.CanClean(count.Get()) }}
 			if elsewhere.Get() {
 				b.Why = locales.BusyElsewhere(cx)
 			}
-			return core.Func(func(*core.Scope) core.Node { return kit.ActionBar{Start: start, End: end, Button: b} })
+			return core.Func(func(*core.Scope) core.Node { return kit.ActionBar{Start: start, End: end, Notes: notes, Button: b} })
 		})
 		return core.View{TestID: "drill-action-bar", Children: []core.Node{
 			core.Show{When: d.TrashWait, Then: func(cx *core.Scope) core.Node {

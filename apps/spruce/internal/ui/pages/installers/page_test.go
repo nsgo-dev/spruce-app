@@ -110,13 +110,14 @@ func (p *page) stat(label string) string {
 	return ""
 }
 
-// The view shows the check's installers with where they go and which stay unchecked; moving them to the Trash takes one click and offers 撤销.
+// The view shows the check's installers with that they can be put back; moving them to the Trash takes one click and offers 撤销.
 func TestShowsAndMovesToTheTrash(t *testing.T) {
 	p := start(t, check(), roots)
 	p.Find("id:drill-installers")
 	p.Find("role:header 安装包")
 	p.Find("role:region 找到的安装包")
-	p.Find("text:清理的安装包会移到废纸篓，可以随时放回。最近 7 天内下载的和仍在挂载的默认不选。")
+	p.Find("id:badge-installers:disk-images >> text:可撤销")
+	p.Find("id:clean >> text:移到废纸篓")
 	if !p.Find("id:check-installers:disk-images").Props.Checked || p.Find("id:check-installers:recent-installers").Props.Checked {
 		t.Error("defaults")
 	}
@@ -144,12 +145,30 @@ func TestShowsAndMovesToTheTrash(t *testing.T) {
 	}
 }
 
-// Without a folder to search, the empty view says so and leads to 设置 → 清理.
+// Without a folder to search, the view says so, adds one with the system's picker and checks it at once; 设置 is the other way.
 func TestNoFolders(t *testing.T) {
 	p := start(t, empty(), nil)
-	p.Find("id:drill-empty >> text:还没有要查找的文件夹，可以在「设置」里添加。")
-	p.Press("id:drill-settings-link")
-	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Settings })
+	p.Find("id:drill-no-folders >> text:还没有要查找的文件夹")
+	p.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory { return nil }
+	p.Press("id:drill-add-folder")
+	p.WaitUntil(wait, func() bool { return len(p.DirectoryPicks) == 1 })
+	p.Settle()
+	if c, _, _, _, _ := p.ov.Calls(); c != 0 || !p.Exists("id:drill-no-folders") {
+		t.Error("a cancelled picker changed something")
+	}
+	p.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory {
+		return []core.Directory{{Name: "Downloads", Path: "/Users/me/Downloads"}}
+	}
+	p.Press("id:drill-add-folder")
+	p.WaitUntil(wait, func() bool { c, _, _, _, _ := p.ov.Calls(); return c == 1 })
+	if got := p.stores.Settings.Value().Cleanup.InstallerRoots; !reflect.DeepEqual(got, []string{"/Users/me/Downloads"}) {
+		t.Errorf("folders %v", got)
+	}
+	p.WaitForGone("id:drill-no-folders", wait)
+
+	q := start(t, empty(), nil)
+	q.Press("id:drill-settings-link")
+	q.WaitUntil(wait, func() bool { return q.nav.Current() == nav.Settings })
 }
 
 // With folders but nothing found, the empty view says the folders are clean.
@@ -162,33 +181,24 @@ func TestNothingFound(t *testing.T) {
 	}
 }
 
-// The Windows wording: the Recycle Bin, and no attached disk images.
+// The Windows wording of what the check looks for.
 func TestWindowsWording(t *testing.T) {
 	m := locales.In("zh-Hans")
-	if got := installers.TrashLine(m, true); got != "清理的安装包会移到回收站，可以随时放回。" {
-		t.Errorf("trash line %q", got)
-	}
-	if got := installers.Notice(m, true); got != "清理的安装包会移到回收站，可以随时放回。最近 7 天内下载的默认不选。" {
-		t.Errorf("notice %q", got)
-	}
 	if got := installers.ScanDescription(m, true); !strings.Contains(got, ".exe、.msi、.msix、.appx") {
 		t.Errorf("description %q", got)
 	}
 }
 
-// In English the line above the list says where the installers go and which stay unchecked, on each system.
+// The view in English.
 func TestInEnglish(t *testing.T) {
-	m := locales.In("en")
-	if got := installers.Notice(m, true); got != "Installers you clean are moved to the Recycle Bin and can be put back at any time. Installers downloaded in the last 7 days aren't selected by default." {
-		t.Errorf("Windows %q", got)
-	}
 	p := start(t, check(), roots, nsgotest.Locale("en"))
 	p.Find("role:region Installers found")
-	p.Find("text:Installers you clean are moved to the Trash and can be put back at any time. Installers downloaded in the last 7 days and ones still mounted aren't selected by default.")
+	p.Find("id:badge-installers:disk-images >> text:Can be undone")
 	if got := p.stat("Selected"); got != "2 items" {
 		t.Errorf("Selected %q", got)
 	}
 	q := start(t, empty(), nil, nsgotest.Locale("en"))
-	q.Find("id:drill-empty >> text:There are no folders to search yet. You can add some in Settings.")
+	q.Find("id:drill-no-folders >> text:No folders to search yet")
+	q.Find("id:drill-add-folder >> text:Add folder…")
 	q.Find("id:drill-settings-link >> text:Go to Settings")
 }

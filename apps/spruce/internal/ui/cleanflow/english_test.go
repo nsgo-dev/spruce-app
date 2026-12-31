@@ -53,7 +53,7 @@ func TestSafetyTextsInEnglish(t *testing.T) {
 // CleanPlanDialog speaks the language asked for.
 func TestCleanPlanDialogLanguage(t *testing.T) {
 	cats := []cleanup.Category{planCategory("p", cleanup.DeletePermanent, 1)}
-	sel := SelectAll(cats)
+	sel := SelectAll(NothingSelected, cats)
 	if d := CleanPlanDialog("zh-Hans", cats, sel); d.Title != "确认清理" || d.ConfirmLabel != "清理" || !d.Danger {
 		t.Errorf("%+v", d)
 	}

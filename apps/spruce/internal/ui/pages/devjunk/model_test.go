@@ -91,7 +91,7 @@ func TestWithinGroup(t *testing.T) {
 		t.Errorf("after 全不选 %v", got)
 	}
 	// 全选 in the tools list sends only the tools.
-	again := cleanflow.WithinGroup(all, tools, cleanflow.SelectAll(tools))
+	again := cleanflow.WithinGroup(all, tools, cleanflow.SelectAll(cleanflow.NothingSelected, tools))
 	want := []string{"artifact-node-modules", "tool-npm", "tool-xcode-archives", "tool-xcode-device-support"}
 	if got := keys(again); !reflect.DeepEqual(got, want) {
 		t.Errorf("after 全选 %v", got)
@@ -101,73 +101,48 @@ func TestWithinGroup(t *testing.T) {
 	}
 }
 
-// Ported from devJunk.test.ts: counts commands, permanent deletions and the Trash apart.
-func TestCleanPlanAndConfirmationLines(t *testing.T) {
-	cats := modelCategories()
-	plan := devjunk.CleanPlan(cats, selectionFromIDs(cats, "npm", "ios16", "arch", "nm-old", "nm-new", "nm-docs"))
-	want := devjunk.Plan{Count: 6, Bytes: 600, Commands: []string{"npm cache clean --force"}, Permanent: 3, Trashed: 2}
-	if !reflect.DeepEqual(plan, want) {
-		t.Errorf("plan %+v", plan)
+// The plan of 项目 has a line per project, which names the folders that go, apart by what happens to them.
+func TestProjectPlan(t *testing.T) {
+	trash := modelCategory("nm-trash", cleanup.KindProjectArtifact, cleanup.DeleteTrash, "c")
+	cats := []cleanup.Category{
+		modelCategory("nm", cleanup.KindProjectArtifact, cleanup.DeletePermanent, "a", "b"),
+		modelCategory("next", cleanup.KindProjectArtifact, cleanup.DeletePermanent, "d"), trash,
 	}
-	text := devjunk.ConfirmationLines("zh-Hans", plan)
-	if text.Summary != "将清理 6 项，共 600 B。" {
-		t.Errorf("summary %q", text.Summary)
+	project := func(path string, refs ...engdev.ProjectItem) engdev.Project {
+		return engdev.Project{ID: path, Path: path, Items: refs}
 	}
-	lines := []string{"运行 1 个清理命令：npm cache clean --force", "永久删除 3 项，无法恢复", "2 项移到" + format.In("zh-Hans").Trash() + "，可以放回"}
-	if !reflect.DeepEqual(text.Lines, lines) {
-		t.Errorf("lines %q", text.Lines)
+	a := project("/w/a", engdev.ProjectItem{CategoryID: "nm", ItemID: "a"}, engdev.ProjectItem{CategoryID: "next", ItemID: "d"}, engdev.ProjectItem{CategoryID: "nm-trash", ItemID: "c"})
+	b := project("/w/b", engdev.ProjectItem{CategoryID: "nm", ItemID: "b"})
+	base := func(c, i int) string { return format.BaseName(cats[c].Items[i].Path) }
+	got := devjunk.ProjectPlan([]engdev.Project{a, b}, cats, cleanflow.Selection{"nm": {"a": {}}, "next": {"d": {}}, "nm-trash": {"c": {}}})
+	want := cleanflow.Plan{
+		Permanent: []cleanflow.PlanLine{{ID: "/w/a", Name: "a", Detail: base(0, 0) + " · " + base(1, 0), Count: 2, Bytes: 200}},
+		Trash:     []cleanflow.PlanLine{{ID: "/w/a", Name: "a", Detail: base(2, 0), Count: 1, Bytes: 100}},
 	}
-	if !text.Danger {
-		t.Error("not danger")
-	}
-}
-
-// Ported from devJunk.test.ts: is no danger when everything goes to the Trash.
-func TestConfirmationAllToTheTrash(t *testing.T) {
-	cats := modelCategories()
-	text := devjunk.ConfirmationLines("zh-Hans", devjunk.CleanPlan(cats, selectionFromIDs(cats, "arch")))
-	if want := []string{"1 项移到" + format.In("zh-Hans").Trash() + "，可以放回"}; !reflect.DeepEqual(text.Lines, want) {
-		t.Errorf("lines %q", text.Lines)
-	}
-	if text.Danger {
-		t.Error("danger")
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("plan %+v", got)
 	}
 }
 
-// Ported from devJunk.test.ts: treats a command category as a command, not a deletion.
-func TestCommandIsNotADeletion(t *testing.T) {
-	cats := modelCategories()
-	plan := devjunk.CleanPlan(cats, selectionFromIDs(cats, "npm"))
-	if plan.Permanent != 0 || plan.Trashed != 0 || len(plan.Commands) != 1 {
-		t.Errorf("plan %+v", plan)
-	}
-	if !devjunk.ConfirmationLines("zh-Hans", plan).Danger {
-		t.Error("a command is not danger")
+// A project's own list leaves its name out of the notes and keeps the rest.
+func TestWithoutLabel(t *testing.T) {
+	name, recent, dirty := msg.Raw("shop"), msg.Raw("最近有改动"), msg.Raw("有未提交的改动")
+	join := func(a, b msg.Msg) msg.Msg { return msg.New("cleaners.notes", msg.Args{"first": a, "second": b}) }
+	for _, c := range []struct{ note, want msg.Msg }{
+		{name, msg.Msg{}}, {join(name, recent), recent}, {join(join(name, recent), dirty), join(recent, dirty)}, {recent, recent}, {msg.Msg{}, msg.Msg{}},
+	} {
+		if got := devjunk.WithoutLabel(cleanup.Item{Label: "shop", Note: c.note}).Note; !got.Equal(c.want) {
+			t.Errorf("%v: %v, want %v", c.note, got, c.want)
+		}
 	}
 }
 
 func TestOverlaySub(t *testing.T) {
-	if got := devjunk.OverlaySub("zh-Hans", devjunk.Plan{Count: 3, Commands: []string{"npm cache clean --force"}}); got != "共 3 项；停止后，正在运行的命令会先完成" {
+	if got := devjunk.OverlaySub("zh-Hans", cleanflow.Plan{Commands: []cleanflow.PlanLine{{Count: 3, Command: "npm cache clean --force"}}}); got != "共 3 项；停止后，正在运行的命令会先完成" {
 		t.Errorf("with a command %q", got)
 	}
-	if got := devjunk.OverlaySub("zh-Hans", devjunk.Plan{Count: 2}); got != "共 2 项" {
+	if got := devjunk.OverlaySub("zh-Hans", cleanflow.Plan{Trash: []cleanflow.PlanLine{{Count: 2}}}); got != "共 2 项" {
 		t.Errorf("without %q", got)
-	}
-}
-
-func TestRootsNotice(t *testing.T) {
-	for _, tc := range []struct {
-		roots  []string
-		loaded bool
-		want   string
-	}{
-		{nil, true, "没有设置项目文件夹，所以没有查找项目的构建产物。"},
-		{nil, false, "项目文件夹里没有找到构建产物。"},
-		{[]string{"/p"}, true, "项目文件夹里没有找到构建产物。"},
-	} {
-		if got := devjunk.RootsNotice("zh-Hans", tc.roots, tc.loaded); got != tc.want {
-			t.Errorf("%v %v: %q", tc.roots, tc.loaded, got)
-		}
 	}
 }
 
@@ -290,8 +265,8 @@ func TestProjects(t *testing.T) {
 	}
 }
 
-// ArtifactsOf keeps only the build output of the projects given; ProjectNames names the checked ones, five at most.
-func TestArtifactsOfAndProjectNames(t *testing.T) {
+// ArtifactsOf keeps only the build output of the projects given.
+func TestArtifactsOf(t *testing.T) {
 	cats := []cleanup.Category{
 		modelCategory("nm", cleanup.KindProjectArtifact, cleanup.DeletePermanent, "a", "b", "c"),
 		modelCategory("next", cleanup.KindProjectArtifact, cleanup.DeletePermanent, "d"),
@@ -307,22 +282,6 @@ func TestArtifactsOfAndProjectNames(t *testing.T) {
 	}
 	if got := devjunk.ArtifactsOf([]engdev.Project{a, b}, cats); len(got) != 2 || len(got[0].Items) != 2 {
 		t.Errorf("artifacts of a and b %+v", got)
-	}
-	sel := cleanflow.Selection{"nm": {"b": {}}, "next": {"d": {}}}
-	if got := devjunk.ProjectNames("zh-Hans", []engdev.Project{a, b}, sel); got != "项目：a、b" {
-		t.Errorf("names %q", got)
-	}
-	if got := devjunk.ProjectNames("zh-Hans", []engdev.Project{a, b}, cleanflow.NothingSelected); got != "" {
-		t.Errorf("no names %q", got)
-	}
-	var many []engdev.Project
-	all := cleanflow.Selection{"nm": {}}
-	for _, n := range []string{"p1", "p2", "p3", "p4", "p5", "p6", "p7"} {
-		many = append(many, project("/w/"+n, engdev.ProjectItem{CategoryID: "nm", ItemID: n}))
-		all["nm"][n] = struct{}{}
-	}
-	if got := devjunk.ProjectNames("zh-Hans", many, all); got != "项目：p1、p2、p3、p4、p5 等 7 个" {
-		t.Errorf("many %q", got)
 	}
 }
 

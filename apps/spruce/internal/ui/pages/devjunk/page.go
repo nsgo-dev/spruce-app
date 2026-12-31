@@ -2,7 +2,6 @@
 package devjunk
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -112,36 +111,39 @@ func newLists(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, filter *c
 
 // toolsBar is 工具缓存's bar: what is checked among the tools' caches, and 清理.
 func toolsBar(cx *core.Scope, d *cleanflow.Drill, l *lists, cleanRef *core.Ref) core.Node {
-	plan := func() Plan { return CleanPlan(l.tools.Get(), d.Selection.Get()) }
+	totals := func() cleanflow.Totals { return cleanflow.SelectedTotals(l.tools.Get(), d.Selection.Get()) }
 	return cleanflow.DrillBar(d,
-		func() kit.Stat { return kit.Stat{Label: flow.Selected(cx), Value: flow.Items(cx, plan().Count)} },
-		func() kit.Stat { return kit.Stat{Label: flow.SelectedSize(cx), Value: format.Bytes(plan().Bytes)} },
-		func() int { return plan().Count },
+		func() kit.Stat { return kit.Stat{Label: flow.Selected(cx), Value: flow.Items(cx, totals().Count)} },
+		func() kit.Stat { return kit.Stat{Label: flow.SelectedSize(cx), Value: format.Bytes(totals().Bytes)} },
+		l.tools.Get,
 		func() {
 			cats := l.tools.GetUntracked()
-			d.RequestClean(cats, confirmation(nil), overlaySub(CleanPlan(cats, d.Selection.GetUntracked())), cleanRef)
+			d.RequestClean(cats, cleanflow.CleanPlanDialog, overlaySub(cats, d.Selection.GetUntracked()), cleanRef)
 		}, cleanRef)
 }
 
 // projectsBar is 项目's bar: the projects checked among those the filter shows, and 清理, which cleans only those.
 func projectsBar(cx *core.Scope, d *cleanflow.Drill, l *lists, cleanRef *core.Ref) core.Node {
-	plan := func() Plan { return CleanPlan(l.shownArtifacts.Get(), d.Selection.Get()) }
+	totals := func() cleanflow.Totals { return cleanflow.SelectedTotals(l.shownArtifacts.Get(), d.Selection.Get()) }
 	return cleanflow.DrillBar(d,
 		func() kit.Stat {
 			return kit.Stat{Label: flow.Selected(cx), Value: locales.ProjectsSelected(cx, SelectedProjects(l.shown.Get(), d.Selection.Get()))}
 		},
-		func() kit.Stat { return kit.Stat{Label: flow.SelectedSize(cx), Value: format.Bytes(plan().Bytes)} },
-		func() int { return plan().Count },
+		func() kit.Stat { return kit.Stat{Label: flow.SelectedSize(cx), Value: format.Bytes(totals().Bytes)} },
+		l.shownArtifacts.Get,
 		func() {
 			cats, shown := l.shownArtifacts.GetUntracked(), l.shown.GetUntracked()
-			names := func(lang string, sel cleanflow.Selection) string { return ProjectNames(lang, shown, sel) }
-			d.RequestClean(cats, confirmation(names), overlaySub(CleanPlan(cats, d.Selection.GetUntracked())), cleanRef)
+			confirm := func(lang string, cats []cleanup.Category, sel cleanflow.Selection) kit.ConfirmDialog {
+				return cleanflow.PlanDialog(lang, cleanflow.CleanConfirmation(lang, cats, sel), ProjectPlan(shown, cats, sel))
+			}
+			d.RequestClean(cats, confirm, overlaySub(cats, d.Selection.GetUntracked()), cleanRef)
 		}, cleanRef)
 }
 
-// overlaySub is OverlaySub of p, for the clean to write in the language shown.
-func overlaySub(p Plan) func(lang string) string {
-	return func(lang string) string { return OverlaySub(lang, p) }
+// overlaySub is OverlaySub of the plan of sel, for the clean to write in the language shown.
+func overlaySub(cats []cleanup.Category, sel cleanflow.Selection) func(lang string) string {
+	plan := cleanflow.CleanPlan(cats, sel)
+	return func(lang string) string { return OverlaySub(lang, plan) }
 }
 
 // firstTab is the tab a link asks the view to open on, and whether one asks: the tab it names (nav.Navigator.GoDevTab), else the tab of the category it reveals, 工具缓存 for a tool's and 项目 for build output.
@@ -161,7 +163,7 @@ func firstTab(n *nav.Navigator, reveal string) (nav.DevTab, bool) {
 	return nav.DevTools, true
 }
 
-// toolsTab is 工具缓存: the tools' caches in one CategoryList, whose 全选 and 全不选 act on them only; its 清理 is in the pinned bar (toolsBar).
+// toolsTab is 工具缓存: the tools' caches in one CategoryList, whose 推荐, 全选 and 全不选 act on them only; its 清理 is in the pinned bar (toolsBar).
 func toolsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, rev reveal) core.Node {
 	tools := l.tools
 	empty := core.NewMemo(cx, func() bool { return len(tools.Get()) == 0 })
@@ -182,39 +184,8 @@ func toolsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, rev reveal) core.Nod
 					OnChange: func(next cleanflow.Selection) {
 						d.Change(cleanflow.WithinGroup(d.Selection.GetUntracked(), tools.GetUntracked(), next))
 					},
-					Expand: d.Reveal, Scroll: d.ScrollTo, TestID: "list-tools"},
+					OnRecommend: func() { d.Recommend(tools.GetUntracked()) }, CanUndo: d.CanUndo, Expand: d.Reveal, Scroll: d.ScrollTo, TestID: "list-tools"},
 			}}
 		})
 	})
-}
-
-// confirmation is the question asked before cleaning the checked items of cats, in the language it is asked for: the total, the projects names gives (nil for none), then one bulleted line per way things go.
-func confirmation(names func(lang string, sel cleanflow.Selection) string) func(lang string, cats []cleanup.Category, sel cleanflow.Selection) kit.ConfirmDialog {
-	return func(lang string, cats []cleanup.Category, sel cleanflow.Selection) kit.ConfirmDialog {
-		m, c := flow.In(lang), ConfirmationLines(lang, CleanPlan(cats, sel))
-		projects := ""
-		if names != nil {
-			projects = names(lang, sel)
-		}
-		return kit.ConfirmDialog{Title: m.ConfirmTitle(), Message: confirmMessage(c, projects), ConfirmLabel: m.Clean(), Danger: c.Danger, TestID: "confirm"}
-	}
-}
-
-// confirmMessage is the confirmation's body: the total, the projects it cleans ("" for none), then one bulleted line per way things go.
-func confirmMessage(c Confirmation, projects string) core.Node {
-	children := []core.Node{core.Text{Content: c.Summary, TestID: "confirm-summary", Style: core.Style{Margin: core.Edges{Bottom: 8}}}}
-	if projects != "" {
-		children = append(children, core.Text{Content: projects, TestID: "confirm-projects", Style: core.Style{Margin: core.Edges{Bottom: 8}}})
-	}
-	if len(c.Lines) > 0 {
-		lines := make([]core.Node, len(c.Lines))
-		for i, l := range c.Lines {
-			lines[i] = core.View{TestID: "confirm-line-" + strconv.Itoa(i), Style: core.Style{Direction: core.Row, Gap: 6, MaxWidth: core.Pct(100)}, Children: []core.Node{
-				core.Text{Content: "•"},
-				core.Text{Content: l, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
-			}}
-		}
-		children = append(children, core.View{TestID: "confirm-lines", Style: core.Style{MaxWidth: core.Pct(100), Gap: 4, TextAlign: core.TextAlignLeft, AlignItems: core.AlignStart}, Children: lines})
-	}
-	return core.View{Style: core.Style{AlignItems: core.AlignCenter}, Children: children}
 }

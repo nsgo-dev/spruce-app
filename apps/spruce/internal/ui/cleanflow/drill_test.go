@@ -130,7 +130,7 @@ func startSized(t *testing.T, st app.OverviewState, size nsgotest.Option, before
 		}
 		p.shown = core.NewSignal(cx, true)
 		return core.Show{When: p.shown.Get, Then: func(*core.Scope) core.Node {
-			return cleanflow.DrillPage{Route: nav.SystemJunk, Toast: toastOf, Notice: func() string { return "检查应用缓存和日志" }, ListLabel: text("可以清理的系统垃圾"),
+			return cleanflow.DrillPage{Route: nav.SystemJunk, Toast: toastOf, ListLabel: text("可以清理的系统垃圾"),
 				SizeLabel: text("可释放"), EmptyTitle: text("没有找到系统垃圾"), EmptyDescription: text("很干净"), Reveal: p.files.Reveal}
 		}}
 	}, size, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
@@ -186,7 +186,6 @@ func TestDrillListsItsSource(t *testing.T) {
 	p.Find("id:drill-system-junk")
 	p.Find("role:header 系统垃圾")
 	p.Find("id:back")
-	p.Find("text:检查应用缓存和日志")
 	if p.Exists("id:category-installers:disk-images") {
 		t.Error("another source's category shows")
 	}

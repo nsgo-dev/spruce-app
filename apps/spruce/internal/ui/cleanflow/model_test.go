@@ -96,7 +96,7 @@ func TestSelection(t *testing.T) {
 		if CategoryState(cats[1], SetCategory(sel, cats[1], false)) != CheckNone {
 			t.Error("unchecking the category left items checked")
 		}
-		if got := SelectedTotals(cats, SelectAll(cats)); got != (Totals{Count: 3, Bytes: 160}) {
+		if got := SelectedTotals(cats, SelectAll(NothingSelected, cats)); got != (Totals{Count: 3, Bytes: 160}) {
 			t.Errorf("all %+v", got)
 		}
 		if got := SelectedTotals(cats, NothingSelected); got != (Totals{}) {
@@ -106,7 +106,7 @@ func TestSelection(t *testing.T) {
 
 	t.Run("applies a group's selection to the group only", func(t *testing.T) {
 		all := DefaultSelection(cats)
-		got := WithinGroup(all, cats[1:2], SelectAll(cats))
+		got := WithinGroup(all, cats[1:2], SelectAll(NothingSelected, cats))
 		if CategoryState(cats[0], got) != CheckAll || CategoryState(cats[1], got) != CheckAll {
 			t.Errorf("select all in the group %v", got)
 		}
@@ -222,7 +222,7 @@ func TestSelectionLeavesHeldItems(t *testing.T) {
 	if got := ids(sel["nm"]); !reflect.DeepEqual(got, []string{"a"}) || CategoryState(c, sel) != CheckAll {
 		t.Errorf("defaults %v %v", got, CategoryState(c, sel))
 	}
-	if got := ids(SelectAll(cats)["nm"]); !reflect.DeepEqual(got, []string{"a"}) || len(SelectAll(cats)["all-held"]) != 0 {
+	if got := ids(SelectAll(NothingSelected, cats)["nm"]); !reflect.DeepEqual(got, []string{"a"}) || len(SelectAll(NothingSelected, cats)["all-held"]) != 0 {
 		t.Errorf("select all %v", got)
 	}
 	if got := SetCategory(NothingSelected, cats[1], true); len(got) != 0 {
@@ -231,7 +231,7 @@ func TestSelectionLeavesHeldItems(t *testing.T) {
 	if got := SetItem(sel, c, "h", true); !reflect.DeepEqual(got, sel) {
 		t.Errorf("checked the held item %v", got)
 	}
-	if Selectable(c) != 1 || Selectable(cats[1]) != 0 || CategoryState(cats[1], SelectAll(cats)) != CheckNone {
+	if Selectable(c) != 1 || Selectable(cats[1]) != 0 || CategoryState(cats[1], SelectAll(NothingSelected, cats)) != CheckNone {
 		t.Error("selectable")
 	}
 }
@@ -239,7 +239,7 @@ func TestSelectionLeavesHeldItems(t *testing.T) {
 // Reconcile keeps what is still there and not held; Refs and ItemsRequest name every checked item in list order.
 func TestReconcileAndRequest(t *testing.T) {
 	old := []cleanup.Category{category("caches", true, item("a", 1), item("b", 2)), category("logs", true, item("c", 3))}
-	sel := SelectAll(old)
+	sel := SelectAll(NothingSelected, old)
 	held := item("b", 2)
 	held.Hold = msg.Raw("x")
 	next := []cleanup.Category{category("caches", false, item("a", 1), held, item("n", 5))}
@@ -248,7 +248,7 @@ func TestReconcileAndRequest(t *testing.T) {
 		t.Errorf("reconcile %v", got)
 	}
 	cats := []cleanup.Category{category("caches", true, item("a", 1), item("b", 2)), category("logs", false, item("c", 3)), category("tmp", true, item("d", 4))}
-	sel = SetItem(SelectAll(cats), cats[0], "b", false)
+	sel = SetItem(SelectAll(NothingSelected, cats), cats[0], "b", false)
 	if got := ItemsRequest(cats, sel); !reflect.DeepEqual(got, cleanup.CleanRequest{CategoryIDs: []string{"caches", "logs", "tmp"}, ItemIDs: []string{"a", "c", "d"}}) {
 		t.Errorf("request %+v", got)
 	}
@@ -391,5 +391,83 @@ func TestRange(t *testing.T) {
 	}
 	if sel = SetItems(sel, c, Between(c.Items, "d", "b"), false); !reflect.DeepEqual(sel, Selection{"caches": {"a": {}}}) {
 		t.Errorf("unchecked %v", sel)
+	}
+}
+
+// 全选 leaves the Trash to its own checkbox, checked or not.
+func TestSelectAllLeavesTheTrash(t *testing.T) {
+	bin := category("trash", false, item("t", 9))
+	bin.Kind = cleanup.KindTrash
+	cats := []cleanup.Category{category("caches", false, item("a", 1)), bin}
+	if got := SelectAll(NothingSelected, cats); !reflect.DeepEqual(got, Selection{"caches": {"a": {}}}) {
+		t.Errorf("all %v", got)
+	}
+	checked := Selection{"trash": {"t": {}}}
+	if got := SelectAll(checked, cats); !got.Has("trash", "t") || !got.Has("caches", "a") {
+		t.Errorf("with the Trash checked %v", got)
+	}
+}
+
+// 推荐 brings the check's defaults back, for newer checks too; in a list that shows part of a category it changes that part only.
+func TestRecommend(t *testing.T) {
+	cats := []cleanup.Category{category("s:caches", true, item("a", 1), item("b", 2)), category("s:logs", false, item("c", 3))}
+	changed := Choice{Sel: DefaultSelection(cats)}.Change(SelectAll(NothingSelected, cats), cats, "s")
+	changed = changed.Change(SetItem(changed.Sel, cats[0], "a", false), cats, "s")
+	if Recommended(cats, changed.Sel) {
+		t.Fatal("changed checks count as the defaults")
+	}
+	got := changed.Recommend(cats, cats)
+	if !Recommended(cats, got.Sel) || len(got.Touched) != 0 || got.Whole["s"] {
+		t.Errorf("%+v", got)
+	}
+	newer := []cleanup.Category{category("s:caches", true, item("a", 1), item("b", 2), item("n", 4)), cats[1]}
+	if next := got.Reconcile(newer); !next.Sel.Has("s:caches", "n") {
+		t.Error("a newer check's defaults are not taken")
+	}
+	part := cats[0]
+	part.Items = part.Items[1:]
+	unchecked := Choice{Sel: DefaultSelection(cats)}.Change(NothingSelected, cats, "s")
+	got = unchecked.Recommend([]cleanup.Category{part}, cats)
+	if got.Sel.Has("s:caches", "a") || !got.Sel.Has("s:caches", "b") || len(got.Touched) != 2 || !got.Whole["s"] {
+		t.Errorf("part of a category %+v", got)
+	}
+}
+
+// The bar says how the size splits only when it does, and how much of it is beyond what the check recommends.
+func TestBarNotes(t *testing.T) {
+	macWording(t)
+	npm := planCategory("npm", cleanup.DeletePermanent, 7)
+	npm.Command = "npm cache clean --force"
+	kept := planCategory("kept", cleanup.DeletePermanent, 3)
+	kept.Selected = false
+	cats := []cleanup.Category{planCategory("a", cleanup.DeletePermanent, 10), planCategory("b", cleanup.DeleteTrash, 5), npm, kept}
+	pick := func(ids ...string) Selection {
+		sel := Selection{}
+		for _, id := range ids {
+			sel[id] = map[string]struct{}{id + "-0": {}}
+		}
+		return sel
+	}
+	for _, c := range []struct {
+		sel  Selection
+		want []string
+	}{
+		{NothingSelected, nil}, {pick("a"), nil}, {pick("kept"), nil},
+		{pick("a", "b", "npm"), []string{"10 B 永久删除 · 7 B 由清理命令处理 · 5 B 移到废纸篓"}},
+		{pick("a", "kept"), []string{"其中 3 B 默认不选"}},
+	} {
+		if got := BarNotes("zh-Hans", cats, c.sel); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%v: %q", c.sel, got)
+		}
+	}
+}
+
+// A command cannot be undone, whatever its category says of its items.
+func TestCommandIsDanger(t *testing.T) {
+	c := planCategory("npm", cleanup.DeleteTrash, 7)
+	c.Command = "npm cache clean --force"
+	cats := []cleanup.Category{c}
+	if !CleanConfirmation("zh-Hans", cats, DefaultSelection(cats)).Danger || CleanConfirmation("zh-Hans", cats, NothingSelected).Danger {
+		t.Error("danger")
 	}
 }

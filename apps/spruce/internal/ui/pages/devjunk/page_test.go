@@ -252,15 +252,15 @@ func TestProjectFilters(t *testing.T) {
 	p.WaitUntil(wait, func() bool { return count() == 4 })
 }
 
-// 清理 on 项目 asks with the lines of the plan and cleans only the checked build output, as 开发者's clean.
+// 清理 on 项目 asks with a line per project and cleans only the checked build output, as 开发者's clean.
 func TestProjectsClean(t *testing.T) {
 	p := start(t, ready(), roots, func(n *nav.Navigator) { n.Go(nav.DevJunk) })
 	p.Press("id:clean")
 	p.WaitFor("id:confirm", wait)
-	if got := p.Find("id:confirm-summary").Text; got != "将清理 2 项，共 7 KB。" {
-		t.Errorf("summary %q", got)
+	if got := p.Find("id:plan-message").Text; got != "将清理 2 项，共 7 KB。删除后无法恢复。" {
+		t.Errorf("message %q", got)
 	}
-	if got := textOf(p.Find("id:confirm-line-0")); got != "•永久删除 2 项，无法恢复" {
+	if got := textOf(p.Find("id:plan-permanent-0")); got != "shopnode_modules · .next7 KB" {
 		t.Errorf("line %q", got)
 	}
 	p.Press("id:confirm-ok")
@@ -304,7 +304,7 @@ func TestToolsTab(t *testing.T) {
 	p.ov.CleanRelease = make(chan struct{})
 	p.Press("id:clean")
 	p.WaitFor("id:confirm", wait)
-	p.Find("text:运行 1 个清理命令：npm cache clean --force")
+	p.Find("id:plan-commands >> text:npm cache clean --force")
 	p.Press("id:confirm-ok")
 	p.WaitFor("id:clean-overlay >> text:共 1 项；停止后，正在运行的命令会先完成", wait)
 	p.Press("id:overlay-cancel")
@@ -374,14 +374,12 @@ func TestFailedSource(t *testing.T) {
 // Without projects: no project folder set leads to 设置; folders set but nothing found says so; no tool caches is the empty state.
 func TestNoProjectsAndNoTools(t *testing.T) {
 	p := start(t, stateOf(tools()...), nil, func(n *nav.Navigator) { n.Go(nav.DevJunk) })
-	p.Find("id:projects-roots >> text:还没有设置项目文件夹，只检查了开发工具的缓存。")
-	p.Press("role:link 去设置")
+	p.Find("id:projects-roots >> text:还没有项目文件夹")
+	p.Press("id:drill-settings-link")
 	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Settings })
 
 	q := start(t, stateOf(), roots, func(n *nav.Navigator) { n.Go(nav.DevJunk) })
-	if got := q.Find("id:projects-empty").Text; got != "项目文件夹里没有找到构建产物。" {
-		t.Errorf("empty %q", got)
-	}
+	q.Find("id:projects-empty >> text:项目文件夹里没有找到构建产物")
 	q.Press("id:tab-tools")
 	q.Find("id:drill-empty >> text:没有找到开发工具的缓存")
 }
@@ -451,8 +449,9 @@ func TestFilterCleansOnlyWhatItShows(t *testing.T) {
 	}
 	p.Press("id:clean")
 	p.WaitFor("id:confirm", wait)
-	if got := p.Find("id:confirm-projects").Text; got != "项目：shop" {
-		t.Errorf("projects %q", got)
+	p.Find("id:plan-permanent-0 >> text:shop")
+	if p.Exists("id:plan-permanent-1") {
+		t.Error("the question names a project that stays")
 	}
 	p.Press("id:confirm-ok")
 	p.WaitUntil(wait, func() bool { return len(p.cleans()) == 1 })

@@ -9,6 +9,9 @@ itemsSelected:
   message: "{selected, number} of {total, plural, one {# item} other {# items}} selected"
   description: "Under a category's size when only part of it is checked."
 listSummary: "{count, plural, one {# category} other {# categories}}, {size} in total"
+recommended:
+  message: "Recommended"
+  description: "A button over a list: check again what Spruce suggests."
 selectAll: "Select all"
 selectNone: "Select none"
 select:
@@ -29,6 +32,48 @@ showItem:
 clean:
   message: "Clean"
   description: "Verb, on a button: remove the checked items."
+actDelete:
+  message: "Delete…"
+  description: "A button on Overview's cards and in the bar of a page's list. It asks before deleting for good."
+actCommand:
+  message: "Run cleanup…"
+  description: "As actDelete. It asks before running a tool's own cleanup command."
+actMixed:
+  message: "Clean up…"
+  description: "As actDelete, for items that are partly deleted for good and partly moved to the Trash. It asks first."
+actTrash:
+  message: "Move to {trash}"
+  description: "As actDelete, for items that go to the Trash or Recycle Bin."
+actPartial:
+  message: "{action} · {size}"
+  description: "A card's button when only some of its items are selected; action is one of the texts above."
+badgeDelete:
+  message: "Can't be undone"
+  description: "Badge of a card or a category whose items are deleted for good."
+badgeCommand:
+  message: "Runs a command"
+  description: "Badge of a card or a category that a tool's own cleanup command cleans."
+badgeMixed:
+  message: "Partly can't be undone"
+  description: "Badge of a card some of whose items are deleted for good."
+badgeUndo:
+  message: "Can be undone"
+  description: "Badge of a card or a category whose items go to the Trash and can be put back."
+badgeRecycle:
+  message: "Moves to Recycle Bin"
+  description: "Badge of a card or a category on Windows whose items go to the Recycle Bin."
+barPermanent:
+  message: "{size} deleted for good"
+  description: "Beside the selected size, when only part of it is deleted for good."
+barCommands:
+  message: "{size} by command"
+  description: "Beside the selected size, when only part of it is cleaned by a developer tool's own command."
+barTrash:
+  message: "{size} to the {trash}"
+  description: "Beside the selected size, when only part of it goes to the Trash or Recycle Bin."
+barExtra:
+  message: "Includes {size} not selected by default"
+  description: "Beside the selected size: how much of it Spruce does not select on its own."
 cleaning: "Cleaning…"
 preparing: "Preparing…"
 progress:
@@ -89,6 +134,11 @@ checkAgain:
 checkAgainBusy: "Cleaning in progress. Check again when it finishes"
 failedTitle: "No results for now"
 failedDescription: "Check again to see the results here."
+folderAdd:
+  message: "Add folder…"
+  description: "A button that opens the system's folder picker."
+folderPickerFailed: "Couldn’t open the window for choosing a folder"
+goToSettings: "Go to Settings"
 staleFailed: "This check didn't finish: {reason}"
 staleNoResult: "No check results yet"
 staleOutdated: "Check again before you clean"
