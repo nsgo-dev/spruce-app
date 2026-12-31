@@ -133,7 +133,7 @@ func leftoversDialog(cx *core.Scope, lang string, s *State, open func() bool) co
 	totals := func() (int, int64) { return CheckedTotals(s.Found.Get().Leftovers, s.FoundChecked.Get()) }
 	return kit.Dialog{Open: open, Title: t.LeftoversTitle(name), OnClose: s.Keep, TestID: "leftovers-dialog", Children: []core.Node{
 		core.Text{Content: t.LeftoversMessage(name, bin),
-			Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSubheading, LineHeightMultiple: 1.6, Color: pal.TextNavFooter}},
+			Style: core.Style{MaxWidth: core.Pct(100), FontFamily: kit.FontSans(), FontSize: kit.FontSubheading, LineHeightMultiple: 1.6, Color: pal.TextNavFooter}},
 		core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), AlignSelf: core.AlignStretch}, Children: []core.Node{
 			LeftoverList{
 				Lang:      lang,
