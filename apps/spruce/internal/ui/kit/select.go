@@ -41,7 +41,18 @@ func (s Select[T]) Render(cx *core.Scope) core.Node {
 	label := func(o Option[T]) core.Text {
 		return core.Text{Content: o.Label, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}}
 	}
-	field := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1}, Children: []core.Node{
+	border := p.BorderDialog
+	if p.HighContrast {
+		border = p.BorderCard
+	}
+	// The field's look is on what the trigger holds, not on the trigger: base.Select places the list against that.
+	field := core.View{StyleFunc: func() core.Style {
+		st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, MinHeight: core.Pt(34), Padding: core.Edges{Left: 12, Right: 10}, CornerRadius: 9, BorderWidth: 1, BorderColor: p.InputBorder, Background: p.InputBackground}
+		if open.Get() {
+			st.BorderColor = p.Accent
+		}
+		return st
+	}, Children: []core.Node{
 		core.Dynamic(func(*core.Scope) core.Node {
 			i := chosen.Get()
 			if i < 0 {
@@ -51,10 +62,6 @@ func (s Select[T]) Render(cx *core.Scope) core.Node {
 		}),
 		Glyph{Name: "chevron-down", Size: 14, Color: p.TextSecondary},
 	}}
-	border := p.BorderDialog
-	if p.HighContrast {
-		border = p.BorderCard
-	}
 	width := s.Width
 	if width == 0 {
 		width = selectWidth
@@ -78,16 +85,9 @@ func (s Select[T]) Render(cx *core.Scope) core.Node {
 		},
 		Placement: core.PlaceBottom, Offset: 4, Margin: 8,
 		RootStyle: core.Style{Width: core.Pt(width), MaxWidth: core.Pct(100), FlexShrink: core.Shrink(1), AlignSelf: core.AlignCenter},
-		StyleFunc: func() core.Style {
-			st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, MinHeight: core.Pt(34), Padding: core.Edges{Left: 12, Right: 10}, CornerRadius: 9, BorderWidth: 1, BorderColor: p.InputBorder,
-				Background: p.InputBackground, Color: p.Text, FontFamily: FontSans(), FontSize: FontBody, FontWeight: Medium, LineHeightMultiple: lineBox(FontBody), Cursor: core.CursorPointer,
-				FocusVisible: FocusRingOf(p, 1, 0),
-				Disabled:     &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault}}
-			if open.Get() {
-				st.BorderColor = p.Accent
-			}
-			return st
-		},
+		Style: core.Style{CornerRadius: 9, Color: p.Text, FontFamily: FontSans(), FontSize: FontBody, FontWeight: Medium, LineHeightMultiple: lineBox(FontBody), Cursor: core.CursorPointer,
+			FocusVisible: FocusRingOf(p, 1, 0),
+			Disabled:     &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault}},
 		Trigger: field,
 		PopupStyle: core.Style{MinWidth: core.Pt(width), Padding: core.All(5), CornerRadius: 10, Background: p.SurfaceCard, BorderWidth: 1, BorderColor: border,
 			Color: p.Text, FontFamily: FontSans(), FontSize: FontBody, LineHeightMultiple: lineBox(FontBody), Shadows: []core.BoxShadow{shadow(8, 24, p.ShadowDialog)}},
