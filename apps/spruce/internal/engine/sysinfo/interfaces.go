@@ -1,6 +1,7 @@
 package sysinfo
 
 import (
+	"maps"
 	"runtime"
 	"slices"
 	"strings"
@@ -33,10 +34,11 @@ func prefixed(name string, prefixes ...string) bool {
 	return slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(name, p) })
 }
 
-// machineTraffic adds up what the machine as a whole moved, from what each interface did: the real ones, or the busiest of the others while nothing went through a real one, as a bridge and its members count the same bytes.
+// machineTraffic adds up what the machine as a whole moved, from what each interface did: the real ones, or the busiest of the others while nothing went through a real one, as a bridge and its members count the same bytes. Of two equally busy ones it takes the first by name, so their mirrored directions do not swap from one reading to the next.
 func machineTraffic(moved map[string]NetCount, virtual func(string) bool) NetCount {
 	var busiest, real NetCount
-	for name, c := range moved {
+	for _, name := range slices.Sorted(maps.Keys(moved)) {
+		c := moved[name]
 		switch {
 		case !virtual(name):
 			real.Received, real.Sent = real.Received+c.Received, real.Sent+c.Sent

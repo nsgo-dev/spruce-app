@@ -35,7 +35,7 @@ func TestMachineTraffic(t *testing.T) {
 		{"a VPN over Wi-Fi", map[string]NetCount{"en0": {10, 10}, "utun3": {0, 0}}, map[string]NetCount{"en0": {1010, 110}, "utun3": {900, 80}}, NetCount{1000, 100}},
 		{"two real interfaces", map[string]NetCount{"en0": {0, 0}, "en5": {0, 0}}, map[string]NetCount{"en0": {5, 1}, "en5": {7, 2}}, NetCount{12, 3}},
 		{"only the tunnel moved", map[string]NetCount{"en0": {10, 10}, "utun3": {0, 0}}, map[string]NetCount{"en0": {10, 10}, "utun3": {9, 8}}, NetCount{9, 8}},
-		{"a virtual machine and its host", map[string]NetCount{"bridge100": {0, 0}, "vmenet0": {0, 0}}, map[string]NetCount{"bridge100": {90, 80}, "vmenet0": {80, 90}}, NetCount{}},
+		{"a virtual machine and its host", map[string]NetCount{"bridge100": {0, 0}, "vmenet0": {0, 0}}, map[string]NetCount{"bridge100": {90, 80}, "vmenet0": {80, 90}}, NetCount{90, 80}},
 		{"the real interface restarted", map[string]NetCount{"en0": {100, 10}}, map[string]NetCount{"en0": {5, 30}}, NetCount{0, 20}},
 		{"an interface that came up", map[string]NetCount{}, map[string]NetCount{"en0": {5, 30}}, NetCount{}},
 	} {
