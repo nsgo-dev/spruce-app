@@ -16,6 +16,8 @@ type Field struct {
 	Glyph       string
 	Ref         *core.Ref
 	TestID      string
+	// end is at the end of the search field.
+	end core.Node
 }
 
 // Render implements core.Node.
@@ -46,6 +48,13 @@ func (f Field) Render(cx *core.Scope) core.Node {
 	if f.Glyph != "" {
 		children = append([]core.Node{Glyph{Name: f.Glyph, Size: 14, Color: p.InputPlaceholder}}, children...)
 	}
+	right := core.Points(14)
+	if f.end != nil {
+		children, right = append(children, f.end), 6
+	}
+	// The ring is the border and a point around it: a press shows it too, as the caret alone is easy to miss, so it must not be the loudest shape of the page.
+	ring := FocusRingOf(p, 1, 0)
+	ring.BorderColor = p.Accent
 	return core.View{
 		StyleFunc: func() core.Style {
 			border := p.InputBorder
@@ -53,8 +62,8 @@ func (f Field) Render(cx *core.Scope) core.Node {
 				border = p.Warning
 			}
 			return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(140),
-				MinWidth: core.Pt(0), Height: core.Pt(34), Padding: core.Symmetric(0, 14), CornerRadius: 17, BorderWidth: 1, BorderColor: border,
-				Background: p.InputBackground, FocusWithin: FocusRingOf(p, 2, 1)}
+				MinWidth: core.Pt(0), Height: core.Pt(34), Padding: core.Edges{Left: 14, Right: right}, CornerRadius: 17, BorderWidth: 1, BorderColor: border,
+				Background: p.InputBackground, FocusWithin: ring}
 		},
 		Children: children}
 }

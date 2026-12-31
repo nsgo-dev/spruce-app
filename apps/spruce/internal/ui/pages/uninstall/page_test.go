@@ -191,14 +191,14 @@ func TestListShowsTheStreamedDetailsSearchesAndSorts(t *testing.T) {
 	p.Find("text:共 3 个应用")
 
 	// The list is ordered by size until the user picks another order.
-	if !p.Find("id:sort-size").Props.Pressed || p.Find("id:sort-name").Props.Pressed {
+	if !p.Find("id:sort-size").Props.Selected || p.Find("id:sort-name").Props.Selected {
 		t.Error("大小 is not the default order")
 	}
 	if got := p.rows(); !slices.Equal(got, []string{"Bar", "Foo", "Runner"}) {
 		t.Errorf("by size %v", got)
 	}
 	p.Press("id:sort-name")
-	if !p.Find("id:sort-name").Props.Pressed || p.Find("id:sort-size").Props.Pressed {
+	if !p.Find("id:sort-name").Props.Selected || p.Find("id:sort-size").Props.Selected {
 		t.Error("名称 did not take over")
 	}
 	if got := p.rows(); !slices.Equal(got, []string{"Bar", "Foo", "Runner"}) {
@@ -215,9 +215,9 @@ func TestListShowsTheStreamedDetailsSearchesAndSorts(t *testing.T) {
 func TestArrowKeysMoveTheSelection(t *testing.T) {
 	p := start(t, macService(), uninstall.PlatformMac)
 	p.waitList()
-	// Tab goes from the search field over the three orders to the list.
+	// Tab goes from the search field over the chosen order to the list.
 	p.Focus("id:search")
-	for range 4 {
+	for range 2 {
 		p.Key("tab")
 	}
 	p.Key("down")
@@ -832,7 +832,7 @@ func TestComingBackKeepsTheListAndWhatWasPicked(t *testing.T) {
 	if got := p.selected(); got != "Foo" {
 		t.Errorf("selected %q", got)
 	}
-	if !p.Find("id:sort-name").Props.Pressed {
+	if !p.Find("id:sort-name").Props.Selected {
 		t.Error("the order went back to 大小")
 	}
 	if got := p.Find("id:search").Text; got != "o" {

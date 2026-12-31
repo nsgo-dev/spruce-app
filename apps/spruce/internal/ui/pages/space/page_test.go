@@ -143,7 +143,6 @@ func TestStartListsDisksAndFolders(t *testing.T) {
 	p := start(t, &spacefake.Service{Listings: spacefake.Listings()}, newFakes(t))
 	p.WaitFor("id:volume-/", wait)
 	p.Find(`text:"空间透视"`)
-	p.Find("text:看看磁盘空间都被什么占用了")
 	disk := p.Find("id:volume-/")
 	usage := "可用 " + spacefake.Size(120e9) + "，共 " + spacefake.Size(500e9)
 	if disk.Props.Label != "Macintosh HD，"+usage+"，已用 76%" {

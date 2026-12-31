@@ -107,8 +107,8 @@ func TestPageInEnglish(t *testing.T) {
 	p.WaitForGone("id:confirm", wait)
 	p.Press("id:tab-tools")
 	p.WaitFor("id:list-tools", wait)
-	if got := p.Find("id:heading-tools").Text; got != "Tool caches" {
-		t.Errorf("heading %q", got)
+	if got := p.Find("id:list-tools").Props.Label; got != "Tool caches" {
+		t.Errorf("list %q", got)
 	}
 	if got := p.stat("Selected"); got != "2 items" {
 		t.Errorf("Selected %q", got)

@@ -63,11 +63,7 @@ func (a alertSettings) Render(cx *core.Scope) core.Node {
 			BorderWidth: 1, BorderColor: pal.BorderCard},
 		Children: []core.Node{
 			statement,
-			core.View{Role: core.RoleLink, LabelFunc: link, TestID: "alert-settings-link", OnPress: func(core.PressEvent) { nav.Use(cx).GoSettings(nav.SettingsHealth) },
-				Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.Warning, Cursor: core.CursorPointer,
-					Hover:        &core.Style{Color: pal.TextLinkHover, TextDecoration: core.TextDecorationUnderline},
-					FocusVisible: kit.FocusRingOf(pal, 2, 2)},
-				Children: []core.Node{core.Text{ContentFunc: link}}},
+			kit.Link{Start: true, Text: link, TestID: "alert-settings-link", OnPress: func() { nav.Use(cx).GoSettings(nav.SettingsHealth) }},
 		}}
 }
 

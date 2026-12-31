@@ -101,7 +101,7 @@ func Page(cx *core.Scope) core.Node {
 		return inLanguage(func(cx *core.Scope, lang string) core.Node { return actionBar(cx, lang, s) })
 	})
 
-	toolbar := core.Dynamic(func(cx *core.Scope) core.Node {
+	tabs := core.Dynamic(func(cx *core.Scope) core.Node {
 		t := locales.For(cx)
 		r := s.results.Get()
 		if r == nil || phase.Get() != PhaseResults {
@@ -110,7 +110,7 @@ func Page(cx *core.Scope) core.Node {
 		return kit.Tabs[Tab]{Label: t.ViewAs(), Value: r.Tab.Get, OnChange: r.SetTab,
 			Options: []kit.Option[Tab]{{Value: TabMap, Label: t.TabMap(), Glyph: "dashboard", TestID: "tab-map"}, {Value: TabLarge, Label: t.TabLarge(), Glyph: "file", TestID: "tab-large"}}}
 	})
-	return kit.Page{TestID: "space-page", Toolbar: toolbar, Section: func() string {
+	return kit.Page{TestID: "space-page", Tabs: tabs, Section: func() string {
 		if r := s.results.Get(); r != nil && r.Tab.Get() == TabLarge {
 			return "large"
 		}
@@ -482,7 +482,7 @@ func breadcrumb(pal kit.Palette, lang string, r *Results, listing func() app.Spa
 						FontWeight: kit.Semibold, Color: pal.Text}})
 				continue
 			}
-			out = append(out, kit.Button{Text: EntryLabel(lang, a), Variant: kit.ButtonLink, TestID: "crumb-" + strconv.Itoa(a.ID), OnPress: func() { r.Open(a) }})
+			out = append(out, kit.Button{Text: EntryLabel(lang, a), Variant: kit.ButtonLink, Quiet: true, TestID: "crumb-" + strconv.Itoa(a.ID), OnPress: func() { r.Open(a) }})
 		}
 		return out
 	})
@@ -515,7 +515,7 @@ func largeView(cx *core.Scope, lang string, r *Results, actions EntryActions, su
 				before, _ := around()
 				return before
 			}, Style: note},
-			kit.Link{Text: func() string { return nav.Settings.TitleIn(lang) }, OnPress: settings, TestID: "space-large-settings"},
+			kit.Link{Inline: true, Text: func() string { return nav.Settings.TitleIn(lang) }, OnPress: settings, TestID: "space-large-settings"},
 			core.Text{ContentFunc: func() string {
 				_, after := around()
 				return after

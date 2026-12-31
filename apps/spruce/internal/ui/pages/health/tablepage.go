@@ -28,25 +28,52 @@ type tablePage struct {
 	Toolbar core.Node
 	Problem core.Node
 	Table   core.Node
-	Panel   core.Node
+	// Panel is the inspector, mounted while PanelShown, when Escape closes it.
+	Panel      core.Node
+	PanelShown func() bool
+	ClosePanel func()
 }
 
 // Render implements core.Node.
 func (t tablePage) Render(*core.Scope) core.Node {
 	zero := core.Pt(0)
-	fill := core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: zero}
-	row := fill
-	row.Direction, row.AlignItems, row.Gap = core.Row, core.AlignStretch, 14
-	row.Padding = core.Edges{Left: kit.PageMargin, Right: kit.PageMargin, Top: 12, Bottom: 24}
-	return core.View{TestID: t.TestID, Style: fill, Children: []core.Node{
-		core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn}, TestID: "page-header",
-			Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Left: kit.PageMargin, Right: kit.PageMargin, Bottom: 14}}, Children: []core.Node{t.Header}},
-		core.View{Style: core.Style{FlexShrink: core.NoShrink, Gap: 10, Padding: core.Symmetric(0, kit.PageMargin)}, Children: []core.Node{t.Toolbar, t.Problem}},
-		core.View{Style: row, Children: []core.Node{
+	return kit.Page{Fixed: true, TestID: t.TestID, Header: t.Header, Toolbar: t.Toolbar, Children: []core.Node{
+		t.Problem,
+		core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: zero, Direction: core.Row, AlignItems: core.AlignStretch, Gap: 14}, Children: []core.Node{
 			kit.Card{Clip: true, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: zero, MinWidth: zero, MinHeight: zero}, Children: []core.Node{t.Table}},
-			t.Panel,
+			core.Show{When: t.PanelShown, Then: func(cx *core.Scope) core.Node {
+				cx.OnKey("escape", t.ClosePanel)
+				return t.Panel
+			}},
 		}},
 	}}
+}
+
+// aside is whether the inspector shows beside the table while a row is selected. Closing it keeps the row and gives the table the keyboard, whose arrows go on from there; choosing or pressing a row shows it again.
+type aside struct {
+	shut  *core.Signal[bool]
+	table table.Ref
+}
+
+func newAside(cx *core.Scope) *aside { return &aside{shut: core.NewSignal(cx, false)} }
+
+func (a *aside) show() { a.shut.Set(false) }
+
+func (a *aside) close() {
+	a.shut.Set(true)
+	a.table.Focus()
+}
+
+// moved is the key of the row delta rows from selected, which ↑ and ↓ in the search choose: the first without a selected row, "" without rows.
+func moved[T any](rows []T, key func(T) string, selected string, delta int) string {
+	if len(rows) == 0 {
+		return ""
+	}
+	i := slices.IndexFunc(rows, func(r T) bool { return key(r) == selected })
+	if i < 0 {
+		return key(rows[0])
+	}
+	return key(rows[min(max(i+delta, 0), len(rows)-1)])
 }
 
 // pauseButton holds a page's figures as they are, and lets them go on.

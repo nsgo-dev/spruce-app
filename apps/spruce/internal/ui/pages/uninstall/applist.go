@@ -32,21 +32,13 @@ const listPad = 6
 const listGroup = "applist"
 
 // sortOptions are the list's orders and their labels.
-func sortOptions(lang string, windows bool) []struct {
-	key   SortKey
-	label string
-	id    string
-} {
+func sortOptions(lang string, windows bool) []kit.Option[SortKey] {
 	t := locales.In(lang)
 	unused := t.LongestUnused()
 	if windows {
 		unused = t.InstallDate()
 	}
-	return []struct {
-		key   SortKey
-		label string
-		id    string
-	}{{SortName, t.Name(), "sort-name"}, {SortSize, t.Size(), "sort-size"}, {SortUnused, unused, "sort-unused"}}
+	return []kit.Option[SortKey]{{Value: SortName, Label: t.Name(), TestID: "sort-name"}, {Value: SortSize, Label: t.Size(), TestID: "sort-size"}, {Value: SortUnused, Label: unused, TestID: "sort-unused"}}
 }
 
 // appList is the left column: the search field, the order, the count and the apps as a single-selection list box. In the search field ↑ and ↓ move the selection, Return picks the first match and Escape clears the search.
@@ -54,25 +46,11 @@ func appList(cx *core.Scope, lang string, s *State, searchRef *core.Ref, narrow 
 	t := locales.In(lang)
 	search := kit.SearchField{Label: t.SearchApps(), TestID: "search", Value: s.Query.Get, OnChange: s.Query.Set, OnSubmit: s.PickFirst, OnMove: s.Move, Ref: searchRef}
 	pal := kit.PaletteOf(cx)
-	options := sortOptions(lang, s.Windows())
-	buttons := make([]core.Node, len(options))
-	for i, o := range options {
-		buttons[i] = core.View{Role: core.RoleButton, Label: o.label, TestID: o.id,
-			Pressed: func() bool { return s.Sort.Get() == o.key },
-			OnPress: func(core.PressEvent) { s.SetSort(o.key) },
-			Style: core.Style{MinHeight: core.Pt(28), Padding: core.Symmetric(0, 12), CornerRadius: 14, JustifyContent: core.JustifyCenter,
-				FontFamily: kit.FontSans(), FontSize: kit.FontSmall, Color: pal.TextSecondary, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(pal, 2, 1),
-				Pressed: &core.Style{Background: pal.SurfaceButtonGhost, Color: pal.Text, FontFamily: kit.FontSans(),
-					FontWeight: kit.Semibold}},
-			Children: []core.Node{core.Text{Content: o.label}}}
-	}
-	tools := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 10,
-		Padding: core.Edges{Top: 16, Right: 16, Bottom: 8, Left: 16}},
-		Children: []core.Node{
-			search,
-			core.View{Role: core.RoleGroup, Label: t.SortBy(), Style: core.Style{Direction: core.Row, Wrap: core.Wrap, MaxWidth: core.Pct(100), Padding: core.All(3), CornerRadius: 17,
-				Background: pal.InputBackground}, Children: buttons},
-		}}
+	sorts := sortOptions(lang, s.Windows())
+	tools := core.View{Style: core.Style{Gap: 10, Padding: core.Edges{Top: 16, Right: 16, Bottom: 8, Left: 16}}, Children: []core.Node{
+		core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{search}},
+		kit.Segmented[SortKey]{Label: t.SortBy(), Options: sorts, Value: s.Sort.Get, OnChange: s.SetSort},
+	}}
 	count := kit.Tabular(core.Text{LiveRegion: core.LiveRegionPolite, TestID: "app-count",
 		ContentFunc: func() string {
 			total := len(s.Apps.Get())

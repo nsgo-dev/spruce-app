@@ -5,34 +5,72 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// Option is one choice of Tabs or Chips.
+// Option is one choice of Tabs, a Segmented or a Select.
 type Option[T comparable] struct {
-	Value  T
-	Label  string
-	Glyph  string
+	Value T
+	Label string
+	// Glyph is drawn before the label, by Tabs only.
+	Glyph string
+	// Sample shows what the choice looks like, before the label, by a Select only: at most 44 by 18 points.
+	Sample core.Node
 	TestID string
 }
 
-// Tabs switches page sections. Compact is for local controls such as a chart's time range.
+// Tabs switches what the page shows, and goes into Page.Tabs. To choose a value within the content, such as a filter, an order, a time range or a setting, use Segmented, or Select where its choices do not fit on one line.
 type Tabs[T comparable] struct {
 	Options  []Option[T]
 	Value    func() T
 	OnChange func(T)
 	Label    string
-	Compact  bool
-	Fill     bool
+}
+
+// tabFit is how the tabs share a row: at their own widths from the left, then without their glyphs, then sharing the row evenly, their labels shrinking to fit.
+type tabFit uint8
+
+const (
+	tabsWhole tabFit = iota
+	tabsBare
+	tabsEven
+)
+
+const (
+	tabPadding core.Points = 15
+	tabGap     core.Points = 2
+	tabGlyph   core.Points = 16 + 6
+)
+
+// fit is how the tabs fit in width.
+func (t Tabs[T]) fit(cx *core.Scope, width core.Points) tabFit {
+	font := core.Font{Family: FontSans(), Size: FontBody * core.Points(cx.Env().FontScale()), Weight: Semibold}
+	bare := tabGap * core.Points(len(t.Options)-1)
+	var glyphs core.Points
+	for _, o := range t.Options {
+		// A point each, for the rounding of the laid out text.
+		bare += core.Points(cx.MeasureText(o.Label, font).Width) + 2*tabPadding + 1
+		if o.Glyph != "" {
+			glyphs += tabGlyph
+		}
+	}
+	switch {
+	case width <= 0 || bare+glyphs <= width:
+		return tabsWhole
+	case bare <= width:
+		return tabsBare
+	}
+	return tabsEven
 }
 
 // Render keeps the tab nodes mounted when a resize leaves room only for labels.
 func (t Tabs[T]) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
-	icons := core.NewSignal(cx, true)
+	width := core.NewSignal(cx, core.Points(0))
+	fit := core.NewMemo(cx, func() tabFit { return t.fit(cx, width.Get()) })
 	tabs := make([]core.Node, len(t.Options))
 	for i, o := range t.Options {
 		selected := func() bool { return t.Value != nil && t.Value() == o.Value }
 		var content []core.Node
 		if o.Glyph != "" {
-			content = append(content, core.Show{When: icons.Get, Then: func(*core.Scope) core.Node {
+			content = append(content, core.Show{When: func() bool { return fit.Get() == tabsWhole }, Then: func(*core.Scope) core.Node {
 				return Glyph{Name: o.Glyph, Size: 16, Color: core.CurrentColor}
 			}})
 		}
@@ -44,14 +82,11 @@ func (t Tabs[T]) Render(cx *core.Scope) core.Node {
 				}
 			},
 			StyleFunc: func() core.Style {
-				if t.Compact {
-					return SegmentStyle(p, selected())
-				}
 				st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-					Gap: 6, Height: core.Pt(38), Padding: core.Symmetric(0, 15), Borders: core.Edges{Bottom: 2}, BorderColor: core.Transparent,
+					Gap: 6, Height: core.Pt(38), Padding: core.Symmetric(0, tabPadding), Borders: core.Edges{Bottom: 2}, BorderColor: core.Transparent,
 					FontFamily: FontSans(), FontWeight: Medium, FontSize: FontBody, Color: p.TextSecondary,
 					Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 1)}
-				if t.Fill {
+				if fit.Get() == tabsEven {
 					st.FlexGrow, st.FlexBasis, st.MinWidth, st.Padding = 1, core.Pt(0), core.Pt(0), core.Symmetric(0, 2)
 				}
 				if selected() {
@@ -63,54 +98,60 @@ func (t Tabs[T]) Render(cx *core.Scope) core.Node {
 				return st
 			}, Children: content}
 	}
-	if t.Compact {
-		return base.Tabs{Label: t.Label, Children: tabs, Style: SegmentTrack(p)}
-	}
-	return core.View{TestID: "section-tabs", Style: core.Style{MinWidth: core.Pt(0), Margin: core.Edges{Bottom: 10}, Borders: core.Edges{Bottom: 1}, BorderColor: p.BorderSubtle},
-		OnLayout: func(b core.Bounds) { icons.Set(!t.Fill || b.Size.Width >= core.Points(len(t.Options))*88) },
-		Children: []core.Node{base.Tabs{Label: t.Label, Children: tabs, Style: core.Style{Direction: core.Row, Wrap: core.Wrap, MaxWidth: core.Pct(100), Gap: 2, MinWidth: core.Pt(0)}}}}
+	return core.View{TestID: "section-tabs", Style: core.Style{MinWidth: core.Pt(0), Borders: core.Edges{Bottom: 1}, BorderColor: p.BorderSubtle},
+		OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) },
+		Children: []core.Node{base.Tabs{Label: t.Label, Children: tabs, Style: core.Style{Direction: core.Row, MaxWidth: core.Pct(100), Gap: tabGap, MinWidth: core.Pt(0)}}}}
 }
 
-// SegmentTrack groups mutually exclusive choices within the current page.
-func SegmentTrack(p Palette) core.Style {
-	return core.Style{Direction: core.Row, AlignSelf: core.AlignStart, AlignItems: core.AlignCenter, Wrap: core.Wrap, Gap: 2, Padding: core.All(3), CornerRadius: 9, Background: p.SurfaceBanner}
-}
-
-// SegmentStyle keeps the hit area and label width stable when selection moves.
-func SegmentStyle(p Palette, selected bool) core.Style {
-	st := core.Style{MinHeight: core.Pt(29), Padding: core.Symmetric(0, 10), CornerRadius: 6, JustifyContent: core.JustifyCenter,
-		FontFamily: FontSans(), FontWeight: Medium, FontSize: FontBody, Color: p.TextSecondary,
-		Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 1)}
-	if selected {
-		st.Background, st.Color = p.SurfaceCard, p.Accent
-		st.Shadows = []core.BoxShadow{shadow(1, 2, core.RGBA(0x142b54, .10))}
-	} else {
-		st.Hover = HoverEntryOf(p)
-	}
-	return Pressable(st, .98)
-}
-
-// Chips filters or sorts a list without switching pages.
-type Chips[T comparable] struct {
+// Segmented chooses one of a few values within the page: a filter, an order, a time range, a setting. Assistive technology hears a radio group, whose arrow keys choose as they move. Tabs are for switching what the page shows.
+type Segmented[T comparable] struct {
 	Options  []Option[T]
 	Value    func() T
 	OnChange func(T)
-	Label    string
+	Disabled func() bool
+	// Label names the group for assistive technology.
+	Label  string
+	TestID string
 }
 
-func (c Chips[T]) Render(cx *core.Scope) core.Node {
+// Render implements core.Node.
+func (s Segmented[T]) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
-	chips := make([]core.Node, len(c.Options))
-	for i, o := range c.Options {
-		selected := func() bool { return c.Value != nil && c.Value() == o.Value }
-		chips[i] = core.View{Role: core.RoleButton, Label: o.Label, TestID: o.TestID, Pressed: selected,
-			OnPress: func(core.PressEvent) {
-				if c.OnChange != nil && !selected() {
-					c.OnChange(o.Value)
+	segments := make([]core.Node, len(s.Options))
+	for i, o := range s.Options {
+		selected := func() bool { return s.Value != nil && s.Value() == o.Value }
+		segments[i] = base.Radio{Label: o.Label, TestID: o.TestID, Checked: selected, Disabled: s.Disabled,
+			OnChange: func(bool) {
+				if s.OnChange != nil {
+					s.OnChange(o.Value)
 				}
 			},
-			StyleFunc: func() core.Style { return SegmentStyle(p, selected()) },
+			StyleFunc: func() core.Style { return segmentStyle(p, selected(), is(s.Disabled)) },
 			Children:  []core.Node{core.Text{Content: o.Label}}}
 	}
-	return core.View{Role: core.RoleToolbar, Label: c.Label, Style: SegmentTrack(p), Children: chips}
+	track := core.Style{Direction: core.Row, AlignSelf: core.AlignStart, AlignItems: core.AlignCenter, Wrap: core.Wrap, MaxWidth: core.Pct(100), FlexShrink: core.Shrink(1), MinWidth: core.Pt(0),
+		Gap: 2, Padding: core.All(3), CornerRadius: 9, Background: p.SegmentTrack}
+	if p.HighContrast {
+		track.BorderWidth, track.BorderColor = 1, p.BorderCard
+	}
+	return base.RadioGroup{Label: s.Label, TestID: s.TestID, Children: segments, Style: track}
+}
+
+// segmentStyle keeps the hit area and label width stable when selection moves.
+func segmentStyle(p Palette, selected, disabled bool) core.Style {
+	st := core.Style{MinHeight: core.Pt(29), Padding: core.Symmetric(0, 10), CornerRadius: 6, JustifyContent: core.JustifyCenter,
+		FontFamily: FontSans(), FontWeight: Medium, FontSize: FontBody, Color: p.TextSecondary,
+		Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 1)}
+	switch {
+	case selected:
+		st.Background, st.Color = p.SegmentSelected, p.SegmentText
+		st.Shadows = []core.BoxShadow{shadow(1, 2, core.RGBA(0x142b54, .10))}
+	case !disabled:
+		st.Hover = HoverEntryOf(p)
+	}
+	if disabled {
+		st.Cursor = core.CursorDefault
+		return st
+	}
+	return Pressable(st, .98)
 }

@@ -165,6 +165,7 @@ type connectionList struct {
 	hosts    *core.Signal[map[string]hostName]
 	icons    *programIcons
 	search   *core.Ref
+	aside    *aside
 	get      func() connections
 }
 
@@ -196,7 +197,7 @@ func connectionSort() table.Sort {
 func newConnectionList(cx *core.Scope, s *State, read func() connections, resolve func(context.Context, string) ([]string, error)) *connectionList {
 	l := &connectionList{cx: cx, s: s, resolve: resolve, query: core.NewSignal(cx, ""), sorting: core.NewSignal(cx, connectionSort()),
 		selected: core.NewSignal[*connectionRow](cx, nil), hosts: core.NewSignalFunc(cx, map[string]hostName{}, nil),
-		icons: newProgramIcons(cx), search: new(core.Ref)}
+		icons: newProgramIcons(cx), search: new(core.Ref), aside: newAside(cx)}
 	l.get = hold(cx, s, read, func(c connections) bool { return c.status == pollDone })
 	return l
 }
@@ -298,6 +299,17 @@ func sortConnections(m locales.Messages, rows []connectionRow, by table.Sort) {
 	})
 }
 
+// selectedKey is the key of the selected row, "" for none (tracked).
+func (l *connectionList) selectedKey() string {
+	if r := l.selected.Get(); r != nil {
+		return r.Key
+	}
+	return ""
+}
+
+// inspecting reports whether the inspector shows (tracked).
+func (l *connectionList) inspecting() bool { return l.selected.Get() != nil && !l.aside.shut.Get() }
+
 func (l *connectionList) page(cx *core.Scope) core.Node {
 	m := locales.For(cx)
 	all := core.NewMemoFunc(cx, func() []connectionRow { return l.all(m) }, nil)
@@ -308,6 +320,7 @@ func (l *connectionList) page(cx *core.Scope) core.Node {
 	}, nil)
 	choose := func(key string) {
 		list := core.Untracked(cx, rows.Get)
+		l.aside.show()
 		if i := slices.IndexFunc(list, func(r connectionRow) bool { return r.Key == key }); i >= 0 {
 			l.selected.Set(&list[i])
 			return
@@ -316,7 +329,7 @@ func (l *connectionList) page(cx *core.Scope) core.Node {
 	}
 	useSearchAndReveal(cx, l.search, nil, nil)
 	columns := l.columns(m)
-	return tablePage{TestID: "connections-page", Problem: watchErrorBanner(l.s), Panel: l.inspector(all.Get),
+	return tablePage{TestID: "connections-page", Problem: watchErrorBanner(l.s), Panel: l.inspector(all.Get), PanelShown: l.inspecting, ClosePanel: l.aside.close,
 		Header: kit.PageHeader{Route: nav.Connections, Subtitle: func() string {
 			if status := l.get().status; status != pollDone {
 				return status.text(m)
@@ -328,18 +341,23 @@ func (l *connectionList) page(cx *core.Scope) core.Node {
 			return m.ConnectionCounts(len(all.Get()), len(apps))
 		}},
 		Toolbar: line(
-			kit.Field{TestID: "connection-search", Glyph: "task/search", Placeholder: m.ConnectionSearchHint(), Label: m.ConnectionSearch(), Value: l.query.Get, OnChange: l.query.Set, Ref: l.search},
+			kit.SearchField{TestID: "connection-search", Label: m.ConnectionSearchHint(), Value: l.query.Get, OnChange: l.query.Set, Ref: l.search,
+				OnEscape: func() {
+					if core.Untracked(cx, l.inspecting) {
+						l.aside.close()
+					}
+				},
+				OnMove: func(delta int) {
+					choose(core.Untracked(cx, func() string {
+						return moved(rows.Get(), func(r connectionRow) string { return r.Key }, l.selectedKey(), delta)
+					}))
+				}},
 			pauseButton(m, l.s),
 		),
 		Table: table.Table[connectionRow]{TestID: connectionTableID, Label: func() string { return nav.Connections.Title(cx) },
 			Columns: func() []table.Column[connectionRow] { return columns },
 			Rows:    rows.Get, Key: func(r connectionRow) string { return r.Key }, Sort: l.sorting.Get, OnSort: l.sorting.Set,
-			Selected: func() string {
-				if r := l.selected.Get(); r != nil {
-					return r.Key
-				}
-				return ""
-			}, OnSelect: choose,
+			Selected: l.selectedKey, OnSelect: choose, OnPress: func(string) { l.aside.show() }, OnActivate: func(string) { l.aside.show() }, Ref: &l.aside.table,
 			OnContextMenu: func(_ string, at core.Point) { popMenu(cx, l.menu(cx, m), at) },
 			Empty: tableNote(cx, func() string {
 				if status := l.get().status; status != pollDone {
@@ -435,12 +453,7 @@ func (l *connectionList) menu(cx *core.Scope, m locales.Messages) []desktop.Menu
 
 // inspector is the panel of the selected connection, nothing while there is none.
 func (l *connectionList) inspector(all func() []connectionRow) core.Node {
-	key := core.NewMemo(l.cx, func() string {
-		if r := l.selected.Get(); r != nil {
-			return r.Key
-		}
-		return ""
-	})
+	key := core.NewMemo(l.cx, l.selectedKey)
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		if key.Get() == "" {
 			return core.Group{}
@@ -494,7 +507,7 @@ func (l *connectionList) inspect(cx *core.Scope, held connectionRow, all func() 
 			}})
 	}
 	return panel{TestID: "connection-inspector", Label: held.App, Title: func() string { return now.Get().App }, Detail: func() string { return "PID " + strconv.Itoa(int(held.PID)) },
-		Close: func() { l.selected.Set(nil) },
+		Close: l.aside.close,
 		Icon:  l.icons.icon(cx, 32, func() (string, string) { r := now.Get(); return r.Program, r.Command }),
 		Body: []core.Node{
 			core.Show{When: closed.Get, Then: func(*core.Scope) core.Node {

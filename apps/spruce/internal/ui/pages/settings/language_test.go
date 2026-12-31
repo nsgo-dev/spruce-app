@@ -43,7 +43,7 @@ func TestTheLanguageChangesInPlace(t *testing.T) {
 	p.Find("role:tab General")
 	p.Find("role:tab \"Menu bar\"")
 	p.Find("role:switch \"Open Spruce at login\"")
-	p.Find("id:appearance >> role:button Light")
+	p.Find("id:appearance >> role:radio Light")
 	p.Find("id:reset >> text:Restore defaults…")
 	if got := p.text("launch-at-login-error"); got != "No details available" {
 		t.Errorf("error %q in English", got)
@@ -84,7 +84,7 @@ func TestEveryTabInEnglish(t *testing.T) {
 					check(c)
 				}
 			}
-			check(p.Find("id:page-toolbar >> role:tablist"))
+			check(p.Find("id:page-tabs >> role:tablist"))
 			check(p.Find("id:settings-tab-" + tab))
 		}
 	}

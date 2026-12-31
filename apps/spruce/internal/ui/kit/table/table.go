@@ -120,6 +120,8 @@ type Table[T any] struct {
 	// Selected is the selected row's key, "" for none; the table keeps it when nil. A key no row has selects nothing until a row has it. The row of a key the caller chose comes into view. OnSelect receives the key a press or an arrow key moves to, "" as Escape clears it.
 	Selected func() string
 	OnSelect func(key string)
+	// OnPress receives the row of a press, also when it was selected already.
+	OnPress func(key string)
 	// OnActivate receives the row of a double press or Enter.
 	OnActivate func(key string)
 	// OnContextMenu receives the row, selected first, and the place in the window for a menu.
@@ -133,6 +135,18 @@ type Table[T any] struct {
 	// Label is what screen readers call the table.
 	Label  func() string
 	TestID string
+	// Ref reaches the mounted table.
+	Ref *Ref
+}
+
+// Ref puts the keyboard on a mounted Table.
+type Ref struct{ grid *datatable.Ref }
+
+// Focus gives the table the keyboard, whose keys go on from the selected row.
+func (r *Ref) Focus() {
+	if r.grid != nil {
+		r.grid.Focus()
+	}
 }
 
 // RowTestID is the TestID of the row of key in the table of TestID table, on its first cell's content. Only the rows in view have one.
@@ -175,6 +189,9 @@ const letGo = 100 * time.Millisecond
 func (p Table[T]) Render(cx *core.Scope) core.Node {
 	t := &state[T]{p: p, cx: cx, width: core.NewSignal(cx, core.Points(0)), own: core.NewSignal(cx, ""), asked: core.NewSignal(cx, 0), held: core.NewSignal(cx, false),
 		grid: &datatable.Ref{}, frame: &core.Ref{}}
+	if p.Ref != nil {
+		p.Ref.grid = t.grid
+	}
 	t.columns = core.NewMemoFunc(cx, func() []Column[T] {
 		columns := p.Columns()
 		if !slices.ContainsFunc(columns, func(c Column[T]) bool { return c.Drop > 0 }) {
@@ -256,7 +273,12 @@ func (t *state[T]) table() core.Node {
 			}
 			return p.Key(row)
 		},
-		OnRowPress:    func(datatable.Press) { t.held.Set(false) },
+		OnRowPress: func(at datatable.Press) {
+			t.held.Set(false)
+			if row, ok := t.rowAt(at.Row); ok && p.OnPress != nil {
+				p.OnPress(p.Key(row))
+			}
+		},
 		OnDoublePress: func(i, _ int) { t.activate(i) },
 		RenderCell:    t.cell, RenderHeaderCell: t.header,
 		Empty:      p.Empty,

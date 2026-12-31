@@ -169,7 +169,7 @@ func TestAutoAndRestoreRunsAndTheirChips(t *testing.T) {
 	p := start(t, historyfake.New(smart, restore, auto, unknownRule, junkRun()))
 	p.WaitFor("id:chip-all", wait)
 	var labels []string
-	for _, v := range p.Query("role:toolbar 按类型筛选 >> role:button") {
+	for _, v := range p.Query("role:radiogroup 按类型筛选 >> role:radio") {
 		labels = append(labels, v.Props.Label)
 	}
 	if want := []string{"全部", "清理建议", "自动清理", "系统垃圾", "放回原处"}; !reflect.DeepEqual(labels, want) {
@@ -196,7 +196,7 @@ func TestOpensAsGoHistoryAsked(t *testing.T) {
 	auto.Details = []string{"旧安装包：2 项（1 GB）"}
 	p := startWith(t, historyfake.New(auto, junkRun()), options{before: func(n *nav.Navigator) { n.GoHistory(enginehist.KindAuto, "a1") }})
 	p.WaitFor("id:run-a1 >> id:run-details", wait)
-	if !p.Find("id:chip-auto").Props.Pressed {
+	if !p.Find("id:chip-auto").Props.Selected {
 		t.Error("the 自动清理 filter is not chosen")
 	}
 	if p.Exists("id:run-j1") {
@@ -220,7 +220,7 @@ func TestFollowsGoHistoryWhileOpen(t *testing.T) {
 	// A request made while the page is open (查看 in a toast over it) is taken at once: the filter it names and its run expanded.
 	p.nav.GoHistory(enginehist.KindAuto, "a1")
 	p.WaitFor("id:run-a1 >> id:run-details", wait)
-	if !p.Find("id:chip-auto").Props.Pressed || p.Exists("id:run-j1") {
+	if !p.Find("id:chip-auto").Props.Selected || p.Exists("id:run-j1") {
 		t.Error("the 自动清理 filter is not chosen")
 	}
 	if k, r := p.nav.TakeHistoryFilter(); k != "" || r != "" {

@@ -75,7 +75,7 @@ func projectList(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, l *lis
 	chips := core.Dynamic(func(*core.Scope) core.Node {
 		idle := IdleLabel(i18n.Language(cx), days())
 		return core.Func(func(*core.Scope) core.Node {
-			return kit.Chips[ProjectFilter]{Label: locales.FilterLabel(cx), Value: filter.Get, OnChange: filter.Set, Options: []kit.Option[ProjectFilter]{
+			return kit.Segmented[ProjectFilter]{Label: locales.FilterLabel(cx), Value: filter.Get, OnChange: filter.Set, Options: []kit.Option[ProjectFilter]{
 				{Value: FilterAll, Label: locales.FilterAll(cx), TestID: "projects-filter-all"},
 				{Value: FilterIdle, Label: idle, TestID: "projects-filter-idle"},
 				{Value: FilterDirty, Label: locales.FilterDirty(cx), TestID: "projects-filter-dirty"},
@@ -92,7 +92,7 @@ func projectList(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, l *lis
 	toolbar := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 12, FlexShrink: core.NoShrink},
 		Children: []core.Node{
 			core.View{Style: core.Style{AutoMargin: core.SideRight, MaxWidth: core.Pct(100)}, Children: []core.Node{chips}},
-			kit.Chips[ProjectSort]{Label: locales.SortLabel(cx), Value: order.Get, OnChange: order.Set, Options: []kit.Option[ProjectSort]{
+			kit.Segmented[ProjectSort]{Label: locales.SortLabel(cx), Value: order.Get, OnChange: order.Set, Options: []kit.Option[ProjectSort]{
 				{Value: SortSize, Label: locales.SortSize(cx), TestID: "projects-sort-size"},
 				{Value: SortActive, Label: locales.SortActive(cx), TestID: "projects-sort-active"},
 			}},
@@ -104,7 +104,7 @@ func projectList(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, l *lis
 			kit.Button{Text: flow.SelectAll(cx), Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-all", OnPress: func() {
 				d.Change(SetProjects(d.Selection.GetUntracked(), shown.GetUntracked(), core.Untracked(cx, artifacts), true))
 			}},
-			kit.Button{Text: flow.SelectNone(cx), Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-none", OnPress: func() {
+			kit.Button{Text: flow.SelectNone(cx), Variant: kit.ButtonLink, Quiet: true, Disabled: disabled, TestID: "select-none", OnPress: func() {
 				d.Change(SetProjects(d.Selection.GetUntracked(), shown.GetUntracked(), core.Untracked(cx, artifacts), false))
 			}},
 		}}

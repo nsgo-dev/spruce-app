@@ -126,7 +126,6 @@ type choiceSetting struct {
 
 // Render implements core.Node.
 func (c choiceSetting) Render(cx *core.Scope) core.Node {
-	p := kit.PaletteOf(cx)
 	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalString, locales.AdjustedTo)
 	disabled := func() bool { return c.Disabled != nil && c.Disabled() }
 	r := row{Glyph: c.Glyph, Label: c.Label, Description: c.Description, Error: s.errorText, Note: s.noteText, Disabled: c.Disabled, Wide: true, TestID: c.TestID}
@@ -143,34 +142,19 @@ func (c choiceSetting) Render(cx *core.Scope) core.Node {
 			return kit.Switch{Label: c.SwitchLabel(cx), TestID: c.TestID + "-switch", Checked: enabled.value, OnChange: enabled.change}
 		})}
 	}
-	buttons := make([]core.Node, len(c.Options))
-	for i, o := range c.Options {
-		selected := func() bool { return s.value() == o.Value }
-		buttons[i] = core.View{Role: core.RoleButton, LabelFunc: o.Label.in(cx), TestID: o.TestID, Pressed: selected, Disabled: disabled,
-			OnPress: func(core.PressEvent) {
-				if !disabled() && !selected() {
-					s.change(o.Value)
-				}
-			},
-			StyleFunc: func() core.Style {
-				off := disabled()
-				st := kit.SegmentStyle(p, selected())
-				st.Padding = core.Symmetric(0, 8)
-				if off {
-					st.Cursor, st.Hover, st.Active = core.CursorDefault, nil, nil
-				}
-				return st
-			},
-			Children: []core.Node{core.Text{ContentFunc: o.Label.in(cx)}}}
-	}
-	control := core.View{Role: core.RoleGroup, LabelFunc: c.Label.in(cx), StyleFunc: func() core.Style {
-		st := kit.SegmentTrack(p)
-		st.FlexShrink = core.Shrink(1)
+	control := core.View{StyleFunc: func() core.Style {
+		st := core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}
 		if c.Enable.Get != nil && !c.KeepChoices && disabled() {
 			st.Display = core.DisplayNone
 		}
 		return st
-	}, Children: buttons}
+	}, Children: []core.Node{inLanguage(func(cx *core.Scope) core.Node {
+		options := make([]kit.Option[string], len(c.Options))
+		for i, o := range c.Options {
+			options[i] = kit.Option[string]{Value: o.Value, Label: o.Label(cx), TestID: o.TestID}
+		}
+		return kit.Segmented[string]{Label: c.Label(cx), Options: options, Value: s.value, OnChange: s.change, Disabled: disabled}
+	})}}
 	r.Control = append([]core.Node{control, c.BeforeSwitch}, r.Control...)
 	return r
 }

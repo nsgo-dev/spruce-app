@@ -61,7 +61,7 @@ func pageIn(cx *core.Scope, lang string) core.Node {
 		lifecycle = now
 	})
 
-	refresh := kit.Button{Variant: kit.ButtonGhost, TestID: "refresh", Disabled: s.Fetching.Get, OnPress: s.Refresh,
+	refresh := kit.Reread{TestID: "refresh", Disabled: s.Fetching.Get, OnPress: s.Refresh,
 		TextFunc: func() string {
 			if s.Fetching.Get() && s.Apps.Get() != nil {
 				return t.Refreshing()
@@ -154,11 +154,9 @@ func pageIn(cx *core.Scope, lang string) core.Node {
 	}
 
 	return core.Group{
-		column{Children: []core.Node{
-			kit.PageHeader{Route: nav.Uninstall, Actions: []core.Node{refresh}},
+		kit.Page{Fixed: true, TestID: "uninstall-page", Header: kit.PageHeader{Route: nav.Uninstall, Reread: refresh}, Footer: bar, Children: []core.Node{
 			body,
 			core.Text{Content: footnote, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
-			bar,
 		}},
 		kit.LiveStatus{Text: func() string { return s.LiveText(lang) }},
 		flow(cx, lang, s, actionRef),
@@ -182,21 +180,10 @@ func blockedTip(cx *core.Scope, lang string, s *State) core.Node {
 	})
 }
 
-// column is the page's column as kit.Page lays it out, without its scroll view: the columns take the height between the header and the action bar and scroll inside, as the design's grid row minmax(0, 1fr) does, which a scroll view's unbounded content height cannot. It fills the shell's main area absolutely, so its content never sizes the main area. The window's minimum height leaves the columns more than their 300-point minimum, so the page itself never needs to scroll.
-type column struct {
-	Children []core.Node
-}
-
-// Render implements core.Node.
-func (c column) Render(*core.Scope) core.Node {
-	return core.View{TestID: "uninstall-page", Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0),
-		Left: core.Pt(0), Gap: 18, Padding: core.Edges{Left: 32, Right: 32, Bottom: 24}}, Children: c.Children}
-}
-
 // narrowBelow is the width of the columns under which they share it evenly and the rows drop the App Store badge: the design's 1080-point window less the sidebar and the page's margins.
-const narrowBelow = 1080 - kit.SidebarWidth - 64
+const narrowBelow = 1080 - kit.SidebarWidth - 2*kit.PageMargin
 
-// columns is the page's body once the apps are listed: the app list and the picked app side by side, filling the height between the header and the action bar. On macOS an app dragged in from the Finder is picked in the list.
+// columns is the page's body once the apps are listed: the app list and the picked app side by side, filling the height between the header and the action bar. The window's minimum height leaves the columns more than their 300-point minimum, also while the footer has risen above the toast. On macOS an app dragged in from the Finder is picked in the list.
 func columns(cx *core.Scope, lang string, s *State, searchRef *core.Ref) core.Node {
 	narrow := core.NewSignal(cx, false)
 	share := func(grow float32, minWide, minNarrow core.Points) func() core.Style {

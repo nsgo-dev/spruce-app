@@ -384,7 +384,7 @@ func cardItems(cx *core.Scope, p *page, id string, rec func() advice.Recommendat
 				kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, pal.TextSecondary))}},
 			kit.Button{Text: p.msgs().SelectAll(), Variant: kit.ButtonLink, Disabled: disabled, TestID: "rec-" + id + "-all",
 				OnPress: func() { set(DefaultPick(core.Untracked(cx, rec)).Sel) }},
-			kit.Button{Text: p.msgs().SelectNone(), Variant: kit.ButtonLink, Disabled: disabled, TestID: "rec-" + id + "-none",
+			kit.Button{Text: p.msgs().SelectNone(), Variant: kit.ButtonLink, Quiet: true, Disabled: disabled, TestID: "rec-" + id + "-none",
 				OnPress: func() { set(cleanflow.NothingSelected) }},
 			core.Show{When: func() bool { return pick.Get().Added > 0 }, Then: func(*core.Scope) core.Node {
 				t := bodyText(func() string { return p.msgs().Added(pick.Get().Added) }, pal.TextMuted, "rec-"+id+"-added")

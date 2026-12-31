@@ -66,7 +66,7 @@ func (l CategoryList) Render(cx *core.Scope) core.Node {
 			kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.PaletteOf(cx).TextSecondary))}},
 		kit.Button{Text: locales.SelectAll(cx), Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-all",
 			OnPress: func() { l.OnChange(SelectAll(core.Untracked(cx, l.Categories))) }},
-		kit.Button{Text: locales.SelectNone(cx), Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-none",
+		kit.Button{Text: locales.SelectNone(cx), Variant: kit.ButtonLink, Quiet: true, Disabled: disabled, TestID: "select-none",
 			OnPress: func() { l.OnChange(NothingSelected) }},
 	}}
 	cards := core.Each(l.Categories, func(c cleanup.Category) string { return c.ID }, func(cx *core.Scope, c func() cleanup.Category, index func() int) core.Node {

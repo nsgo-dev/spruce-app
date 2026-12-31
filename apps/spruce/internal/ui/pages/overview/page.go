@@ -505,8 +505,7 @@ func Page(cx *core.Scope) core.Node {
 	header := kit.PageHeader{Route: nav.Overview, Actions: []core.Node{
 		core.Show{When: func() bool { return p.result() != nil }, Then: func(cx *core.Scope) core.Node {
 			return core.View{Style: core.Style{MaxWidth: core.Pt(285)}, Children: []core.Node{checkedAt(cx, p)}}
-		}},
-		recheckButton(cx, p)}}
+		}}}, Reread: recheckButton(cx, p)}
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		// Many of the parts take a text once, as they are made, so another language makes them again.
 		p.lang()
@@ -583,7 +582,7 @@ func recheckButton(cx *core.Scope, p *page) core.Node {
 		}
 	}
 	return core.Dynamic(func(*core.Scope) core.Node {
-		b := kit.Button{Variant: kit.ButtonGhost, TestID: "recheck", OnPress: press, Disabled: cleaning.Get,
+		b := kit.Reread{TestID: "recheck", OnPress: press, Disabled: cleaning.Get,
 			Busy: func() bool { return p.checking() && !over.Get() },
 			TextFunc: func() string {
 				switch {
@@ -595,8 +594,7 @@ func recheckButton(cx *core.Scope, p *page) core.Node {
 				return p.msgs().Recheck()
 			}}
 		if cleaning.Get() {
-			b.Label = p.msgs().RecheckCleaning()
-			b.Tooltip = b.Label
+			b.Reason = p.msgs().RecheckCleaning()
 		}
 		return core.Func(func(*core.Scope) core.Node { return b })
 	})

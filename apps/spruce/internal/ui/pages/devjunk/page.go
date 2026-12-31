@@ -69,8 +69,8 @@ func view(cx *core.Scope, d *cleanflow.Drill, l *lists, k *kept, rev reveal, cle
 		return core.Group{}
 	})
 	return core.Group{
-		kit.Page{TestID: "drill-dev-junk", Ref: d.Page, ScrollKey: nav.DevJunk, Header: kit.PageHeader{Route: nav.DevJunk, Actions: []core.Node{cleanflow.DrillRecheck(d)}},
-			Toolbar: core.Show{When: func() bool { return d.Result() != nil }, Then: func(*core.Scope) core.Node { return tabs }},
+		kit.Page{TestID: "drill-dev-junk", Ref: d.Page, ScrollKey: nav.DevJunk, Header: kit.PageHeader{Route: nav.DevJunk, Reread: cleanflow.DrillRecheck(d)},
+			Tabs:    core.Show{When: func() bool { return d.Result() != nil }, Then: func(*core.Scope) core.Node { return tabs }},
 			Section: func() string { return string(tab.Get()) }, Footer: footer, Children: []core.Node{
 				cleanflow.DrillStatus(cx, d), cleanflow.DrillNotices(cx, d, DeniedNotice), body,
 			}},
@@ -178,7 +178,6 @@ func toolsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, rev reveal) core.Nod
 		}
 		return core.Func(func(*core.Scope) core.Node {
 			return core.View{TestID: "section-tools", Style: core.Style{Gap: 10, FlexShrink: core.NoShrink}, Children: []core.Node{
-				heading(locales.TabTools(cx), "heading-tools"),
 				cleanflow.CategoryList{Categories: tools.Get, Selection: d.Selection.Get, Label: locales.TabTools(cx), Reveal: rev, Disabled: d.Cleaning, Open: d.Open, OnOpen: d.SetOpen,
 					OnChange: func(next cleanflow.Selection) {
 						d.Change(cleanflow.WithinGroup(d.Selection.GetUntracked(), tools.GetUntracked(), next))
@@ -218,13 +217,4 @@ func confirmMessage(c Confirmation, projects string) core.Node {
 		children = append(children, core.View{TestID: "confirm-lines", Style: core.Style{MaxWidth: core.Pct(100), Gap: 4, TextAlign: core.TextAlignLeft, AlignItems: core.AlignStart}, Children: lines})
 	}
 	return core.View{Style: core.Style{AlignItems: core.AlignCenter}, Children: children}
-}
-
-// heading is a section's title, with its TestID.
-func heading(title, testID string) core.Node {
-	return core.Func(func(cx *core.Scope) core.Node {
-		t := kit.SectionTitleOf(kit.PaletteOf(cx), title)
-		t.TestID = testID
-		return t
-	})
 }

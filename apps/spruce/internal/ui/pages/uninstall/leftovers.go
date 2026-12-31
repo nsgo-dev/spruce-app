@@ -42,7 +42,7 @@ func (l LeftoverList) Render(cx *core.Scope) core.Node {
 			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), RowGap: 8, ColumnGap: 12}, Children: []core.Node{
 				kit.Button{Text: t.SelectAll(), Variant: kit.ButtonLink, Disabled: l.Disabled, TestID: "leftovers-all",
 					OnPress: func() { l.OnSet(all(l.Leftovers())) }},
-				kit.Button{Text: t.SelectNone(), Variant: kit.ButtonLink, Disabled: l.Disabled, TestID: "leftovers-none",
+				kit.Button{Text: t.SelectNone(), Variant: kit.ButtonLink, Quiet: true, Disabled: l.Disabled, TestID: "leftovers-none",
 					OnPress: func() { l.OnSet(map[string]bool{}) }},
 			}},
 		}}

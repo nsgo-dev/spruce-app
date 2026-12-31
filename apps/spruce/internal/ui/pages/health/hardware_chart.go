@@ -29,7 +29,7 @@ func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() stri
 	}
 	if s != nil {
 		m := locales.For(cx)
-		ranges := kit.Tabs[int]{Compact: true, Label: m.RangeTitle(), Value: s.span.Get, OnChange: func(n int) { s.cursor.Set(-1); s.span.Set(n) }}
+		ranges := kit.Segmented[int]{Label: m.RangeTitle(), Value: s.span.Get, OnChange: func(n int) { s.cursor.Set(-1); s.span.Set(n) }}
 		for _, minutes := range []int{1, 10} {
 			ranges.Options = append(ranges.Options, kit.Option[int]{Value: 60 * minutes, Label: m.DurationMinutes(minutes), TestID: fmt.Sprintf("range-%d", 60*minutes)})
 		}

@@ -1,10 +1,23 @@
 package kit
 
-import "github.com/nsgo-dev/nsgo/core"
+import (
+	"math"
+
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+// lineBox is the height of a line of text of size, as a multiple of it. Without one a line is as tall as the fonts its characters need, so a Chinese, Japanese or Korean text is taller than a Latin one of the same size and the two do not line up beside each other. The box is a whole number of points at the size as drawn, which keeps what follows on the pixel grid.
+func lineBox(size core.Points) float32 {
+	multiple := 1.35
+	if size >= FontTitle {
+		multiple = 1.25
+	}
+	return float32(math.Round(float64(size)*multiple) / float64(size))
+}
 
 // textStyle is the style of a text in the app's font.
 func textStyle(size core.Points, weight core.FontWeight, color core.Color) core.Style {
-	return core.Style{FontFamily: FontSans(), FontSize: size, FontWeight: weight, Color: color}
+	return core.Style{FontFamily: FontSans(), FontSize: size, FontWeight: weight, Color: color, LineHeightMultiple: lineBox(size)}
 }
 
 // Text returns s in the app's font at size, weight and color.

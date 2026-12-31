@@ -282,7 +282,6 @@ func TestToolsTab(t *testing.T) {
 	p.Press("id:tab-tools")
 	p.WaitFor("id:list-tools", wait)
 	p.Find("id:section-tools")
-	p.Find("id:heading-tools")
 	if p.Exists("id:projects") {
 		t.Error("the projects show on 工具缓存")
 	}
@@ -478,7 +477,7 @@ func TestComesBackAsLeft(t *testing.T) {
 		p.WaitFor("id:drill-dev-junk", wait)
 	}
 	away()
-	if !p.Find("id:projects-filter-idle").Props.Pressed {
+	if !p.Find("id:projects-filter-idle").Props.Selected {
 		t.Error("the filter went back to 全部")
 	}
 	if p.Exists(p.project(tool)) {
@@ -497,7 +496,7 @@ func TestComesBackAsLeft(t *testing.T) {
 	p.WaitForGone("id:drill-dev-junk", wait)
 	p.nav.GoDevTab(nav.DevProjects)
 	p.WaitFor("id:projects", wait)
-	if !p.Find("id:projects-filter-all").Props.Pressed {
+	if !p.Find("id:projects-filter-all").Props.Selected {
 		t.Error("a link opened 项目 under a filter")
 	}
 }
@@ -548,7 +547,7 @@ func TestProjectSort(t *testing.T) {
 		}
 		return out
 	}
-	if !p.Find("id:projects-sort-size").Props.Pressed {
+	if !p.Find("id:projects-sort-size").Props.Selected {
 		t.Error("大小 is not the first order")
 	}
 	if got := order(); !reflect.DeepEqual(got, []string{"shop", "blog", "tool", "lib"}) {

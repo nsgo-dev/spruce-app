@@ -1,6 +1,8 @@
 package kit
 
 import (
+	"cmp"
+
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -16,7 +18,7 @@ const (
 	ButtonLink
 )
 
-// Button is a text button, with an optional glyph before its text. TextFunc, when set, replaces Text as it changes (a pending action's "等待授权…"). Busy disables it and tells assistive technology it works; Label replaces its text for assistive technology. Large is for dialog and page actions.
+// Button is a text button, with an optional glyph before its text. TextFunc, when set, replaces Text as it changes (a pending action's "等待授权…"). Busy disables it and tells assistive technology it works; Label replaces its text for assistive technology. Large is for dialog and page actions. A ButtonLink is accent blue, as every text that acts is; Quiet makes it grey, for the ways back and for undoing a choice, which must not compete with what the page is for.
 type Button struct {
 	Text      string
 	TextFunc  func() string
@@ -29,8 +31,11 @@ type Button struct {
 	Label     string
 	TestID    string
 	Large     bool
+	Quiet     bool
 	Tooltip   string
 	FullWidth bool
+	// strong is the weight of a toast's action.
+	strong bool
 }
 
 // buttonStyle is a variant's look in palette p.
@@ -71,9 +76,9 @@ func buttonStyle(p Palette, v ButtonVariant, large bool) core.Style {
 		st.Hover = hoverFilled(1.08)
 		st.Disabled = &core.Style{Opacity: core.Alpha(0.6), Cursor: core.CursorDefault}
 	case ButtonLink:
-		st.Padding, st.Color = core.Symmetric(2, 4), p.TextSecondary
+		st.Padding, st.Color, st.FontWeight = core.Symmetric(2, 4), p.Accent, Medium
 		st.Hover = &core.Style{Color: p.TextLinkHover}
-		st.Disabled = &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: p.TextSecondary}
+		st.Disabled = &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault, Color: p.Accent}
 	}
 	if large && v == ButtonAccent {
 		st.MinHeight, st.MinWidth, st.FontSize = core.Pt(38), core.Pt(104), FontSubheading
@@ -99,6 +104,12 @@ func (b Button) Render(cx *core.Scope) core.Node {
 
 func (b Button) render(p Palette, tip core.Node) core.Node {
 	st := buttonStyle(p, b.Variant, b.Large)
+	if b.Quiet {
+		st.Color, st.FontWeight, st.Disabled.Color = p.TextSecondary, Regular, p.TextSecondary
+	}
+	if b.strong {
+		st.FontWeight = Semibold
+	}
 	if b.FullWidth {
 		st.AlignSelf = core.AlignStretch
 	}
@@ -120,6 +131,23 @@ func (b Button) render(p Palette, tip core.Node) core.Node {
 			}
 		},
 		Children: children}
+}
+
+// Reread is the button that reads the page again, last in its header (PageHeader.Reread). Its tooltip is the shortcut of the menu's item for it, so OnPress must be the page's nav.Commands.Refresh.
+type Reread struct {
+	Text     string
+	TextFunc func() string
+	Disabled func() bool
+	Busy     func() bool
+	OnPress  func()
+	TestID   string
+	// Reason is why it is disabled, the button's name and tooltip in place of the shortcut.
+	Reason string
+}
+
+// Render implements core.Node.
+func (r Reread) Render(cx *core.Scope) core.Node {
+	return Button{Variant: ButtonGhost, Text: r.Text, TextFunc: r.TextFunc, Disabled: r.Disabled, Busy: r.Busy, OnPress: r.OnPress, TestID: r.TestID, Label: r.Reason, Tooltip: cmp.Or(r.Reason, cx.KeyLabel("mod+r"))}
 }
 
 // Tooltip is the small dark label a view shows on hover (a View's Tooltip), such as a shortened path's whole text.

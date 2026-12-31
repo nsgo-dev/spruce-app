@@ -78,6 +78,7 @@ type processList struct {
 	traffic  func() map[int32]sysinfo.NetworkIO
 	icons    *programIcons
 	search   *core.Ref
+	aside    *aside
 	shown    *core.Memo[shownProcesses]
 }
 
@@ -92,7 +93,7 @@ func newProcessList(cx *core.Scope, s *State) *processList {
 	l := &processList{s: s, deps: deps, query: core.NewSignal(cx, ""), apps: core.NewSignal(cx, false),
 		sorting: core.NewSignal(cx, table.Sort{Key: string(colCPU), Descending: true}), open: core.NewSignalFunc(cx, map[string]bool{}, nil),
 		selected: core.NewSignal[*target](cx, nil), ask: core.NewSignal(cx, quitAsk{}), note: core.NewSignal(cx, quitNoNote),
-		icons: newProgramIcons(cx), search: new(core.Ref)}
+		icons: newProgramIcons(cx), search: new(core.Ref), aside: newAside(cx)}
 	if runtime.GOOS == "darwin" {
 		l.traffic = hold(cx, s, watchTraffic(cx, deps.Runner, false).rates.Get, func(map[int32]sysinfo.NetworkIO) bool { return true })
 	} else {
@@ -148,12 +149,13 @@ func (l *processList) selectKey(key string) {
 	}
 }
 
-// choose shows t in the inspector, nil to close it.
+// choose shows t in the inspector, nil for no row.
 func (l *processList) choose(t *target) {
 	l.s.cx.Batch(func() {
 		l.ask.Set(quitAsk{})
 		l.note.Set(quitNoNote)
 		l.selected.Set(t)
+		l.aside.show()
 	})
 }
 
@@ -183,6 +185,17 @@ func (l *processList) program(t target, v *sysinfo.Vitals) string {
 	return together(t.members(v)).Executable
 }
 
+// selectedKey is the key of the selected row, "" for none (tracked).
+func (l *processList) selectedKey() string {
+	if t := l.selected.Get(); t != nil {
+		return t.key()
+	}
+	return ""
+}
+
+// inspecting reports whether the inspector shows (tracked).
+func (l *processList) inspecting() bool { return l.selected.Get() != nil && !l.aside.shut.Get() }
+
 func (l *processList) page(cx *core.Scope) core.Node {
 	m := locales.For(cx)
 	selectedProgram := func() string {
@@ -196,16 +209,28 @@ func (l *processList) page(cx *core.Scope) core.Node {
 		reveal = func() { l.reveal(core.Untracked(cx, selectedProgram)) }
 	}
 	useSearchAndReveal(cx, l.search, reveal, func() bool { return selectedProgram() != "" })
-	return tablePage{TestID: "processes-page", Problem: watchErrorBanner(l.s), Panel: l.inspector(),
+	return tablePage{TestID: "processes-page", Problem: watchErrorBanner(l.s), Panel: l.inspector(), PanelShown: l.inspecting, ClosePanel: l.aside.close,
 		Header: kit.PageHeader{Route: nav.Processes, Subtitle: func() string { return l.counts(m) }},
 		Toolbar: line(
-			kit.Chips[bool]{Label: m.DisplayMode(), Value: l.apps.Get, OnChange: l.apps.Set, Options: []kit.Option[bool]{
+			kit.Segmented[bool]{Label: m.DisplayMode(), Value: l.apps.Get, OnChange: l.apps.Set, Options: []kit.Option[bool]{
 				{Value: false, Label: m.ByProcess(), TestID: "process-separate"}, {Value: true, Label: m.ProcessGroup(), TestID: "process-group"}}},
-			kit.Field{TestID: "process-search", Glyph: "task/search", Placeholder: m.ProcessSearchHint(), Label: m.ProcessSearch(), Value: l.query.Get, OnChange: l.query.Set, Ref: l.search},
+			kit.SearchField{TestID: "process-search", Label: m.ProcessSearchHint(), Value: l.query.Get, OnChange: l.query.Set, Ref: l.search, OnEscape: l.escape,
+				OnMove: func(delta int) {
+					l.selectKey(core.Untracked(cx, func() string {
+						return moved(l.shown.Get().rows, func(r processRow) string { return r.Key }, l.selectedKey(), delta)
+					}))
+				}},
 			pauseButton(m, l.s),
 		),
 		// One by one there is no tree, whose rows leave room for its chevrons: another table.
 		Table: core.Dynamic(func(cx *core.Scope) core.Node { return l.table(cx, l.apps.Get()) }),
+	}
+}
+
+// escape is Escape in the empty search.
+func (l *processList) escape() {
+	if core.Untracked(l.s.cx, l.inspecting) {
+		l.aside.close()
 	}
 }
 
@@ -217,12 +242,7 @@ func (l *processList) table(cx *core.Scope, apps bool) core.Node {
 		Columns: func() []table.Column[processRow] { return columns },
 		Rows:    func() []processRow { return l.shown.Get().rows }, Key: func(r processRow) string { return r.Key },
 		Sort: l.sorting.Get, OnSort: l.sorting.Set,
-		Selected: func() string {
-			if t := l.selected.Get(); t != nil {
-				return t.key()
-			}
-			return ""
-		}, OnSelect: l.selectKey,
+		Selected: l.selectedKey, OnSelect: l.selectKey, OnPress: func(string) { l.aside.show() }, OnActivate: func(string) { l.aside.show() }, Ref: &l.aside.table,
 		OnContextMenu: func(_ string, at core.Point) { popMenu(cx, l.menu(cx, m), at) },
 		Empty: tableNote(cx, func() string {
 			switch v := l.s.Latest(); {
@@ -241,7 +261,7 @@ func (l *processList) table(cx *core.Scope, apps bool) core.Node {
 		}, Note: func() string {
 			// The panel leaves no room for it.
 			switch {
-			case l.selected.Get() != nil:
+			case l.inspecting():
 				return ""
 			case runtime.GOOS == "windows":
 				return m.ProcessNoteWindows()
