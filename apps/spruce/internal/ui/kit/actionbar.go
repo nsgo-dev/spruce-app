@@ -1,6 +1,10 @@
 package kit
 
-import "github.com/nsgo-dev/nsgo/core"
+import (
+	"strings"
+
+	"github.com/nsgo-dev/nsgo/core"
+)
 
 // Stat is a figure in a page's action bar.
 type Stat struct {
@@ -9,19 +13,23 @@ type Stat struct {
 
 // ActionButton retains the focus target and the reason a clean is unavailable.
 type ActionButton struct {
-	Label    string
-	OnPress  func()
-	Disabled func() bool
-	Ref      *core.Ref
-	TestID   string
-	Why      string
-	Tooltip  core.Node
+	Label string
+	// LabelFunc, when set, replaces Label as it changes, for a button named after what it does to the selection.
+	LabelFunc func() string
+	OnPress   func()
+	Disabled  func() bool
+	Ref       *core.Ref
+	TestID    string
+	Why       string
+	Tooltip   core.Node
 }
 
 // ActionBar keeps the selection summary and primary action visible together.
 type ActionBar struct {
 	Start, End func() Stat
-	Button     ActionButton
+	// Notes, when set, are small lines beside the figures, under each other.
+	Notes  func() []string
+	Button ActionButton
 }
 
 func (a ActionBar) Render(cx *core.Scope) core.Node {
@@ -34,9 +42,26 @@ func (a ActionBar) Render(cx *core.Scope) core.Node {
 			statView(p, "action-start", a.Start),
 			core.View{Style: core.Style{Width: core.Pt(1), Height: core.Pt(28), Background: p.BorderSubtle}},
 			statView(p, "action-end", a.End),
-			core.View{Style: core.Style{FlexGrow: 1}},
-			Button{Text: b.Label, OnPress: b.OnPress, Disabled: b.Disabled, Ref: b.Ref, TestID: b.TestID, Label: b.Why, Tooltip: b.Why, Variant: ButtonAccent, Large: true}.render(p, b.Tooltip),
+			notes(p, a.Notes),
+			Button{Text: b.Label, TextFunc: b.LabelFunc, OnPress: b.OnPress, Disabled: b.Disabled, Ref: b.Ref, TestID: b.TestID, Label: b.Why, Tooltip: b.Why, Variant: ButtonAccent, Large: true}.render(p, b.Tooltip),
 		}}
+}
+
+// notes take the room the figures and the button leave, so long ones wrap instead of cutting a figure short.
+func notes(p Palette, lines func() []string) core.Node {
+	text := func() string {
+		if lines == nil {
+			return ""
+		}
+		return strings.Join(lines(), "\n")
+	}
+	return core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, Children: []core.Node{
+		core.Show{When: func() bool { return text() != "" }, Then: func(*core.Scope) core.Node {
+			t := Tabular(TextFunc(text, FontSmall, Regular, p.TextMuted))
+			t.TestID, t.Style.LineHeightMultiple = "action-notes", 1.45
+			return t
+		}},
+	}}
 }
 
 func statView(p Palette, id string, stat func() Stat) core.Node {

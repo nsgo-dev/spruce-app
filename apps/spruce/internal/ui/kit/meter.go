@@ -18,9 +18,11 @@ func meterFill(l Level) core.Gradient {
 	return GradientAccent()
 }
 
-// Meter is a capacity, usage or progress bar: Value from 0 to 1 fills it in the color of its Level, its width moving smoothly. While Active says so a band of light sweeps across it, so work that goes on shows as moving even while its fraction stands still (one long item, a command). Height is its thickness (8 when 0).
+// Meter is a capacity, usage or progress bar: Value from 0 to 1 fills it in the color of its Level, its width moving smoothly. While Active says so a band of light sweeps across it, so work that goes on shows as moving even while its fraction stands still (one long item, a command). Height is its thickness (8 when 0). Part, when set, is the share of the whole at the end of Value that is drawn lighter, such as what a cleanup would free of the used space, and Says words the bar for assistive technology, which cannot see it.
 type Meter struct {
 	Value  func() float64
+	Part   func() float64
+	Says   func() string
 	Level  func() Level
 	Active func() bool
 	Height core.Points
@@ -54,6 +56,15 @@ func (m Meter) Render(cx *core.Scope) core.Node {
 			Transition: core.Transition{Duration: 250 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionLayout | core.TransitionBackground}}
 	}}
 	children := []core.Node{fill}
+	if m.Part != nil {
+		// A veil in the card's own color over the end of the fill, which keeps its one gradient and its width.
+		children = append(children, core.View{StyleFunc: func() core.Style {
+			v := value()
+			part := min(max(m.Part(), 0), v)
+			return core.Style{Position: core.Absolute, Top: core.Pt(0), Bottom: core.Pt(0), Left: core.Pct(float32((v - part) * 100)), Width: core.Pct(float32(part * 100)),
+				Background: core.RGBA(0xffffff, 0.55)}
+		}})
+	}
 	var onLayout func(core.Bounds)
 	if m.Active != nil {
 		width := core.NewSignal(cx, core.Points(0))
@@ -63,7 +74,11 @@ func (m Meter) Render(cx *core.Scope) core.Node {
 	return core.View{Role: core.RoleProgressBar, Label: m.Label, TestID: m.TestID, OnLayout: onLayout,
 		Busy: m.Active,
 		AccessibilityValue: func() core.AccessibilityValue {
-			return core.AccessibilityValue{Min: 0, Max: 100, Now: float32(math.Round(value() * 100))}
+			v := core.AccessibilityValue{Min: 0, Max: 100, Now: float32(math.Round(value() * 100))}
+			if m.Says != nil {
+				v.Text = m.Says()
+			}
+			return v
 		},
 		Style:    core.Style{Height: core.Pt(h), CornerRadius: h / 2, Background: PaletteOf(cx).MeterTrack, Overflow: core.Hidden, Direction: core.Row},
 		Children: children}

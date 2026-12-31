@@ -7,7 +7,10 @@ import (
 )
 
 // Landscape fills the view it is in with mountains behind its right half, away from the text on the left. Each ridge uses the same fixed skyline in both appearances.
-func Landscape(p Palette) core.Node {
+func Landscape(p Palette) core.Node { return LandscapeBeside(p, 34) }
+
+// LandscapeBeside is Landscape beside a wider column of text: the haze hides the mountains completely up to clear percent of the width, so what stands there keeps its contrast.
+func LandscapeBeside(p Palette, clear float32) core.Node {
 	sky, haze := core.RGB(0xd6eaff), core.RGB(0xf2f8ff)
 	sun := core.RGB(0xfff8df)
 	ridges := [4]core.Color{core.RGB(0xbcd8f7), core.RGB(0x92bfea), core.RGB(0x639cd5), core.RGB(0x306ba9)}
@@ -20,7 +23,7 @@ func Landscape(p Palette) core.Node {
 	bg := bounds
 	bg.Gradients = []core.Gradient{Linear(180, Stop(sky, 0), Stop(haze, 78))}
 	fade := bounds
-	fade.Gradients = []core.Gradient{Linear(90, Stop(haze, 0), Stop(haze, 34), Stop((haze&^0xff)|0xa8, 48), Stop(core.SetColor(haze&^0xff), 71))}
+	fade.Gradients = []core.Gradient{Linear(90, Stop(haze, 0), Stop(haze, clear), Stop((haze&^0xff)|0xa8, clear+14), Stop(core.SetColor(haze&^0xff), clear+37))}
 	art := core.Canvas{Style: bounds, Draw: func(d *core.Drawing, size core.Size) {
 		w, h := float32(size.Width), float32(size.Height)
 		if w < 1 || h < 1 {

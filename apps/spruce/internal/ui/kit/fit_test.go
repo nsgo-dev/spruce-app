@@ -1,6 +1,7 @@
 package kit_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -119,5 +120,24 @@ func TestOwnWordsInEnglish(t *testing.T) {
 				t.Errorf("%T does not say %q", c.dialog, text)
 			}
 		}
+	}
+}
+
+// Long notes in the action bar wrap in the room that is left; the figures keep the width they have without notes.
+func TestNotesLeaveTheFiguresTheirRoom(t *testing.T) {
+	width := func(notes func() []string) core.Points {
+		a := inPseudo(t, func(*core.Scope) []core.Node {
+			return []core.Node{kit.ActionBar{
+				Start:  func() kit.Stat { return kit.Stat{Label: "Selected", Value: "7 items"} },
+				End:    func() kit.Stat { return kit.Stat{Label: "Selected size", Value: "13.7 GB"} },
+				Notes:  notes,
+				Button: kit.ActionButton{Label: "Clean up…"}}}
+		})
+		a.Advance(time.Second)
+		return a.Find("id:action-start").Frame.Size.Width
+	}
+	bare := width(nil)
+	if got := width(func() []string { return []string{long(strings.Repeat("12.4 GB deleted for good · ", 6))} }); got != bare {
+		t.Errorf("the first figure is %v wide beside notes, %v without", got, bare)
 	}
 }
