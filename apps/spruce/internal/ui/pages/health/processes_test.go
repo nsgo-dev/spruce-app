@@ -458,6 +458,7 @@ func TestProgramIconsAreBounded(t *testing.T) {
 	var mu sync.Mutex
 	reads := map[string]int{}
 	var icons *programIcons
+	newest, shown := fmt.Sprint(iconsKept+49), ""
 	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		Provide(cx, Deps{Sysinfo: &healthfake.Service{}})
 		icons = newProgramIcons(cx)
@@ -468,6 +469,10 @@ func TestProgramIconsAreBounded(t *testing.T) {
 			reads[program]++
 			return "icon:" + program
 		}
+		cx.Effect(func() {
+			icons.changed.Get()
+			shown = icons.found[newest]
+		})
 		return core.Group{}
 	})
 	a.Post(func() {
@@ -479,7 +484,8 @@ func TestProgramIconsAreBounded(t *testing.T) {
 	a.WaitUntil(5*time.Second, func() bool {
 		mu.Lock()
 		defer mu.Unlock()
-		return len(reads) == iconsKept+50
+		// An icon comes to the page a little after it was read.
+		return len(reads) == iconsKept+50 && shown != ""
 	})
 	a.Settle()
 	a.Post(func() {
@@ -488,7 +494,7 @@ func TestProgramIconsAreBounded(t *testing.T) {
 		if len(icons.found) != iconsKept || len(icons.order) != iconsKept {
 			t.Errorf("%d icons are kept", len(icons.found))
 		}
-		if url := icons.url(fmt.Sprint(iconsKept + 49)); url != "icon:"+fmt.Sprint(iconsKept+49) || reads[fmt.Sprint(iconsKept+49)] != 1 {
+		if url := icons.url(newest); url != "icon:"+newest || reads[newest] != 1 {
 			t.Errorf("the newest icon is %q", url)
 		}
 	})
