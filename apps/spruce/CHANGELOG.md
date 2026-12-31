@@ -2,6 +2,19 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.7.0 - 2026-12-31
+
+### Features
+
+- Show processes and connections in tables and add About This Computer
+- Speak Traditional Chinese, Japanese and Korean
+
+### Fixes
+
+- Keep the menu bar from using a processor core while Spruce is idle
+- Keep long texts inside the dialog about leftover files
+- Stop reading connections and power requests while the window is minimized
+
 ## 0.6.0 - 2026-12-30
 
 ### Features
