@@ -15,7 +15,7 @@ import (
 func TestPageInEnglish(t *testing.T) {
 	p := startIn(t, "en", newFakes(t), storefake.NewOverview(ready()))
 	p.waitText("id:conclusion-label", "Estimated savings")
-	for _, text := range []string{"Last checked: 5 minutes ago", "Macintosh HD · 88% used · 120 GB available of 1 TB", "Cleanup suggestions", "For you to decide", "Browse by category", "Other checks", "CPU usage"} {
+	for _, text := range []string{"Last checked: 5 minutes ago", "Macintosh HD · 88% used · 120 GB available of 1 TB", "Cleanup suggestions", "The Trash holds 2 GB, which is only freed once you empty it", "Browse by category", "Other checks", "CPU usage"} {
 		p.WaitFor("text:"+text, wait)
 	}
 	p.waitText("id:rec-app-caches-act", "Delete…")
@@ -70,7 +70,7 @@ func TestLanguageChange(t *testing.T) {
 	p.Find("text:2 of 2 items selected · 2 GB")
 	p.waitText("id:conclusion-label", "Estimated savings")
 	p.Find("text:Other checks")
-	for _, text := range []string{"需要你判断", "按类别查看", "全选", "其他检查"} {
+	for _, text := range []string{"清理建议", "按类别查看", "全选", "其他检查"} {
 		if p.Exists("text:" + text) {
 			t.Errorf("%q stays after the change to English", text)
 		}
@@ -83,6 +83,6 @@ func TestLanguageChange(t *testing.T) {
 	p.set(app.OverviewState{Phase: app.OverviewChecking, Progress: &cleanup.Progress{Phase: cleanup.PhaseScanning}})
 	p.WaitFor("id:check-progress", wait)
 	p.Post(func() { p.cx.SetLocale("en") })
-	p.WaitFor("text:Estimating space savings…", wait)
+	p.waitText("id:conclusion-label", "Found so far")
 	p.waitText("id:row-status-system-junk", "Waiting to start…")
 }

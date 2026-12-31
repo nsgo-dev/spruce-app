@@ -239,17 +239,16 @@ func TestFixtureCards(t *testing.T) {
 func TestReady(t *testing.T) {
 	p := open(t, ready())
 	p.Find("role:header 概览")
-	p.Find("text:Spruce 会在后台定期检查，估算可释放的空间")
 	p.waitText("id:conclusion-label", "预计可释放")
 	p.waitText("id:conclusion-value", "5.8 GB")
-	p.waitText("id:conclusion-sub", "6 条建议，其中 900 MB 会先移到废纸篓")
+	p.waitText("id:conclusion-sub", "6 条建议 · 900 MB 先移到废纸篓 · 1.3 GB 需单独运行命令")
 	p.waitText("id:checked-at", "上次检查：5分钟前")
 	p.waitText("id:recheck", "重新检查")
 	p.waitText("id:disk-text", "Macintosh HD · 已用 88% · 可用 120 GB，共 1 TB")
-	if v := p.Find("id:disk-meter").Props.Value; v.Now != 88 {
+	if v := p.Find("id:disk-meter").Props.Value; v.Now != 88 || v.Text != "已用 88%，其中约 5.8 GB 可释放" {
 		t.Errorf("used %+v", v)
 	}
-	if p.Exists("id:disk-low") || p.Exists("id:low-disk-offer") {
+	if p.Exists("id:space-link") || p.Exists("id:enable-alert") {
 		t.Error("a low disk on a disk with room")
 	}
 	if got := len(p.Query("id:recs >> role:region")); got != 5 {
@@ -276,22 +275,18 @@ func TestReady(t *testing.T) {
 	p.waitText("id:rec-installers-title", "下载里的安装包")
 	p.waitText("id:rec-installers-reason", "1 个安装包，对应的应用都已装好，在下载里")
 
-	p.waitText("id:review-text", "还有 2 项默认不选（1.2 GB），比如正在运行的应用的缓存、最近下载的安装包、有未提交改动的项目，可能还要用")
-	p.WaitFor("id:review-link-system-junk", wait)
-	p.WaitFor("id:review-link-dev-junk", wait)
-	if p.Exists("id:review-link-installers") {
-		t.Error("a link to 安装包, which leaves nothing unchecked")
-	}
-	p.waitText("id:trash-text", "废纸篓里有 2 GB。移到废纸篓的文件，清空废纸篓后才真正腾出空间。")
-	p.waitText("id:browse-size-system-junk", "4.8 GB")
-	p.waitText("id:browse-note-system-junk", "6 项，建议清理 4 项（2.5 GB）")
-	p.waitText("id:browse-note-dev-junk", "4 项，建议清理 3 项（2.7 GB）")
+	// The Trash is one row under the disk, and counts in no category.
+	p.waitText("id:storage-summary >> id:trash-text", "废纸篓里有 2 GB，清空后才会腾出空间")
+	p.waitText("id:browse-size-system-junk", "2.8 GB")
+	p.waitText("id:browse-note-system-junk", "建议清理 4 项 · 2.5 GB\n1 项待你判断 · 300 MB")
+	p.waitText("id:browse-note-dev-junk", "建议清理 3 项 · 2.7 GB\n1 项待你判断 · 900 MB")
+	p.waitText("id:browse-note-installers", "建议清理 1 项 · 600 MB")
 	p.WaitFor("id:status-cpu", wait)
 	p.WaitFor("id:status-maintenance", wait)
 	if p.checks() != 0 {
 		t.Errorf("an actionable result was checked again on open (%d)", p.checks())
 	}
-	if p.Exists("id:auto-summary") || p.Exists("id:check-waiting") || p.Exists("id:denied-notice") || p.Exists("id:skipped-notice") {
+	if p.Exists("id:auto-summary") || p.Exists("id:denied-notice") || p.Exists("id:skipped-notice") {
 		t.Error("a note that does not apply")
 	}
 }
@@ -306,19 +301,18 @@ func TestFirstCheck(t *testing.T) {
 		}}}
 	p := open(t, st)
 	p.WaitFor("id:check-progress", wait)
-	p.Find("id:check-progress >> text:正在估算可释放的空间…")
-	p.Find("id:check-progress >> text:只读取，不会删除任何东西，通常不到一分钟。")
-	if v := p.Find("id:check-ring").Props.Value; v.Now != 47 {
-		t.Errorf("ring %+v", v)
+	p.waitText("id:checked-at", "正在检查，通常不到一分钟")
+	p.waitText("id:conclusion-label", "目前已找到")
+	p.waitText("id:conclusion-value", "1.6 GB")
+	p.waitText("id:conclusion-sub", "只读取，不会删除任何东西")
+	p.waitText("id:check-percent", "47%")
+	if v := p.Find("id:check-bar").Props; v.Value.Now != 47 || !v.Busy || v.Label != "检查进度" {
+		t.Errorf("bar %+v", v)
 	}
-	p.waitText("id:row-status-system-junk", "正在检查… 已找到 1.2 GB")
+	p.waitText("id:row-status-system-junk", "已找到 1.2 GB")
 	p.waitText("id:row-status-installers", "完成，找到 5 项，共 374.8 MB")
 	p.WaitFor("id:sweep-dev-junk", wait)
-	p.waitText("id:recheck", "正在检查…")
-	if !p.Find("id:recheck").Props.Busy {
-		t.Error("重新检查 is not busy during a check")
-	}
-	for _, id := range []string{"recs", "review", "browse", "growth", "conclusion"} {
+	for _, id := range []string{"recs", "browse", "growth", "clean-all", "trash-row"} {
 		if p.Exists("id:" + id) {
 			t.Errorf("%s shows during the first check", id)
 		}
@@ -327,7 +321,11 @@ func TestFirstCheck(t *testing.T) {
 	if p.checks() != 0 {
 		t.Error("a check started over a running one")
 	}
-	p.Press("id:check-stop")
+	// The check stops where every check stops.
+	p.waitText("id:recheck", "停止检查")
+	p.Advance(time.Second) // past the moment 停止检查 waits before it takes a press
+	p.Settle()
+	p.Press("id:recheck")
 	p.WaitUntil(wait, func() bool { _, stops, _, _, _ := p.ov.Calls(); return stops == 1 })
 }
 
@@ -338,26 +336,35 @@ func TestCachedWhileChecking(t *testing.T) {
 	p := open(t, st)
 	// Opening on a cached result checks again.
 	p.WaitUntil(wait, func() bool { return p.checks() == 1 })
-	// A card of the cache cannot clean; its button checks again instead, where the user looks.
-	p.waitText("id:rec-app-caches-act", "重新检查")
-	p.Press("id:rec-app-caches-act")
-	p.WaitUntil(wait, func() bool { return p.checks() == 2 })
-	if len(p.cleans()) != 0 {
-		t.Fatal("a card of the cache cleaned")
+	// A card of the cache cannot clean: it still says what it would do and why it is off, and the conclusion's button checks again.
+	p.waitText("id:rec-app-caches-act", "删除…")
+	if v := p.Find("id:rec-app-caches-act").Props; !v.Disabled || v.Label != "重新检查后才能清理" {
+		t.Errorf("a card of the cache %+v", v)
 	}
+	p.Press("id:hero-recheck")
+	p.WaitUntil(wait, func() bool { return p.checks() == 2 })
+	if p.Exists("id:clean-all") {
+		t.Error("the page's one action is two")
+	}
+	frame := p.Find("id:storage-summary").Bounds().Size
 	st.Phase = app.OverviewChecking
 	p.set(st)
 	p.waitText("id:checked-at", "上次检查：5分钟前 · 正在更新…")
 	p.WaitFor("id:conclusion-value", wait)
-	p.waitText("id:rec-app-caches-act", "正在核对…")
-	if !p.disabled("id:rec-app-caches-act") || !p.disabled("id:empty-trash") {
-		t.Error("acting while checking")
+	p.WaitFor("id:clean-all", wait)
+	for _, id := range []string{"rec-app-caches-act", "empty-trash", "clean-all"} {
+		if v := p.Find("id:" + id).Props; !v.Disabled || v.Label != "正在核对…" {
+			t.Errorf("%s while checking %+v", id, v)
+		}
+	}
+	if got := p.Find("id:storage-summary").Bounds().Size; got != frame {
+		t.Errorf("the conclusion went from %v to %v as the check started", frame, got)
 	}
 	fresh := ready()
 	p.set(fresh)
-	p.waitText("id:rec-app-caches-act", "删除…")
-	if p.disabled("id:rec-app-caches-act") {
-		t.Error("the fresh result cannot be acted on")
+	p.WaitUntil(wait, func() bool { return !p.disabled("id:rec-app-caches-act") && !p.disabled("id:clean-all") })
+	if got := p.Find("id:storage-summary").Bounds().Size; got != frame {
+		t.Errorf("the conclusion went from %v to %v as the check ended", frame, got)
 	}
 }
 
@@ -368,8 +375,10 @@ func TestStale(t *testing.T) {
 	p := open(t, st)
 	p.waitText("id:checked-at", "上次检查：昨天，结果可能已经变化")
 	p.WaitUntil(wait, func() bool { return p.checks() == 1 })
-	p.waitText("id:rec-tool-npm-act", "重新检查")
-	p.Press("id:rec-tool-npm-act")
+	if !p.disabled("id:rec-tool-npm-act") {
+		t.Error("a stale card can be acted on")
+	}
+	p.Press("id:hero-recheck")
 	p.WaitUntil(wait, func() bool { return p.checks() == 2 })
 	if p.Exists("id:rec-confirm") || len(p.cleans()) != 0 {
 		t.Error("a stale card asked or cleaned")
@@ -446,9 +455,9 @@ func TestEmpty(t *testing.T) {
 	st.Result = result(res)
 	p := open(t, st)
 	p.WaitFor("id:overview-empty >> text:没有需要清理的内容", wait)
-	p.Find("id:overview-empty >> text:系统垃圾、开发者垃圾和安装包都很干净。Spruce 会定期再看看。")
+	p.Find("id:overview-empty >> text:Spruce 会定期再检查")
 	p.waitText("id:checked-at", "上次检查：5分钟前")
-	if p.Exists("id:conclusion-value") || p.Exists("id:recs") || p.Exists("id:review") || p.Exists("id:trash-row") || p.Exists("id:browse") {
+	if p.Exists("id:conclusion-value") || p.Exists("id:recs") || p.Exists("id:hero-recheck") || p.Exists("id:trash-row") || p.Exists("id:browse") {
 		t.Error("a part without content")
 	}
 	// Something found that no card takes (a running app's cache) brings 按类别查看 back, all three cards of it.
@@ -468,20 +477,25 @@ func TestEmpty(t *testing.T) {
 	p.waitText("id:browse-note-installers", "无法读取下载文件夹")
 }
 
-// State F: a failed check keeps the old result, outdated, with 重试; without one it is the error alone.
+// State F: a failed check keeps the old result and says why there is no newer one; without a result the conclusion offers 重试, and the header no second button.
 func TestFailed(t *testing.T) {
 	st := ready()
 	st.Error = msg.Raw("需要权限")
 	p := open(t, st)
-	p.waitText("id:check-error", "这次检查没有完成：需要权限")
+	p.waitText("id:conclusion >> id:check-error", "这次检查没有完成：需要权限")
+	if p.Exists("id:conclusion-sub") {
+		t.Error("the error pushes the action down")
+	}
 	p.waitText("id:checked-at", "上次检查：5分钟前，结果可能已经变化")
 	p.WaitFor("id:conclusion-value", wait)
-	p.Press("id:check-retry")
+	p.Press("id:recheck")
 	p.WaitUntil(wait, func() bool { return p.checks() == 1 })
 
 	q := open(t, app.OverviewState{Phase: app.OverviewIdle, Error: msg.Raw("没能读取"), CanUndo: true})
-	q.waitText("id:conclusion >> id:check-error", "这次检查没有完成：没能读取")
-	if q.Exists("id:conclusion-value") || q.Exists("id:recs") {
+	q.Find("id:conclusion >> text:这次检查没有完成")
+	q.waitText("id:conclusion >> id:check-error", "没能读取")
+	q.waitText("id:checked-at", "还没有检查结果")
+	if q.Exists("id:conclusion-value") || q.Exists("id:recs") || q.Exists("id:recheck") {
 		t.Error("a conclusion without a result")
 	}
 	if q.checks() != 0 {
@@ -540,8 +554,7 @@ func TestLowDiskAlertThatCannotNotify(t *testing.T) {
 	st.Disk = &app.DiskState{Volume: "Macintosh HD", Free: 12 * gb, Total: 500 * gb, Low: true}
 	p := open(t, st)
 	p.NotificationAnswer = core.NotificationsDenied
-	p.WaitFor("id:low-disk-offer", wait)
-	p.Press("id:low-disk-offer >> text:开启提醒")
+	p.Press("id:enable-alert")
 	p.waitText("id:notify-blocked", "提醒已开启，但系统没有允许 Spruce 发送通知")
 	p.Press("id:notify-blocked-settings")
 	if len(p.PermissionSettings) != 1 {
@@ -559,18 +572,17 @@ func TestLowDisk(t *testing.T) {
 	st.Disk = &app.DiskState{Volume: "Macintosh HD", Free: 12 * gb, Total: 500 * gb, Low: true}
 	p := open(t, st)
 	p.waitText("id:conclusion-label", "空间不多了，预计可释放")
-	p.WaitFor("id:disk-low >> text:空间不多了", wait)
-	p.WaitFor("id:low-disk-offer >> text:空间不足时让 Spruce 提醒你", wait)
+	p.waitText("id:enable-alert", "空间不足时提醒我")
 	if v := p.Find("id:disk-meter").Props.Value; v.Now != 98 {
 		t.Errorf("used %+v", v)
 	}
-	p.Press("id:low-disk-offer >> text:开启提醒")
+	p.Press("id:enable-alert")
 	p.WaitUntil(wait, func() bool { return p.stores.Settings.Value().General.LowDiskAlert })
-	p.WaitForGone("id:low-disk-offer", wait)
+	p.WaitForGone("id:enable-alert", wait)
 	if p.Exists("id:notify-blocked") {
 		t.Error("says the notifications are blocked while they are allowed")
 	}
-	p.Press("id:disk-low >> role:link")
+	p.Press("id:space-link")
 	if p.nav.Current() != nav.Space {
 		t.Errorf("看看是什么占用了空间 went to %q", p.nav.Current())
 	}
@@ -585,7 +597,7 @@ func TestNotices(t *testing.T) {
 	p := open(t, st)
 	p.waitText("id:source-failed-installers", "安装包没能检查完成：无法读取下载文件夹")
 	p.waitText("id:skipped-notice", "后台检查没有读取下载、桌面、iCloud 云盘、外接磁盘，这些位置要在你使用 Spruce 时才能检查。")
-	p.waitText("id:check-waiting", "· 正在使用电池，接通电源后再检查")
+	p.waitText("id:checked-at", "上次检查：5分钟前 · 正在使用电池，接通电源后再检查")
 	p.waitText("id:browse-note-installers", "无法读取下载文件夹")
 	p.Press("id:check-skipped")
 	p.WaitUntil(wait, func() bool { return p.checks() == 1 })
@@ -601,10 +613,12 @@ func TestAutoRules(t *testing.T) {
 	p.WaitFor("id:auto-just-ran", wait)
 	p.WaitFor("text: · 自动清理刚刚移走了 4.2 GB", wait)
 	p.WaitFor("id:auto-summary >> text:自动清理已开启", wait)
+	p.Press("id:rec-app-caches-expand")
+	p.Press("id:rec-installers-expand")
+	p.WaitFor("id:rec-installers-auto", wait)
 	if p.Exists("id:rec-app-caches-auto") {
 		t.Error("以后自动处理 under a rule that is on")
 	}
-	p.WaitFor("id:rec-installers-auto", wait)
 	p.Press("id:auto-just-ran")
 	if p.nav.Current() != nav.History {
 		t.Fatalf("查看 went to %q", p.nav.Current())
@@ -623,9 +637,14 @@ func TestAutoRules(t *testing.T) {
 	}
 }
 
-// 以后自动处理 asks first and then turns the rule on.
+// 以后自动处理, among an open card's items, asks first and then turns the rule on.
 func TestAutoOffer(t *testing.T) {
 	p := open(t, ready())
+	p.WaitFor("id:rec-installers", wait)
+	if p.Exists("id:rec-installers-auto") {
+		t.Error("以后自动处理 on a closed card")
+	}
+	p.Press("id:rec-installers-expand")
 	p.Press("id:rec-installers-auto")
 	p.WaitFor("id:rule-confirm", wait)
 	p.Find("id:rule-confirm >> text:开启「旧安装包」？")
@@ -646,7 +665,8 @@ func TestAutoOffer(t *testing.T) {
 	st := ready()
 	st.CanUndo = false
 	q := open(t, st)
-	q.WaitFor("id:rec-installers", wait)
+	q.Press("id:rec-installers-expand")
+	q.WaitFor("id:rec-installers-items", wait)
 	if q.Exists("id:rec-installers-auto") {
 		t.Error("以后自动处理 without rules")
 	}
@@ -655,6 +675,7 @@ func TestAutoOffer(t *testing.T) {
 // A move to the Trash goes at once, then the toast offers 撤销; the card goes.
 func TestTrashCard(t *testing.T) {
 	p := open(t, ready())
+	p.ov.TrashInfoValue = app.TrashInfo{Items: 2, Bytes: 2600 * mb}
 	p.ov.CleanRelease = make(chan struct{})
 	p.ov.OnClean = func(_ context.Context, req cleanup.CleanRequest, _ app.CleanOrigin, progress func(cleanup.Progress)) (app.OverviewOutcome, error) {
 		return app.OverviewOutcome{RunID: "r1", Undoable: true, Result: cleanup.CleanResult{Trashed: 600 * mb, Removed: 1}}, nil
@@ -701,6 +722,7 @@ func TestTrashCard(t *testing.T) {
 	if p.disabled("id:rec-app-caches-act") {
 		t.Error("the other cards stay disabled")
 	}
+	p.waitText("id:trash-text", "废纸篓里有 2.6 GB，清空后才会腾出空间")
 	// While 撤销 shows, emptying the Trash waits.
 	if !p.disabled("id:empty-trash") || p.Find("id:empty-trash").Props.Label != "请等撤销提示消失后再清空" {
 		t.Error("清空废纸篓 while 撤销 shows")
@@ -769,7 +791,7 @@ func TestCardCleanSeenAfterComingBack(t *testing.T) {
 // 全部清理 under the figure cleans every card's checked items but the command's in one clean, after one question with the plan; the cards it cleans show it as theirs, and what failed stays with its card.
 func TestCleanAll(t *testing.T) {
 	p := open(t, ready())
-	p.waitText("id:clean-all", "全部清理 4.5 GB…")
+	p.waitText("id:clean-all", "清理 4.5 GB…")
 	p.Press("id:clean-all")
 	p.WaitFor("id:all-confirm", wait)
 	p.WaitFor("id:all-confirm >> id:plan-permanent", wait)
@@ -822,7 +844,7 @@ func TestCleanAll(t *testing.T) {
 	}
 }
 
-// 全部清理 shows only when it does more than one card's button, and only on a result that may be cleaned.
+// 全部清理 shows only when it does more than one card's button; on a result that may not be cleaned 重新检查 has its place, also beside a single card.
 func TestCleanAllOnlyWhenItHelps(t *testing.T) {
 	st := ready()
 	st.Result.Stale, st.Result.Actionable = true, false
@@ -831,13 +853,19 @@ func TestCleanAllOnlyWhenItHelps(t *testing.T) {
 	if p.Exists("id:clean-all") {
 		t.Error("全部清理 on a result that may not be cleaned")
 	}
+	p.WaitFor("id:hero-recheck", wait)
 	one := ready()
 	one.Result.Recommendations = one.Result.Recommendations[:1]
 	p.set(one)
-	p.waitText("id:rec-app-caches-act", "删除…")
-	if p.Exists("id:clean-all") {
-		t.Error("全部清理 beside a single card")
+	p.WaitUntil(wait, func() bool { return !p.disabled("id:rec-app-caches-act") })
+	if p.Exists("id:clean-all") || p.Exists("id:hero-recheck") {
+		t.Error("an action beside a single card's own")
 	}
+	one = ready()
+	one.Result.Recommendations = one.Result.Recommendations[:1]
+	one.Result.Stale, one.Result.Actionable = true, false
+	p.set(one)
+	p.WaitFor("id:hero-recheck", wait)
 }
 
 // One big item reports nothing until it ends: the card's progress says what it handles rather than 0/1 or 0 B freed.
@@ -911,7 +939,7 @@ func TestDeleteCard(t *testing.T) {
 	}
 	p.Press("id:rec-app-caches-act")
 	p.WaitFor("id:rec-confirm", wait)
-	p.Find("id:rec-confirm >> text:删除应用缓存？")
+	p.Find("id:rec-confirm >> text:删除「应用缓存」？")
 	p.Find("id:rec-confirm >> text:2 GB（2 项）会直接删除，不经过废纸篓，无法撤销。应用下次打开时会重新生成，第一次可能稍慢。")
 	p.Press("id:confirm-cancel")
 	p.WaitForGone("id:rec-confirm", wait)
@@ -982,7 +1010,7 @@ func TestRecycleBinCard(t *testing.T) {
 	}
 	p.Press("id:rec-installers-act")
 	p.WaitFor("id:rec-confirm", wait)
-	p.Find("id:rec-confirm >> text:把下载里的安装包移到回收站？")
+	p.Find("id:rec-confirm >> text:把「下载里的安装包」移到回收站？")
 	p.Find("id:rec-confirm >> text:600 MB（1 项）会移到回收站，需要时可以在回收站里还原。")
 	p.Press("id:confirm-ok")
 	p.ticking(func() bool { return p.toast() != nil })
@@ -1118,7 +1146,7 @@ func TestSelectAllNone(t *testing.T) {
 	p.waitText("id:rec-app-caches-act", "删除…")
 }
 
-// 在{来源}中查看全部, 按类别查看 and 需要你判断 open the drill-down views.
+// 在{来源}中查看全部 and 按类别查看 open the drill-down views.
 func TestDrillLinks(t *testing.T) {
 	p := open(t, ready())
 	p.Press("id:rec-tool-npm-expand")
@@ -1138,12 +1166,6 @@ func TestDrillLinks(t *testing.T) {
 	p.Press("id:browse-installers")
 	if p.nav.Current() != nav.Installers {
 		t.Errorf("安装包 went to %q", p.nav.Current())
-	}
-	p.nav.Go(nav.Overview)
-	p.WaitFor("id:review-link-system-junk", wait)
-	p.Press("id:review-link-system-junk")
-	if p.nav.Current() != nav.SystemJunk {
-		t.Errorf("在系统垃圾中查看 went to %q", p.nav.Current())
 	}
 }
 
@@ -1208,19 +1230,22 @@ func TestGrowth(t *testing.T) {
 	if got := len(p.Query("id:growth >> id:growth-row-3")); got != 0 {
 		t.Error("more than 3 rows")
 	}
-	p.waitText("id:growth-row-0-text", "从"+[]string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}[now.Add(-3*24*time.Hour).Weekday()]+"到现在涨了 6 GB")
+	p.waitText("id:growth-row-0-text", []string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}[now.Add(-3*24*time.Hour).Weekday()]+"以来")
 	p.Find("id:growth-row-0 >> text:~/Library/Caches/com.spotify.client")
 	p.Find("id:growth-row-0 >> text:+6 GB")
 	p.Find("id:growth-row-0 >> text:1 GB → 7 GB")
-	p.waitText("id:growth-row-1-text", "从6 小时前到现在至少涨了 2 GB")
+	p.waitText("id:growth-row-1-text", "最近 6 小时")
+	p.Find("id:growth-row-1 >> text:至少 +2 GB")
 	p.Find("id:growth-row-1 >> text:影片")
-	p.WaitFor("id:growth-row-1-space", wait)
+	if l := p.Find("id:growth-row-1").Props.Label; l != "在空间透视中查看 影片" || p.Exists("id:growth-row-1-clean") {
+		t.Errorf("row %q", l)
+	}
 	if _, _, _, _, w := ov.Calls(); len(w) == 0 || w[0] != 7*24*time.Hour {
 		t.Errorf("windows %v", w)
 	}
-	p.Press("id:growth-row-1-space")
+	p.Press("id:growth-row-1")
 	if p.nav.Current() != nav.Space || p.nav.TakeSpacePath() != home+"/Movies" {
-		t.Error("在空间透视中查看 does not open 空间透视 on the folder")
+		t.Error("the row does not open 空间透视 on the folder")
 	}
 	p.nav.Go(nav.Overview)
 	p.WaitFor("id:growth-row-0-clean", wait)
@@ -1363,7 +1388,9 @@ func TestStopACheckOverAResult(t *testing.T) {
 	if p.nav.CanRefresh() {
 		t.Error("⌘R checks again while a check runs")
 	}
-	p.waitText("id:rec-app-caches-act", "正在核对…")
+	if !p.disabled("id:rec-app-caches-act") {
+		t.Error("a card can be acted on during the check")
+	}
 	p.Press("id:recheck")
 	p.Settle()
 	if _, stops, _, _, _ := p.ov.Calls(); stops != 0 {
@@ -1383,7 +1410,7 @@ func TestStopACheckOverAResult(t *testing.T) {
 	}
 }
 
-// Stopping the check that opening 概览 started over a cached result leaves the cached result, which the controller never lets the cards act on: they say so, and 重新检查 is offered again.
+// Stopping the check that opening 概览 started over a cached result leaves the cached result, which the controller never lets the cards act on: they say why, and the conclusion offers 重新检查.
 func TestStopACheckOverACachedResult(t *testing.T) {
 	cached := func() app.OverviewState {
 		st := ready()
@@ -1396,17 +1423,18 @@ func TestStopACheckOverACachedResult(t *testing.T) {
 	st.Phase, st.Progress = app.OverviewChecking, &cleanup.Progress{Phase: cleanup.PhaseScanning, Done: 10, Total: 100}
 	p.set(st)
 	p.waitText("id:recheck", "停止检查")
-	p.waitText("id:rec-app-caches-act", "正在核对…")
 	p.Advance(time.Second) // past the moment 停止检查 waits before it takes a press
 	p.Settle()
 	p.Press("id:recheck")
 	p.WaitUntil(wait, func() bool { _, stops, _, _, _ := p.ov.Calls(); return stops == 1 })
 
 	p.set(cached())
-	p.waitText("id:recheck", "重新检查")
-	p.waitText("id:rec-app-caches-act", "重新检查")
-	if p.disabled("id:rec-app-caches-act") {
-		t.Error("a card of a cached result does not offer to check again")
+	p.WaitFor("id:hero-recheck", wait)
+	if p.Exists("id:recheck") {
+		t.Error("two buttons check again")
+	}
+	if l := p.Find("id:rec-app-caches-act").Props.Label; !p.disabled("id:rec-app-caches-act") || l != "重新检查后才能清理" {
+		t.Errorf("a card of a cached result: %q", l)
 	}
 	if !p.nav.CanRefresh() {
 		t.Error("⌘R cannot check again after the check stopped")
@@ -1425,4 +1453,71 @@ func TestCardHeadAndRowsTakePresses(t *testing.T) {
 	p.waitText("id:rec-app-caches-act", "删除… · 1.2 GB")
 	p.Press("id:rec-app-caches-head")
 	p.WaitForGone("id:rec-app-caches-items", wait)
+}
+
+// The Trash row says what the Trash holds now: what a clean moved there shows at once, before the next check counts it, and emptying it, which takes only what a check found, waits for that check.
+func TestTrashFollowsWhatMovesThere(t *testing.T) {
+	st := ready()
+	st.Result.Scan.Categories = slices.DeleteFunc(slices.Clone(st.Result.Scan.Categories), func(c cleanup.Category) bool { return c.Kind == cleanup.KindTrash })
+	p := open(t, st)
+	p.WaitFor("id:rec-installers", wait)
+	if p.Exists("id:trash-row") {
+		t.Error("a row for an empty Trash")
+	}
+	p.ov.TrashInfoValue = app.TrashInfo{Items: 1, Bytes: 600 * mb}
+	p.Post(p.stores.Trash.Bump)
+	p.waitText("id:trash-text", "废纸篓里有 600 MB，清空后才会腾出空间")
+	if v := p.Find("id:empty-trash").Props; !v.Disabled || v.Label != "重新检查后才能清空" {
+		t.Errorf("清空废纸篓 on a Trash the check did not see: %+v", v)
+	}
+	// The next check counts it.
+	newer := ready()
+	newer.Result.CheckedAt = now
+	p.set(newer)
+	p.waitText("id:trash-text", "废纸篓里有 2 GB，清空后才会腾出空间")
+	if p.disabled("id:empty-trash") {
+		t.Error("清空废纸篓 stays off after the check")
+	}
+	// An emptied Trash has no row.
+	p.ov.TrashInfoValue = app.TrashInfo{}
+	p.Post(p.stores.Trash.Bump)
+	p.WaitForGone("id:trash-row", wait)
+}
+
+// 其他检查 states what is well in a line that opens its page, and puts what needs the user first, with why and a button.
+func TestOtherChecks(t *testing.T) {
+	fakes := newFakes(t)
+	p := start(t, fakes, storefake.NewOverview(ready()))
+	p.waitText("id:status-cpu-value", "无异常")
+	p.waitText("id:status-fda-value", "已开启")
+	if p.Exists("id:status-cpu-note") || p.Exists("id:status-fda-note") || p.Exists("id:grant") {
+		t.Error("a healthy row says more than that")
+	}
+	p.waitText("id:status-maintenance-value", "还没有做过")
+	p.waitText("id:status-maintenance-note", "做一次轻量保养，不会动你的文档和照片")
+	if first, cpu := p.Find("id:status-maintenance").Bounds().Origin.Y, p.Find("id:status-cpu").Bounds().Origin.Y; first >= cpu {
+		t.Errorf("维护, which is due, at %v is not over CPU 占用 at %v", first, cpu)
+	}
+	p.Press("id:maintenance-link")
+	if p.nav.Current() != nav.Maintenance {
+		t.Errorf("去维护 went to %q", p.nav.Current())
+	}
+	p.nav.Go(nav.Overview)
+	p.WaitFor("id:status-cpu", wait)
+	p.Press("id:status-cpu")
+	if p.nav.Current() != nav.Health {
+		t.Errorf("CPU 占用 went to %q", p.nav.Current())
+	}
+
+	// The notice over the suggestions asks for Full Disk Access already.
+	denied := newFakes(t)
+	denied.Permission = maintenance.PermissionDenied
+	q := start(t, denied, storefake.NewOverview(ready()))
+	q.waitText("id:status-fda-value", "未开启")
+	q.WaitFor("id:grant", wait)
+	st := ready()
+	st.Result.Scan.Denied = 3
+	q.set(st)
+	q.WaitFor("id:denied-notice", wait)
+	q.WaitForGone("id:status-fda", wait)
 }

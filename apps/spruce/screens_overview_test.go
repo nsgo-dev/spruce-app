@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"spruce/apps/spruce/internal/app"
@@ -138,9 +139,10 @@ func TestScreensOverview(t *testing.T) {
 			{ID: "installers", Status: cleanup.SourceDone, Bytes: 2_132_000_000, Items: 2},
 		}}}
 	ov := storefake.NewOverview(first)
+	ov.TrashInfoValue = app.TrashInfo{Items: 12, Bytes: 5_500_000_000}
 	a := overviewApp(t, ov, maintenance.PermissionGranted)
 	a.WaitFor("id:check-progress", wait)
-	a.WaitFor("text:正在检查… 已找到 "+format.Bytes(54_600_000), wait)
+	a.WaitFor("text:已找到 "+format.Bytes(54_600_000), wait)
 	a.Screenshot("overview-first-check")
 
 	// B: the cached result while a check updates it.
@@ -149,7 +151,6 @@ func TestScreensOverview(t *testing.T) {
 	cached.Result.CheckedAt = time.Now().Add(-3 * time.Hour)
 	cached.Progress = &cleanup.Progress{Phase: cleanup.PhaseScanning, Done: 62, Total: 100}
 	ov.Set(cached)
-	a.WaitFor("id:rec-app-caches-act >> text:正在核对…", wait)
 	a.WaitFor("id:recheck >> text:停止检查", wait)
 	a.Screenshot("overview-cached-updating")
 
@@ -159,6 +160,9 @@ func TestScreensOverview(t *testing.T) {
 	a.WaitFor("id:rec-app-caches-act >> text:删除…", wait)
 	a.WaitFor("id:growth-row-0", wait)
 	a.Screenshot("overview-ready")
+	a.Scroll("id:overview-page", 5000)
+	a.Screenshot("overview-sections")
+	a.Scroll("id:overview-page", -5000)
 	a.Press("id:rec-app-caches-head")
 	a.WaitFor("id:rec-app-caches-items", wait)
 	a.Scroll("id:overview-page", 240)
@@ -241,7 +245,7 @@ func TestScreensOverview(t *testing.T) {
 	stale.Result.Stale, stale.Result.Actionable = true, false
 	stale.Result.CheckedAt = time.Now().Add(-30 * time.Hour)
 	ov.Set(stale)
-	a.WaitFor("id:rec-app-caches-act >> text:重新检查", wait)
+	a.WaitFor("id:hero-recheck", wait)
 	a.Screenshot("overview-stale")
 
 	// The folders a background check skipped, and a scheduled check waiting for power.
@@ -272,7 +276,7 @@ func TestScreensOverview(t *testing.T) {
 	low := overviewState(res)
 	low.Disk = &app.DiskState{Volume: "Macintosh HD", Free: 12_600_000_000, Total: 494_380_000_000, Low: true}
 	ov.Set(low)
-	a.WaitFor("id:low-disk-offer", wait)
+	a.WaitFor("id:enable-alert", wait)
 	a.Screenshot("overview-low-disk")
 }
 
@@ -328,4 +332,30 @@ func TestOverviewFitsLongTexts(t *testing.T) {
 		{ID: "system-junk", Status: cleanup.SourceScanning, Done: 6, Total: 19, Bytes: 1_200_000_000}, {ID: "dev-junk", Status: cleanup.SourceFailed}}}})
 	a.WaitFor("id:check-progress", wait)
 	fits(t, a, "id:overview-page")
+}
+
+// TestScreensOverviewSmall shows 概览 in English in the smallest window, in both appearances: the conclusion and the sections under the cards, a full disk and the first check.
+func TestScreensOverviewSmall(t *testing.T) {
+	const wait = 10 * time.Second
+	for _, dark := range []bool{false, true} {
+		name := map[bool]string{false: "light", true: "dark"}[dark]
+		st := overviewState(overviewScan())
+		ov := storefake.NewOverview(st)
+		ov.GrowthList = []growth.Growth{{Path: "/Users/me/Downloads", Label: msg.Raw("Downloads"), Icon: "folder", Before: 4_000_000_000, After: 6_100_000_000, Since: time.Now().Add(-6 * 24 * time.Hour), AtLeast: true}}
+		fakes := storefake.New(t.TempDir())
+		fakes.Permission, fakes.Overview = maintenance.PermissionGranted, ov
+		d := shell.Deps{Overview: overview.Deps{Files: &cleanflowfake.Files{}, Home: "/Users/me"}, Stores: fakes.Deps()}
+		a := testlang.StartApp(t, shell.App(d), nsgotest.Locale("en"), nsgotest.Size(960, 680), wallNow,
+			nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Dark: dark}))
+		a.WaitFor("id:rec-app-caches", wait)
+		a.WaitFor("id:growth-row-0", wait)
+		a.Screenshot("overview-small-" + name)
+		a.Scroll("id:overview-page", 5000)
+		a.Screenshot("overview-small-sections-" + name)
+		scrollToTop(a, "id:overview-page")
+		st.Disk = &app.DiskState{Volume: "Macintosh HD", Free: 12_600_000_000, Total: 494_380_000_000, Low: true}
+		ov.Set(st)
+		a.WaitFor("id:enable-alert", wait)
+		a.Screenshot("overview-small-low-disk-" + name)
+	}
 }

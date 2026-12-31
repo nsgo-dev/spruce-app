@@ -1,7 +1,6 @@
 sectionMonitoring: "监测"
 sectionHardware: "硬件"
 overviewTitle: "概览"
-overviewSubtitle: "Spruce 会在后台定期检查，估算可释放的空间"
 systemJunkTitle: "系统垃圾"
 systemJunkSubtitle: "清理应用缓存、日志和临时文件，不会动你的文档和照片"
 devJunkTitle: "开发者"

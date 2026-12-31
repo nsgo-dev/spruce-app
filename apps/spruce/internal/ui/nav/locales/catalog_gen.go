@@ -70,7 +70,6 @@ const (
 	textSectionMonitoring = iota
 	textSectionHardware
 	textOverviewTitle
-	textOverviewSubtitle
 	textSystemJunkTitle
 	textSystemJunkSubtitle
 	textDevJunkTitle
@@ -105,7 +104,6 @@ var keyOfText = [numTexts]string{
 	"sectionMonitoring",
 	"sectionHardware",
 	"overviewTitle",
-	"overviewSubtitle",
 	"systemJunkTitle",
 	"systemJunkSubtitle",
 	"devJunkTitle",
@@ -138,11 +136,10 @@ var textsEn = i18n.NewTextLines(`
 Monitoring
 Hardware
 Overview
-Spruce checks in the background to estimate how much space you can free up.
 System junk
 Clears app caches, logs and temporary files without touching your documents or photos
 Developer
-Caches of developer tools and build output in your projects, most of which is downloaded or generated again when needed
+Tool caches and project build output, mostly recreated when needed
 Installers
 Finds installers and disk images you haven't used since installing
 Uninstall apps
@@ -171,11 +168,10 @@ var textsJa = i18n.NewTextLines(`
 モニタリング
 ハードウェア
 概要
-Spruceがバックグラウンドで定期的にチェックし、解放できる容量を見積もります
 システムジャンク
-アプリのキャッシュ、ログ、一時ファイルをクリーンアップします。書類や写真には触れません
+アプリのキャッシュ、ログ、一時ファイルを削除します。書類や写真には触れません
 開発者
-開発ツールのキャッシュとプロジェクトのビルド成果物です。ほとんどは必要なときに再ダウンロードまたは再生成されます
+開発ツールのキャッシュとビルド成果物。ほとんどは必要なときに再生成されます
 インストーラ
 インストール後に使っていないインストーラとディスクイメージを探します
 アンインストール
@@ -204,11 +200,10 @@ var textsKo = i18n.NewTextLines(`
 모니터링
 하드웨어
 개요
-Spruce가 백그라운드에서 정기적으로 확인해 확보할 수 있는 공간을 추정합니다
 시스템 정크
 문서나 사진은 건드리지 않고 앱 캐시, 로그, 임시 파일을 정리합니다
 개발자
-개발 도구의 캐시와 프로젝트의 빌드 산출물입니다. 대부분 필요할 때 다시 다운로드되거나 만들어집니다
+개발 도구 캐시와 빌드 산출물로, 대부분 필요할 때 다시 만들어집니다
 설치 파일
 설치한 뒤로 쓰지 않은 설치 파일과 디스크 이미지를 찾습니다
 앱 제거
@@ -237,7 +232,6 @@ var textsZhHans = i18n.NewTextLines(`
 监测
 硬件
 概览
-Spruce 会在后台定期检查，估算可释放的空间
 系统垃圾
 清理应用缓存、日志和临时文件，不会动你的文档和照片
 开发者
@@ -270,7 +264,6 @@ var textsZhHant = i18n.NewTextLines(`
 監測
 硬體
 總覽
-Spruce 會在背景定期檢查，估算可以釋放的空間
 系統垃圾
 清理 App 快取、記錄檔和暫存檔，不會動到你的文件和照片
 開發者
@@ -428,13 +421,6 @@ func OverviewTitle(cx *core.Scope) string { return textFor(cx, textOverviewTitle
 // OverviewTitle is the package's OverviewTitle in the language of msgs.
 func (msgs Messages) OverviewTitle() string { return msgs.text(textOverviewTitle) }
 
-// OverviewSubtitle says "Spruce checks in the background to estimate how much space you can free up."
-// in the language the app shows under cx.
-func OverviewSubtitle(cx *core.Scope) string { return textFor(cx, textOverviewSubtitle) }
-
-// OverviewSubtitle is the package's OverviewSubtitle in the language of msgs.
-func (msgs Messages) OverviewSubtitle() string { return msgs.text(textOverviewSubtitle) }
-
 // SystemJunkTitle says "System junk"
 // in the language the app shows under cx.
 func SystemJunkTitle(cx *core.Scope) string { return textFor(cx, textSystemJunkTitle) }
@@ -458,7 +444,7 @@ func DevJunkTitle(cx *core.Scope) string { return textFor(cx, textDevJunkTitle) 
 // DevJunkTitle is the package's DevJunkTitle in the language of msgs.
 func (msgs Messages) DevJunkTitle() string { return msgs.text(textDevJunkTitle) }
 
-// DevJunkSubtitle says "Caches of developer tools and build output in your projects, most of which is downloaded or generated again when needed"
+// DevJunkSubtitle says "Tool caches and project build output, mostly recreated when needed"
 // in the language the app shows under cx.
 func DevJunkSubtitle(cx *core.Scope) string { return textFor(cx, textDevJunkSubtitle) }
 

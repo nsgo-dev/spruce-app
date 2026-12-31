@@ -103,7 +103,7 @@ var metas = map[Route]Meta{
 
 // texts write each page's name and, for a page whose header has a fixed one, its subtitle.
 var texts = map[Route]struct{ title, subtitle func(locales.Messages) string }{
-	Overview:    {locales.Messages.OverviewTitle, locales.Messages.OverviewSubtitle},
+	Overview:    {locales.Messages.OverviewTitle, nil},
 	SystemJunk:  {locales.Messages.SystemJunkTitle, locales.Messages.SystemJunkSubtitle},
 	DevJunk:     {locales.Messages.DevJunkTitle, locales.Messages.DevJunkSubtitle},
 	Installers:  {locales.Messages.InstallersTitle, locales.Messages.InstallersSubtitle},

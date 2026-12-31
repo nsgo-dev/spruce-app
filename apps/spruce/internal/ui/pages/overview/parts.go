@@ -33,7 +33,7 @@ func (p *page) text(say func(locales.Messages) string) func() string {
 	return func() string { return say(p.msgs()) }
 }
 
-// cardStyle is the glass card of the browse and status cards (.smart-source-card, .smart-status-card).
+// cardStyle is the glass card of the browse cards (.smart-source-card).
 func cardStyle(pal kit.Palette) core.Style {
 	return core.Style{Gap: 6, MinWidth: core.Pt(0), Padding: core.Symmetric(18, 20), CornerRadius: kit.RadiusCard,
 		Background: pal.SurfaceCard, BorderWidth: 1, BorderColor: pal.BorderCard}
@@ -50,14 +50,30 @@ func cardHead(pal kit.Palette, tone kit.Tone, glyph string, size, glyphSize core
 		}}
 }
 
-// cardGrid lays cards out in columns of at least 200 points (.smart-source-grid, .smart-status-grid).
+// listRow is a row of a card that lists things under each other, with a line over every row but the first.
+func listRow(pal kit.Palette, first bool) core.Style {
+	st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14, Padding: core.Symmetric(12, 18), BorderColor: pal.BorderSubtle}
+	if !first {
+		st.Borders = core.Edges{Top: 1}
+	}
+	return st
+}
+
+// oneLine is a row's name, shortened in the middle when it does not fit.
+func oneLine(s string, color core.Color) core.Text {
+	t := kit.Text(s, kit.FontBody, kit.Semibold, color)
+	t.MaxLines, t.EllipsizeMode = 1, core.EllipsizeMiddle
+	return t
+}
+
+// cardGrid lays cards out in columns of at least 200 points (.smart-source-grid).
 func cardGrid(label, testID string, cards ...core.Node) core.Node {
 	return core.View{Role: core.RoleGroup, Label: label, TestID: testID,
 		Style:    core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", Gap: 14},
 		Children: cards}
 }
 
-// mutedText is a line in the muted color (.smart-source-note, .smart-status-note); warning switches it to the warning color.
+// mutedText is a line in the muted color (.smart-source-note); warning switches it to the warning color.
 func mutedText(pal kit.Palette, text func() string, warning func() bool, testID string) core.Text {
 	return core.Text{ContentFunc: text, TestID: testID, StyleFunc: func() core.Style {
 		c := pal.TextMuted
