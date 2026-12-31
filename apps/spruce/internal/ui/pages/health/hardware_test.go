@@ -214,10 +214,12 @@ func TestTheNetworkPageListsTheInterfacesInUse(t *testing.T) {
 	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Connections })
 }
 
-// The battery's chart always covers an hour: it moves too slowly for less.
+// The battery's charge moves too slowly for less than an hour, so its page offers no other range.
 func TestTheBatteryChartCoversAnHour(t *testing.T) {
 	p := openHardware(t, nav.Energy, newService(), health.Deps{})
-	p.Press("id:range-60")
 	p.fill(sample(0, nil))
 	p.has("energy-page", "60 分钟前")
+	if p.Exists("id:range-60") {
+		t.Error("the page offers ranges its charts do not follow")
+	}
 }

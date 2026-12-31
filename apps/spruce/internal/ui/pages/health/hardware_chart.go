@@ -15,7 +15,8 @@ import (
 	"spruce/apps/spruce/internal/ui/nav"
 )
 
-func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() string) core.Node {
+// hardwareHeader is a hardware page's title with the ranges its charts can show, where hasRanges says so (nil for always).
+func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() string, hasRanges func() bool) core.Node {
 	p := kit.PaletteOf(cx)
 	title := kit.Text(route.Title(cx), kit.FontTitle, kit.Bold, p.Text)
 	title.Role = core.RoleHeader
@@ -35,7 +36,11 @@ func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() stri
 			ranges.Options = append(ranges.Options, kit.Option[int]{Value: 60 * minutes, Label: m.DurationMinutes(minutes), TestID: fmt.Sprintf("range-%d", 60*minutes)})
 		}
 		ranges.Options = append(ranges.Options, kit.Option[int]{Value: 3600, Label: m.DurationHours(1), TestID: "range-3600"})
-		row.Children = append(row.Children, ranges)
+		if hasRanges == nil {
+			row.Children = append(row.Children, ranges)
+		} else {
+			row.Children = append(row.Children, core.Show{When: hasRanges, Then: func(*core.Scope) core.Node { return ranges }})
+		}
 		time := kit.Tabular(kit.TextFunc(func() string {
 			if s.Failed.Get() {
 				return locales.For(cx).WatchPaused()
