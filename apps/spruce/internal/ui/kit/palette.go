@@ -36,10 +36,14 @@ type Palette struct {
 	SurfaceDialog      core.Color
 	SurfaceRowHover    core.Color
 	SurfaceList        core.Color
-	SurfaceTooltip     core.Color
-	TextTooltip        core.Color
-	ToastBase          core.Color
-	ToastSheen         core.Color
+	// SegmentTrack holds the choices of a Segmented, SegmentSelected is the chosen one's fill and SegmentText its text.
+	SegmentTrack    core.Color
+	SegmentSelected core.Color
+	SegmentText     core.Color
+	SurfaceTooltip  core.Color
+	TextTooltip     core.Color
+	ToastBase       core.Color
+	ToastSheen      core.Color
 
 	BorderSubtle   core.Color
 	BorderCard     core.Color
@@ -93,7 +97,6 @@ type Palette struct {
 	DirIcon           core.Color
 	RowSelected       core.Color
 	RowSelectedBorder core.Color
-	ListSelected      core.Color
 	CardHover         core.Color
 	CellGroup         core.Color
 	CellGroupBorder   core.Color
@@ -138,6 +141,9 @@ var DarkPalette = Palette{
 	SurfaceDialog:      core.RGBA(0xffffff, 0.1),
 	SurfaceRowHover:    core.RGBA(0xffffff, 0.06),
 	SurfaceList:        core.RGBA(0x000000, 0.14),
+	SegmentTrack:       core.RGBA(0x000000, 0.3),
+	SegmentSelected:    core.RGB(0x313944),
+	SegmentText:        core.RGB(0x70afff),
 	SurfaceTooltip:     core.RGBA(0x1a1030, 0.94),
 	TextTooltip:        core.RGB(0xffffff),
 	ToastBase:          core.RGBA(0x222832, 0.97),
@@ -150,7 +156,7 @@ var DarkPalette = Palette{
 	BorderCardHint: core.RGBA(0xffd278, 0.5),
 
 	SwitchOn:    core.RGB(0x3278ef),
-	SwitchOff:   core.RGBA(0xffffff, 0.22),
+	SwitchOff:   core.RGBA(0xffffff, 0.38),
 	SwitchThumb: core.RGB(0xffffff),
 
 	RunButtonText:         core.RGB(0xffffff),
@@ -163,13 +169,13 @@ var DarkPalette = Palette{
 	ProgressTrack: core.RGBA(0xffffff, 0.15),
 	ProgressFill:  core.RGB(0x5897ff),
 	RingGlint:     core.RGBA(0xffffff, 0.28),
-	CheckboxOff:   core.RGBA(0xffffff, 0.28),
+	CheckboxOff:   core.RGBA(0xffffff, 0.38),
 	CheckboxOn:    core.RGB(0x3677ea),
 	CheckboxMark:  core.RGB(0xffffff),
 
 	MeterTrack:       core.RGBA(0xffffff, 0.14),
 	InputBackground:  core.RGBA(0x000000, 0.2),
-	InputBorder:      core.RGBA(0xffffff, 0.16),
+	InputBorder:      core.RGBA(0xffffff, 0.38),
 	InputPlaceholder: core.RGBA(0xffffff, 0.5),
 
 	SliderTrack: core.RGB(0x343434),
@@ -191,7 +197,6 @@ var DarkPalette = Palette{
 
 	RowIconBg:         core.RGBA(0xffffff, 0.08),
 	DirIcon:           core.RGB(0x5cf0e6),
-	ListSelected:      core.RGBA(0x10a3c4, 0.14),
 	RowSelected:       core.RGB(0x233a58),
 	RowSelectedBorder: core.RGB(0x3564a2),
 	CardHover:         core.RGB(0x2a303c),
@@ -218,8 +223,8 @@ var LightPalette = Palette{
 	TextNavFooter:  core.RGB(0x526074),
 	TextOverlaySub: core.RGBA(0x172536, 0.72),
 	TextSecondary:  core.RGB(0x56657b),
-	TextMuted:      core.RGB(0x67758a),
-	TextSection:    core.RGB(0x748197),
+	TextMuted:      core.RGB(0x5f6c81),
+	TextSection:    core.RGB(0x5f6d82),
 
 	Accent:           core.RGB(0x215fd3),
 	AccentBright:     core.RGB(0x1854c5),
@@ -238,6 +243,9 @@ var LightPalette = Palette{
 	SurfaceDialog:      core.RGBA(0xffffff, 0.94),
 	SurfaceRowHover:    core.RGBA(0x1a365c, 0.05),
 	SurfaceList:        core.RGBA(0x1a365c, 0.045),
+	SegmentTrack:       core.RGBA(0x1a365c, 0.06),
+	SegmentSelected:    core.RGB(0xffffff),
+	SegmentText:        core.RGB(0x215fd3),
 	SurfaceTooltip:     core.RGBA(0x182237, 0.94),
 	TextTooltip:        core.RGB(0xffffff),
 	ToastBase:          core.RGBA(0xffffff, 0.96),
@@ -250,7 +258,7 @@ var LightPalette = Palette{
 	BorderCardHint: core.RGBA(0x3674df, 0.48),
 
 	SwitchOn:    core.RGB(0x2867db),
-	SwitchOff:   core.RGBA(0x1a365c, 0.18),
+	SwitchOff:   core.RGB(0x7f8da2),
 	SwitchThumb: core.RGB(0xffffff),
 
 	RunButtonText:         core.RGB(0xffffff),
@@ -263,14 +271,14 @@ var LightPalette = Palette{
 	ProgressTrack: core.RGBA(0x1a365c, 0.12),
 	ProgressFill:  core.RGB(0x296ee0),
 	RingGlint:     core.RGBA(0xffffff, 0.65),
-	CheckboxOff:   core.RGBA(0x1a365c, 0.26),
+	CheckboxOff:   core.RGBA(0x1a365c, 0.55),
 	CheckboxOn:    core.RGB(0x2464d6),
 	CheckboxMark:  core.RGB(0xffffff),
 
 	MeterTrack:       core.RGBA(0x1a365c, 0.1),
 	InputBackground:  core.RGBA(0xffffff, 0.78),
-	InputBorder:      core.RGBA(0x1a365c, 0.16),
-	InputPlaceholder: core.RGBA(0x172536, 0.42),
+	InputBorder:      core.RGBA(0x1a365c, 0.55),
+	InputPlaceholder: core.RGBA(0x172536, 0.66),
 
 	SliderTrack: core.RGBA(0x1a365c, 0.14),
 	SliderEdge:  core.RGBA(0x1a365c, 0.18),
@@ -291,7 +299,6 @@ var LightPalette = Palette{
 
 	RowIconBg:         core.RGBA(0x1a365c, 0.06),
 	DirIcon:           core.RGB(0x0891b2),
-	ListSelected:      core.RGBA(0x10a3c4, 0.14),
 	RowSelected:       core.RGB(0xe6efff),
 	RowSelectedBorder: core.RGB(0xbad4ff),
 	CardHover:         core.RGB(0xf7faff),
@@ -326,7 +333,7 @@ func PaletteOf(cx *core.Scope) Palette {
 
 // FocusRingOf is the focus outline in palette p.
 func FocusRingOf(p Palette, width, offset core.Points) *core.Style {
-	return &core.Style{OutlineWidth: width, OutlineOffset: offset, OutlineColor: p.Text}
+	return &core.Style{OutlineWidth: width, OutlineOffset: offset, OutlineColor: p.Accent}
 }
 
 // HoverEntryOf is the hover style for an unselected nav or tab entry in palette p.

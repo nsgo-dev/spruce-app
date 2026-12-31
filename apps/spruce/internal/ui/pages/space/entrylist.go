@@ -88,7 +88,7 @@ func (l EntryList) Render(cx *core.Scope) core.Node {
 			EstimatedSize: rowHeight, Ref: l.Ref,
 			Style:     core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)},
 			ListStyle: core.Style{Padding: core.Symmetric(4, 0)},
-			ItemStyle: core.Style{Cursor: core.CursorDefault, Hover: &core.Style{Background: pal.SurfaceRowHover}, Selected: &core.Style{Background: pal.ListSelected}},
+			ItemStyle: core.Style{Cursor: core.CursorDefault, Hover: &core.Style{Background: pal.SurfaceRowHover}, Selected: &core.Style{Background: pal.RowSelected}},
 		}}}
 }
 

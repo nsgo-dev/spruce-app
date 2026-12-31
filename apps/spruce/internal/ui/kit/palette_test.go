@@ -72,12 +72,51 @@ func contrast(a, b core.Color) float64 {
 	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 }
 
+// over is what c looks like on the opaque color under.
+func over(c, under core.Color) core.Color {
+	alpha := float64(c&0xff) / 255
+	out := core.Color(0xff)
+	for shift := 8; shift <= 24; shift += 8 {
+		out |= core.Color(math.Round(float64(c>>shift&0xff)*alpha+float64(under>>shift&0xff)*(1-alpha))) << shift
+	}
+	return out
+}
+
+// The palettes shown without the system asking for more contrast keep the usual limits: 4.5:1 for small text, 3:1 for the edges that tell a control's state.
+func TestDefaultContrastRatios(t *testing.T) {
+	for name, p := range map[string]kit.Palette{"dark": kit.DarkPalette, "light": kit.LightPalette} {
+		surfaces := map[string]core.Color{"page": p.BgDeep, "card": p.SurfaceCard, "sidebar": p.SurfaceSidebar}
+		check := func(what, on string, a, b core.Color, least float64) {
+			t.Helper()
+			if got := contrast(a, b); got < least {
+				t.Errorf("%s: %s on %s is %.2f:1, want %.1f:1", name, what, on, got, least)
+			}
+		}
+		for on, bg := range surfaces {
+			for what, c := range map[string]core.Color{"section": p.TextSection, "muted": p.TextMuted, "secondary": p.TextSecondary, "accent": p.Accent} {
+				check(what, on, c, bg, 4.5)
+			}
+			check("placeholder", "a field on the "+on, over(p.InputPlaceholder, over(p.InputBackground, bg)), over(p.InputBackground, bg), 4.5)
+		}
+		for _, on := range []string{"page", "card"} {
+			bg := surfaces[on]
+			for what, c := range map[string]core.Color{"checkbox": p.CheckboxOff, "field": p.InputBorder, "switch off": p.SwitchOff, "switch on": p.SwitchOn, "checkbox on": p.CheckboxOn} {
+				check(what, on, over(c, bg), bg, 3)
+			}
+			check("switch thumb", "an off switch on the "+on, p.SwitchThumb, over(p.SwitchOff, bg), 3)
+			track := over(p.SegmentTrack, bg)
+			check("segment", "its track on the "+on, p.TextSecondary, track, 4.5)
+			check("chosen segment", "its fill", p.SegmentText, p.SegmentSelected, 4.5)
+		}
+	}
+}
+
 func TestHighContrastRatios(t *testing.T) {
 	for name, p := range map[string]kit.Palette{"dark": kit.HighContrastDarkPalette, "light": kit.HighContrastLightPalette} {
 		surfaces := map[string]core.Color{"page": p.BgDeep, "sidebar": p.SurfaceSidebar, "card": p.SurfaceCard, "card muted": p.SurfaceCardMuted, "banner": p.SurfaceBanner,
 			"dialog": p.SurfaceDialog, "list": p.SurfaceList, "ghost button": p.SurfaceButtonGhost, "row hover": p.SurfaceRowHover, "card hover": p.CardHover,
 			"badge": p.BadgeBg, "running badge": p.BadgeRunning, "toast": p.ToastBase, "input": p.InputBackground, "group cell": p.CellGroup}
-		selected := map[string]core.Color{"nav": p.SurfaceNavActive, "row": p.RowSelected, "list row": p.ListSelected}
+		selected := map[string]core.Color{"nav": p.SurfaceNavActive, "row": p.RowSelected}
 		text := map[string]core.Color{"text": p.Text, "nav": p.TextNav, "nav footer": p.TextNavFooter, "overlay": p.TextOverlaySub, "secondary": p.TextSecondary, "muted": p.TextMuted,
 			"section": p.TextSection, "placeholder": p.InputPlaceholder, "warning": p.Warning, "danger": p.Danger, "link hover": p.TextLinkHover, "accent": p.Accent, "hero from": p.HeroGradientFrom, "hero to": p.HeroGradientTo}
 		check := func(kind, fg, bg string, a, b core.Color, least float64) {
