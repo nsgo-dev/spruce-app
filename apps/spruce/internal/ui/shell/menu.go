@@ -78,18 +78,22 @@ func applicationMenu(lang string, m menuState) []desktop.MenuItem {
 	goTo := make([]desktop.MenuItem, 0, len(nav.Pages)+2)
 	for i, r := range nav.Pages {
 		shortcut := ""
-		if i < 9 {
+		switch {
+		case i < 9:
 			shortcut = "mod+" + strconv.Itoa(i+1)
+		case r == nav.History:
+			shortcut = "mod+shift+h"
 		}
 		goTo = append(goTo, desktop.MenuItem{Label: r.TitleIn(lang), Shortcut: shortcut, Disabled: m.blocked, OnSelect: func() { m.show(r) }})
 	}
 	goTo = append(goTo, sep, desktop.MenuItem{Label: msgs.MenuBack(), Shortcut: "mod+[", Disabled: m.blocked || n.Current().Meta().Parent == "", OnSelect: seen(n.Back)})
 	about := []desktop.MenuItem{{Role: desktop.MenuAbout}, {Label: msgs.MenuUpdates(), Disabled: m.updating, OnSelect: m.update}, sep,
 		{Label: msgs.MenuSettings(), Shortcut: "mod+,", Disabled: m.blocked, OnSelect: func() { m.show(nav.Settings) }}, sep}
-	fileManager := applocales.In(lang).FileManagerWindows()
+	// Quick Look is the Mac's, on the key Finder gives it.
+	fileManager, quickLook := applocales.In(lang).FileManagerWindows(), ""
 	if m.mac {
 		about = append(about, desktop.MenuItem{Role: desktop.MenuServices}, sep)
-		fileManager = applocales.In(lang).FileManagerMac()
+		fileManager, quickLook = applocales.In(lang).FileManagerMac(), "mod+y"
 	}
 	menu := []desktop.MenuItem{
 		{Label: "Spruce", Items: append(about,
@@ -101,9 +105,9 @@ func applicationMenu(lang string, m menuState) []desktop.MenuItem {
 			role(desktop.MenuSelectAll, able(nav.CommandSelectAll, cmds.SelectAll), cmds.SelectAll),
 		}},
 		{Label: msgs.MenuActions(), Items: []desktop.MenuItem{
-			action(nav.CommandOpen, msgs.MenuOpen(), "", cmds.Open),
-			action(nav.CommandReveal, sharedlocales.In(lang).RevealIn(fileManager), "", cmds.Reveal),
-			action(nav.CommandPreview, msgs.MenuPreview(), "", cmds.Preview), sep,
+			action(nav.CommandOpen, msgs.MenuOpen(), "mod+o", cmds.Open),
+			action(nav.CommandReveal, sharedlocales.In(lang).RevealIn(fileManager), "mod+shift+r", cmds.Reveal),
+			action(nav.CommandPreview, msgs.MenuPreview(), quickLook, cmds.Preview), sep,
 			action(nav.CommandUp, msgs.MenuUp(), "mod+up", cmds.Up), sep,
 			action(nav.CommandTrash, msgs.MenuTrash(), "mod+backspace", cmds.Trash),
 			action(nav.CommandQuit, msgs.MenuQuitProcess(), "", cmds.Quit),
