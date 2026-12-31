@@ -136,6 +136,14 @@ func (r Route) Meta() Meta {
 // Title is the page's name in the language the app shows under cx; a binding that reads it follows a change.
 func (r Route) Title(cx *core.Scope) string { return r.title(locales.For(cx)) }
 
+// TileTitle is Title as the page's small tile in the sidebar has room for it.
+func (r Route) TileTitle(cx *core.Scope) string {
+	if r == Network {
+		return locales.For(cx).NetworkTile()
+	}
+	return r.Title(cx)
+}
+
 // BackTo names the button that goes back to r, as Title.
 func (r Route) BackTo(cx *core.Scope) string { return locales.For(cx).BackTo(r.Title(cx)) }
 

@@ -145,7 +145,7 @@ type HardwareValues map[nav.Route]HardwareReading
 
 var HardwareValuesKey = core.NewKey[*core.Signal[HardwareValues]]("spruce.hardware.values", nil)
 
-// readings are the tiles of the pages with a figure (nav.Route.Reading), two in a row. A tile is always called what its page is.
+// readings are the tiles of the pages with a figure (nav.Route.Reading), two in a row. A tile is always announced as what its page is called.
 func (s Navigation) readings(cx *core.Scope, p Palette, compact func() bool) core.Node {
 	values := HardwareValuesKey.Use(cx)
 	tile := func(r nav.Route) core.Node {
@@ -178,7 +178,7 @@ func (s Navigation) readings(cx *core.Scope, p Palette, compact func() bool) cor
 			if selected() {
 				tint, ink = p.Accent, p.Accent
 			}
-			caption := TextFunc(func() string { return r.Title(cx) }, FontSmall, Medium, tint)
+			caption := TextFunc(func() string { return r.TileTitle(cx) }, FontSmall, Medium, tint)
 			caption.MaxLines = 1
 			caption.Style.MinWidth, caption.Style.FlexShrink = core.Pt(0), core.Shrink(1)
 			caption.AdjustsFontSizeToFit, caption.MinimumFontScale = true, .8
