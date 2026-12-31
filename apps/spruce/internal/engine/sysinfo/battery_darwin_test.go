@@ -191,3 +191,30 @@ func TestPressureLevel(t *testing.T) {
 		}
 	}
 }
+
+func TestParseSmartBatteryCapacityAndPower(t *testing.T) {
+	// The Intel fixture counts mAh at the top level, the newest Apple Silicon one under BatteryData only.
+	for name, want := range map[string][2]int{"ioreg-intel.plist": {5735, 6669}, "ioreg-apple-silicon.plist": {3907, 4382}, "ioreg-apple-silicon-batterydata.plist": {5344, 6249}} {
+		got, err := parseSmartBattery(fixture(t, name))
+		if err != nil || got.FullChargeMAh == nil || got.DesignMAh == nil || [2]int{*got.FullChargeMAh, *got.DesignMAh} != want || got.FullChargeMWh != nil || got.DesignMWh != nil {
+			t.Errorf("%s: capacity %v of %v, %v; want %v", name, deref(got.FullChargeMAh), deref(got.DesignMAh), err, want)
+		}
+	}
+
+	props := map[string]any{
+		"CurrentCapacity": 85, "MaxCapacity": 100, "ExternalConnected": true, "Temperature": 3120,
+		"AdapterDetails":     map[string]any{"Watts": 94, "Name": "96W USB-C Power Adapter "},
+		"PowerTelemetryData": map[string]any{"SystemPowerIn": 40000, "SystemLoad": 45500},
+	}
+	got, err := parseSmartBattery(marshalServices(t, props))
+	if err != nil || deref(got.Celsius) != 31.2 || deref(got.AdapterWatts) != 94.0 || got.AdapterName != "96W USB-C Power Adapter" || deref(got.LoadWatts) != 45.5 || got.FullChargeMAh != nil {
+		t.Errorf("on the adapter: %+v, %v", got, err)
+	}
+	// Unplugged, details of the last adapter may linger.
+	props["ExternalConnected"] = false
+	delete(props, "Temperature")
+	got, err = parseSmartBattery(marshalServices(t, props))
+	if err != nil || got.AdapterWatts != nil || got.AdapterName != "" || got.Celsius != nil {
+		t.Errorf("on battery: %+v, %v", got, err)
+	}
+}

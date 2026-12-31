@@ -78,8 +78,6 @@ var Parameters = map[string][]string{
 	"MemoryCached":         {"size"},
 	"ReadRate":             {"rate"},
 	"WriteRate":            {"rate"},
-	"DownloadRate":         {"rate"},
-	"UploadRate":           {"rate"},
 	"BatteryTimeLeft":      {"time_"},
 	"BatteryTimeToFull":    {"time_"},
 	"BatteryCyclesValue":   {"count"},
@@ -91,20 +89,22 @@ var Parameters = map[string][]string{
 	"CoresThreadsOnly":     {"threads"},
 	"AlertOn":              {"threshold", "minutes"},
 	"ProcessName":          {"name", "pid"},
-	"CoreName":             {"number"},
-	"CorePerformance":      {"number"},
-	"CoreEfficiency":       {"number"},
-	"MemoryStall":          {"percent"},
-	"DiskOpenSpace":        {"page"},
-	"InterfaceTotals":      {"name", "received", "sent"},
 	"ProcessCount":         {"count"},
-	"InspectorMemory":      {"size"},
 	"InspectorParent":      {"name", "pid"},
 	"InspectorChild":       {"name", "pid"},
-	"InspectorStarted":     {"time_", "path"},
+	"InspectorStarted":     {"time_"},
 	"AveragePeak":          {"average", "peak"},
 	"MinutesBack":          {"n"},
 	"SecondsBack":          {"n"},
+	"AboutLine":            {"name", "value"},
+	"ConnectionCounts":     {"connections", "processes"},
+	"DiskOfProcess":        {"read", "write"},
+	"DiskOfProcessWindows": {"read", "write"},
+	"InspectorMore":        {"count"},
+	"ProcessCounts":        {"processes", "threads"},
+	"ProcessFound":         {"count"},
+	"SystemUp":             {"time_"},
+	"PerSecond":            {"count"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -135,8 +135,6 @@ type Translation struct {
 	MemoryCached         func(size string) string
 	ReadRate             func(rate string) string
 	WriteRate            func(rate string) string
-	DownloadRate         func(rate string) string
-	UploadRate           func(rate string) string
 	BatteryTimeLeft      func(time_ string) string
 	BatteryTimeToFull    func(time_ string) string
 	BatteryCyclesValue   func(count int) string
@@ -148,20 +146,22 @@ type Translation struct {
 	CoresThreadsOnly     func(threads int) string
 	AlertOn              func(threshold int, minutes int) string
 	ProcessName          func(name string, pid string) string
-	CoreName             func(number string) string
-	CorePerformance      func(number string) string
-	CoreEfficiency       func(number string) string
-	MemoryStall          func(percent string) string
-	DiskOpenSpace        func(page string) string
-	InterfaceTotals      func(name string, received string, sent string) string
 	ProcessCount         func(count int) string
-	InspectorMemory      func(size string) string
 	InspectorParent      func(name string, pid string) string
 	InspectorChild       func(name string, pid string) string
-	InspectorStarted     func(time_ string, path string) string
+	InspectorStarted     func(time_ string) string
 	AveragePeak          func(average string, peak string) string
 	MinutesBack          func(n int) string
 	SecondsBack          func(n int) string
+	AboutLine            func(name string, value string) string
+	ConnectionCounts     func(connections int, processes int) string
+	DiskOfProcess        func(read string, write string) string
+	DiskOfProcessWindows func(read string, write string) string
+	InspectorMore        func(count int) string
+	ProcessCounts        func(processes int, threads int) string
+	ProcessFound         func(count int) string
+	SystemUp             func(time_ string) string
+	PerSecond            func(count string) string
 }
 
 var supplyMu sync.Mutex
@@ -203,11 +203,8 @@ const (
 	textBatteryFull
 	textBatteryNotCharging
 	textBatteryCharge
-	textBatteryDial
 	textBatteryCycles
-	textBatteryCycleCount
 	textBatteryCapacity
-	textBatteryStatus
 	textBatteryHealth
 	textSystemBuild
 	textSystemModel
@@ -224,45 +221,24 @@ const (
 	textTopCPU
 	textTopMemory
 	textTopCPUProcesses
-	textTopMemoryProcesses
 	textOpenMonitorMac
 	textOpenMonitorWindows
 	textOpenMonitorMacError
 	textOpenMonitorWindowsError
 	textFootnoteMac
 	textFootnoteWindows
-	textDialTotal
 	textDialUsed
 	textCpuUserLabel
 	textCpuSystemLabel
-	textLoadLabel
 	textCpuTemperature
 	textCpuCores
 	textMemoryTotal
-	textMemoryAvailable
-	textGpuReading
-	textGpuUnavailable
-	textGpuModel
-	textGpuMemoryInUse
 	textGpuMemoryTotal
 	textGpuMemoryAllocated
 	textGpuMemoryShared
-	textDiskAvailable
-	textDiskReadSpeed
-	textDiskWriteSpeed
-	textNetworkDownload
-	textNetworkUpload
 	textNetworkConnections
-	textEnergyReading
-	textEnergyNoBattery
 	textVolumes
 	textInterfaces
-	textAppsByCPU
-	textAppsByMemory
-	textAppsByRead
-	textAppsByWrite
-	textAppsByEnergy
-	textAppsByTraffic
 	textPower
 	textPowerInput
 	textPowerBattery
@@ -278,14 +254,10 @@ const (
 	textConnectionNote
 	textProcessSearch
 	textProcessSearchHint
-	textProcessSeparate
 	textProcessGroup
 	textColumnName
 	textColumnRead
 	textColumnWrite
-	textPagerNone
-	textPagerPrevious
-	textPagerNext
 	textProcessNote
 	textProcessNoteWindows
 	textInspectorClose
@@ -300,9 +272,6 @@ const (
 	textQuitChanged
 	textQuitFailed
 	textRangeTitle
-	textHalfMinute
-	textOneMinute
-	textTwoMinutes
 	textStallRatio
 	textGraphicsPower
 	textGraphicsHeat
@@ -355,6 +324,61 @@ const (
 	textProcessRank
 	textWatchPaused
 	textFanSpeed
+	textAboutArchitecture
+	textAboutCPUCores
+	textAboutChip
+	textAboutCopied
+	textAboutCopy
+	textAboutHardware
+	textAboutIdentifier
+	textAboutKernel
+	textAboutSoftware
+	textChartPause
+	textChartResume
+	textColumnCPUTime
+	textColumnLatency
+	textColumnLocal
+	textColumnPower
+	textColumnProtocol
+	textColumnReceived
+	textColumnRemote
+	textColumnSent
+	textColumnService
+	textColumnState
+	textColumnThreads
+	textColumnUser
+	textConnectionClosed
+	textConnectionHost
+	textConnectionInterface
+	textConnectionServiceNote
+	textCopyLocal
+	textCopyPID
+	textCopyRemote
+	textCpuOfOneCore
+	textForceQuitAsk
+	textGpuCores
+	textInspectorChildren
+	textInspectorParents
+	textNoMatches
+	textQuitAsk
+	textReadSpeed
+	textWriteSpeed
+	textRevealFailed
+	textStateClosing
+	textStateConnecting
+	textStateEstablished
+	textStateListening
+	textSystemDisk
+	textReadTotal
+	textWritten
+	textPageIns
+	textPageOuts
+	textPowerMachine
+	textPowerAdapter
+	textBatteryDesign
+	textSensorPower
+	textAwakeDisplay
+	textAwakeSystem
 	numTexts
 )
 
@@ -394,11 +418,8 @@ var keyOfText = [numTexts]string{
 	"batteryFull",
 	"batteryNotCharging",
 	"batteryCharge",
-	"batteryDial",
 	"batteryCycles",
-	"batteryCycleCount",
 	"batteryCapacity",
-	"batteryStatus",
 	"batteryHealth",
 	"systemBuild",
 	"systemModel",
@@ -415,45 +436,24 @@ var keyOfText = [numTexts]string{
 	"topCPU",
 	"topMemory",
 	"topCPUProcesses",
-	"topMemoryProcesses",
 	"openMonitorMac",
 	"openMonitorWindows",
 	"openMonitorMacError",
 	"openMonitorWindowsError",
 	"footnoteMac",
 	"footnoteWindows",
-	"dialTotal",
 	"dialUsed",
 	"cpuUserLabel",
 	"cpuSystemLabel",
-	"loadLabel",
 	"cpuTemperature",
 	"cpuCores",
 	"memoryTotal",
-	"memoryAvailable",
-	"gpuReading",
-	"gpuUnavailable",
-	"gpuModel",
-	"gpuMemoryInUse",
 	"gpuMemoryTotal",
 	"gpuMemoryAllocated",
 	"gpuMemoryShared",
-	"diskAvailable",
-	"diskReadSpeed",
-	"diskWriteSpeed",
-	"networkDownload",
-	"networkUpload",
 	"networkConnections",
-	"energyReading",
-	"energyNoBattery",
 	"volumes",
 	"interfaces",
-	"appsByCPU",
-	"appsByMemory",
-	"appsByRead",
-	"appsByWrite",
-	"appsByEnergy",
-	"appsByTraffic",
 	"power",
 	"powerInput",
 	"powerBattery",
@@ -469,14 +469,10 @@ var keyOfText = [numTexts]string{
 	"connectionNote",
 	"processSearch",
 	"processSearchHint",
-	"processSeparate",
 	"processGroup",
 	"columnName",
 	"columnRead",
 	"columnWrite",
-	"pagerNone",
-	"pagerPrevious",
-	"pagerNext",
 	"processNote",
 	"processNoteWindows",
 	"inspectorClose",
@@ -491,9 +487,6 @@ var keyOfText = [numTexts]string{
 	"quitChanged",
 	"quitFailed",
 	"rangeTitle",
-	"halfMinute",
-	"oneMinute",
-	"twoMinutes",
 	"stallRatio",
 	"graphicsPower",
 	"graphicsHeat",
@@ -546,6 +539,61 @@ var keyOfText = [numTexts]string{
 	"processRank",
 	"watchPaused",
 	"fanSpeed",
+	"aboutArchitecture",
+	"aboutCPUCores",
+	"aboutChip",
+	"aboutCopied",
+	"aboutCopy",
+	"aboutHardware",
+	"aboutIdentifier",
+	"aboutKernel",
+	"aboutSoftware",
+	"chartPause",
+	"chartResume",
+	"columnCPUTime",
+	"columnLatency",
+	"columnLocal",
+	"columnPower",
+	"columnProtocol",
+	"columnReceived",
+	"columnRemote",
+	"columnSent",
+	"columnService",
+	"columnState",
+	"columnThreads",
+	"columnUser",
+	"connectionClosed",
+	"connectionHost",
+	"connectionInterface",
+	"connectionServiceNote",
+	"copyLocal",
+	"copyPID",
+	"copyRemote",
+	"cpuOfOneCore",
+	"forceQuitAsk",
+	"gpuCores",
+	"inspectorChildren",
+	"inspectorParents",
+	"noMatches",
+	"quitAsk",
+	"readSpeed",
+	"writeSpeed",
+	"revealFailed",
+	"stateClosing",
+	"stateConnecting",
+	"stateEstablished",
+	"stateListening",
+	"systemDisk",
+	"readTotal",
+	"written",
+	"pageIns",
+	"pageOuts",
+	"powerMachine",
+	"powerAdapter",
+	"batteryDesign",
+	"sensorPower",
+	"awakeDisplay",
+	"awakeSystem",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -583,11 +631,8 @@ On battery power
 Fully charged
 Plugged in, not charging
 Battery charge
-Battery
-Cycle count
 Cycle count
 Maximum capacity
-Status
 Battery health
 Build
 Model
@@ -604,45 +649,24 @@ Memory
 Highest CPU use
 Highest memory use
 Processes using the most CPU
-Processes using the most memory
 Open in Activity Monitor
 Open in Task Manager
 Couldn't open Activity Monitor
 Couldn't open Task Manager
 CPU is measured against one processor core: 100% means one core is fully used, as in Activity Monitor. Some data of system processes may be unavailable. You can quit only your own processes, on the Processes page, after confirming.
 CPU is measured against one processor core: 100% means one core is fully used. Task Manager measures against all cores, so its figures are lower. The CPU use of protected system processes can't be read. You can quit only your own processes, on the Processes page, after confirming.
-Total
 Used
 User
 System
-System load
 CPU temperature
 Logical cores
 Total
-Available
-Reading the GPU’s status…
-This system doesn't report the GPU’s current use.
-Graphics processor
-GPU memory in use
 GPU memory
 Allocated GPU memory
 Shared GPU memory
-Available
-Read speed
-Write speed
-↓ Download now
-↑ Upload now
 View all connections
-Reading the battery and energy status…
-No built-in battery was found (a desktop computer, or one on external power).
 Mounted volumes
 Network interfaces
-By app · CPU
-By app · Memory
-By app · Disk reads
-By app · Disk writes
-By app · Energy use
-By app · Network traffic
 Power and temperature
 System input
 Battery charge or discharge
@@ -658,14 +682,10 @@ No host name
 Services are guessed from their ports. “Look up host name” sends the address to the system’s DNS.
 Search processes
 Search by process, PID or path
-Show separately
 Group by app
 Name
 Read
 Write
-No matches
-Previous
-Next
 CPU is measured against one logical core. Some data of system processes can't be read.
 CPU is measured against one logical core. Some data of system processes can't be read. Read and write speeds include I/O with other devices.
 Collapse
@@ -680,9 +700,6 @@ This affects only this process of the current user. Unsaved work may be lost.
 The process has changed, so the action was canceled
 The action failed. Check who owns the process, your permissions, or the state of its window.
 History
-30 sec
-1 min
-2 min
 Memory stalls (10 s)
 GPU power
 GPU temperature
@@ -735,6 +752,61 @@ Power
 Top processes
 Sampling paused
 Fan speed
+Architecture
+CPU cores
+Chip
+Copied
+Copy
+Hardware
+Model identifier
+Kernel
+Software
+Pause
+Resume
+CPU time
+Latency
+Local address
+Power
+Protocol
+Received
+Remote address
+Sent
+Service
+State
+Threads
+User
+The connection was closed
+Host name
+Interface
+The service is guessed from the port.
+Copy Local Address
+Copy PID
+Copy Remote Address
+Measured against one core: 100 means one core is fully used
+Force Quit…
+GPU cores
+Child processes
+Parent process
+No matches
+Quit Process…
+Read speed
+Write speed
+Couldn't show the program
+Closing
+Connecting
+Connected
+Listening
+System disk
+Read since startup
+Written since startup
+Pages in
+Pages out
+Total power
+Adapter
+Design capacity
+Power chips
+Keeps the display on
+Keeps the computer awake
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -772,11 +844,8 @@ var textsZhHans = i18n.NewTextLines(`
 已充满
 已接通电源，未在充电
 电量
-电量
 循环次数
-循环计数
 最大容量
-状态说明
 电池健康度
 版本号
 型号
@@ -793,45 +862,24 @@ var textsZhHans = i18n.NewTextLines(`
 CPU 占用最高
 内存占用最高
 CPU 占用最高的进程
-内存占用最高的进程
 在活动监视器中打开
 在任务管理器中打开
 无法打开活动监视器
 无法打开任务管理器
 CPU 按单个处理器核心计算，100% 即占满一个核心，与活动监视器一致。系统进程的部分数据可能无法读取。仅可在进程页确认后退出自己的进程。
 CPU 按单个处理器核心计算，100% 即占满一个核心；任务管理器按全部核心显示，数值会更低。受保护的系统进程读不到 CPU 占用。仅可在进程页确认后退出自己的进程。
-总占用
 已用
 用户空间
 系统内核
-系统负载
 CPU 温度
 逻辑核心
 总容量
-可用内存
-正在读取 GPU 状态…
-当前系统暂未提供 GPU 实时利用率数据。
-图形处理器
-使用中显存
 显存容量
 已分配显存
 共享显存
-可用空间
-读取速度
-写入速度
-↓ 实时下载
-↑ 实时上传
 查看所有连接
-正在读取电池与能耗状态…
-当前设备未检测到内置电池（台式机或外接电源模式）。
 挂载卷
 网络接口
-按应用 · CPU
-按应用 · 内存
-按应用 · 读取
-按应用 · 写入
-按应用 · 能耗
-按应用 · 网络流量
 功率与温度
 系统输入
 电池充放电
@@ -847,14 +895,10 @@ CPU 温度
 服务按端口推测。点击「查主机名」会向系统 DNS 查询该地址。
 搜索进程
 搜索进程、PID 或路径
-分开显示
 按应用分组
 名称
 读取
 写入
-没有匹配项
-上一页
-下一页
 CPU 按单个逻辑核心计算。部分系统进程的数据无法读取。
 CPU 按单个逻辑核心计算。部分系统进程的数据无法读取。读写速率包含其他设备 I/O。
 收起
@@ -869,9 +913,6 @@ CPU 按单个逻辑核心计算。部分系统进程的数据无法读取。读�
 进程已变化，操作已取消
 操作失败，请检查进程归属、权限或窗口状态。
 趋势时长
-30 秒
-1 分钟
-2 分钟
 10 秒内内存等待
 GPU 功耗
 GPU 温度
@@ -924,6 +965,61 @@ GPU 温度
 进程排行
 采集中断
 风扇转速
+架构
+CPU 核心
+芯片
+已拷贝
+拷贝信息
+硬件
+型号标识符
+内核
+软件
+暂停
+继续
+CPU 时间
+延迟
+本地地址
+功率
+协议
+已接收
+远程地址
+已发送
+服务
+状态
+线程
+用户
+连接已关闭
+主机名
+网络接口
+服务按端口推测。
+拷贝本地地址
+拷贝 PID
+拷贝远程地址
+按单个核心计算，100 为占满一个核心
+强制退出…
+GPU 核心
+子进程
+父进程
+没有匹配项
+退出进程…
+读取速度
+写入速度
+无法显示程序文件
+正在关闭
+正在连接
+已连接
+监听中
+系统盘
+开机后读取
+开机后写入
+换入页
+换出页
+整机功率
+适配器
+设计容量
+电源管理
+保持屏幕常亮
+阻止系统睡眠
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1018,8 +1114,6 @@ func init() {
 		i18n.MessageSpec{Key: "memoryCached", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "readRate", Params: []i18n.Param{{Name: "rate", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "writeRate", Params: []i18n.Param{{Name: "rate", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "downloadRate", Params: []i18n.Param{{Name: "rate", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "uploadRate", Params: []i18n.Param{{Name: "rate", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "batteryTimeLeft", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "batteryTimeToFull", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "batteryCyclesValue", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
@@ -1031,20 +1125,22 @@ func init() {
 		i18n.MessageSpec{Key: "coresThreadsOnly", Params: []i18n.Param{{Name: "threads", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "alertOn", Params: []i18n.Param{{Name: "threshold", Kind: i18n.ParamInt}, {Name: "minutes", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "processName", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "pid", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "coreName", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "corePerformance", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "coreEfficiency", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "memoryStall", Params: []i18n.Param{{Name: "percent", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "diskOpenSpace", Params: []i18n.Param{{Name: "page", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "interfaceTotals", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "received", Kind: i18n.ParamString}, {Name: "sent", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "processCount", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "inspectorMemory", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "inspectorParent", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "pid", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "inspectorChild", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "pid", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "inspectorStarted", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}, {Name: "path", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "inspectorStarted", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "averagePeak", Params: []i18n.Param{{Name: "average", Kind: i18n.ParamString}, {Name: "peak", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "minutesBack", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "secondsBack", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "aboutLine", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "value", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "connectionCounts", Params: []i18n.Param{{Name: "connections", Kind: i18n.ParamInt}, {Name: "processes", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "diskOfProcess", Params: []i18n.Param{{Name: "read", Kind: i18n.ParamString}, {Name: "write", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "diskOfProcessWindows", Params: []i18n.Param{{Name: "read", Kind: i18n.ParamString}, {Name: "write", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "inspectorMore", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "processCounts", Params: []i18n.Param{{Name: "processes", Kind: i18n.ParamInt}, {Name: "threads", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "processFound", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "systemUp", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "perSecond", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1144,12 +1240,6 @@ func Supply(lang string, t Translation) {
 	if t.WriteRate != nil {
 		s.WriteRate = t.WriteRate
 	}
-	if t.DownloadRate != nil {
-		s.DownloadRate = t.DownloadRate
-	}
-	if t.UploadRate != nil {
-		s.UploadRate = t.UploadRate
-	}
 	if t.BatteryTimeLeft != nil {
 		s.BatteryTimeLeft = t.BatteryTimeLeft
 	}
@@ -1183,29 +1273,8 @@ func Supply(lang string, t Translation) {
 	if t.ProcessName != nil {
 		s.ProcessName = t.ProcessName
 	}
-	if t.CoreName != nil {
-		s.CoreName = t.CoreName
-	}
-	if t.CorePerformance != nil {
-		s.CorePerformance = t.CorePerformance
-	}
-	if t.CoreEfficiency != nil {
-		s.CoreEfficiency = t.CoreEfficiency
-	}
-	if t.MemoryStall != nil {
-		s.MemoryStall = t.MemoryStall
-	}
-	if t.DiskOpenSpace != nil {
-		s.DiskOpenSpace = t.DiskOpenSpace
-	}
-	if t.InterfaceTotals != nil {
-		s.InterfaceTotals = t.InterfaceTotals
-	}
 	if t.ProcessCount != nil {
 		s.ProcessCount = t.ProcessCount
-	}
-	if t.InspectorMemory != nil {
-		s.InspectorMemory = t.InspectorMemory
 	}
 	if t.InspectorParent != nil {
 		s.InspectorParent = t.InspectorParent
@@ -1224,6 +1293,33 @@ func Supply(lang string, t Translation) {
 	}
 	if t.SecondsBack != nil {
 		s.SecondsBack = t.SecondsBack
+	}
+	if t.AboutLine != nil {
+		s.AboutLine = t.AboutLine
+	}
+	if t.ConnectionCounts != nil {
+		s.ConnectionCounts = t.ConnectionCounts
+	}
+	if t.DiskOfProcess != nil {
+		s.DiskOfProcess = t.DiskOfProcess
+	}
+	if t.DiskOfProcessWindows != nil {
+		s.DiskOfProcessWindows = t.DiskOfProcessWindows
+	}
+	if t.InspectorMore != nil {
+		s.InspectorMore = t.InspectorMore
+	}
+	if t.ProcessCounts != nil {
+		s.ProcessCounts = t.ProcessCounts
+	}
+	if t.ProcessFound != nil {
+		s.ProcessFound = t.ProcessFound
+	}
+	if t.SystemUp != nil {
+		s.SystemUp = t.SystemUp
+	}
+	if t.PerSecond != nil {
+		s.PerSecond = t.PerSecond
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2457,92 +2553,6 @@ func Upload(cx *core.Scope) string { return textFor(cx, textUpload) }
 // Upload is the package's Upload in the language of msgs.
 func (msgs Messages) Upload() string { return msgs.text(textUpload) }
 
-// DownloadRate says "Download {rate}"
-// in the language the app shows under cx.
-func DownloadRate(cx *core.Scope, rate string) string { return For(cx).DownloadRate(rate) }
-
-// DownloadRate is the package's DownloadRate in the language of msgs.
-func (msgs Messages) DownloadRate(rate string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DownloadRate(rate))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "downloadRate", rate); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].DownloadRate; f != nil {
-					return f(rate)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "downloadRate", rate); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].DownloadRate; f != nil {
-					return f(rate)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Download " + msgs.arg(rate)
-		case "zh-Hans":
-			return "下载 " + rate
-		}
-	}
-}
-
-// UploadRate says "Upload {rate}"
-// in the language the app shows under cx.
-func UploadRate(cx *core.Scope, rate string) string { return For(cx).UploadRate(rate) }
-
-// UploadRate is the package's UploadRate in the language of msgs.
-func (msgs Messages) UploadRate(rate string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.UploadRate(rate))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "uploadRate", rate); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].UploadRate; f != nil {
-					return f(rate)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "uploadRate", rate); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].UploadRate; f != nil {
-					return f(rate)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Upload " + msgs.arg(rate)
-		case "zh-Hans":
-			return "上传 " + rate
-		}
-	}
-}
-
 // GpuMemoryUse says "GPU memory in use"
 // in the language the app shows under cx.
 func GpuMemoryUse(cx *core.Scope) string { return textFor(cx, textGpuMemoryUse) }
@@ -2671,28 +2681,12 @@ func BatteryCharge(cx *core.Scope) string { return textFor(cx, textBatteryCharge
 // BatteryCharge is the package's BatteryCharge in the language of msgs.
 func (msgs Messages) BatteryCharge() string { return msgs.text(textBatteryCharge) }
 
-// BatteryDial says "Battery"
-// in the language the app shows under cx.
-//
-// Under the percentage inside the ring of the battery's charge, where a short word fits.
-func BatteryDial(cx *core.Scope) string { return textFor(cx, textBatteryDial) }
-
-// BatteryDial is the package's BatteryDial in the language of msgs.
-func (msgs Messages) BatteryDial() string { return msgs.text(textBatteryDial) }
-
 // BatteryCycles says "Cycle count"
 // in the language the app shows under cx.
 func BatteryCycles(cx *core.Scope) string { return textFor(cx, textBatteryCycles) }
 
 // BatteryCycles is the package's BatteryCycles in the language of msgs.
 func (msgs Messages) BatteryCycles() string { return msgs.text(textBatteryCycles) }
-
-// BatteryCycleCount says "Cycle count"
-// in the language the app shows under cx.
-func BatteryCycleCount(cx *core.Scope) string { return textFor(cx, textBatteryCycleCount) }
-
-// BatteryCycleCount is the package's BatteryCycleCount in the language of msgs.
-func (msgs Messages) BatteryCycleCount() string { return msgs.text(textBatteryCycleCount) }
 
 // BatteryCyclesValue says "{count, plural, one {# cycle} other {# cycles}}"
 // in the language the app shows under cx.
@@ -2797,13 +2791,6 @@ func (msgs Messages) BatteryCapacityValue(percent string) string {
 		}
 	}
 }
-
-// BatteryStatus says "Status"
-// in the language the app shows under cx.
-func BatteryStatus(cx *core.Scope) string { return textFor(cx, textBatteryStatus) }
-
-// BatteryStatus is the package's BatteryStatus in the language of msgs.
-func (msgs Messages) BatteryStatus() string { return msgs.text(textBatteryStatus) }
 
 // BatteryHealth says "Battery health"
 // in the language the app shows under cx.
@@ -3281,13 +3268,6 @@ func TopCPUProcesses(cx *core.Scope) string { return textFor(cx, textTopCPUProce
 // TopCPUProcesses is the package's TopCPUProcesses in the language of msgs.
 func (msgs Messages) TopCPUProcesses() string { return msgs.text(textTopCPUProcesses) }
 
-// TopMemoryProcesses says "Processes using the most memory"
-// in the language the app shows under cx.
-func TopMemoryProcesses(cx *core.Scope) string { return textFor(cx, textTopMemoryProcesses) }
-
-// TopMemoryProcesses is the package's TopMemoryProcesses in the language of msgs.
-func (msgs Messages) TopMemoryProcesses() string { return msgs.text(textTopMemoryProcesses) }
-
 // ProcessName says "{name}, PID {pid}"
 // in the language the app shows under cx.
 //
@@ -3377,15 +3357,6 @@ func FootnoteWindows(cx *core.Scope) string { return textFor(cx, textFootnoteWin
 // FootnoteWindows is the package's FootnoteWindows in the language of msgs.
 func (msgs Messages) FootnoteWindows() string { return msgs.text(textFootnoteWindows) }
 
-// DialTotal says "Total"
-// in the language the app shows under cx.
-//
-// Under the CPU's percentage in a small dial: all of its use.
-func DialTotal(cx *core.Scope) string { return textFor(cx, textDialTotal) }
-
-// DialTotal is the package's DialTotal in the language of msgs.
-func (msgs Messages) DialTotal() string { return msgs.text(textDialTotal) }
-
 // DialUsed says "Used"
 // in the language the app shows under cx.
 //
@@ -3413,13 +3384,6 @@ func CpuSystemLabel(cx *core.Scope) string { return textFor(cx, textCpuSystemLab
 // CpuSystemLabel is the package's CpuSystemLabel in the language of msgs.
 func (msgs Messages) CpuSystemLabel() string { return msgs.text(textCpuSystemLabel) }
 
-// LoadLabel says "System load"
-// in the language the app shows under cx.
-func LoadLabel(cx *core.Scope) string { return textFor(cx, textLoadLabel) }
-
-// LoadLabel is the package's LoadLabel in the language of msgs.
-func (msgs Messages) LoadLabel() string { return msgs.text(textLoadLabel) }
-
 // CpuTemperature says "CPU temperature"
 // in the language the app shows under cx.
 func CpuTemperature(cx *core.Scope) string { return textFor(cx, textCpuTemperature) }
@@ -3434,141 +3398,6 @@ func CpuCores(cx *core.Scope) string { return textFor(cx, textCpuCores) }
 // CpuCores is the package's CpuCores in the language of msgs.
 func (msgs Messages) CpuCores() string { return msgs.text(textCpuCores) }
 
-// CoreName says "Core {number}"
-// in the language the app shows under cx.
-//
-// One core of the CPU; {number} is 01, 02 and so on.
-func CoreName(cx *core.Scope, number string) string { return For(cx).CoreName(number) }
-
-// CoreName is the package's CoreName in the language of msgs.
-func (msgs Messages) CoreName(number string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CoreName(number))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "coreName", number); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].CoreName; f != nil {
-					return f(number)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "coreName", number); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].CoreName; f != nil {
-					return f(number)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Core " + msgs.arg(number)
-		case "zh-Hans":
-			return "核心 " + number
-		}
-	}
-}
-
-// CorePerformance says "P-core {number}"
-// in the language the app shows under cx.
-//
-// One performance core of the CPU, kept short: it stands in a narrow column.
-func CorePerformance(cx *core.Scope, number string) string { return For(cx).CorePerformance(number) }
-
-// CorePerformance is the package's CorePerformance in the language of msgs.
-func (msgs Messages) CorePerformance(number string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CorePerformance(number))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "corePerformance", number); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].CorePerformance; f != nil {
-					return f(number)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "corePerformance", number); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].CorePerformance; f != nil {
-					return f(number)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "P-core " + msgs.arg(number)
-		case "zh-Hans":
-			return "性能核 " + number
-		}
-	}
-}
-
-// CoreEfficiency says "E-core {number}"
-// in the language the app shows under cx.
-//
-// One efficiency core of the CPU, kept short: it stands in a narrow column.
-func CoreEfficiency(cx *core.Scope, number string) string { return For(cx).CoreEfficiency(number) }
-
-// CoreEfficiency is the package's CoreEfficiency in the language of msgs.
-func (msgs Messages) CoreEfficiency(number string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CoreEfficiency(number))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "coreEfficiency", number); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].CoreEfficiency; f != nil {
-					return f(number)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "coreEfficiency", number); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].CoreEfficiency; f != nil {
-					return f(number)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "E-core " + msgs.arg(number)
-		case "zh-Hans":
-			return "能效核 " + number
-		}
-	}
-}
-
 // MemoryTotal says "Total"
 // in the language the app shows under cx.
 //
@@ -3577,86 +3406,6 @@ func MemoryTotal(cx *core.Scope) string { return textFor(cx, textMemoryTotal) }
 
 // MemoryTotal is the package's MemoryTotal in the language of msgs.
 func (msgs Messages) MemoryTotal() string { return msgs.text(textMemoryTotal) }
-
-// MemoryAvailable says "Available"
-// in the language the app shows under cx.
-//
-// The memory that is free for use.
-func MemoryAvailable(cx *core.Scope) string { return textFor(cx, textMemoryAvailable) }
-
-// MemoryAvailable is the package's MemoryAvailable in the language of msgs.
-func (msgs Messages) MemoryAvailable() string { return msgs.text(textMemoryAvailable) }
-
-// MemoryStall says "{percent}% of the last 10 seconds was spent waiting for memory"
-// in the language the app shows under cx.
-func MemoryStall(cx *core.Scope, percent string) string { return For(cx).MemoryStall(percent) }
-
-// MemoryStall is the package's MemoryStall in the language of msgs.
-func (msgs Messages) MemoryStall(percent string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MemoryStall(percent))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "memoryStall", percent); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].MemoryStall; f != nil {
-					return f(percent)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "memoryStall", percent); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].MemoryStall; f != nil {
-					return f(percent)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(percent) + "% of the last 10 seconds was spent waiting for memory"
-		case "zh-Hans":
-			return "10 秒内等待内存的时间占比 " + percent + "%"
-		}
-	}
-}
-
-// GpuReading says "Reading the GPU’s status…"
-// in the language the app shows under cx.
-func GpuReading(cx *core.Scope) string { return textFor(cx, textGpuReading) }
-
-// GpuReading is the package's GpuReading in the language of msgs.
-func (msgs Messages) GpuReading() string { return msgs.text(textGpuReading) }
-
-// GpuUnavailable says "This system doesn't report the GPU’s current use."
-// in the language the app shows under cx.
-func GpuUnavailable(cx *core.Scope) string { return textFor(cx, textGpuUnavailable) }
-
-// GpuUnavailable is the package's GpuUnavailable in the language of msgs.
-func (msgs Messages) GpuUnavailable() string { return msgs.text(textGpuUnavailable) }
-
-// GpuModel says "Graphics processor"
-// in the language the app shows under cx.
-func GpuModel(cx *core.Scope) string { return textFor(cx, textGpuModel) }
-
-// GpuModel is the package's GpuModel in the language of msgs.
-func (msgs Messages) GpuModel() string { return msgs.text(textGpuModel) }
-
-// GpuMemoryInUse says "GPU memory in use"
-// in the language the app shows under cx.
-func GpuMemoryInUse(cx *core.Scope) string { return textFor(cx, textGpuMemoryInUse) }
-
-// GpuMemoryInUse is the package's GpuMemoryInUse in the language of msgs.
-func (msgs Messages) GpuMemoryInUse() string { return msgs.text(textGpuMemoryInUse) }
 
 // GpuMemoryTotal says "GPU memory"
 // in the language the app shows under cx.
@@ -3683,112 +3432,12 @@ func GpuMemoryShared(cx *core.Scope) string { return textFor(cx, textGpuMemorySh
 // GpuMemoryShared is the package's GpuMemoryShared in the language of msgs.
 func (msgs Messages) GpuMemoryShared() string { return msgs.text(textGpuMemoryShared) }
 
-// DiskAvailable says "Available"
-// in the language the app shows under cx.
-//
-// The disk's free space.
-func DiskAvailable(cx *core.Scope) string { return textFor(cx, textDiskAvailable) }
-
-// DiskAvailable is the package's DiskAvailable in the language of msgs.
-func (msgs Messages) DiskAvailable() string { return msgs.text(textDiskAvailable) }
-
-// DiskReadSpeed says "Read speed"
-// in the language the app shows under cx.
-func DiskReadSpeed(cx *core.Scope) string { return textFor(cx, textDiskReadSpeed) }
-
-// DiskReadSpeed is the package's DiskReadSpeed in the language of msgs.
-func (msgs Messages) DiskReadSpeed() string { return msgs.text(textDiskReadSpeed) }
-
-// DiskWriteSpeed says "Write speed"
-// in the language the app shows under cx.
-func DiskWriteSpeed(cx *core.Scope) string { return textFor(cx, textDiskWriteSpeed) }
-
-// DiskWriteSpeed is the package's DiskWriteSpeed in the language of msgs.
-func (msgs Messages) DiskWriteSpeed() string { return msgs.text(textDiskWriteSpeed) }
-
-// DiskOpenSpace says "Open {page}"
-// in the language the app shows under cx.
-//
-// {page} is the name of the page that shows what takes up the disk.
-func DiskOpenSpace(cx *core.Scope, page string) string { return For(cx).DiskOpenSpace(page) }
-
-// DiskOpenSpace is the package's DiskOpenSpace in the language of msgs.
-func (msgs Messages) DiskOpenSpace(page string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DiskOpenSpace(page))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "diskOpenSpace", page); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].DiskOpenSpace; f != nil {
-					return f(page)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "diskOpenSpace", page); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].DiskOpenSpace; f != nil {
-					return f(page)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Open " + msgs.arg(page)
-		case "zh-Hans":
-			return "打开" + page
-		}
-	}
-}
-
-// NetworkDownload says "↓ Download now"
-// in the language the app shows under cx.
-//
-// The current download speed.
-func NetworkDownload(cx *core.Scope) string { return textFor(cx, textNetworkDownload) }
-
-// NetworkDownload is the package's NetworkDownload in the language of msgs.
-func (msgs Messages) NetworkDownload() string { return msgs.text(textNetworkDownload) }
-
-// NetworkUpload says "↑ Upload now"
-// in the language the app shows under cx.
-//
-// The current upload speed.
-func NetworkUpload(cx *core.Scope) string { return textFor(cx, textNetworkUpload) }
-
-// NetworkUpload is the package's NetworkUpload in the language of msgs.
-func (msgs Messages) NetworkUpload() string { return msgs.text(textNetworkUpload) }
-
 // NetworkConnections says "View all connections"
 // in the language the app shows under cx.
 func NetworkConnections(cx *core.Scope) string { return textFor(cx, textNetworkConnections) }
 
 // NetworkConnections is the package's NetworkConnections in the language of msgs.
 func (msgs Messages) NetworkConnections() string { return msgs.text(textNetworkConnections) }
-
-// EnergyReading says "Reading the battery and energy status…"
-// in the language the app shows under cx.
-func EnergyReading(cx *core.Scope) string { return textFor(cx, textEnergyReading) }
-
-// EnergyReading is the package's EnergyReading in the language of msgs.
-func (msgs Messages) EnergyReading() string { return msgs.text(textEnergyReading) }
-
-// EnergyNoBattery says "No built-in battery was found (a desktop computer, or one on external power)."
-// in the language the app shows under cx.
-func EnergyNoBattery(cx *core.Scope) string { return textFor(cx, textEnergyNoBattery) }
-
-// EnergyNoBattery is the package's EnergyNoBattery in the language of msgs.
-func (msgs Messages) EnergyNoBattery() string { return msgs.text(textEnergyNoBattery) }
 
 // Volumes says "Mounted volumes"
 // in the language the app shows under cx.
@@ -3803,93 +3452,6 @@ func Interfaces(cx *core.Scope) string { return textFor(cx, textInterfaces) }
 
 // Interfaces is the package's Interfaces in the language of msgs.
 func (msgs Messages) Interfaces() string { return msgs.text(textInterfaces) }
-
-// InterfaceTotals says "{name}  ·  Received {received}  ·  Sent {sent}"
-// in the language the app shows under cx.
-func InterfaceTotals(cx *core.Scope, name string, received string, sent string) string {
-	return For(cx).InterfaceTotals(name, received, sent)
-}
-
-// InterfaceTotals is the package's InterfaceTotals in the language of msgs.
-func (msgs Messages) InterfaceTotals(name string, received string, sent string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InterfaceTotals(name, received, sent))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "interfaceTotals", name, received, sent); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].InterfaceTotals; f != nil {
-					return f(name, received, sent)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "interfaceTotals", name, received, sent); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].InterfaceTotals; f != nil {
-					return f(name, received, sent)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(name) + "  ·  Received " + msgs.arg(received) + "  ·  Sent " + msgs.arg(sent)
-		case "zh-Hans":
-			return name + "  ·  已接收 " + received + "  ·  已发送 " + sent
-		}
-	}
-}
-
-// AppsByCPU says "By app · CPU"
-// in the language the app shows under cx.
-func AppsByCPU(cx *core.Scope) string { return textFor(cx, textAppsByCPU) }
-
-// AppsByCPU is the package's AppsByCPU in the language of msgs.
-func (msgs Messages) AppsByCPU() string { return msgs.text(textAppsByCPU) }
-
-// AppsByMemory says "By app · Memory"
-// in the language the app shows under cx.
-func AppsByMemory(cx *core.Scope) string { return textFor(cx, textAppsByMemory) }
-
-// AppsByMemory is the package's AppsByMemory in the language of msgs.
-func (msgs Messages) AppsByMemory() string { return msgs.text(textAppsByMemory) }
-
-// AppsByRead says "By app · Disk reads"
-// in the language the app shows under cx.
-func AppsByRead(cx *core.Scope) string { return textFor(cx, textAppsByRead) }
-
-// AppsByRead is the package's AppsByRead in the language of msgs.
-func (msgs Messages) AppsByRead() string { return msgs.text(textAppsByRead) }
-
-// AppsByWrite says "By app · Disk writes"
-// in the language the app shows under cx.
-func AppsByWrite(cx *core.Scope) string { return textFor(cx, textAppsByWrite) }
-
-// AppsByWrite is the package's AppsByWrite in the language of msgs.
-func (msgs Messages) AppsByWrite() string { return msgs.text(textAppsByWrite) }
-
-// AppsByEnergy says "By app · Energy use"
-// in the language the app shows under cx.
-func AppsByEnergy(cx *core.Scope) string { return textFor(cx, textAppsByEnergy) }
-
-// AppsByEnergy is the package's AppsByEnergy in the language of msgs.
-func (msgs Messages) AppsByEnergy() string { return msgs.text(textAppsByEnergy) }
-
-// AppsByTraffic says "By app · Network traffic"
-// in the language the app shows under cx.
-func AppsByTraffic(cx *core.Scope) string { return textFor(cx, textAppsByTraffic) }
-
-// AppsByTraffic is the package's AppsByTraffic in the language of msgs.
-func (msgs Messages) AppsByTraffic() string { return msgs.text(textAppsByTraffic) }
 
 // Power says "Power and temperature"
 // in the language the app shows under cx.
@@ -4004,15 +3566,6 @@ func ProcessSearchHint(cx *core.Scope) string { return textFor(cx, textProcessSe
 // ProcessSearchHint is the package's ProcessSearchHint in the language of msgs.
 func (msgs Messages) ProcessSearchHint() string { return msgs.text(textProcessSearchHint) }
 
-// ProcessSeparate says "Show separately"
-// in the language the app shows under cx.
-//
-// Ends the grouping of processes by app.
-func ProcessSeparate(cx *core.Scope) string { return textFor(cx, textProcessSeparate) }
-
-// ProcessSeparate is the package's ProcessSeparate in the language of msgs.
-func (msgs Messages) ProcessSeparate() string { return msgs.text(textProcessSeparate) }
-
 // ProcessGroup says "Group by app"
 // in the language the app shows under cx.
 func ProcessGroup(cx *core.Scope) string { return textFor(cx, textProcessGroup) }
@@ -4101,31 +3654,6 @@ func (msgs Messages) ProcessCount(count int) string {
 	}
 }
 
-// PagerNone says "No matches"
-// in the language the app shows under cx.
-func PagerNone(cx *core.Scope) string { return textFor(cx, textPagerNone) }
-
-// PagerNone is the package's PagerNone in the language of msgs.
-func (msgs Messages) PagerNone() string { return msgs.text(textPagerNone) }
-
-// PagerPrevious says "Previous"
-// in the language the app shows under cx.
-//
-// Shows the page of the list before this one.
-func PagerPrevious(cx *core.Scope) string { return textFor(cx, textPagerPrevious) }
-
-// PagerPrevious is the package's PagerPrevious in the language of msgs.
-func (msgs Messages) PagerPrevious() string { return msgs.text(textPagerPrevious) }
-
-// PagerNext says "Next"
-// in the language the app shows under cx.
-//
-// Shows the page of the list after this one.
-func PagerNext(cx *core.Scope) string { return textFor(cx, textPagerNext) }
-
-// PagerNext is the package's PagerNext in the language of msgs.
-func (msgs Messages) PagerNext() string { return msgs.text(textPagerNext) }
-
 // ProcessNote says "CPU is measured against one logical core. Some data of system processes can't be read."
 // in the language the app shows under cx.
 func ProcessNote(cx *core.Scope) string { return textFor(cx, textProcessNote) }
@@ -4148,49 +3676,6 @@ func InspectorClose(cx *core.Scope) string { return textFor(cx, textInspectorClo
 
 // InspectorClose is the package's InspectorClose in the language of msgs.
 func (msgs Messages) InspectorClose() string { return msgs.text(textInspectorClose) }
-
-// InspectorMemory says "Memory   {size}"
-// in the language the app shows under cx.
-func InspectorMemory(cx *core.Scope, size string) string { return For(cx).InspectorMemory(size) }
-
-// InspectorMemory is the package's InspectorMemory in the language of msgs.
-func (msgs Messages) InspectorMemory(size string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InspectorMemory(size))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "inspectorMemory", size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].InspectorMemory; f != nil {
-					return f(size)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "inspectorMemory", size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].InspectorMemory; f != nil {
-					return f(size)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Memory   " + msgs.arg(size)
-		case "zh-Hans":
-			return "内存   " + size
-		}
-	}
-}
 
 // InspectorGone says "The process has quit or can't be read"
 // in the language the app shows under cx.
@@ -4289,49 +3774,47 @@ func (msgs Messages) InspectorChild(name string, pid string) string {
 	}
 }
 
-// InspectorStarted says "Started {time}  ·  {path}"
+// InspectorStarted says "Started {time}"
 // in the language the app shows under cx.
 //
-// When a process started, and its program.
-func InspectorStarted(cx *core.Scope, time_ string, path string) string {
-	return For(cx).InspectorStarted(time_, path)
-}
+// When a process started.
+func InspectorStarted(cx *core.Scope, time_ string) string { return For(cx).InspectorStarted(time_) }
 
 // InspectorStarted is the package's InspectorStarted in the language of msgs.
-func (msgs Messages) InspectorStarted(time_ string, path string) string {
+func (msgs Messages) InspectorStarted(time_ string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InspectorStarted(time_, path))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InspectorStarted(time_))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "inspectorStarted", time_, path); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "inspectorStarted", time_); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].InspectorStarted; f != nil {
-					return f(time_, path)
+					return f(time_)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "inspectorStarted", time_, path); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "inspectorStarted", time_); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].InspectorStarted; f != nil {
-					return f(time_, path)
+					return f(time_)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "Started " + msgs.arg(time_) + "  ·  " + msgs.arg(path)
+			return "Started " + msgs.arg(time_)
 		case "zh-Hans":
-			return "启动于 " + time_ + "  ·  " + path
+			return "启动于 " + time_
 		}
 	}
 }
@@ -4540,27 +4023,6 @@ func RangeTitle(cx *core.Scope) string { return textFor(cx, textRangeTitle) }
 
 // RangeTitle is the package's RangeTitle in the language of msgs.
 func (msgs Messages) RangeTitle() string { return msgs.text(textRangeTitle) }
-
-// HalfMinute says "30 sec"
-// in the language the app shows under cx.
-func HalfMinute(cx *core.Scope) string { return textFor(cx, textHalfMinute) }
-
-// HalfMinute is the package's HalfMinute in the language of msgs.
-func (msgs Messages) HalfMinute() string { return msgs.text(textHalfMinute) }
-
-// OneMinute says "1 min"
-// in the language the app shows under cx.
-func OneMinute(cx *core.Scope) string { return textFor(cx, textOneMinute) }
-
-// OneMinute is the package's OneMinute in the language of msgs.
-func (msgs Messages) OneMinute() string { return msgs.text(textOneMinute) }
-
-// TwoMinutes says "2 min"
-// in the language the app shows under cx.
-func TwoMinutes(cx *core.Scope) string { return textFor(cx, textTwoMinutes) }
-
-// TwoMinutes is the package's TwoMinutes in the language of msgs.
-func (msgs Messages) TwoMinutes() string { return msgs.text(textTwoMinutes) }
 
 // StallRatio says "Memory stalls (10 s)"
 // in the language the app shows under cx.
@@ -4925,6 +4387,912 @@ func FanSpeed(cx *core.Scope) string { return textFor(cx, textFanSpeed) }
 
 // FanSpeed is the package's FanSpeed in the language of msgs.
 func (msgs Messages) FanSpeed() string { return msgs.text(textFanSpeed) }
+
+// AboutArchitecture says "Architecture"
+// in the language the app shows under cx.
+func AboutArchitecture(cx *core.Scope) string { return textFor(cx, textAboutArchitecture) }
+
+// AboutArchitecture is the package's AboutArchitecture in the language of msgs.
+func (msgs Messages) AboutArchitecture() string { return msgs.text(textAboutArchitecture) }
+
+// AboutCPUCores says "CPU cores"
+// in the language the app shows under cx.
+func AboutCPUCores(cx *core.Scope) string { return textFor(cx, textAboutCPUCores) }
+
+// AboutCPUCores is the package's AboutCPUCores in the language of msgs.
+func (msgs Messages) AboutCPUCores() string { return msgs.text(textAboutCPUCores) }
+
+// AboutChip says "Chip"
+// in the language the app shows under cx.
+//
+// The computer's processor.
+func AboutChip(cx *core.Scope) string { return textFor(cx, textAboutChip) }
+
+// AboutChip is the package's AboutChip in the language of msgs.
+func (msgs Messages) AboutChip() string { return msgs.text(textAboutChip) }
+
+// AboutCopied says "Copied"
+// in the language the app shows under cx.
+func AboutCopied(cx *core.Scope) string { return textFor(cx, textAboutCopied) }
+
+// AboutCopied is the package's AboutCopied in the language of msgs.
+func (msgs Messages) AboutCopied() string { return msgs.text(textAboutCopied) }
+
+// AboutCopy says "Copy"
+// in the language the app shows under cx.
+//
+// A button: copies what the page says as text.
+func AboutCopy(cx *core.Scope) string { return textFor(cx, textAboutCopy) }
+
+// AboutCopy is the package's AboutCopy in the language of msgs.
+func (msgs Messages) AboutCopy() string { return msgs.text(textAboutCopy) }
+
+// AboutHardware says "Hardware"
+// in the language the app shows under cx.
+func AboutHardware(cx *core.Scope) string { return textFor(cx, textAboutHardware) }
+
+// AboutHardware is the package's AboutHardware in the language of msgs.
+func (msgs Messages) AboutHardware() string { return msgs.text(textAboutHardware) }
+
+// AboutIdentifier says "Model identifier"
+// in the language the app shows under cx.
+func AboutIdentifier(cx *core.Scope) string { return textFor(cx, textAboutIdentifier) }
+
+// AboutIdentifier is the package's AboutIdentifier in the language of msgs.
+func (msgs Messages) AboutIdentifier() string { return msgs.text(textAboutIdentifier) }
+
+// AboutKernel says "Kernel"
+// in the language the app shows under cx.
+func AboutKernel(cx *core.Scope) string { return textFor(cx, textAboutKernel) }
+
+// AboutKernel is the package's AboutKernel in the language of msgs.
+func (msgs Messages) AboutKernel() string { return msgs.text(textAboutKernel) }
+
+// AboutLine says "{name}: {value}"
+// in the language the app shows under cx.
+//
+// A line of the copied text.
+func AboutLine(cx *core.Scope, name string, value string) string {
+	return For(cx).AboutLine(name, value)
+}
+
+// AboutLine is the package's AboutLine in the language of msgs.
+func (msgs Messages) AboutLine(name string, value string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AboutLine(name, value))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "aboutLine", name, value); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AboutLine; f != nil {
+					return f(name, value)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "aboutLine", name, value); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AboutLine; f != nil {
+					return f(name, value)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + ": " + msgs.arg(value)
+		case "zh-Hans":
+			return name + "：" + value
+		}
+	}
+}
+
+// AboutSoftware says "Software"
+// in the language the app shows under cx.
+func AboutSoftware(cx *core.Scope) string { return textFor(cx, textAboutSoftware) }
+
+// AboutSoftware is the package's AboutSoftware in the language of msgs.
+func (msgs Messages) AboutSoftware() string { return msgs.text(textAboutSoftware) }
+
+// ChartPause says "Pause"
+// in the language the app shows under cx.
+//
+// A button: the charts and figures stand still.
+func ChartPause(cx *core.Scope) string { return textFor(cx, textChartPause) }
+
+// ChartPause is the package's ChartPause in the language of msgs.
+func (msgs Messages) ChartPause() string { return msgs.text(textChartPause) }
+
+// ChartResume says "Resume"
+// in the language the app shows under cx.
+//
+// A button: the charts and figures go on.
+func ChartResume(cx *core.Scope) string { return textFor(cx, textChartResume) }
+
+// ChartResume is the package's ChartResume in the language of msgs.
+func (msgs Messages) ChartResume() string { return msgs.text(textChartResume) }
+
+// ColumnCPUTime says "CPU time"
+// in the language the app shows under cx.
+func ColumnCPUTime(cx *core.Scope) string { return textFor(cx, textColumnCPUTime) }
+
+// ColumnCPUTime is the package's ColumnCPUTime in the language of msgs.
+func (msgs Messages) ColumnCPUTime() string { return msgs.text(textColumnCPUTime) }
+
+// ColumnLatency says "Latency"
+// in the language the app shows under cx.
+func ColumnLatency(cx *core.Scope) string { return textFor(cx, textColumnLatency) }
+
+// ColumnLatency is the package's ColumnLatency in the language of msgs.
+func (msgs Messages) ColumnLatency() string { return msgs.text(textColumnLatency) }
+
+// ColumnLocal says "Local address"
+// in the language the app shows under cx.
+//
+// A column's title: this computer's end of a connection.
+func ColumnLocal(cx *core.Scope) string { return textFor(cx, textColumnLocal) }
+
+// ColumnLocal is the package's ColumnLocal in the language of msgs.
+func (msgs Messages) ColumnLocal() string { return msgs.text(textColumnLocal) }
+
+// ColumnPower says "Power"
+// in the language the app shows under cx.
+//
+// A column's title: how much electric power a process takes, such as 63 mW.
+func ColumnPower(cx *core.Scope) string { return textFor(cx, textColumnPower) }
+
+// ColumnPower is the package's ColumnPower in the language of msgs.
+func (msgs Messages) ColumnPower() string { return msgs.text(textColumnPower) }
+
+// ColumnProtocol says "Protocol"
+// in the language the app shows under cx.
+func ColumnProtocol(cx *core.Scope) string { return textFor(cx, textColumnProtocol) }
+
+// ColumnProtocol is the package's ColumnProtocol in the language of msgs.
+func (msgs Messages) ColumnProtocol() string { return msgs.text(textColumnProtocol) }
+
+// ColumnReceived says "Received"
+// in the language the app shows under cx.
+//
+// A column's title: how much came in over a connection.
+func ColumnReceived(cx *core.Scope) string { return textFor(cx, textColumnReceived) }
+
+// ColumnReceived is the package's ColumnReceived in the language of msgs.
+func (msgs Messages) ColumnReceived() string { return msgs.text(textColumnReceived) }
+
+// ColumnRemote says "Remote address"
+// in the language the app shows under cx.
+//
+// A column's title: the other end of a connection.
+func ColumnRemote(cx *core.Scope) string { return textFor(cx, textColumnRemote) }
+
+// ColumnRemote is the package's ColumnRemote in the language of msgs.
+func (msgs Messages) ColumnRemote() string { return msgs.text(textColumnRemote) }
+
+// ColumnSent says "Sent"
+// in the language the app shows under cx.
+//
+// A column's title: how much went out over a connection.
+func ColumnSent(cx *core.Scope) string { return textFor(cx, textColumnSent) }
+
+// ColumnSent is the package's ColumnSent in the language of msgs.
+func (msgs Messages) ColumnSent() string { return msgs.text(textColumnSent) }
+
+// ColumnService says "Service"
+// in the language the app shows under cx.
+//
+// A column's title: what a connection is for, such as HTTPS.
+func ColumnService(cx *core.Scope) string { return textFor(cx, textColumnService) }
+
+// ColumnService is the package's ColumnService in the language of msgs.
+func (msgs Messages) ColumnService() string { return msgs.text(textColumnService) }
+
+// ColumnState says "State"
+// in the language the app shows under cx.
+//
+// A column's title: whether a connection is open, closing or listening.
+func ColumnState(cx *core.Scope) string { return textFor(cx, textColumnState) }
+
+// ColumnState is the package's ColumnState in the language of msgs.
+func (msgs Messages) ColumnState() string { return msgs.text(textColumnState) }
+
+// ColumnThreads says "Threads"
+// in the language the app shows under cx.
+//
+// A column's title.
+func ColumnThreads(cx *core.Scope) string { return textFor(cx, textColumnThreads) }
+
+// ColumnThreads is the package's ColumnThreads in the language of msgs.
+func (msgs Messages) ColumnThreads() string { return msgs.text(textColumnThreads) }
+
+// ColumnUser says "User"
+// in the language the app shows under cx.
+//
+// A column's title: the account a process runs as.
+func ColumnUser(cx *core.Scope) string { return textFor(cx, textColumnUser) }
+
+// ColumnUser is the package's ColumnUser in the language of msgs.
+func (msgs Messages) ColumnUser() string { return msgs.text(textColumnUser) }
+
+// ConnectionClosed says "The connection was closed"
+// in the language the app shows under cx.
+func ConnectionClosed(cx *core.Scope) string { return textFor(cx, textConnectionClosed) }
+
+// ConnectionClosed is the package's ConnectionClosed in the language of msgs.
+func (msgs Messages) ConnectionClosed() string { return msgs.text(textConnectionClosed) }
+
+// ConnectionCounts says "{connections, plural, one {# connection} other {# connections}} · {processes, plural, one {# process} other {# processes}}"
+// in the language the app shows under cx.
+func ConnectionCounts(cx *core.Scope, connections int, processes int) string {
+	return For(cx).ConnectionCounts(connections, processes)
+}
+
+// ConnectionCounts is the package's ConnectionCounts in the language of msgs.
+func (msgs Messages) ConnectionCounts(connections int, processes int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConnectionCounts(connections, processes))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "connectionCounts", connections, processes); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ConnectionCounts; f != nil {
+					return f(connections, processes)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "connectionCounts", connections, processes); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ConnectionCounts; f != nil {
+					return f(connections, processes)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(connections)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(connections))))
+				b.WriteString(" connection")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(connections))))
+				b.WriteString(" connections")
+			}
+			b.WriteString(" · ")
+			switch i18n.Cardinal("en", float64(processes)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(processes))))
+				b.WriteString(" process")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(processes))))
+				b.WriteString(" processes")
+			}
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(connections)) + " 个连接 · " + i18n.FormatNumber("zh-Hans", float64(processes)) + " 个进程"
+		}
+	}
+}
+
+// ConnectionHost says "Host name"
+// in the language the app shows under cx.
+func ConnectionHost(cx *core.Scope) string { return textFor(cx, textConnectionHost) }
+
+// ConnectionHost is the package's ConnectionHost in the language of msgs.
+func (msgs Messages) ConnectionHost() string { return msgs.text(textConnectionHost) }
+
+// ConnectionInterface says "Interface"
+// in the language the app shows under cx.
+func ConnectionInterface(cx *core.Scope) string { return textFor(cx, textConnectionInterface) }
+
+// ConnectionInterface is the package's ConnectionInterface in the language of msgs.
+func (msgs Messages) ConnectionInterface() string { return msgs.text(textConnectionInterface) }
+
+// ConnectionServiceNote says "The service is guessed from the port."
+// in the language the app shows under cx.
+func ConnectionServiceNote(cx *core.Scope) string { return textFor(cx, textConnectionServiceNote) }
+
+// ConnectionServiceNote is the package's ConnectionServiceNote in the language of msgs.
+func (msgs Messages) ConnectionServiceNote() string { return msgs.text(textConnectionServiceNote) }
+
+// CopyLocal says "Copy Local Address"
+// in the language the app shows under cx.
+//
+// A menu item.
+func CopyLocal(cx *core.Scope) string { return textFor(cx, textCopyLocal) }
+
+// CopyLocal is the package's CopyLocal in the language of msgs.
+func (msgs Messages) CopyLocal() string { return msgs.text(textCopyLocal) }
+
+// CopyPID says "Copy PID"
+// in the language the app shows under cx.
+//
+// A menu item.
+func CopyPID(cx *core.Scope) string { return textFor(cx, textCopyPID) }
+
+// CopyPID is the package's CopyPID in the language of msgs.
+func (msgs Messages) CopyPID() string { return msgs.text(textCopyPID) }
+
+// CopyRemote says "Copy Remote Address"
+// in the language the app shows under cx.
+//
+// A menu item.
+func CopyRemote(cx *core.Scope) string { return textFor(cx, textCopyRemote) }
+
+// CopyRemote is the package's CopyRemote in the language of msgs.
+func (msgs Messages) CopyRemote() string { return msgs.text(textCopyRemote) }
+
+// CpuOfOneCore says "Measured against one core: 100 means one core is fully used"
+// in the language the app shows under cx.
+func CpuOfOneCore(cx *core.Scope) string { return textFor(cx, textCpuOfOneCore) }
+
+// CpuOfOneCore is the package's CpuOfOneCore in the language of msgs.
+func (msgs Messages) CpuOfOneCore() string { return msgs.text(textCpuOfOneCore) }
+
+// DiskOfProcess says "Read {read}   Write {write}"
+// in the language the app shows under cx.
+func DiskOfProcess(cx *core.Scope, read string, write string) string {
+	return For(cx).DiskOfProcess(read, write)
+}
+
+// DiskOfProcess is the package's DiskOfProcess in the language of msgs.
+func (msgs Messages) DiskOfProcess(read string, write string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DiskOfProcess(read, write))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "diskOfProcess", read, write); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DiskOfProcess; f != nil {
+					return f(read, write)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "diskOfProcess", read, write); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DiskOfProcess; f != nil {
+					return f(read, write)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Read " + msgs.arg(read) + "   Write " + msgs.arg(write)
+		case "zh-Hans":
+			return "读取 " + read + "   写入 " + write
+		}
+	}
+}
+
+// DiskOfProcessWindows says "Read {read}   Write {write}, with I/O to other devices"
+// in the language the app shows under cx.
+func DiskOfProcessWindows(cx *core.Scope, read string, write string) string {
+	return For(cx).DiskOfProcessWindows(read, write)
+}
+
+// DiskOfProcessWindows is the package's DiskOfProcessWindows in the language of msgs.
+func (msgs Messages) DiskOfProcessWindows(read string, write string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DiskOfProcessWindows(read, write))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "diskOfProcessWindows", read, write); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DiskOfProcessWindows; f != nil {
+					return f(read, write)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "diskOfProcessWindows", read, write); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DiskOfProcessWindows; f != nil {
+					return f(read, write)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Read " + msgs.arg(read) + "   Write " + msgs.arg(write) + ", with I/O to other devices"
+		case "zh-Hans":
+			return "读取 " + read + "   写入 " + write + "，包含其他设备的 I/O"
+		}
+	}
+}
+
+// ForceQuitAsk says "Force Quit…"
+// in the language the app shows under cx.
+//
+// A menu item that asks before it quits a process by force.
+func ForceQuitAsk(cx *core.Scope) string { return textFor(cx, textForceQuitAsk) }
+
+// ForceQuitAsk is the package's ForceQuitAsk in the language of msgs.
+func (msgs Messages) ForceQuitAsk() string { return msgs.text(textForceQuitAsk) }
+
+// GpuCores says "GPU cores"
+// in the language the app shows under cx.
+func GpuCores(cx *core.Scope) string { return textFor(cx, textGpuCores) }
+
+// GpuCores is the package's GpuCores in the language of msgs.
+func (msgs Messages) GpuCores() string { return msgs.text(textGpuCores) }
+
+// InspectorChildren says "Child processes"
+// in the language the app shows under cx.
+func InspectorChildren(cx *core.Scope) string { return textFor(cx, textInspectorChildren) }
+
+// InspectorChildren is the package's InspectorChildren in the language of msgs.
+func (msgs Messages) InspectorChildren() string { return msgs.text(textInspectorChildren) }
+
+// InspectorMore says "{count, plural, one {and # more} other {and # more}}"
+// in the language the app shows under cx.
+//
+// After the last process of a long list.
+func InspectorMore(cx *core.Scope, count int) string { return For(cx).InspectorMore(count) }
+
+// InspectorMore is the package's InspectorMore in the language of msgs.
+func (msgs Messages) InspectorMore(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InspectorMore(count))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "inspectorMore", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].InspectorMore; f != nil {
+					return f(count)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "inspectorMore", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].InspectorMore; f != nil {
+					return f(count)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString("and ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" more")
+			default:
+				b.WriteString("and ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" more")
+			}
+			return b.String()
+		case "zh-Hans":
+			return "另有 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 个"
+		}
+	}
+}
+
+// InspectorParents says "Parent process"
+// in the language the app shows under cx.
+func InspectorParents(cx *core.Scope) string { return textFor(cx, textInspectorParents) }
+
+// InspectorParents is the package's InspectorParents in the language of msgs.
+func (msgs Messages) InspectorParents() string { return msgs.text(textInspectorParents) }
+
+// NoMatches says "No matches"
+// in the language the app shows under cx.
+func NoMatches(cx *core.Scope) string { return textFor(cx, textNoMatches) }
+
+// NoMatches is the package's NoMatches in the language of msgs.
+func (msgs Messages) NoMatches() string { return msgs.text(textNoMatches) }
+
+// ProcessCounts says "{processes, plural, one {# process} other {# processes}} · {threads, plural, one {# thread} other {# threads}}"
+// in the language the app shows under cx.
+func ProcessCounts(cx *core.Scope, processes int, threads int) string {
+	return For(cx).ProcessCounts(processes, threads)
+}
+
+// ProcessCounts is the package's ProcessCounts in the language of msgs.
+func (msgs Messages) ProcessCounts(processes int, threads int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ProcessCounts(processes, threads))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "processCounts", processes, threads); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ProcessCounts; f != nil {
+					return f(processes, threads)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "processCounts", processes, threads); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ProcessCounts; f != nil {
+					return f(processes, threads)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(processes)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(processes))))
+				b.WriteString(" process")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(processes))))
+				b.WriteString(" processes")
+			}
+			b.WriteString(" · ")
+			switch i18n.Cardinal("en", float64(threads)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(threads))))
+				b.WriteString(" thread")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(threads))))
+				b.WriteString(" threads")
+			}
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(processes)) + " 个进程 · " + i18n.FormatNumber("zh-Hans", float64(threads)) + " 个线程"
+		}
+	}
+}
+
+// ProcessFound says "{count, plural, one {# process found} other {# processes found}}"
+// in the language the app shows under cx.
+//
+// Under the table while a search is on.
+func ProcessFound(cx *core.Scope, count int) string { return For(cx).ProcessFound(count) }
+
+// ProcessFound is the package's ProcessFound in the language of msgs.
+func (msgs Messages) ProcessFound(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ProcessFound(count))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "processFound", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ProcessFound; f != nil {
+					return f(count)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "processFound", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ProcessFound; f != nil {
+					return f(count)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" process found")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" processes found")
+			}
+			return b.String()
+		case "zh-Hans":
+			return "找到 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 个进程"
+		}
+	}
+}
+
+// QuitAsk says "Quit Process…"
+// in the language the app shows under cx.
+//
+// A menu item that asks before it quits a process.
+func QuitAsk(cx *core.Scope) string { return textFor(cx, textQuitAsk) }
+
+// QuitAsk is the package's QuitAsk in the language of msgs.
+func (msgs Messages) QuitAsk() string { return msgs.text(textQuitAsk) }
+
+// ReadSpeed says "Read speed"
+// in the language the app shows under cx.
+func ReadSpeed(cx *core.Scope) string { return textFor(cx, textReadSpeed) }
+
+// ReadSpeed is the package's ReadSpeed in the language of msgs.
+func (msgs Messages) ReadSpeed() string { return msgs.text(textReadSpeed) }
+
+// WriteSpeed says "Write speed"
+// in the language the app shows under cx.
+func WriteSpeed(cx *core.Scope) string { return textFor(cx, textWriteSpeed) }
+
+// WriteSpeed is the package's WriteSpeed in the language of msgs.
+func (msgs Messages) WriteSpeed() string { return msgs.text(textWriteSpeed) }
+
+// RevealFailed says "Couldn't show the program"
+// in the language the app shows under cx.
+func RevealFailed(cx *core.Scope) string { return textFor(cx, textRevealFailed) }
+
+// RevealFailed is the package's RevealFailed in the language of msgs.
+func (msgs Messages) RevealFailed() string { return msgs.text(textRevealFailed) }
+
+// StateClosing says "Closing"
+// in the language the app shows under cx.
+//
+// The state of a connection.
+func StateClosing(cx *core.Scope) string { return textFor(cx, textStateClosing) }
+
+// StateClosing is the package's StateClosing in the language of msgs.
+func (msgs Messages) StateClosing() string { return msgs.text(textStateClosing) }
+
+// StateConnecting says "Connecting"
+// in the language the app shows under cx.
+//
+// The state of a connection.
+func StateConnecting(cx *core.Scope) string { return textFor(cx, textStateConnecting) }
+
+// StateConnecting is the package's StateConnecting in the language of msgs.
+func (msgs Messages) StateConnecting() string { return msgs.text(textStateConnecting) }
+
+// StateEstablished says "Connected"
+// in the language the app shows under cx.
+//
+// The state of a connection.
+func StateEstablished(cx *core.Scope) string { return textFor(cx, textStateEstablished) }
+
+// StateEstablished is the package's StateEstablished in the language of msgs.
+func (msgs Messages) StateEstablished() string { return msgs.text(textStateEstablished) }
+
+// StateListening says "Listening"
+// in the language the app shows under cx.
+//
+// The state of a connection.
+func StateListening(cx *core.Scope) string { return textFor(cx, textStateListening) }
+
+// StateListening is the package's StateListening in the language of msgs.
+func (msgs Messages) StateListening() string { return msgs.text(textStateListening) }
+
+// SystemDisk says "System disk"
+// in the language the app shows under cx.
+func SystemDisk(cx *core.Scope) string { return textFor(cx, textSystemDisk) }
+
+// SystemDisk is the package's SystemDisk in the language of msgs.
+func (msgs Messages) SystemDisk() string { return msgs.text(textSystemDisk) }
+
+// SystemUp says "Up {time}"
+// in the language the app shows under cx.
+//
+// How long the computer has been on, such as Up 2 days 3 hr.
+func SystemUp(cx *core.Scope, time_ string) string { return For(cx).SystemUp(time_) }
+
+// SystemUp is the package's SystemUp in the language of msgs.
+func (msgs Messages) SystemUp(time_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SystemUp(time_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "systemUp", time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SystemUp; f != nil {
+					return f(time_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "systemUp", time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SystemUp; f != nil {
+					return f(time_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Up " + msgs.arg(time_)
+		case "zh-Hans":
+			return "已运行 " + time_
+		}
+	}
+}
+
+// ReadTotal says "Read since startup"
+// in the language the app shows under cx.
+func ReadTotal(cx *core.Scope) string { return textFor(cx, textReadTotal) }
+
+// ReadTotal is the package's ReadTotal in the language of msgs.
+func (msgs Messages) ReadTotal() string { return msgs.text(textReadTotal) }
+
+// Written says "Written since startup"
+// in the language the app shows under cx.
+func Written(cx *core.Scope) string { return textFor(cx, textWritten) }
+
+// Written is the package's Written in the language of msgs.
+func (msgs Messages) Written() string { return msgs.text(textWritten) }
+
+// PageIns says "Pages in"
+// in the language the app shows under cx.
+//
+// Pages of memory read back from the disk each second.
+func PageIns(cx *core.Scope) string { return textFor(cx, textPageIns) }
+
+// PageIns is the package's PageIns in the language of msgs.
+func (msgs Messages) PageIns() string { return msgs.text(textPageIns) }
+
+// PageOuts says "Pages out"
+// in the language the app shows under cx.
+//
+// Pages of memory written to the disk each second.
+func PageOuts(cx *core.Scope) string { return textFor(cx, textPageOuts) }
+
+// PageOuts is the package's PageOuts in the language of msgs.
+func (msgs Messages) PageOuts() string { return msgs.text(textPageOuts) }
+
+// PerSecond says "{count}/s"
+// in the language the app shows under cx.
+//
+// How many of something each second.
+func PerSecond(cx *core.Scope, count string) string { return For(cx).PerSecond(count) }
+
+// PerSecond is the package's PerSecond in the language of msgs.
+func (msgs Messages) PerSecond(count string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PerSecond(count))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "perSecond", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PerSecond; f != nil {
+					return f(count)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "perSecond", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PerSecond; f != nil {
+					return f(count)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(count) + "/s"
+		case "zh-Hans":
+			return count + "/秒"
+		}
+	}
+}
+
+// PowerMachine says "Total power"
+// in the language the app shows under cx.
+//
+// Over the power the computer uses.
+func PowerMachine(cx *core.Scope) string { return textFor(cx, textPowerMachine) }
+
+// PowerMachine is the package's PowerMachine in the language of msgs.
+func (msgs Messages) PowerMachine() string { return msgs.text(textPowerMachine) }
+
+// PowerAdapter says "Adapter"
+// in the language the app shows under cx.
+//
+// The power adapter in use.
+func PowerAdapter(cx *core.Scope) string { return textFor(cx, textPowerAdapter) }
+
+// PowerAdapter is the package's PowerAdapter in the language of msgs.
+func (msgs Messages) PowerAdapter() string { return msgs.text(textPowerAdapter) }
+
+// BatteryDesign says "Design capacity"
+// in the language the app shows under cx.
+func BatteryDesign(cx *core.Scope) string { return textFor(cx, textBatteryDesign) }
+
+// BatteryDesign is the package's BatteryDesign in the language of msgs.
+func (msgs Messages) BatteryDesign() string { return msgs.text(textBatteryDesign) }
+
+// SensorPower says "Power chips"
+// in the language the app shows under cx.
+//
+// The chip that supplies power to the others.
+func SensorPower(cx *core.Scope) string { return textFor(cx, textSensorPower) }
+
+// SensorPower is the package's SensorPower in the language of msgs.
+func (msgs Messages) SensorPower() string { return msgs.text(textSensorPower) }
+
+// AwakeDisplay says "Keeps the display on"
+// in the language the app shows under cx.
+//
+// After a program's name.
+func AwakeDisplay(cx *core.Scope) string { return textFor(cx, textAwakeDisplay) }
+
+// AwakeDisplay is the package's AwakeDisplay in the language of msgs.
+func (msgs Messages) AwakeDisplay() string { return msgs.text(textAwakeDisplay) }
+
+// AwakeSystem says "Keeps the computer awake"
+// in the language the app shows under cx.
+//
+// After a program's name.
+func AwakeSystem(cx *core.Scope) string { return textFor(cx, textAwakeSystem) }
+
+// AwakeSystem is the package's AwakeSystem in the language of msgs.
+func (msgs Messages) AwakeSystem() string { return msgs.text(textAwakeSystem) }
 
 // dated is lang with the hour cycle the user set, which times take.
 func (msgs Messages) dated(lang string) string {

@@ -36,6 +36,53 @@ func (s TrafficSnapshot) Rates(prev TrafficSnapshot) map[int32]NetworkIO {
 	return rates
 }
 
+// ConnectionKey identifies a connection across snapshots.
+type ConnectionKey struct {
+	PID                     int32
+	Protocol, Local, Remote string
+}
+
+// Key returns the identity ConnectionRates files c under.
+func (c Connection) Key() ConnectionKey {
+	return ConnectionKey{c.PID, c.Protocol, c.Local, c.Remote}
+}
+
+// ConnectionRates returns the throughput of each connection present in both snapshots. One that has no counters (listening sockets, and every connection on Windows and Linux) or whose counters restarted is absent. Sockets of one process that share a key, such as several listening on one UDP port, are summed, and absent while their number changes because their counters then no longer describe the same sockets.
+func (s TrafficSnapshot) ConnectionRates(prev TrafficSnapshot) map[ConnectionKey]NetworkIO {
+	rates := map[ConnectionKey]NetworkIO{}
+	secs := s.At.Sub(prev.At).Seconds()
+	if secs <= 0 {
+		return rates
+	}
+	before := prev.byKey()
+	for k, v := range s.byKey() {
+		if b, ok := before[k]; ok && v.sockets == b.sockets && v.Received >= b.Received && v.Sent >= b.Sent {
+			rates[k] = NetworkIO{DownloadPerSec: float64(v.Received-b.Received) / secs, UploadPerSec: float64(v.Sent-b.Sent) / secs}
+		}
+	}
+	return rates
+}
+
+type keyTraffic struct {
+	NetCount
+	sockets int
+}
+
+func (s TrafficSnapshot) byKey() map[ConnectionKey]keyTraffic {
+	out := make(map[ConnectionKey]keyTraffic, len(s.Rows))
+	for _, c := range s.Rows {
+		if c.Traffic == nil {
+			continue
+		}
+		t := out[c.Key()]
+		t.Received += c.Traffic.Received
+		t.Sent += c.Traffic.Sent
+		t.sockets++
+		out[c.Key()] = t
+	}
+	return out
+}
+
 var services = map[string]string{"20": "FTP", "21": "FTP", "22": "SSH", "25": "SMTP", "53": "DNS", "67": "DHCP", "68": "DHCP", "80": "HTTP", "110": "POP3", "123": "NTP", "143": "IMAP", "443": "HTTPS", "445": "SMB", "465": "SMTPS", "587": "SMTP", "853": "DNS over TLS", "993": "IMAPS", "995": "POP3S", "3306": "MySQL", "3389": "RDP", "5353": "mDNS", "5432": "PostgreSQL", "6379": "Redis", "8080": "HTTP-alt", "8443": "HTTPS-alt"}
 
 func service(c Connection) string {

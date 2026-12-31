@@ -26,6 +26,9 @@ type Page struct {
 // ToastShownKey provides whether the shell's toast shows at the bottom of the page area (reading it subscribes), so a Page's Footer rises above it. The shell provides it; without it the footer never rises.
 var ToastShownKey = core.NewKey[func() bool]("spruce.toast-shown", nil)
 
+// PageMargin is what a page that lays itself out keeps from the sides of the main area, as Page does.
+const PageMargin core.Points = pageMargin
+
 // Page spacing: the margins, the gap between the children, and the bottom of the content or of the footer.
 const (
 	pageMargin = 32

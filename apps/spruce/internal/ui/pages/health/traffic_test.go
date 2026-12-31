@@ -17,8 +17,8 @@ func TestSharedTrafficLifetime(t *testing.T) {
 		Provide(cx, Deps{})
 		page, panel = core.NewSignal(cx, true), core.NewSignal(cx, true)
 		return core.View{Children: []core.Node{
-			core.Show{When: page.Get, Then: func(cx *core.Scope) core.Node { first = watchTraffic(cx, nil); return core.View{} }},
-			core.Show{When: panel.Get, Then: func(cx *core.Scope) core.Node { second = watchTraffic(cx, nil); return core.View{} }},
+			core.Show{When: page.Get, Then: func(cx *core.Scope) core.Node { first = watchTraffic(cx, nil, false); return core.View{} }},
+			core.Show{When: panel.Get, Then: func(cx *core.Scope) core.Node { second = watchTraffic(cx, nil, false); return core.View{} }},
 		}}
 	})
 	a.Settle()

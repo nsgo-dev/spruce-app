@@ -128,19 +128,29 @@ func Tooltip(s string) core.Node {
 		Children: []core.Node{Text(s, FontSmall, Regular, ColorText)}}
 }
 
-// IconButton is a 30-point round button showing only a glyph (.icon-button), such as 在访达中显示; Label names it for assistive technology and its tooltip.
+// IconButton is a 30-point round button showing only a glyph (.icon-button), such as 在访达中显示; Label names it for assistive technology and its tooltip. GlyphFunc and LabelFunc take their place on a button that says what it does next.
 type IconButton struct {
-	Glyph    string
-	Label    string
-	Disabled func() bool
-	OnPress  func()
-	TestID   string
+	Glyph     string
+	Label     string
+	GlyphFunc func() string
+	LabelFunc func() string
+	Disabled  func() bool
+	OnPress   func()
+	TestID    string
 }
 
 // Render implements core.Node.
 func (b IconButton) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
-	return core.View{Role: core.RoleButton, Label: b.Label, TestID: b.TestID, Tooltip: TooltipOf(p, b.Label), Disabled: b.Disabled,
+	tip := TooltipOf(p, b.Label)
+	if b.LabelFunc != nil {
+		tip = TooltipFunc(p, b.LabelFunc)
+	}
+	var glyph core.Node = Glyph{Name: b.Glyph, Size: 16, Color: core.CurrentColor}
+	if b.GlyphFunc != nil {
+		glyph = core.Dynamic(func(*core.Scope) core.Node { return Glyph{Name: b.GlyphFunc(), Size: 16, Color: core.CurrentColor} })
+	}
+	return core.View{Role: core.RoleButton, Label: b.Label, LabelFunc: b.LabelFunc, TestID: b.TestID, Tooltip: tip, Disabled: b.Disabled,
 		Style: Pressable(core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,
 			JustifyContent: core.JustifyCenter, Color: p.TextSecondary, Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 2),
 			Hover:    &core.Style{Background: p.SurfaceButtonGhost, Color: p.Text},
@@ -150,5 +160,5 @@ func (b IconButton) Render(cx *core.Scope) core.Node {
 				b.OnPress()
 			}
 		},
-		Children: []core.Node{Glyph{Name: b.Glyph, Size: 16, Color: core.CurrentColor}}}
+		Children: []core.Node{glyph}}
 }

@@ -3,6 +3,7 @@ package healthfake
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -17,6 +18,13 @@ type Service struct {
 	// Fail is how many of the next watches end at once, as a watch that failed.
 	Fail int
 
+	// Kept is what Points returns.
+	Kept []sysinfo.Point
+
+	// Light is what a light watch gets as it starts, nil for nothing.
+	Light *sysinfo.Vitals
+
+	light   []*lightWatch
 	watches int
 	send    func(sysinfo.Vitals) error
 	active  bool
@@ -32,6 +40,11 @@ func (s *Service) Info(context.Context) sysinfo.SystemInfo {
 // Watch implements the page's Service: it records send and waits for ctx, unless Fail asks it to end at once.
 func (s *Service) Watch(ctx context.Context, send func(sysinfo.Vitals) error) {
 	s.mu.Lock()
+	// The watch of a page that went before its goroutine ran must not take the place of the next page's.
+	if ctx.Err() != nil {
+		s.mu.Unlock()
+		return
+	}
 	s.watches++
 	if s.Fail > 0 {
 		s.Fail--
@@ -47,6 +60,43 @@ func (s *Service) Watch(ctx context.Context, send func(sysinfo.Vitals) error) {
 		s.send, s.active = nil, false
 	}
 	s.mu.Unlock()
+}
+
+// lightWatch is an open light watch.
+type lightWatch struct{ send func(sysinfo.Vitals) error }
+
+// WatchLight implements the page's Service, apart from Watch: only SendLight reaches it. The sidebar and a page can watch at once.
+func (s *Service) WatchLight(ctx context.Context, send func(sysinfo.Vitals) error) {
+	w := &lightWatch{send}
+	s.mu.Lock()
+	s.light = append(s.light, w)
+	s.mu.Unlock()
+	if s.Light != nil {
+		_ = send(*s.Light)
+	}
+	<-ctx.Done()
+	s.mu.Lock()
+	s.light = slices.DeleteFunc(s.light, func(o *lightWatch) bool { return o == w })
+	s.mu.Unlock()
+}
+
+// SendLight delivers a sample through the open light watches; it reports whether one took it.
+func (s *Service) SendLight(v sysinfo.Vitals) bool {
+	s.mu.Lock()
+	open := slices.Clone(s.light)
+	s.mu.Unlock()
+	taken := false
+	for _, w := range open {
+		taken = w.send(v) == nil || taken
+	}
+	return taken
+}
+
+// Points implements the page's Service.
+func (s *Service) Points() []sysinfo.Point {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.Kept
 }
 
 // Send delivers samples through the open watch, from the test's goroutine as the sampler's would; it reports whether a watch was open.

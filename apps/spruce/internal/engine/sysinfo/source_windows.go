@@ -7,6 +7,7 @@ import (
 
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/mem"
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -25,10 +26,16 @@ func loadAverage(context.Context) (*LoadAverage, error) { return nil, nil }
 // memoryPressure: Windows reports no memory pressure level.
 func memoryPressure() (MemoryPressure, error) { return "", nil }
 
-// fillMemoryBreakdown maps Windows physical memory into App (used) and Available.
-func fillMemoryBreakdown(m *MemoryStats, vm *mem.VirtualMemoryStat) {
+func pressurePercent() *float64 { return nil }
+
+// isPhysicalDisk: gopsutil lists only fixed drives here, by letter.
+func isPhysicalDisk(string) bool { return true }
+
+// fillMemoryBreakdown maps Windows physical memory into App (used) and Available. It counts no pages.
+func fillMemoryBreakdown(m *MemoryStats, vm *mem.VirtualMemoryStat) *PageCount {
 	m.App = vm.Used
 	m.Cached = vm.Cached
+	return nil
 }
 
 // platformInfo fills the edition ("Windows 11 Pro"), the feature update ("24H2") and build from gopsutil, and the model from the BIOS values Windows copies to the registry.
@@ -44,7 +51,15 @@ func platformInfo(ctx context.Context, info *SystemInfo) {
 		}
 	}
 	info.Model = biosModel()
+	// GetNativeSystemInfo, which gopsutil asks, tells an x64 app emulated on ARM that the machine is x64.
+	var process, native uint16
+	if err := windows.IsWow64Process2(windows.CurrentProcess(), &process, &native); err == nil && native == imageFileMachineARM64 {
+		info.Architecture = "arm64"
+	}
 }
+
+// imageFileMachineARM64 is winnt.h's IMAGE_FILE_MACHINE_ARM64.
+const imageFileMachineARM64 = 0xaa64
 
 // biosModel is "<SystemManufacturer> <SystemProductName>" from HKLM\HARDWARE\DESCRIPTION\System\BIOS, e.g. "LENOVO 21HD", leaving out what is missing or a vendor placeholder.
 func biosModel() string {

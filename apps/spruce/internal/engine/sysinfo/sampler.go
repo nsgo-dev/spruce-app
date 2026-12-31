@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -46,15 +47,15 @@ func (c Config) Validate() error {
 // subscriberBuffer is how many samples a subscriber may fall behind before it loses the oldest.
 const subscriberBuffer = 4
 
-// Detail controls the most expensive parts of a reading. Requests are
-// combined on every tick so opening a panel never resets the rate baseline.
+// Detail names the parts of a reading that cost more than a glance. Requests are combined on every sample, so opening a page or a panel never resets the rate baseline.
 type Detail uint32
 
 const (
 	Indicators    Detail = 0
 	WithGPU       Detail = 1
 	WithProcesses Detail = 2
-	Full                 = WithGPU | WithProcesses
+	WithSensors   Detail = 4
+	Full                 = WithGPU | WithProcesses | WithSensors
 )
 
 // Sampler samples the machine while anyone subscribes.
@@ -65,6 +66,7 @@ type Sampler struct {
 
 	mu      sync.Mutex
 	history *ring[Vitals]
+	points  []Point
 	subs    map[chan Vitals]func() Detail
 	prime   chan struct{}
 	// gen counts sampling runs; a run publishes only while it is the current one, so a run that is still finishing a read after it was stopped never adds to the history of the next.
@@ -106,11 +108,12 @@ func New(cfg Config, src Source, log *slog.Logger) (*Sampler, error) {
 	}, nil
 }
 
-// Subscribe starts sampling if nobody else listens and returns the samples kept from earlier (oldest first), a channel that receives every later sample, and a function that unsubscribes and closes the channel. Sampling stops when the last subscriber leaves; the history stays for the next one unless it is older than History intervals by then. A subscriber more than a few samples behind loses the oldest ones.
+// Subscribe starts sampling if nobody else listens and returns the samples kept from earlier (oldest first), a channel that receives every later sample, and a function that unsubscribes and closes the channel. Sampling stops when the last subscriber leaves; the history stays for the next one unless it is older than History intervals by then. A subscriber more than a few samples behind loses the oldest ones. Neither the history nor the channel holds a sample that leaves anything out (see Vitals.Skipped): what was sampled for others before is only in Points.
 func (s *Sampler) Subscribe() (history []Vitals, samples <-chan Vitals, unsubscribe func()) {
 	return s.subscribe(nil)
 }
 
+// subscribe adds a subscriber that needs what detail says at each sample, or full samples when it is nil.
 func (s *Sampler) subscribe(detail func() Detail) ([]Vitals, <-chan Vitals, func()) {
 	ch := make(chan Vitals, subscriberBuffer)
 	s.mu.Lock()
@@ -120,8 +123,10 @@ func (s *Sampler) subscribe(detail func() Detail) ([]Vitals, <-chan Vitals, func
 	s.subs[ch] = detail
 	history := s.history.values()
 	s.mu.Unlock()
+	if detail == nil {
+		history = slices.DeleteFunc(history, func(v Vitals) bool { return v.Skipped != 0 })
+	}
 	s.PrimeProcesses()
-
 	var once sync.Once
 	return history, ch, func() {
 		once.Do(func() {
@@ -138,6 +143,14 @@ func (s *Sampler) subscribe(detail func() Detail) ([]Vitals, <-chan Vitals, func
 	}
 }
 
+// Points returns what the samples of the last hour (PointSpan) held for charts, oldest first, whatever each of them left out. Time nobody was sampling is missing from them, so a chart must place points by At. The slice is the caller's.
+func (s *Sampler) Points() []Point {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.points = trimPoints(s.points, time.Now().Round(0))
+	return slices.Clone(s.points)
+}
+
 // start begins a sampling run; s.mu is held.
 func (s *Sampler) start() {
 	if last, ok := s.history.last(); ok && time.Since(last.At) > time.Duration(s.cfg.History)*s.cfg.Interval {
@@ -151,6 +164,7 @@ func (s *Sampler) start() {
 	go s.run(ctx, s.gen)
 }
 
+// demand is what the subscribers need at this moment.
 func (s *Sampler) demand() Detail {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -164,15 +178,9 @@ func (s *Sampler) demand() Detail {
 	return level
 }
 
+// read takes the reading the subscribers need at this moment.
 func (s *Sampler) read(ctx context.Context, gen uint64) Readings {
-	var r Readings
-	if src, ok := s.src.(interface {
-		read(context.Context, Detail) Readings
-	}); ok {
-		r = src.read(ctx, s.demand())
-	} else {
-		r = s.src.Read(ctx)
-	}
+	r := s.src.Read(ctx, s.demand())
 	if r.Processes != nil && ctx.Err() == nil {
 		s.mu.Lock()
 		if gen == s.gen {
@@ -183,8 +191,7 @@ func (s *Sampler) read(ctx context.Context, gen uint64) Readings {
 	return r
 }
 
-// Alerts reuses complete process readings at their original timestamp.
-// The alert monitor keeps its own schedule even with every window closed.
+// Alerts reuses complete process readings at their original timestamp. The alert monitor keeps its own schedule even with every window closed.
 func (s *Sampler) Alerts(fallback health.ProcessSource) health.ProcessSource {
 	return &alertSource{sampler: s, fallback: fallback}
 }
@@ -211,8 +218,7 @@ func (a *alertSource) Sample(ctx context.Context) (health.Snapshot, error) {
 	return snap, ctx.Err()
 }
 
-// PrimeProcesses wakes the sampler after a change of visible metrics. Only
-// the sampler may read the baseline, and only while a consumer needs rates.
+// PrimeProcesses wakes the sampler after a change of visible metrics. Only the sampler may read the baseline, and only while a consumer needs rates.
 func (s *Sampler) PrimeProcesses() {
 	select {
 	case s.prime <- struct{}{}:
@@ -220,23 +226,16 @@ func (s *Sampler) PrimeProcesses() {
 	}
 }
 
-// Seed process deltas between ticks without publishing an extra chart point
-// or changing the interval of the machine-wide counters.
+// seedProcesses reads the baseline of the process rates between ticks, without publishing an extra chart point or changing the interval of the machine-wide counters.
 func (s *Sampler) seedProcesses(ctx context.Context, prev *Readings) {
-	if prev.skipped&WithProcesses == 0 || s.demand()&WithProcesses == 0 {
-		return
-	}
-	src, ok := s.src.(interface {
-		processes(context.Context) ([]ProcessSample, error)
-	})
-	if !ok {
+	if prev.Skipped&WithProcesses == 0 || s.demand()&WithProcesses == 0 {
 		return
 	}
 	at := time.Now()
-	if procs, err := src.processes(ctx); err == nil {
+	if procs, err := s.src.Processes(ctx); err == nil {
 		prev.Processes = procs
 		prev.processTime = at
-		prev.skipped &^= WithProcesses
+		prev.Skipped &^= WithProcesses
 	}
 }
 
@@ -244,7 +243,11 @@ func (s *Sampler) seedProcesses(ctx context.Context, prev *Readings) {
 func (s *Sampler) run(ctx context.Context, gen uint64) {
 	defer s.runs.Done()
 	prev := s.read(ctx, gen)
-	s.noteErrors(prev.Errors)
+	// A run stopped during a reading failed at whatever it had not read yet, which says nothing about the machine.
+	if ctx.Err() != nil {
+		return
+	}
+	s.noteErrors(prev.Skipped, prev.Errors, false)
 	timer := time.NewTimer(s.cfg.Interval / 2)
 	defer timer.Stop()
 	for {
@@ -265,10 +268,29 @@ func (s *Sampler) run(ctx context.Context, gen uint64) {
 		v := derive(&prev, cur, s.cfg.TopN)
 		errs := cur.Errors
 		v.Battery, errs = s.readBattery(ctx, cur.At, errs)
-		s.noteErrors(errs)
+		if ctx.Err() != nil {
+			return
+		}
+		v.Battery = withSensorHeat(v.Battery, v.Sensors)
+		s.noteErrors(cur.Skipped, errs, true)
 		prev = cur
 		s.publish(gen, v)
 	}
+}
+
+// withSensorHeat takes the battery's temperature from its own sensor when the battery did not report one. The reading is shared by several samples, so it changes a copy.
+func withSensorHeat(b *BatteryStats, sensors []Sensor) *BatteryStats {
+	if b == nil || !b.Present || b.Celsius != nil {
+		return b
+	}
+	for _, s := range sensors {
+		if s.Name == "gas gauge battery" {
+			out := *b
+			out.Celsius = &s.Celsius
+			return &out
+		}
+	}
+	return b
 }
 
 // readBattery returns the battery reading for a sample taken at now, reading it again when the cached one is BatteryEvery old; a failure is added to errs.
@@ -291,8 +313,11 @@ func (s *Sampler) readBattery(ctx context.Context, now time.Time, errs map[strin
 		out = &b
 	}
 	s.mu.Lock()
-	s.battery, s.batteryAt = out, now
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	// Runs are stopped under s.mu. One stopped during the read must not leave its failure behind: the next run would show no battery until BatteryEvery has passed.
+	if ctx.Err() == nil {
+		s.battery, s.batteryAt = out, now
+	}
 	return out, errs
 }
 
@@ -306,12 +331,13 @@ func withError(errs map[string]error, metric string, err error) map[string]error
 	return out
 }
 
-// noteErrors logs each metric that starts failing, or fails differently, and forgets the ones that recovered.
-func (s *Sampler) noteErrors(errs map[string]error) {
+// noteErrors logs each metric that starts failing, or fails differently, and forgets the ones that recovered. What was not asked for (the battery in a baseline, the skipped details) has not recovered.
+func (s *Sampler) noteErrors(skip Detail, errs map[string]error, battery bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for metric := range s.failing {
-		if errs[metric] == nil {
+		skipped := metric == MetricBattery && !battery || metric == MetricProcesses && skip&WithProcesses != 0 || metric == MetricGPU && skip&WithGPU != 0
+		if errs[metric] == nil && !skipped {
 			delete(s.failing, metric)
 		}
 	}
@@ -334,7 +360,12 @@ func (s *Sampler) publish(gen uint64, v Vitals) {
 		return
 	}
 	s.history.push(v)
-	for ch := range s.subs {
+	s.points = addPoint(s.points, PointOf(v))
+	for ch, detail := range s.subs {
+		// A page that joined while this sample was being read did not have its say in it.
+		if detail == nil && v.Skipped != 0 {
+			continue
+		}
 		offer(ch, v)
 	}
 }
@@ -372,6 +403,7 @@ func (sampler *Sampler) Watch(ctx context.Context, send func(Vitals) error) {
 	sampler.WatchMetrics(ctx, nil, send)
 }
 
+// MetricsWatcher is what a service offers a consumer whose needs change while it watches.
 type MetricsWatcher interface {
 	WatchMetrics(context.Context, func() Detail, func(Vitals) error)
 }
@@ -385,6 +417,17 @@ func (sampler *Sampler) WatchMetrics(ctx context.Context, detail func() Detail, 
 			return
 		}
 	}
+	forward(ctx, ch, send)
+}
+
+// WatchLight forwards live samples with nothing more than Indicators asked for, until cancellation or a send error.
+func (sampler *Sampler) WatchLight(ctx context.Context, send func(Vitals) error) {
+	_, ch, unsubscribe := sampler.subscribe(func() Detail { return Indicators })
+	defer unsubscribe()
+	forward(ctx, ch, send)
+}
+
+func forward(ctx context.Context, ch <-chan Vitals, send func(Vitals) error) {
 	for {
 		select {
 		case <-ctx.Done():

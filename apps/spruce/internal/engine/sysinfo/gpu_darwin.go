@@ -1,38 +1,28 @@
 package sysinfo
 
 import (
-	"bytes"
 	"context"
-	"fmt"
 	"strings"
 
-	"howett.net/plist"
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/msg"
 )
 
-// ioregGPU lists IOAccelerator services and their PerformanceStatistics as a plist array.
-var ioregGPU = execx.Command{Name: "/usr/sbin/ioreg", Args: []string{"-r", "-d", "1", "-c", "IOAccelerator", "-a"}, Timeout: ioregTimeout}
-
-func readGPU(ctx context.Context, runner execx.Runner, _ *Readings) (*GPUStats, error) {
-	if runner == nil {
-		return nil, nil
-	}
-	out, err := runner.Run(ctx, ioregGPU)
+// readGPU reads the IOAccelerator services of the I/O Registry, which hold what Activity Monitor's GPU window shows.
+func readGPU(context.Context, execx.Runner, *Readings) (*GPUStats, error) {
+	registry, err := loadIORegistry()
 	if err != nil {
-		return nil, fmt.Errorf("sysinfo: ioreg IOAccelerator: %w", err)
+		return nil, err
 	}
-	return parseIOAccelerator(out.Stdout)
+	services, err := registry.list("IOAccelerator", "model", "IOClass", "gpu-core-count", "PerformanceStatistics")
+	if err != nil {
+		return nil, err
+	}
+	return acceleratorStats(services), nil
 }
 
-func parseIOAccelerator(out []byte) (*GPUStats, error) {
-	if len(bytes.TrimSpace(out)) == 0 {
-		return nil, nil
-	}
-	var services []map[string]any
-	if _, err := plist.Unmarshal(out, &services); err != nil {
-		return nil, fmt.Errorf("sysinfo: parse ioreg gpu plist: %w", err)
-	}
+// acceleratorStats describes the first accelerator that reports its utilization; nil when none does.
+func acceleratorStats(services []map[string]any) *GPUStats {
 	for _, props := range services {
 		stats, _ := props["PerformanceStatistics"].(map[string]any)
 		if stats == nil {
@@ -41,6 +31,9 @@ func parseIOAccelerator(out []byte) (*GPUStats, error) {
 		g := &GPUStats{}
 		if model, ok := props["model"].(string); ok {
 			g.Model = model
+		}
+		if n, ok := integer(props["gpu-core-count"]); ok && n > 0 {
+			g.Cores = int(n)
 		}
 		if v, ok := plistFloat(stats["Device Utilization %"]); ok {
 			g.UtilizationPercent = clampPercent(v)
@@ -61,9 +54,7 @@ func parseIOAccelerator(out []byte) (*GPUStats, error) {
 		if v, ok := plistUint64(stats["Alloc system memory"]); ok {
 			g.MemoryAllocated = v
 		}
-		// Discrete Radeon drivers report video memory independently of
-		// system memory. Free VRAM excludes caches, so it cannot be added
-		// to the in-use counter to infer the card's capacity.
+		// Discrete Radeon drivers report video memory independently of system memory. Free VRAM excludes caches, so it cannot be added to the in-use counter to infer the card's capacity.
 		if used, ok := plistUint64(stats["inUseVidMemoryBytes"]); ok {
 			g.MemoryInUse = used
 			g.MemoryAllocated = 0
@@ -92,9 +83,9 @@ func parseIOAccelerator(out []byte) (*GPUStats, error) {
 		if device != (GPUDevice{}) {
 			g.Device = &device
 		}
-		return g, nil
+		return g
 	}
-	return nil, nil
+	return nil
 }
 
 func plistFloat(v any) (float64, bool) {

@@ -655,7 +655,7 @@ func resultBody(cx *core.Scope, p *page) core.Node {
 	head := core.View{Role: core.RoleRegion, Label: p.msgs().ResultLabel(), TestID: "conclusion",
 		Style: core.Style{FlexShrink: core.NoShrink, Gap: 10, Padding: core.Symmetric(22, 26), Position: core.Relative, Overflow: core.Hidden},
 		Children: []core.Node{
-			landscape(kit.PaletteOf(cx)), conclusion,
+			kit.Landscape(kit.PaletteOf(cx)), conclusion,
 			core.Show{When: failed, Then: func(*core.Scope) core.Node { return checkFailed(cx, p) }},
 			kit.ErrorLine{Text: p.refusal, TestID: "recheck-error"},
 		}}

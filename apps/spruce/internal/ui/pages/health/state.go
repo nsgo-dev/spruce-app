@@ -18,7 +18,23 @@ import (
 // sampleEvery bounds how often samples reach the page: the sampler sends one every two seconds, but its history (up to HistoryLength samples) arrives at once and is drawn in one go.
 const sampleEvery = 100 * time.Millisecond
 
-// State is the 健康监测 page's controller: the system's static facts and the samples of the last two minutes. Make it in the page's component (NewState); sampling stops when the page goes, as the page's scope ends the watch. Its methods run on the engine goroutine.
+// The spans the hardware pages' charts can have, in seconds.
+const (
+	minute     = 60
+	shortSpan  = minute
+	pointsSpan = 60 * minute
+)
+
+// spanKey provides the span the charts of the hardware pages have, which they share and which is kept while the app runs (Provide).
+var spanKey = core.NewKey[*core.Signal[int]]("spruce.health.span", nil)
+
+// moment is what was known when a page was paused.
+type moment struct {
+	samples []sysinfo.Vitals
+	points  []sysinfo.Point
+}
+
+// State is the 健康监测 page's controller: the system's static facts, the samples of the last two minutes and the figures of the last hour. Make it in the page's component (NewState); sampling stops when the page goes, as the page's scope ends the watch. Its methods run on the engine goroutine.
 type State struct {
 	cx     *core.Scope
 	ctx    context.Context
@@ -27,13 +43,17 @@ type State struct {
 
 	// Samples are the samples so far, oldest first: the history the sampler kept, then one every two seconds. Each value is a new slice.
 	Samples *core.Signal[[]sysinfo.Vitals]
+	// points are the figures charts draw of the last hour's samples, oldest first. They reach back before the page opened, as every page's sampling leaves them.
+	points *core.Signal[[]sysinfo.Point]
 	// Info is the system's static facts, nil until read.
 	Info *core.Signal[*sysinfo.SystemInfo]
 	// Failed is set when the watch ended while the page was still there; Retry starts it again.
 	Failed *core.Signal[bool]
 
 	// ring is Samples' value, read and written only on the engine goroutine.
-	ring   []sysinfo.Vitals
+	ring []sysinfo.Vitals
+	// held is what the page stands still at while it is paused.
+	held   *core.Signal[*moment]
 	span   *core.Signal[int]
 	cursor *core.Signal[float64]
 	// A cancelled watch cannot mark a later one as failed.
@@ -46,8 +66,13 @@ func NewState(cx *core.Scope, svc Service) *State {
 	return newState(cx, svc, sysinfo.Full)
 }
 func newState(cx *core.Scope, svc Service, detail sysinfo.Detail) *State {
+	span := spanKey.Use(cx)
+	if span == nil {
+		span = core.NewSignal(cx, shortSpan)
+	}
 	s := &State{detail: detail, cx: cx, ctx: cx.Context(), svc: svc,
-		span: core.NewSignal(cx, windowSeconds), cursor: core.NewSignal(cx, -1.0),
+		span: span, cursor: core.NewSignal(cx, -1.0), held: core.NewSignal[*moment](cx, nil),
+		points:  core.NewSignalFunc[[]sysinfo.Point](cx, nil, nil),
 		Samples: core.NewSignalFunc[[]sysinfo.Vitals](cx, nil, nil),
 		Info:    core.NewSignalFunc[*sysinfo.SystemInfo](cx, nil, nil),
 		Failed:  core.NewSignal(cx, false),
@@ -57,7 +82,7 @@ func newState(cx *core.Scope, svc Service, detail sysinfo.Detail) *State {
 	_, shared := svc.(sysinfo.MetricsWatcher)
 	if values := kit.HardwareValuesKey.Use(cx); values != nil && !shared {
 		cx.Effect(func() {
-			if v := s.Latest(); v != nil {
+			if v := s.Newest(); v != nil {
 				values.Set(hardwareValues(cx, v))
 			}
 		})
@@ -80,13 +105,60 @@ func newState(cx *core.Scope, svc Service, detail sysinfo.Detail) *State {
 	return s
 }
 
-// Latest returns the newest sample, nil before the first; reading it subscribes.
-func (s *State) Latest() *sysinfo.Vitals {
-	samples := s.Samples.Get()
+// Newest returns the newest sample, nil before the first; reading it subscribes. It moves on while the page is paused.
+func (s *State) Newest() *sysinfo.Vitals { return newest(s.Samples.Get()) }
+
+func newest(samples []sysinfo.Vitals) *sysinfo.Vitals {
 	if len(samples) == 0 {
 		return nil
 	}
 	return &samples[len(samples)-1]
+}
+
+// Latest returns the sample the page shows: the newest, or while it is paused the one of that moment.
+func (s *State) Latest() *sysinfo.Vitals { return newest(s.shownSamples()) }
+
+func (s *State) shownSamples() []sysinfo.Vitals {
+	if m := s.held.Get(); m != nil {
+		return m.samples
+	}
+	return s.Samples.Get()
+}
+
+// Points are the figures the charts draw, up to the sample Latest returns.
+func (s *State) Points() []sysinfo.Point {
+	if m := s.held.Get(); m != nil {
+		return m.points
+	}
+	return s.points.Get()
+}
+
+// Paused reports whether what the page shows stands still; the sampling goes on.
+func (s *State) Paused() bool { return s.held.Get() != nil }
+
+// CanPause reports whether there is something to hold: a page paused before its first sample would wait for it forever.
+func (s *State) CanPause() bool { return s.Paused() || s.Newest() != nil }
+
+// TogglePause holds the page at this moment, or lets it go on with what was sampled meanwhile.
+func (s *State) TogglePause() {
+	if s.held.GetUntracked() != nil {
+		s.held.Set(nil)
+		return
+	}
+	if len(s.ring) > 0 {
+		s.held.Set(&moment{samples: s.ring, points: s.points.GetUntracked()})
+	}
+}
+
+// hold has what get reads stand still while the page is paused, once it is full: what had not come before the pause still fills.
+func hold[T any](cx *core.Scope, s *State, get func() T, full func(T) bool) func() T {
+	var last T
+	return core.NewMemoFunc(cx, func() T {
+		if !s.Paused() || !full(last) {
+			last = get()
+		}
+		return last
+	}, nil).Get
 }
 
 // Retry watches again after a failure, keeping the samples already drawn.
@@ -107,6 +179,11 @@ func (s *State) start() {
 	s.cancel = cancel
 	s.watch++
 	watch := s.watch
+	if kept, ok := s.svc.(interface{ Points() []sysinfo.Point }); ok {
+		if points := kept.Points(); len(points) > 0 {
+			s.points.Set(points)
+		}
+	}
 	samples := async.NewBatch(s.cx, sampleEvery, func(vs []sysinfo.Vitals) {
 		if ctx.Err() != nil {
 			return
@@ -119,6 +196,11 @@ func (s *State) start() {
 			return
 		}
 		s.ring = ring
+		points := s.points.GetUntracked()
+		for _, v := range vs {
+			points = sysinfo.AppendPoint(points, sysinfo.PointOf(v))
+		}
+		s.points.Set(points)
 		s.Samples.Set(ring)
 	})
 	async.Do(s.cx, ctx, func(ctx context.Context) (struct{}, error) {

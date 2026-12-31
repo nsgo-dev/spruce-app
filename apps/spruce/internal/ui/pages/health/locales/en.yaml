@@ -101,8 +101,6 @@ download:
 upload:
   message: "Upload"
   description: "The name of a chart's line."
-downloadRate: "Download {rate}"
-uploadRate: "Upload {rate}"
 gpuMemoryUse: "GPU memory in use"
 batteryCharging: "Charging"
 batteryDischarging: "On battery power"
@@ -111,15 +109,10 @@ batteryNotCharging: "Plugged in, not charging"
 batteryTimeLeft: "About {time} left"
 batteryTimeToFull: "{time} until full"
 batteryCharge: "Battery charge"
-batteryDial:
-  message: "Battery"
-  description: "Under the percentage inside the ring of the battery's charge, where a short word fits."
 batteryCycles: "Cycle count"
-batteryCycleCount: "Cycle count"
 batteryCyclesValue: "{count, plural, one {# cycle} other {# cycles}}"
 batteryCapacity: "Maximum capacity"
 batteryCapacityValue: "{percent} of design capacity"
-batteryStatus: "Status"
 batteryHealth: "Battery health"
 systemBuild:
   message: "Build"
@@ -156,7 +149,6 @@ memoryColumn:
 topCPU: "Highest CPU use"
 topMemory: "Highest memory use"
 topCPUProcesses: "Processes using the most CPU"
-topMemoryProcesses: "Processes using the most memory"
 processName:
   message: "{name}, PID {pid}"
   description: "For assistive technology: a process and its number."
@@ -166,9 +158,6 @@ openMonitorMacError: "Couldn't open Activity Monitor"
 openMonitorWindowsError: "Couldn't open Task Manager"
 footnoteMac: "CPU is measured against one processor core: 100% means one core is fully used, as in Activity Monitor. Some data of system processes may be unavailable. You can quit only your own processes, on the Processes page, after confirming."
 footnoteWindows: "CPU is measured against one processor core: 100% means one core is fully used. Task Manager measures against all cores, so its figures are lower. The CPU use of protected system processes can't be read. You can quit only your own processes, on the Processes page, after confirming."
-dialTotal:
-  message: "Total"
-  description: "Under the CPU's percentage in a small dial: all of its use."
 dialUsed:
   message: "Used"
   description: "Under the disk's percentage in a small dial."
@@ -178,29 +167,11 @@ cpuUserLabel:
 cpuSystemLabel:
   message: "System"
   description: "The CPU's share spent in the system's kernel."
-loadLabel: "System load"
 cpuTemperature: "CPU temperature"
 cpuCores: "Logical cores"
-coreName:
-  message: "Core {number}"
-  description: "One core of the CPU; {number} is 01, 02 and so on."
-corePerformance:
-  message: "P-core {number}"
-  description: "One performance core of the CPU, kept short: it stands in a narrow column."
-coreEfficiency:
-  message: "E-core {number}"
-  description: "One efficiency core of the CPU, kept short: it stands in a narrow column."
 memoryTotal:
   message: "Total"
   description: "The computer's memory."
-memoryAvailable:
-  message: "Available"
-  description: "The memory that is free for use."
-memoryStall: "{percent}% of the last 10 seconds was spent waiting for memory"
-gpuReading: "Reading the GPU’s status…"
-gpuUnavailable: "This system doesn't report the GPU’s current use."
-gpuModel: "Graphics processor"
-gpuMemoryInUse: "GPU memory in use"
 gpuMemoryTotal:
   message: "GPU memory"
   description: "How much memory the graphics processor has."
@@ -208,32 +179,9 @@ gpuMemoryAllocated: "Allocated GPU memory"
 gpuMemoryShared:
   message: "Shared GPU memory"
   description: "The computer's memory the graphics processor may use, as Task Manager calls it."
-diskAvailable:
-  message: "Available"
-  description: "The disk's free space."
-diskReadSpeed: "Read speed"
-diskWriteSpeed: "Write speed"
-diskOpenSpace:
-  message: "Open {page}"
-  description: "{page} is the name of the page that shows what takes up the disk."
-networkDownload:
-  message: "↓ Download now"
-  description: "The current download speed."
-networkUpload:
-  message: "↑ Upload now"
-  description: "The current upload speed."
 networkConnections: "View all connections"
-energyReading: "Reading the battery and energy status…"
-energyNoBattery: "No built-in battery was found (a desktop computer, or one on external power)."
 volumes: "Mounted volumes"
 interfaces: "Network interfaces"
-interfaceTotals: "{name}  ·  Received {received}  ·  Sent {sent}"
-appsByCPU: "By app · CPU"
-appsByMemory: "By app · Memory"
-appsByRead: "By app · Disk reads"
-appsByWrite: "By app · Disk writes"
-appsByEnergy: "By app · Energy use"
-appsByTraffic: "By app · Network traffic"
 power: "Power and temperature"
 powerInput:
   message: "System input"
@@ -257,9 +205,6 @@ connectionNoHost: "No host name"
 connectionNote: "Services are guessed from their ports. “Look up host name” sends the address to the system’s DNS."
 processSearch: "Search processes"
 processSearchHint: "Search by process, PID or path"
-processSeparate:
-  message: "Show separately"
-  description: "Ends the grouping of processes by app."
 processGroup: "Group by app"
 columnName:
   message: "Name"
@@ -273,25 +218,17 @@ columnWrite:
 processCount:
   message: "{count, plural, one {# item} other {# items}}"
   description: "How many processes a group holds, in a narrow column."
-pagerNone: "No matches"
-pagerPrevious:
-  message: "Previous"
-  description: "Shows the page of the list before this one."
-pagerNext:
-  message: "Next"
-  description: "Shows the page of the list after this one."
 processNote: "CPU is measured against one logical core. Some data of system processes can't be read."
 processNoteWindows: "CPU is measured against one logical core. Some data of system processes can't be read. Read and write speeds include I/O with other devices."
 inspectorClose:
   message: "Collapse"
   description: "Hides the details of the selected process."
-inspectorMemory: "Memory   {size}"
 inspectorGone: "The process has quit or can't be read"
 inspectorParent: "Parent process · {name} ({pid})"
 inspectorChild: "Child process · {name} ({pid})"
 inspectorStarted:
-  message: "Started {time}  ·  {path}"
-  description: "When a process started, and its program."
+  message: "Started {time}"
+  description: "When a process started."
 quit:
   message: "Quit process"
   description: "A button and the button of its confirmation."
@@ -309,9 +246,6 @@ averagePeak: "Avg {average}   Peak {peak}"
 minutesBack: "{n, number, ::group-off} min ago"
 secondsBack: "{n, number, ::group-off} s ago"
 rangeTitle: "History"
-halfMinute: "30 sec"
-oneMinute: "1 min"
-twoMinutes: "2 min"
 stallRatio: "Memory stalls (10 s)"
 graphicsPower: "GPU power"
 graphicsHeat: "GPU temperature"
@@ -364,3 +298,135 @@ inputShort: "Power"
 processRank: "Top processes"
 watchPaused: "Sampling paused"
 fanSpeed: "Fan speed"
+aboutArchitecture: "Architecture"
+aboutCPUCores: "CPU cores"
+aboutChip:
+  message: "Chip"
+  description: "The computer's processor."
+aboutCopied: "Copied"
+aboutCopy:
+  message: "Copy"
+  description: "A button: copies what the page says as text."
+aboutHardware: "Hardware"
+aboutIdentifier: "Model identifier"
+aboutKernel: "Kernel"
+aboutLine:
+  message: "{name}: {value}"
+  description: "A line of the copied text."
+aboutSoftware: "Software"
+chartPause:
+  message: "Pause"
+  description: "A button: the charts and figures stand still."
+chartResume:
+  message: "Resume"
+  description: "A button: the charts and figures go on."
+columnCPUTime: "CPU time"
+columnLatency: "Latency"
+columnLocal:
+  message: "Local address"
+  description: "A column's title: this computer's end of a connection."
+columnPower:
+  message: "Power"
+  description: "A column's title: how much electric power a process takes, such as 63 mW."
+columnProtocol: "Protocol"
+columnReceived:
+  message: "Received"
+  description: "A column's title: how much came in over a connection."
+columnRemote:
+  message: "Remote address"
+  description: "A column's title: the other end of a connection."
+columnSent:
+  message: "Sent"
+  description: "A column's title: how much went out over a connection."
+columnService:
+  message: "Service"
+  description: "A column's title: what a connection is for, such as HTTPS."
+columnState:
+  message: "State"
+  description: "A column's title: whether a connection is open, closing or listening."
+columnThreads:
+  message: "Threads"
+  description: "A column's title."
+columnUser:
+  message: "User"
+  description: "A column's title: the account a process runs as."
+connectionClosed: "The connection was closed"
+connectionCounts: "{connections, plural, one {# connection} other {# connections}} · {processes, plural, one {# process} other {# processes}}"
+connectionHost: "Host name"
+connectionInterface: "Interface"
+connectionServiceNote: "The service is guessed from the port."
+copyLocal:
+  message: "Copy Local Address"
+  description: "A menu item."
+copyPID:
+  message: "Copy PID"
+  description: "A menu item."
+copyRemote:
+  message: "Copy Remote Address"
+  description: "A menu item."
+cpuOfOneCore: "Measured against one core: 100 means one core is fully used"
+diskOfProcess: "Read {read}   Write {write}"
+diskOfProcessWindows: "Read {read}   Write {write}, with I/O to other devices"
+forceQuitAsk:
+  message: "Force Quit…"
+  description: "A menu item that asks before it quits a process by force."
+gpuCores: "GPU cores"
+inspectorChildren: "Child processes"
+inspectorMore:
+  message: "{count, plural, one {and # more} other {and # more}}"
+  description: "After the last process of a long list."
+inspectorParents: "Parent process"
+noMatches: "No matches"
+processCounts: "{processes, plural, one {# process} other {# processes}} · {threads, plural, one {# thread} other {# threads}}"
+processFound:
+  message: "{count, plural, one {# process found} other {# processes found}}"
+  description: "Under the table while a search is on."
+quitAsk:
+  message: "Quit Process…"
+  description: "A menu item that asks before it quits a process."
+readSpeed: "Read speed"
+writeSpeed: "Write speed"
+revealFailed: "Couldn't show the program"
+stateClosing:
+  message: "Closing"
+  description: "The state of a connection."
+stateConnecting:
+  message: "Connecting"
+  description: "The state of a connection."
+stateEstablished:
+  message: "Connected"
+  description: "The state of a connection."
+stateListening:
+  message: "Listening"
+  description: "The state of a connection."
+systemDisk: "System disk"
+systemUp:
+  message: "Up {time}"
+  description: "How long the computer has been on, such as Up 2 days 3 hr."
+readTotal: "Read since startup"
+written: "Written since startup"
+pageIns:
+  message: "Pages in"
+  description: "Pages of memory read back from the disk each second."
+pageOuts:
+  message: "Pages out"
+  description: "Pages of memory written to the disk each second."
+perSecond:
+  message: "{count}/s"
+  description: "How many of something each second."
+powerMachine:
+  message: "Total power"
+  description: "Over the power the computer uses."
+powerAdapter:
+  message: "Adapter"
+  description: "The power adapter in use."
+batteryDesign: "Design capacity"
+sensorPower:
+  message: "Power chips"
+  description: "The chip that supplies power to the others."
+awakeDisplay:
+  message: "Keeps the display on"
+  description: "After a program's name."
+awakeSystem:
+  message: "Keeps the computer awake"
+  description: "After a program's name."

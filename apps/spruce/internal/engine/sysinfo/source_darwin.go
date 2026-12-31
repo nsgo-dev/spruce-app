@@ -41,6 +41,19 @@ func memoryPressure() (MemoryPressure, error) {
 	return pressureLevel(level), nil
 }
 
+// pressurePercent reads kern.memorystatus_level, the percent of memory still available, and returns the rest.
+func pressurePercent() *float64 {
+	free, err := unix.SysctlUint32("kern.memorystatus_level")
+	if err != nil || free > 100 {
+		return nil
+	}
+	used := float64(100 - free)
+	return &used
+}
+
+// isPhysicalDisk leaves out mounted disk images, whose traffic the disk holding the file counts already. gopsutil lists whole disks only, not the APFS containers and volumes on them.
+func isPhysicalDisk(name string) bool { return !onDiskImage(name) }
+
 func pressureLevel(level uint32) MemoryPressure {
 	switch {
 	case level >= 4:
@@ -52,7 +65,7 @@ func pressureLevel(level uint32) MemoryPressure {
 	}
 }
 
-// platformInfo fills the macOS version and build, the model identifier and, on Apple Silicon, the split into performance and efficiency cores, all from sysctl.
+// platformInfo fills the macOS version and build, the model identifier and name and, on Apple Silicon, the split into performance and efficiency cores, all from sysctl except the name. The architecture is asked for again because the kernel tells an app running in Rosetta that it is on Intel.
 func platformInfo(_ context.Context, info *SystemInfo) {
 	info.OSName = "macOS"
 	if v, err := unix.Sysctl("kern.osproductversion"); err == nil {
@@ -63,6 +76,10 @@ func platformInfo(_ context.Context, info *SystemInfo) {
 	}
 	if v, err := unix.Sysctl("hw.model"); err == nil {
 		info.Model = v
+	}
+	info.ModelName = productName()
+	if arm, err := unix.SysctlUint32("hw.optional.arm64"); err == nil && arm == 1 {
+		info.Architecture = "arm64"
 	}
 	// Apple Silicon has two performance levels, perflevel0 the performance cores and perflevel1 the efficiency cores; Intel Macs have one or no hw.nperflevels.
 	if n, err := unix.SysctlUint32("hw.nperflevels"); err == nil && n >= 2 {
@@ -124,8 +141,8 @@ func loadMachVM() {
 	})
 }
 
-// fillMemoryBreakdown populates macOS Activity Monitor's memory buckets (App, Wired, Compressed, Cached) via host_statistics64, falling back to gopsutil's fields if Mach is unavailable.
-func fillMemoryBreakdown(m *MemoryStats, vm *mem.VirtualMemoryStat) {
+// fillMemoryBreakdown populates macOS Activity Monitor's memory buckets (App, Wired, Compressed, Cached) via host_statistics64, falling back to gopsutil's fields if Mach is unavailable, and returns the page counters of the same call.
+func fillMemoryBreakdown(m *MemoryStats, vm *mem.VirtualMemoryStat) *PageCount {
 	loadMachVM()
 	if machHostSelf != nil && hostStatistics64 != nil {
 		var st vmStatistics64
@@ -146,10 +163,11 @@ func fillMemoryBreakdown(m *MemoryStats, vm *mem.VirtualMemoryStat) {
 				m.Available = m.Total - used
 				m.Percent = float64(used) / float64(m.Total) * 100
 			}
-			return
+			return &PageCount{In: st.Pageins, Out: st.Pageouts}
 		}
 	}
 	m.App = vm.Active
 	m.Wired = vm.Wired
 	m.Cached = vm.Inactive
+	return nil
 }

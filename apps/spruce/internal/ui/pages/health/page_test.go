@@ -146,9 +146,9 @@ func TestShowsEveryCardFromASample(t *testing.T) {
 	p.has("card-cpu", "Apple M4 Max · 12 核（8 性能核 + 4 能效核）")
 
 	p.has("card-memory", "68%")
-	// Sizes read as the system's file manager counts them (1000s on macOS, 1024s on Windows), as format.Bytes renders them.
-	p.has("card-memory", "已用 "+health.FormatBytes(24.5e9)+"，共 "+health.FormatBytes(36e9))
-	p.has("card-memory", "已用 "+health.FormatBytes(1.2e9))
+	// Every system counts the memory in 1024s.
+	p.has("card-memory", "已用 "+health.FormatMemory(24.5e9)+"，共 "+health.FormatMemory(36e9))
+	p.has("card-memory", "已用 "+health.FormatMemory(1.2e9))
 	p.has("card-memory", "偏高")
 	if got := p.Find("id:meter-memory").Props.Value.Now; got != 68 {
 		t.Errorf("memory meter at %v", got)
@@ -180,7 +180,7 @@ func TestShowsTheCardsInEnglish(t *testing.T) {
 	p.send(sample(0, nil))
 	p.has("card-cpu", "Load 2.31 / 1.98 / 1.75")
 	p.has("card-cpu", "Apple M4 Max · 12 cores (8 performance + 4 efficiency)")
-	p.has("card-memory", health.FormatBytes(24.5e9)+" used of "+health.FormatBytes(36e9))
+	p.has("card-memory", health.FormatMemory(24.5e9)+" used of "+health.FormatMemory(36e9))
 	p.has("card-memory", "Elevated")
 	p.has("card-disk", health.FormatBytes(245e9)+" available")
 	p.has("card-battery", "Charging · 38 min until full")
@@ -274,16 +274,16 @@ func TestOffersARetryWhenWatchingFails(t *testing.T) {
 func TestListsTheTopProcesses(t *testing.T) {
 	p := start(t, newService(), newFakes(t))
 	p.send(sample(0, nil))
-	for _, text := range []string{"Xcode", "PID 812", "148%", health.FormatBytes(3.1e9)} {
+	for _, text := range []string{"Xcode", "PID 812", "148%", health.FormatMemory(3.1e9)} {
 		p.has("top-cpu-812", text)
 	}
-	for _, text := range []string{"Safari", "PID 90", "4.3%", health.FormatBytes(1e9)} {
+	for _, text := range []string{"Safari", "PID 90", "4.3%", health.FormatMemory(1e9)} {
 		p.has("top-cpu-90", text)
 	}
 	if a, b := p.Find("id:top-cpu-812").Frame.Origin.Y, p.Find("id:top-cpu-90").Frame.Origin.Y; a >= b {
 		t.Error("the list is not in the sampler's order")
 	}
-	for _, text := range []string{"launchd-helper", "PID 300", "—", health.FormatBytes(2e9)} {
+	for _, text := range []string{"launchd-helper", "PID 300", "—", health.FormatMemory(2e9)} {
 		p.has("top-memory-300", text)
 	}
 	// The process cell is named for assistive technology.

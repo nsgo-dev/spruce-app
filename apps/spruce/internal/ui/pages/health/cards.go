@@ -245,6 +245,21 @@ func newCards(cx *core.Scope, s *State) cards {
 	}
 }
 
+// hardwareCards are the cards with charts as long as the span the hardware pages have.
+func hardwareCards(cx *core.Scope, s *State) cards {
+	c := newCards(cx, s)
+	chart := func(pickers ...func(sysinfo.Point) (float64, bool)) *core.Memo[Chart] {
+		return core.NewMemoFunc(cx, func() Chart { return PointChart(s.Points(), pickers...) }, nil)
+	}
+	c.cpu = chart(func(p sysinfo.Point) (float64, bool) { return p.CPUPercent, p.HasCPU })
+	c.memory = chart(func(p sysinfo.Point) (float64, bool) { return p.MemoryPercent, p.HasMemory })
+	c.disk = chart(func(p sysinfo.Point) (float64, bool) { return p.DiskReadPerSec, p.HasDiskIO },
+		func(p sysinfo.Point) (float64, bool) { return p.DiskWritePerSec, p.HasDiskIO })
+	c.net = chart(func(p sysinfo.Point) (float64, bool) { return p.DownloadPerSec, p.HasNetwork },
+		func(p sysinfo.Point) (float64, bool) { return p.UploadPerSec, p.HasNetwork })
+	return c
+}
+
 // The latest sample's metrics, zero while there is none, so a body that is about to go reads safely.
 func (c cards) cpuStats() sysinfo.CPUStats {
 	if l := c.s.Latest(); l != nil && l.CPU != nil {
@@ -335,13 +350,13 @@ func (c cards) Memory() core.Node {
 		Value: func() string { return FormatPercent(c.memoryStats().Percent) },
 		Caption: func() string {
 			mem := c.memoryStats()
-			return c.m.UsedOfTotal(FormatBytes(float64(mem.Used)), FormatBytes(float64(mem.Total)))
+			return c.m.UsedOfTotal(FormatMemory(mem.Used), FormatMemory(mem.Total))
 		},
 		Body: func(cx *core.Scope) []core.Node {
 			pal := kit.PaletteOf(cx)
 			swap := detailRow{Label: SwapLabel(c.m, runtime.GOOS), Value: func() string {
 				if sw := c.memoryStats().Swap; sw != nil {
-					return c.m.UsedSize(FormatBytes(float64(sw.Used)))
+					return c.m.UsedSize(FormatMemory(sw.Used))
 				}
 				return c.m.Unreadable()
 			}}

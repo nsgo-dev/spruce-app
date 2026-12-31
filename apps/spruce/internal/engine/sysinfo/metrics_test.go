@@ -1,6 +1,7 @@
 package sysinfo
 
 import (
+	"maps"
 	"testing"
 	"time"
 )
@@ -40,6 +41,19 @@ func TestHeatIgnoresOtherSensors(t *testing.T) {
 	if temp, ok := v.CPUHeat(); !ok || temp != 54 {
 		t.Fatalf("CPU heat %v %t", temp, ok)
 	}
+	// Sensors come hottest first. Newer Apple Silicon names its sensors by die; the hottest spot of the chip stands for the CPU, but never the storage or the battery.
+	v = Vitals{Sensors: []Sensor{{"NAND CH0 temp", 95}, {"PMU tdie1", 89}, {"PMU tdie8", 85}, {"gas gauge battery", 31}}}
+	if temp, ok := v.CPUHeat(); !ok || temp != 89 {
+		t.Fatalf("die heat %v %t", temp, ok)
+	}
+	v = Vitals{Sensors: []Sensor{{"PMU tdie1", 89}, {"pACC MTR Temp Sensor0", 70}}}
+	if temp, ok := v.CPUHeat(); !ok || temp != 70 {
+		t.Fatalf("cluster heat %v %t", temp, ok)
+	}
+	v = Vitals{Sensors: []Sensor{{"NAND CH0 temp", 50}, {"gas gauge battery", 31}}}
+	if temp, ok := v.CPUHeat(); ok {
+		t.Fatalf("CPU heat %v from other sensors", temp)
+	}
 }
 
 func TestDRMClientCounters(t *testing.T) {
@@ -54,5 +68,59 @@ func TestDRMClientCounters(t *testing.T) {
 	}
 	if gpu := intelGPU(b, a, 2); gpu != nil {
 		t.Fatalf("counter reset %+v", gpu)
+	}
+}
+
+func TestConnectionRates(t *testing.T) {
+	conn := func(pid int32, local, remote string, received, sent uint64) Connection {
+		return Connection{PID: pid, Protocol: "TCP4", Local: local, Remote: remote, Traffic: &NetCount{received, sent}}
+	}
+	const server = "192.0.2.1:443"
+	prev := TrafficSnapshot{At: t0, Rows: []Connection{
+		conn(1, "10.0.0.2:5000", server, 100, 10),
+		conn(1, "10.0.0.2:5001", server, 900, 900), // restarted
+		conn(1, "10.0.0.2:5002", server, 5, 5),     // closed
+		conn(2, "*:5353", "*:*", 10, 0), conn(2, "*:5353", "*:*", 20, 0),
+		conn(3, "*:5353", "*:*", 10, 0), conn(3, "*:5353", "*:*", 20, 0), // one of the two closes
+		{PID: 4, Protocol: "TCP4", Local: "*:80", Remote: "*:*"},
+	}}
+	cur := TrafficSnapshot{At: t0.Add(2 * time.Second), Rows: []Connection{
+		{PID: 4, Protocol: "TCP4", Local: "*:80", Remote: "*:*"},
+		conn(3, "*:5353", "*:*", 90, 0),
+		conn(2, "*:5353", "*:*", 26, 0), conn(2, "*:5353", "*:*", 14, 0),
+		conn(1, "10.0.0.2:5001", server, 3, 3),
+		conn(1, "10.0.0.2:5000", server, 300, 30),
+		conn(9, "10.0.0.2:5000", server, 7000, 7000), // new
+	}}
+	want := map[ConnectionKey]NetworkIO{
+		cur.Rows[5].Key(): {DownloadPerSec: 100, UploadPerSec: 10},
+		cur.Rows[2].Key(): {DownloadPerSec: 5},
+	}
+	if got := cur.ConnectionRates(prev); !maps.Equal(got, want) {
+		t.Errorf("rates %v, want %v", got, want)
+	}
+	if got := prev.ConnectionRates(cur); len(got) != 0 {
+		t.Errorf("rates back in time: %v", got)
+	}
+}
+
+func TestMachineWatts(t *testing.T) {
+	w := func(v float64) *float64 { return &v }
+	for name, c := range map[string]struct {
+		battery *BatteryStats
+		want    float64
+		ok      bool
+	}{
+		"unread battery":              {nil, 0, false},
+		"desktop":                     {&BatteryStats{}, 0, false},
+		"reported load":               {&BatteryStats{LoadWatts: w(72), SystemWatts: w(67), PowerWatts: w(5), State: BatteryDischarging}, 72, true},
+		"on battery":                  {&BatteryStats{PowerWatts: w(9), State: BatteryDischarging}, 9, true},
+		"adapter only":                {&BatteryStats{SystemWatts: w(67), PowerWatts: w(30), State: BatteryCharging}, 67, true},
+		"charging rate is not a load": {&BatteryStats{PowerWatts: w(30), State: BatteryCharging}, 0, false},
+	} {
+		v := Vitals{Battery: c.battery}
+		if got, ok := v.MachineWatts(); got != c.want || ok != c.ok {
+			t.Errorf("%s: %v %v", name, got, ok)
+		}
 	}
 }

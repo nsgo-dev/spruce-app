@@ -319,3 +319,47 @@ func TestHistoryInspection(t *testing.T) {
 		t.Fatal("hover crossed a sampling gap")
 	}
 }
+
+func TestUserVolumes(t *testing.T) {
+	mounts := func(goos string, list ...sysinfo.Volume) (out []string) {
+		for _, v := range userVolumes(list, goos) {
+			out = append(out, v.Mount)
+		}
+		return out
+	}
+	if got := mounts("darwin", sysinfo.Volume{Mount: "/"}, sysinfo.Volume{Mount: "/dev"}, sysinfo.Volume{Mount: "/System/Volumes/VM"}, sysinfo.Volume{Mount: "/Volumes/Archive"}, sysinfo.Volume{Mount: "/Volumes/Installer", Image: true}); !slices.Equal(got, []string{"/", "/Volumes/Archive"}) {
+		t.Error(got)
+	}
+	if got := mounts("windows", sysinfo.Volume{Mount: `C:\`}, sysinfo.Volume{Mount: `D:\`}); len(got) != 2 {
+		t.Error(got)
+	}
+	if got := mounts("linux", sysinfo.Volume{Mount: "/"}, sysinfo.Volume{Mount: "/snap/core/1"}, sysinfo.Volume{Mount: "/home"}); !slices.Equal(got, []string{"/", "/home"}) {
+		t.Error(got)
+	}
+}
+
+func TestSleepRequests(t *testing.T) {
+	got := sleepRequests(zh, []string{"pid 803(Music) · PreventUserIdleSystemSleep", "pid 900(Music) · PreventSystemSleep", "pid 7(Editor (Helper)) · PreventUserIdleDisplaySleep", "[DRIVER] Realtek Audio", "pid 9 · NoName"})
+	want := []sleepRequest{
+		{"Music", "阻止系统睡眠", "pid 803(Music) · PreventUserIdleSystemSleep"}, {"Editor (Helper)", "保持屏幕常亮", "pid 7(Editor (Helper)) · PreventUserIdleDisplaySleep"},
+		{"[DRIVER] Realtek Audio", "", "[DRIVER] Realtek Audio"}, {"pid 9 · NoName", "", "pid 9 · NoName"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestSensorsOfOneKindAreOne(t *testing.T) {
+	celsius := 31.0
+	got := heats(zh, &sysinfo.Vitals{Battery: &sysinfo.BatteryStats{Celsius: &celsius}, Sensors: []sysinfo.Sensor{{Name: "PMU tdie1", Celsius: 51}, {Name: "PMU tdie2", Celsius: 58}, {Name: "PMU tcal", Celsius: 52}, {Name: "NAND CH0 temp", Celsius: 40}, {Name: "GPU MTR Temp Sensor1", Celsius: 44}, {Name: "GPU MTR Temp Sensor4", Celsius: 47}}})
+	names := map[string]float64{}
+	for _, h := range got {
+		if _, twice := names[h.Name]; twice {
+			t.Errorf("%s is listed twice", h.Name)
+		}
+		names[h.Name] = h.Celsius
+	}
+	if len(names) != 4 || names["GPU"] != 47 || names["CPU"] == 0 || names["电池"] != 31 || names["磁盘"] != 40 {
+		t.Error(got)
+	}
+}

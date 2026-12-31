@@ -118,4 +118,9 @@ var glyphs = map[string]glyph{
 	"home": {paths: `<path d="M3.8 10.8L12 3.8l8.2 7v8.2a1.5 1.5 0 0 1-1.5 1.5h-4.4v-5.7h-4.6v5.7H5.3a1.5 1.5 0 0 1-1.5-1.5z" fill="currentColor" fill-opacity="0.22"/>`},
 	// The downloads folder.
 	"downloads": {paths: `<path d="M4.5 14.5v3a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5v-3" fill="currentColor" fill-opacity="0.22"/><path d="M12 3.5v11.5M7.5 10.5L12 15l4.5-4.5"/>`},
+	// pause stops the live charts, and play lets them go on.
+	"pause": {paths: `<path d="M9 6.2v11.6M15 6.2v11.6" stroke-width="3"/>`},
+	"play":  {paths: `<path d="M8.5 5.8l9.5 6.2-9.5 6.2z" fill="currentColor"/>`},
+	// Two sheets, the back one showing at its corner: copy as text.
+	"copy": {paths: `<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6" fill="currentColor" fill-opacity="0.22"/><path d="M5.6 15.5A1.8 1.8 0 0 1 4 13.7V6.4A2.4 2.4 0 0 1 6.4 4h7.3a1.8 1.8 0 0 1 1.8 1.6"/>`},
 }

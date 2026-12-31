@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	stdnet "net"
+	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -14,7 +15,6 @@ import (
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/mem"
-	"github.com/shirou/gopsutil/v4/net"
 	"github.com/shirou/gopsutil/v4/process"
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/health"
@@ -36,12 +36,8 @@ type systemSource struct {
 }
 
 // Read implements Source. The CPU times are read first, closest to Readings.At.
-func (s *systemSource) Read(ctx context.Context) Readings {
-	return s.read(ctx, Full)
-}
-
-func (s *systemSource) read(ctx context.Context, detail Detail) Readings {
-	r := Readings{At: time.Now(), Errors: make(map[string]error)}
+func (s *systemSource) Read(ctx context.Context, detail Detail) Readings {
+	r := Readings{At: time.Now(), Skipped: Full &^ detail, Errors: make(map[string]error)}
 	fail := func(metric string, err error) { r.Errors[metric] = err }
 
 	if times, err := cpu.TimesWithContext(ctx, true); err != nil {
@@ -70,7 +66,7 @@ func (s *systemSource) read(ctx context.Context, detail Detail) Readings {
 		fail(MetricMemory, err)
 	} else {
 		m := &MemoryStats{Total: vm.Total, Used: vm.Used, Percent: vm.UsedPercent, Available: vm.Available}
-		fillMemoryBreakdown(m, vm)
+		r.Paging = fillMemoryBreakdown(m, vm)
 		if sw, err := mem.SwapMemoryWithContext(ctx); err != nil {
 			fail(MetricSwap, err)
 		} else {
@@ -80,6 +76,7 @@ func (s *systemSource) read(ctx context.Context, detail Detail) Readings {
 			fail(MetricPressure, err)
 		} else {
 			m.Pressure = p
+			m.PressurePercent = pressurePercent()
 		}
 		r.Memory = m
 	}
@@ -93,41 +90,53 @@ func (s *systemSource) read(ctx context.Context, detail Detail) Readings {
 	if io, err := disk.IOCountersWithContext(ctx); err != nil {
 		fail(MetricDiskIO, err)
 	} else {
-		r.DiskIO = make(map[string]DiskCount, len(io))
+		physical := make(map[string]DiskCount, len(io))
 		for name, c := range io {
-			r.DiskIO[name] = DiskCount{Read: c.ReadBytes, Written: c.WriteBytes}
+			if !isPhysicalDisk(name) {
+				continue
+			}
+			physical[name] = DiskCount{Read: c.ReadBytes, Written: c.WriteBytes}
+		}
+		// Containers and some virtual machines show no disk of their own; that is unknown traffic, not none.
+		if len(physical) > 0 {
+			r.DiskIO = physical
 		}
 	}
 
-	if nics, err := net.IOCountersWithContext(ctx, true); err != nil {
+	if nics, err := interfaceCounters(ctx); err != nil {
 		fail(MetricNetwork, err)
 	} else {
 		loop := loopbackNames()
 		r.Network = make(map[string]NetCount, len(nics))
-		for _, c := range nics {
-			if loop[c.Name] || isLoopbackName(c.Name) {
-				continue
+		for name, c := range nics {
+			if !loop[name] && !isLoopbackName(name) {
+				r.Network[name] = c
 			}
-			r.Network[c.Name] = NetCount{Received: c.BytesRecv, Sent: c.BytesSent}
 		}
 	}
 
-	r.Sensors = readSensors(ctx)
-	r.skipped = Full &^ detail
+	if counts, err := readCounts(); err != nil {
+		fail(MetricCounts, err)
+	} else {
+		r.Counts = &counts
+	}
+
+	if detail&WithSensors != 0 {
+		r.Sensors = readSensors(ctx)
+	}
 	if detail&WithProcesses != 0 {
 		r.processTime = time.Now()
-		if procs, err := s.processes(ctx); err != nil {
+		if procs, err := s.Processes(ctx); err != nil {
 			fail(MetricProcesses, err)
 		} else {
 			r.Processes = procs
 		}
 	}
-	if detail&WithGPU != 0 {
-		if gpu, err := readGPU(ctx, s.runner, &r); err != nil {
-			fail(MetricGPU, err)
-		} else {
-			r.GPU = gpu
-		}
+	if gpu, err := readGPU(ctx, s.runner, &r); err != nil {
+		fail(MetricGPU, err)
+	} else if gpu != nil {
+		r.GPU = gpu
+		r.Skipped &^= WithGPU
 	}
 
 	return r
@@ -153,9 +162,15 @@ func isLoopbackName(name string) bool {
 	return name == "lo" || name == "lo0" || strings.HasPrefix(name, "Loopback Pseudo-Interface")
 }
 
-// processes lists every process this user may inspect with its CPU time and memory. Protected processes may only have a name. PID 0 (kernel_task on macOS, System Idle Process on Windows) is not a process the user can do anything about and is left out too.
-func (s *systemSource) processes(ctx context.Context) ([]ProcessSample, error) {
-	procs, err := process.ProcessesWithContext(ctx)
+// listedProcess is a process as the platform's list describes it: the sample has its PID, start time (0 when this user may not read it) and parent, and its owner and threads where the list holds them.
+type listedProcess struct {
+	proc *process.Process
+	ProcessSample
+}
+
+// Processes implements Source: every process this user may inspect with its CPU time and memory. Protected processes may only have a name. PID 0 (kernel_task on macOS, System Idle Process on Windows) is not a process the user can do anything about and is left out too.
+func (s *systemSource) Processes(ctx context.Context) ([]ProcessSample, error) {
+	procs, err := listProcesses(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("sysinfo: list processes: %w", err)
 	}
@@ -163,30 +178,23 @@ func (s *systemSource) processes(ctx context.Context) ([]ProcessSample, error) {
 	defer s.mu.Unlock()
 	names := make(map[procID]processName, len(procs))
 	out := make([]ProcessSample, 0, len(procs))
-	for _, p := range procs {
+	for _, listed := range procs {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		p, ps := listed.proc, listed.ProcessSample
 		if p.Pid == 0 {
 			continue
 		}
-		created, err := p.CreateTimeWithContext(ctx)
-		if err != nil || created <= 0 {
+		if ps.Created <= 0 {
 			if name, err := p.NameWithContext(ctx); err == nil && name != "" {
-				out = append(out, ProcessSample{PID: p.Pid, Name: name, Command: name})
+				ps.Name, ps.Command = name, name
+				out = append(out, ps)
 			}
 			continue
 		}
-		ps := ProcessSample{PID: p.Pid, Created: created}
-		if t, err := p.TimesWithContext(ctx); err == nil {
-			ps.CPU, ps.HasCPU = time.Duration((t.User+t.System)*float64(time.Second)), true
-		}
-		if m, err := p.MemoryInfoWithContext(ctx); err == nil && m != nil {
-			ps.Memory, ps.HasMemory = m.RSS, true
-		}
-		ps.Parent, _ = p.PpidWithContext(ctx)
-		readProcessCounters(ctx, p, &ps)
-		key := procID{p.Pid, created}
+		readProcess(ctx, p, &ps)
+		key := procID{p.Pid, ps.Created}
 		name, ok := s.names[key]
 		if !ok {
 			name.exe, _ = p.ExeWithContext(ctx)
@@ -224,6 +232,31 @@ func (s *systemSource) Info(ctx context.Context) SystemInfo {
 	if boot, err := host.BootTimeWithContext(ctx); err == nil && boot > 0 {
 		info.BootTime = time.Unix(int64(boot), 0)
 	}
+	if vm, err := mem.VirtualMemoryWithContext(ctx); err == nil {
+		info.TotalMemory = vm.Total
+	}
+	if arch, err := host.KernelArch(); err == nil {
+		info.Architecture = architecture(arch)
+	}
+	if kernel, err := host.KernelVersionWithContext(ctx); err == nil {
+		// Windows adds the build again: "10.0.26100.2314 Build 26100.2314".
+		info.KernelVersion, _, _ = strings.Cut(kernel, " ")
+	}
+	info.HostName, _ = os.Hostname()
 	platformInfo(ctx, &info)
+	if info.ModelName == "" && runtime.GOOS != "darwin" {
+		info.ModelName = info.Model
+	}
 	return info
+}
+
+// architecture gives the two processor families one name each across the systems, which spell them differently.
+func architecture(kernel string) string {
+	switch kernel {
+	case "aarch64":
+		return "arm64"
+	case "amd64":
+		return "x86_64"
+	}
+	return kernel
 }

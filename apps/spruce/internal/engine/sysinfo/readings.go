@@ -9,8 +9,10 @@ import (
 
 // Source reads the machine. Implementations must be safe for concurrent use: a sampler that stops and starts again may briefly overlap two reads.
 type Source interface {
-	// Read takes the counters and gauges of one instant. A metric that fails is left nil and its error recorded in Readings.Errors; Read itself never fails.
-	Read(ctx context.Context) Readings
+	// Read takes the counters and gauges of one instant, with the details asked for. A metric that fails is left nil and its error recorded in Readings.Errors; Read itself never fails. Without any detail it lists no process and starts no helper process, so it can run for as long as a window shows.
+	Read(ctx context.Context, detail Detail) Readings
+	// Processes reads what WithProcesses adds to a reading alone.
+	Processes(ctx context.Context) ([]ProcessSample, error)
 	// Battery reads the battery; a machine without one returns Present false and no error.
 	Battery(ctx context.Context) (BatteryStats, error)
 	// Info reads the static facts; fields that fail stay empty.
@@ -30,21 +32,27 @@ const (
 	MetricProcesses = "processes"
 	MetricBattery   = "battery"
 	MetricGPU       = "gpu"
+	MetricCounts    = "counts"
 )
 
 // Readings are the raw values of one instant; Vitals are derived from two consecutive ones. A nil field could not be read.
 type Readings struct {
-	skipped     Detail
+	drm drmCounters
+	// Skipped is what Read was not asked for and did not get as a by-product.
+	Skipped Detail
+	// processTime is when the processes were read, which can be another moment than At (see Sampler.seedProcesses).
 	processTime time.Time
-	drm         drmCounters
-	Sensors     []Sensor
-	At          time.Time
+	Counts      *Counts
+	// Paging holds the cumulative number of pages; nil where the system does not count them.
+	Paging  *PageCount
+	Sensors []Sensor
+	At      time.Time
 	// CPU holds each logical CPU's cumulative times.
 	CPU    []CPUTime
 	Load   *LoadAverage
 	Memory *MemoryStats
 	Disk   *DiskUsage
-	// DiskIO holds cumulative byte counts by physical disk.
+	// DiskIO holds cumulative byte counts by physical disk; nil when the system shows none.
 	DiskIO map[string]DiskCount
 	// Network holds cumulative byte counts by interface, loopback excluded.
 	Network   map[string]NetCount
@@ -74,6 +82,12 @@ type NetCount struct {
 	Sent     uint64
 }
 
+// PageCount is the cumulative number of pages read back from disk and written out.
+type PageCount struct {
+	In  uint64
+	Out uint64
+}
+
 // ProcessSample is one process at one instant.
 type ProcessSample struct {
 	PID int32
@@ -84,6 +98,10 @@ type ProcessSample struct {
 	Disk                *DiskCount
 	EnergyNJ            *uint64
 	Name                string
+	// Threads is 0 and User "" when unknown.
+	Threads int
+	User    string
+	Mine    bool
 	// CPU is the cumulative user plus system time; valid when HasCPU.
 	CPU    time.Duration
 	HasCPU bool
@@ -94,7 +112,21 @@ type ProcessSample struct {
 
 // derive turns two consecutive readings into a sample: rates come from the change since prev (absent without prev, or when a metric is missing from either), gauges from cur. topN bounds the CPU and memory rankings.
 func derive(prev *Readings, cur Readings, topN int) Vitals {
-	v := Vitals{Skipped: cur.skipped, Sensors: cur.Sensors, At: cur.At, Memory: cur.Memory, Disk: cur.Disk, GPU: cur.GPU}
+	v := Vitals{Skipped: cur.Skipped, Counts: cur.Counts, Sensors: cur.Sensors, At: cur.At, Memory: cur.Memory, Disk: cur.Disk, GPU: cur.GPU}
+	if cur.DiskIO != nil {
+		v.DiskTotals = &DiskCount{}
+		for _, c := range cur.DiskIO {
+			v.DiskTotals.Read += c.Read
+			v.DiskTotals.Written += c.Written
+		}
+	}
+	if cur.Network != nil {
+		v.NetworkTotals = &NetCount{}
+		for _, c := range cur.Network {
+			v.NetworkTotals.Received += c.Received
+			v.NetworkTotals.Sent += c.Sent
+		}
+	}
 	var secs float64
 	if prev != nil {
 		secs = cur.At.Sub(prev.At).Seconds()
@@ -110,6 +142,12 @@ func derive(prev *Readings, cur Readings, topN int) Vitals {
 		if c, ok := cpuStats(prev.CPU, cur.CPU); ok {
 			c.Load = cur.Load
 			v.CPU = &c
+		}
+		if p, c := prev.Paging, cur.Paging; v.Memory != nil && p != nil && c != nil && c.In >= p.In && c.Out >= p.Out {
+			in, out := float64(c.In-p.In)/secs, float64(c.Out-p.Out)/secs
+			m := *v.Memory
+			m.PageInsPerSec, m.PageOutsPerSec = &in, &out
+			v.Memory = &m
 		}
 		if prev.DiskIO != nil && cur.DiskIO != nil {
 			v.DiskIO = &DiskIO{
@@ -133,8 +171,7 @@ func derive(prev *Readings, cur Readings, topN int) Vitals {
 		elapsed := secs
 		if prev != nil && !prev.processTime.IsZero() && !cur.processTime.IsZero() {
 			elapsed = cur.processTime.Sub(prev.processTime).Seconds()
-			// A panel opened just before a tick can leave too little time to
-			// measure a reliable rate. Still publish memory and process identities.
+			// A panel opened just before a sample can leave too little time to measure a reliable rate. Still publish memory and process identities.
 			if elapsed < 0.2 {
 				before = nil
 			}
@@ -209,7 +246,11 @@ func topProcesses(prev, cur []ProcessSample, secs float64, topN int) *ProcessLis
 	}
 	all := make([]ProcessUsage, 0, len(cur))
 	for _, p := range cur {
-		u := ProcessUsage{PID: p.PID, Created: p.Created, Parent: p.Parent, Name: p.Name, Executable: p.Executable, Command: p.Command}
+		u := ProcessUsage{PID: p.PID, Created: p.Created, Parent: p.Parent, Name: p.Name, Executable: p.Executable, Command: p.Command, Threads: p.Threads, User: p.User, Mine: p.Mine}
+		if p.HasCPU {
+			t := p.CPU
+			u.CPUTime = &t
+		}
 		if b, ok := before[procID{p.PID, p.Created}]; ok && secs > 0 {
 			if p.Disk != nil && b.Disk != nil && p.Disk.Read >= b.Disk.Read && p.Disk.Written >= b.Disk.Written {
 				u.Disk = &DiskIO{ReadPerSec: float64(p.Disk.Read-b.Disk.Read) / secs, WritePerSec: float64(p.Disk.Written-b.Disk.Written) / secs}

@@ -17,12 +17,16 @@ type countingSource struct {
 	at    time.Time
 }
 
-func (c *countingSource) Read(context.Context) sysinfo.Readings {
+func (c *countingSource) Read(_ context.Context, detail sysinfo.Detail) sysinfo.Readings {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.reads++
 	c.at = c.at.Add(2 * time.Second)
-	return sysinfo.Readings{At: c.at, CPU: []sysinfo.CPUTime{{Busy: float64(c.reads), Total: float64(2 * c.reads)}}}
+	return sysinfo.Readings{At: c.at, Skipped: sysinfo.Full &^ detail, CPU: []sysinfo.CPUTime{{Busy: float64(c.reads), Total: float64(2 * c.reads)}}}
+}
+
+func (c *countingSource) Processes(context.Context) ([]sysinfo.ProcessSample, error) {
+	return nil, nil
 }
 
 func (c *countingSource) Battery(context.Context) (sysinfo.BatteryStats, error) {
@@ -122,6 +126,29 @@ func TestSysinfoWatchStreamsUntilThePageCloses(t *testing.T) {
 		t.Error("sampling did not start again")
 	}
 	waitForSettled(t, src)
+}
+
+func TestSysinfoWatchLightLeavesPointsBehind(t *testing.T) {
+	src := &countingSource{at: time.Now()}
+	svc := NewSysinfo(newTestSampler(t, src))
+	var got []sysinfo.Vitals
+	svc.WatchLight(context.Background(), func(v sysinfo.Vitals) error {
+		got = append(got, v)
+		if len(got) == 3 {
+			return errors.New("closed")
+		}
+		return nil
+	})
+	for i, v := range got {
+		if v.Skipped != sysinfo.Full {
+			t.Fatalf("sample %d is a full one: %+v", i, v)
+		}
+	}
+	waitForSettled(t, src)
+	points := svc.Points()
+	if len(points) < 3 || !points[0].At.Equal(got[0].At) || !points[0].HasCPU || points[0].CPUPercent != 50 {
+		t.Fatalf("points %+v", points)
+	}
 }
 
 // waitForSettled waits until the source stops being read, and returns the number of reads.

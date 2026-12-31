@@ -1,0 +1,4 @@
+sortedAscending:
+  message: "Sorted ascending"
+  description: "What screen readers say after the title of the column the table is sorted by."
+sortedDescending: "Sorted descending"

@@ -98,13 +98,13 @@ func memoryBreakdownRow(pal kit.Palette, m locales.Messages, mem func() sysinfo.
 				if runtime.GOOS == "windows" {
 					return core.Group{}
 				}
-				return legend(pal, legendItem{pal.TextMuted, func() string { return m.MemoryCached(FormatBytes(float64(mem().Cached))) }})
+				return legend(pal, legendItem{pal.TextMuted, func() string { return m.MemoryCached(FormatMemory(mem().Cached)) }})
 			}
 			return legend(pal,
-				legendItem{pal.ChartMemory, func() string { return m.MemoryApp(FormatBytes(float64(mem().App))) }},
-				legendItem{pal.ChartCPU, func() string { return m.MemoryWired(FormatBytes(float64(mem().Wired))) }},
-				legendItem{pal.ChartNetDown, func() string { return m.MemoryCompressed(FormatBytes(float64(mem().Compressed))) }},
-				legendItem{pal.TextMuted, func() string { return m.MemoryCached(FormatBytes(float64(mem().Cached))) }},
+				legendItem{pal.ChartMemory, func() string { return m.MemoryApp(FormatMemory(mem().App)) }},
+				legendItem{pal.ChartCPU, func() string { return m.MemoryWired(FormatMemory(mem().Wired)) }},
+				legendItem{pal.ChartNetDown, func() string { return m.MemoryCompressed(FormatMemory(mem().Compressed)) }},
+				legendItem{pal.TextMuted, func() string { return m.MemoryCached(FormatMemory(mem().Cached)) }},
 			)
 		},
 	}

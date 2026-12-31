@@ -103,6 +103,8 @@ func (d *driverBattery) stats() BatteryStats {
 	if d.design > 0 && d.full > 0 {
 		if h := d.full / d.design * 100; h <= 150 {
 			b.HealthPercent = &h
+			full, design := int(math.Round(d.full)), int(math.Round(d.design))
+			b.FullChargeMWh, b.DesignMWh = &full, &design
 		}
 	}
 	return b

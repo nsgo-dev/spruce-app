@@ -13,6 +13,7 @@ import (
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/msg"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
+	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/settings/settingsfake"
 	"spruce/apps/spruce/internal/ui/store/storefake"
@@ -125,9 +126,9 @@ func TestQuestionsInEnglish(t *testing.T) {
 	}
 }
 
-// At the smallest window, 960 by 680 with the sidebar taking 228, no text of a language half as long again leaves the page: the tabs and the wide choices go on in another line.
+// At the smallest window, 960 by 680 beside the sidebar, no text of a language half as long again leaves the page: the tabs and the wide choices go on in another line.
 func TestLongerTextsFitTheSmallestWindow(t *testing.T) {
-	const width, height, margin = 960 - 228, 680, 32
+	const width, height, margin = 960 - kit.SidebarWidth, 680, kit.PageMargin
 	for _, goos := range []string{"darwin", "windows"} {
 		p := start(t, options{goos: goos, updater: selfManaged, logs: dataDir + "/logs", diagnostics: &exporter{}})
 		p.Resize(width, height)
