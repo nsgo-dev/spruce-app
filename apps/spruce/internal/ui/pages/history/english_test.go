@@ -33,14 +33,14 @@ func TestEnglishTexts(t *testing.T) {
 	totals := func(kind enginehist.Kind, s enginehist.Totals) string {
 		r := span("x", kind, daysAgo(0, 1, 0, 0), 1)
 		r.Summary = &s
-		return history.RunSummary(en, f, r)
+		return history.RunSummary(en, f, "en", r).String()
 	}
 	tasks := func(outcomes ...taskresult.Outcome) string {
 		r := span("m", enginehist.KindMaintenance, daysAgo(0, 1, 0, 0), 1)
 		for _, o := range outcomes {
 			r.Results = append(r.Results, taskresult.Result{Outcome: o})
 		}
-		return history.RunSummary(en, f, r)
+		return history.RunSummary(en, f, "en", r).String()
 	}
 	moved := enginehist.Run{ID: "m"}
 	note := func(items, failed int) string {
@@ -54,20 +54,21 @@ func TestEnglishTexts(t *testing.T) {
 	now := time.Date(2026, 11, 14, 15, 0, 0, 0, time.Local)
 	for _, c := range []struct{ got, want string }{
 		{totals(enginehist.KindSystemJunk, enginehist.Totals{Freed: 1_000_000_000, Items: 1}), "Freed " + gb + ", 1 item"},
-		{totals(enginehist.KindSystemJunk, enginehist.Totals{Freed: 1_000_000_000, Items: 1260, Failed: 1}), "Freed " + gb + ", 1,260 items, 1 item couldn't be processed"},
-		{totals(enginehist.KindUninstall, enginehist.Totals{Trashed: 1_000_000_000, Items: 2, Failed: 2}), "Moved " + gb + " to the " + trash + ", 2 items, 2 items couldn't be processed"},
+		{totals(enginehist.KindSystemJunk, enginehist.Totals{Freed: 1_000_000_000, Items: 1260, Failed: 1}), "Freed " + gb + ", 1,260 items · 1 item couldn't be processed"},
+		{totals(enginehist.KindUninstall, enginehist.Totals{Trashed: 1_000_000_000, Items: 2, Failed: 2}), "Moved " + gb + " to the " + trash + ", 2 items · 2 items couldn't be processed"},
 		{totals(enginehist.KindSmartScan, enginehist.Totals{Freed: 1_000_000_000, Trashed: 1_000_000_000, Items: 3}), "Freed " + gb + ", moved " + gb + " to the " + trash + ", 3 items"},
 		{totals(enginehist.KindRestore, enginehist.Totals{Trashed: 1_000_000_000, Items: 1}), "Put back 1 item (" + gb + ")"},
-		{totals(enginehist.KindRestore, enginehist.Totals{Trashed: 1_000_000_000, Items: 3, Failed: 2}), "Put back 3 items (" + gb + "), 2 items couldn't be put back"},
-		{history.RunSummary(en, f, enginehist.Run{Kind: enginehist.KindDevJunk}), "No result was recorded"},
-		{tasks(taskresult.Applied), "1 task completed"},
-		{tasks(taskresult.Applied, taskresult.Unchanged, taskresult.Failed), "2 tasks completed, 1 not completed"},
+		{totals(enginehist.KindRestore, enginehist.Totals{Trashed: 1_000_000_000, Items: 3, Failed: 2}), "Put back 3 items (" + gb + ") · 2 items couldn't be put back"},
+		{history.RunSummary(en, f, "en", enginehist.Run{Kind: enginehist.KindDevJunk}).String(), "No result was recorded"},
+		{tasks(taskresult.Applied), "Done"},
+		{tasks(taskresult.Applied, taskresult.Applied), "2 tasks completed"},
+		{tasks(taskresult.Applied, taskresult.Unchanged, taskresult.Failed), "2 tasks completed · 1 task not completed"},
 		{history.CountText(en, 1, 1, true), "1 record, kept for the last 1 day"},
 		{history.CountText(en, 3, 180, true), "3 records, kept for the last 180 days"},
 		{history.CountText(en, 3, 0, false), "3 records"},
-		{note(1, 0), " · Put back"},
-		{note(1, 1), " · Put back 1 item"},
-		{note(2, 1), " · Put back 2 items"},
+		{note(1, 0), "Put back"},
+		{note(1, 1), "Put back 1 item"},
+		{note(2, 1), "Put back 2 items"},
 		{toast(app.RestoreOutcome{Restored: 1}), "Put back 1 item"},
 		{toast(app.RestoreOutcome{Restored: 4, NotRecorded: true}), "Put back 4 items. This wasn't recorded in the history."},
 		{toast(app.RestoreOutcome{Restored: 2, Failed: 1}), "Put back 2 items; 1 item couldn't be put back"},
@@ -78,7 +79,7 @@ func TestEnglishTexts(t *testing.T) {
 		{history.DayLabel(en, f, now.AddDate(-1, 0, 0), now), "Nov 14, 2025"},
 		{history.KindTitle(en, "en", enginehist.KindAuto), "Automatic cleanup"},
 		{history.KindTitle(en, "en", "future"), "Other operation"},
-		{history.RunTitle(en, "en", enginehist.Run{Kind: enginehist.KindAuto, Rule: "build-output"}), "Build output of idle projects"},
+		{history.RunTitle(en, "en", enginehist.Run{Kind: enginehist.KindAuto, Rule: "build-output"}, nil, ""), "Build output of idle projects"},
 	} {
 		if c.got != c.want {
 			t.Errorf("%q, want %q", c.got, c.want)
@@ -90,7 +91,7 @@ func TestEnglishTexts(t *testing.T) {
 func TestChineseKeepsItsFigures(t *testing.T) {
 	r := span("d", enginehist.KindDevJunk, daysAgo(0, 1, 0, 0), 1)
 	r.Summary = &enginehist.Totals{Freed: 1_000_000_000, Items: 1260, Failed: 1001}
-	if got, want := history.RunSummary(locales.In("zh-Hans"), format.In("zh-Hans"), r), "释放 "+format.Bytes(1_000_000_000)+"，1260 项，1001 项未能处理"; got != want {
+	if got, want := history.RunSummary(locales.In("zh-Hans"), format.In("zh-Hans"), "zh-Hans", r).String(), "释放 "+format.Bytes(1_000_000_000)+"，1260 项 · 1001 项未能处理"; got != want {
 		t.Errorf("%q, want %q", got, want)
 	}
 }
@@ -117,7 +118,8 @@ func TestShowsAndFindsTheRunsInEnglish(t *testing.T) {
 	if got := p.Find("id:day-" + dayKey(0)).Props.Label; got != "Today" {
 		t.Errorf("today's region is %q", got)
 	}
-	p.Find("id:run-j1 >> text:Freed " + format.Bytes(1_200_000_000) + ", 34 items, 1 item couldn't be processed")
+	p.Find("id:run-j1 >> text:Freed " + format.Bytes(1_200_000_000) + ", 34 items")
+	p.Find("id:run-j1 >> text: · 1 item couldn't be processed")
 	p.Find("id:run-j1 >> text:9:00 AM")
 	for _, id := range []string{"j1", "m1", "o1"} {
 		p.Press("id:run-" + id + "-head")
@@ -145,7 +147,7 @@ func TestShowsAndFindsTheRunsInEnglish(t *testing.T) {
 		p.Type("id:history-search", tc.query)
 		p.WaitUntil(wait, func() bool { return reflect.DeepEqual(p.rows("role:region"), tc.want) })
 	}
-	if got := p.Find("id:history-count").Text; got != "Showing 1 of 3 records" {
+	if got := p.Find("id:history-shown").Text; got != "Showing 1 of 3" {
 		t.Errorf("count %q", got)
 	}
 }

@@ -54,6 +54,15 @@ func (f *Files) EmptyTrash(ctx context.Context) (trash.TrashUsage, error) {
 	return u, nil
 }
 
+// OpenTrash shows the Recycle Bin in Explorer, where Windows restores items.
+func (f *Files) OpenTrash(ctx context.Context) error {
+	if err := trash.Open(ctx); err != nil {
+		f.log.Warn("open trash", "err", err)
+		return fail(msg.New("app.trashNotOpened", nil))
+	}
+	return nil
+}
+
 func (f *Files) trashError(op string, err error) error {
 	f.log.Warn(op, "err", err)
 	if errors.Is(err, fs.ErrPermission) {

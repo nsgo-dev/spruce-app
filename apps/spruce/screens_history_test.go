@@ -2,17 +2,23 @@ package main
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
 	"spruce/apps/spruce/internal/app"
 	enginehist "spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/ui/pages/history"
 	"spruce/apps/spruce/internal/ui/pages/history/historyfake"
 	"spruce/apps/spruce/internal/ui/pages/maintenance/maintenancefake"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // today is a local time today, days back.
@@ -53,7 +59,8 @@ func mixedRuns() []enginehist.Run {
 	dev.Details = []string{"Xcode DerivedData：已清理 1200 项", "npm 缓存：已清理 60 项"}
 	app := screenRun("u1", enginehist.KindUninstall, today(1, 17, 30, 0), 3)
 	app.Summary = &enginehist.Totals{Freed: 120_000_000, Trashed: 2_100_000_000, Items: 3}
-	app.Details = []string{"Xcode：已移到废纸篓 3 项"}
+	app.Lines = []enginehist.Line{{Msg: msg.New("app.appMoved", msg.Args{"app": "Xcode"}), Text: "已将「Xcode」移到废纸篓"},
+		{Msg: msg.New("app.appFilesMoved", msg.Args{"app": "Xcode", "count": 2}), Text: "「Xcode」的相关文件：已移到废纸篓 2 项"}}
 	return []enginehist.Run{runs[0], junk, runs[1], runs[2], dev, app}
 }
 
@@ -63,7 +70,7 @@ func TestScreensHistory(t *testing.T) {
 	fakes.Runs = maintenanceRuns()
 	a := screensApp(t, fakes, shell.Deps{History: history.Deps{Catalog: historyfake.Catalog(maintenancefake.MacCatalog())}}, "history")
 	a.WaitFor("id:run-m1", 10*time.Second)
-	a.WaitUntil(10*time.Second, func() bool { return a.Find("id:history-count").Text == "共 3 条记录，保留最近 180 天" })
+	a.WaitUntil(10*time.Second, func() bool { return a.Find("id:history-count").Text == "3 条记录，保留最近 180 天" })
 	a.Screenshot("history-idle")
 }
 
@@ -85,7 +92,9 @@ func TestScreensHistoryFilled(t *testing.T) {
 	a.WaitFor("id:run-m3", 10*time.Second)
 
 	a.Type("id:history-search", "xcode")
-	a.WaitUntil(10*time.Second, func() bool { return a.Find("id:history-count").Text == "显示 2 / 6 项" })
+	a.WaitUntil(10*time.Second, func() bool {
+		return a.Exists("id:history-shown") && a.Find("id:history-shown").Text == "显示 2 / 6 条"
+	})
 	a.Screenshot("history-search")
 	a.Key("Escape")
 	a.WaitUntil(10*time.Second, func() bool { return a.Find("id:history-search").Text == "" })
@@ -130,6 +139,9 @@ func TestScreensHistoryRestore(t *testing.T) {
 	fakes := storefake.New(t.TempDir())
 	fakes.Runs = undoRuns()
 	fakes.SetRestorable("t1", "s1", "a1")
+	item := func(path string, size int64) app.RestorableItem { return app.RestorableItem{Path: path, Size: size} }
+	fakes.RestorableItems = map[string][]app.RestorableItem{"t1": {item("/Users/me/Downloads/Xcode_26.xip", 1_400_000_000),
+		item("/Users/me/Downloads/Figma.dmg", 520_000_000), item("/Users/me/Documents/Installers/2026/Autumn/Affinity-Designer-2-installer.dmg", 220_000_000)}}
 	ov := storefake.NewOverview(app.OverviewState{Phase: app.OverviewIdle})
 	ov.OnUndo = func(_ context.Context, runID string) (app.RestoreOutcome, error) {
 		r := screenRun("r1", enginehist.KindRestore, time.Now(), 1)
@@ -142,10 +154,16 @@ func TestScreensHistoryRestore(t *testing.T) {
 		return app.RestoreOutcome{RunID: "r1", Restored: 2, Failed: 1, Bytes: 1_400_000_000}, nil
 	}
 	fakes.Overview = ov
-	a := screensApp(t, fakes, shell.Deps{History: history.Deps{Catalog: historyfake.Catalog(maintenancefake.MacCatalog())}}, "history")
+	a := screensApp(t, fakes, shell.Deps{History: history.Deps{Catalog: historyfake.Catalog(maintenancefake.MacCatalog()), Home: "/Users/me"}}, "history")
 	a.WaitFor("id:run-t1-restore", 10*time.Second)
 	a.WaitFor("id:run-p1-restored", 10*time.Second)
 	a.Screenshot("history-restore")
+	a.Press("id:run-t1-head")
+	a.WaitFor("id:run-items", 10*time.Second)
+	a.Advance(time.Second)
+	a.Screenshot("history-items")
+	a.Press("id:run-t1-head")
+	a.WaitForGone("id:run-items", 10*time.Second)
 
 	a.Press("id:run-t1-restore")
 	a.WaitFor("id:run-t1-restored", 10*time.Second)
@@ -170,4 +188,32 @@ func TestScreensHistoryRestore(t *testing.T) {
 	// 查看 asked for it, so it opens again with the filter.
 	a.WaitFor("id:run-r1 >> id:run-details", 10*time.Second)
 	a.Screenshot("history-restore-kind")
+}
+
+// TestScreensHistorySmall shows runs of every kind in the smallest window, in English and dark: the kinds are a list to open there, and a run of one app, task or file is named after it.
+func TestScreensHistorySmall(t *testing.T) {
+	const wait = 10 * time.Second
+	fakes := storefake.New(t.TempDir())
+	runs := append(undoRuns(), mixedRuns()...)
+	task := screenRun("m9", enginehist.KindMaintenance, today(0, 11, 2, 0), 2)
+	task.Results = []taskresult.Result{{TaskID: "dns", Outcome: taskresult.Failed, Message: "The DNS service did not answer"}}
+	fakes.Runs = append([]enginehist.Run{task}, runs...)
+	fakes.SetRestorable("t1", "s1", "a1")
+	catalog := historyfake.Catalog(maintenancefake.MacCatalog())
+	catalog[slices.IndexFunc(catalog, func(v app.TaskView) bool { return v.ID == "dns" })].Title = msg.New("maintenance.dnsTitle", nil)
+	a := testlang.StartApp(t, shell.App(shell.Deps{History: history.Deps{Catalog: catalog, Home: "/Users/me"}, Stores: fakes.Deps()}), nsgotest.Locale("en"), nsgotest.Size(960, 680),
+		nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Dark: true}))
+	a.WaitFor("id:sidebar", wait)
+	a.Press("id:nav-history")
+	a.WaitFor("id:history-kinds", wait)
+	a.Advance(time.Second)
+	a.Screenshot("history-small")
+	a.Press("id:history-kinds")
+	a.WaitFor("id:chip-auto", wait)
+	a.Advance(time.Second)
+	a.Screenshot("history-small-kinds")
+	a.Press("id:chip-auto")
+	a.WaitForGone("id:run-t1", wait)
+	a.Advance(time.Second)
+	a.Screenshot("history-small-auto")
 }

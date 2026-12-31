@@ -120,7 +120,7 @@ var texts = map[Route]struct{ title, subtitle func(locales.Messages) string }{
 	Network:     {locales.Messages.NetworkTitle, nil},
 	Energy:      {locales.Messages.EnergyTitle, nil},
 	About:       {locales.Messages.AboutTitle, nil},
-	History:     {locales.Messages.HistoryTitle, locales.Messages.HistorySubtitle},
+	History:     {locales.Messages.HistoryTitle, nil},
 	Settings:    {locales.Messages.SettingsTitle, nil},
 }
 

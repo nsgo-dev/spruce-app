@@ -9,6 +9,7 @@ import (
 
 	"spruce/apps/spruce/internal/app"
 	enginehist "spruce/apps/spruce/internal/engine/history"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit/tone"
@@ -83,12 +84,24 @@ func TestRunSummaryMaintenance(t *testing.T) {
 	}
 	r := run("m", enginehist.KindMaintenance, now)
 	r.Results = results
-	if got := RunSummary(zh, zhFormat, r); got != "完成 3 项，2 项未完成" {
+	if got := RunSummary(zh, zhFormat, "zh-Hans", r); got.String() != "完成 2 项 · 3 项未完成" || !got.Attention {
 		t.Errorf("all = %q", got)
 	}
-	r.Results = results[:3]
-	if got := RunSummary(zh, zhFormat, r); got != "完成 3 项" {
+	r.Results = []taskresult.Result{results[0], results[2]}
+	if got := RunSummary(zh, zhFormat, "zh-Hans", r); got != (Summary{Outcome: "完成 2 项"}) {
 		t.Errorf("done = %q", got)
+	}
+	r.Results = results[3:]
+	if got := RunSummary(zh, zhFormat, "zh-Hans", r); got != (Summary{Problem: "2 项未完成", Attention: true}) {
+		t.Errorf("none done = %q", got)
+	}
+	// One task alone says how it ended, not a count of one.
+	for i, want := range map[int]Summary{0: {Outcome: "已完成"}, 1: {Problem: "部分完成 · 需要重新登录", Attention: true}, 2: {Outcome: "无需处理"},
+		3: {Problem: "已跳过 · Safari 仍在运行", Attention: true}} {
+		r.Results = results[i : i+1]
+		if got := RunSummary(zh, zhFormat, "zh-Hans", r); got != want {
+			t.Errorf("task %d alone = %+v, want %+v", i, got, want)
+		}
 	}
 }
 
@@ -100,20 +113,21 @@ func TestRunSummaryCleanUp(t *testing.T) {
 	}
 	trash := format.In("zh-Hans").Trash()
 	for _, c := range []struct {
-		run  enginehist.Run
-		want string
+		run       enginehist.Run
+		want      string
+		attention bool
 	}{
 		{with(enginehist.KindSystemJunk, enginehist.Totals{Freed: 1_234_000_000, Items: 34, Failed: 2}),
-			"释放 " + format.Bytes(1_234_000_000) + "，34 项，2 项未能处理"},
+			"释放 " + format.Bytes(1_234_000_000) + "，34 项 · 2 项未能处理", false},
 		{with(enginehist.KindUninstall, enginehist.Totals{Trashed: 300_000_000, Items: 3}),
-			"移到" + trash + " " + format.Bytes(300_000_000) + "，3 项"},
+			"移到" + trash + " " + format.Bytes(300_000_000) + "，3 项", false},
 		{with(enginehist.KindSmartScan, enginehist.Totals{Freed: 5_000_000, Trashed: 2_000_000, Items: 9}),
-			"释放 " + format.Bytes(5_000_000) + "，移到" + trash + " " + format.Bytes(2_000_000) + "，9 项"},
-		{with(enginehist.KindSpace, enginehist.Totals{Failed: 1}), "释放 0 B，0 项，1 项未能处理"},
-		{run("y", enginehist.KindDevJunk, now), "没有记录结果"},
+			"释放 " + format.Bytes(5_000_000) + "，移到" + trash + " " + format.Bytes(2_000_000) + "，9 项", false},
+		{with(enginehist.KindSpace, enginehist.Totals{Failed: 1}), "1 项未能处理", true},
+		{run("y", enginehist.KindDevJunk, now), "没有记录结果", false},
 	} {
-		if got := RunSummary(zh, zhFormat, c.run); got != c.want {
-			t.Errorf("RunSummary = %q, want %q", got, c.want)
+		if got := RunSummary(zh, zhFormat, "zh-Hans", c.run); got.String() != c.want || got.Attention != c.attention {
+			t.Errorf("RunSummary = %+v, want %q %v", got, c.want, c.attention)
 		}
 	}
 	// The design's figures, in Finder's units.
@@ -122,7 +136,7 @@ func TestRunSummaryCleanUp(t *testing.T) {
 	}
 }
 
-func TestTotalFreed(t *testing.T) {
+func TestTotals(t *testing.T) {
 	with := func(id string, kind enginehist.Kind, s enginehist.Totals) enginehist.Run {
 		r := run(id, kind, now)
 		r.Summary = &s
@@ -134,11 +148,11 @@ func TestTotalFreed(t *testing.T) {
 		with("b", enginehist.KindUninstall, enginehist.Totals{Trashed: 9_000_000, Items: 1}),
 		with("c", enginehist.KindDevJunk, enginehist.Totals{Freed: 2_000_000, Items: 1}),
 	}
-	if bytes, n := TotalFreed(runs); bytes != 3_000_000 || n != 3 {
-		t.Errorf("TotalFreed = %d, %d", bytes, n)
+	if freed, trashed := Totals(runs); freed != 3_000_000 || trashed != 9_000_000 {
+		t.Errorf("Totals = %d, %d", freed, trashed)
 	}
-	if bytes, n := TotalFreed(runs[:1]); bytes != 0 || n != 0 {
-		t.Errorf("TotalFreed of maintenance = %d, %d", bytes, n)
+	if freed, trashed := Totals(runs[:1]); freed != 0 || trashed != 0 {
+		t.Errorf("Totals of maintenance = %d, %d", freed, trashed)
 	}
 }
 
@@ -179,10 +193,10 @@ func TestTimes(t *testing.T) {
 }
 
 func TestCountText(t *testing.T) {
-	if got := CountText(zh, 3, 180, true); got != "共 3 条记录，保留最近 180 天" {
+	if got := CountText(zh, 3, 180, true); got != "3 条记录，保留最近 180 天" {
 		t.Errorf("known %q", got)
 	}
-	if got := CountText(zh, 3, 0, false); got != "共 3 条记录" {
+	if got := CountText(zh, 3, 0, false); got != "3 条记录" {
 		t.Errorf("unknown %q", got)
 	}
 }
@@ -211,11 +225,11 @@ func TestNewKindsMetaTitlesAndOrder(t *testing.T) {
 	for rule, title := range map[string]string{"app-caches": "旧的应用缓存", "installers": "旧安装包", "build-output": "闲置项目的构建产物",
 		"incomplete-downloads": "未完成的下载", "": "自动清理", "future": "自动清理"} {
 		auto.Rule = rule
-		if got := RunTitle(zh, "zh-Hans", auto); got != title {
+		if got := RunTitle(zh, "zh-Hans", auto, nil, ""); got != title {
 			t.Errorf("RunTitle(rule %q) = %q", rule, got)
 		}
 	}
-	if got := RunTitle(zh, "zh-Hans", run("j", enginehist.KindSystemJunk, now)); got != "系统垃圾" {
+	if got := RunTitle(zh, "zh-Hans", run("j", enginehist.KindSystemJunk, now), nil, ""); got != "系统垃圾" {
 		t.Errorf("RunTitle = %q", got)
 	}
 }
@@ -223,11 +237,11 @@ func TestNewKindsMetaTitlesAndOrder(t *testing.T) {
 func TestRestoreSummaryNoteAndToast(t *testing.T) {
 	r := run("r", enginehist.KindRestore, now)
 	r.Summary = &enginehist.Totals{Items: 3, Trashed: 3_100_000_000}
-	if got := RunSummary(zh, zhFormat, r); got != "放回 3 项（"+format.Bytes(3_100_000_000)+"）" {
+	if got := RunSummary(zh, zhFormat, "zh-Hans", r); got.String() != "放回 3 项（"+format.Bytes(3_100_000_000)+"）" || got.Attention {
 		t.Errorf("summary %q", got)
 	}
 	r.Summary.Failed = 2
-	if got := RunSummary(zh, zhFormat, r); got != "放回 3 项（"+format.Bytes(3_100_000_000)+"），2 项没能放回" {
+	if got := RunSummary(zh, zhFormat, "zh-Hans", r); got.String() != "放回 3 项（"+format.Bytes(3_100_000_000)+"） · 2 项没能放回" || !got.Attention {
 		t.Errorf("summary %q", got)
 	}
 
@@ -239,13 +253,21 @@ func TestRestoreSummaryNoteAndToast(t *testing.T) {
 	if got := RestoredNote(zh, moved, []enginehist.Run{other}); got != "" {
 		t.Errorf("note before any restore %q", got)
 	}
-	if got := RestoredNote(zh, moved, []enginehist.Run{partial, other}); got != " · 已放回 1 项" {
+	if got := RestoredNote(zh, moved, []enginehist.Run{partial, other}); got != "已放回 1 项" {
 		t.Errorf("partial note %q", got)
 	}
 	whole := run("p3", enginehist.KindRestore, now)
 	whole.RestoreOf, whole.Summary = "m", &enginehist.Totals{Items: 2}
-	if got := RestoredNote(zh, moved, []enginehist.Run{whole, partial}); got != " · 已放回原处" {
+	if got := RestoredNote(zh, moved, []enginehist.Run{whole, partial}); got != "已放回原处" {
 		t.Errorf("whole note %q", got)
+	}
+	// Items put back one by one are not the whole run until the last of them.
+	moved.Undo = &enginehist.UndoInfo{Items: 3}
+	if got := RestoredNote(zh, moved, []enginehist.Run{whole}); got != "已放回 2 项" {
+		t.Errorf("note after two of three %q", got)
+	}
+	if got := RestoredNote(zh, moved, []enginehist.Run{whole, partial}); got != "已放回原处" {
+		t.Errorf("note after all three %q", got)
 	}
 
 	if text, view, d := RestoreToast(zh, app.RestoreOutcome{RunID: "x", Restored: 4}); text != "已放回原处 4 项" || view != "" || d != 6*time.Second {
@@ -257,6 +279,52 @@ func TestRestoreSummaryNoteAndToast(t *testing.T) {
 	for out, want := range map[int]string{0: "已放回原处 1 项。这次操作没有写入历史。", 2: "已放回 1 项，2 项没能放回。这次操作没有写入历史。"} {
 		if text, view, _ := RestoreToast(zh, app.RestoreOutcome{Restored: 1, Failed: out, NotRecorded: true}); text != want || view != "" {
 			t.Errorf("not recorded: toast %q %q, want %q", text, view, want)
+		}
+	}
+}
+
+// TestRunTitles: a run about one thing is titled after it, and one about several, or one that does not say, after its kind.
+func TestRunTitles(t *testing.T) {
+	home := filepath.Join(string(filepath.Separator)+"Users", "me")
+	catalog := []app.TaskView{{ID: "dns", Title: msg.Raw("刷新 DNS 缓存")}}
+	moved := func(names ...string) enginehist.Run {
+		r := run("s", enginehist.KindSpace, now)
+		r.Summary = &enginehist.Totals{Items: len(names)}
+		for _, n := range names {
+			r.Lines = append(r.Lines, enginehist.Line{Path: filepath.Join(home, "Movies", n), Moved: true})
+		}
+		return r
+	}
+	uninstall := func(m msg.Msg) enginehist.Run {
+		r := run("u", enginehist.KindUninstall, now)
+		r.Lines = []enginehist.Line{{Msg: m, Text: "x"}}
+		return r
+	}
+	tasks := func(ids ...string) enginehist.Run {
+		r := run("m", enginehist.KindMaintenance, now)
+		for _, id := range ids {
+			r.Results = append(r.Results, taskresult.Result{TaskID: id, Outcome: taskresult.Applied})
+		}
+		return r
+	}
+	old := run("o", enginehist.KindSpace, now)
+	old.Summary, old.Details = &enginehist.Totals{Items: 1}, []string{"已移到废纸篓：~/Movies/a.mov"}
+	for _, c := range []struct {
+		run  enginehist.Run
+		want string
+	}{
+		{uninstall(msg.New("app.appMoved", msg.Args{"app": "Xcode"})), "卸载 Xcode"},
+		{uninstall(msg.New("app.uninstallerRemoved", msg.Args{"app": "7-Zip"})), "卸载 7-Zip"},
+		{uninstall(msg.Raw("已移到废纸篓")), "应用卸载"},
+		{tasks("dns"), "刷新 DNS 缓存"},
+		{tasks("dns", "icons"), "维护"},
+		{tasks("gone"), "维护"},
+		{moved("a.mov"), "a.mov"},
+		{moved("a.mov", "b.mov"), "空间透视"},
+		{old, "a.mov"},
+	} {
+		if got := RunTitle(zh, "zh-Hans", c.run, catalog, home); got != c.want {
+			t.Errorf("RunTitle = %q, want %q", got, c.want)
 		}
 	}
 }

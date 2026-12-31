@@ -56,6 +56,7 @@ func For(cx *core.Scope) Messages {
 // binding that declares them to another language.
 var Parameters = map[string][]string{
 	"RevealIn":          {"fileManager"},
+	"OpenTrash":         {"trash"},
 	"ListShown":         {"shown", "total"},
 	"NavReading":        {"page", "value"},
 	"NavNoReading":      {"page"},
@@ -80,6 +81,7 @@ var Parameters = map[string][]string{
 type Translation struct {
 	Texts             map[string]string
 	RevealIn          func(fileManager string) string
+	OpenTrash         func(trash string) string
 	ListShown         func(shown int, total int) string
 	NavReading        func(page string, value string) string
 	NavNoReading      func(page string) string
@@ -376,6 +378,7 @@ func textFor(cx *core.Scope, i int) string {
 func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "revealIn", Params: []i18n.Param{{Name: "fileManager", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "openTrash", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "listShown", Params: []i18n.Param{{Name: "shown", Kind: i18n.ParamInt}, {Name: "total", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "navReading", Params: []i18n.Param{{Name: "page", Kind: i18n.ParamString}, {Name: "value", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "navNoReading", Params: []i18n.Param{{Name: "page", Kind: i18n.ParamString}}},
@@ -426,6 +429,9 @@ func Supply(lang string, t Translation) {
 	s := next[lang]
 	if t.RevealIn != nil {
 		s.RevealIn = t.RevealIn
+	}
+	if t.OpenTrash != nil {
+		s.OpenTrash = t.OpenTrash
 	}
 	if t.ListShown != nil {
 		s.ListShown = t.ListShown
@@ -597,6 +603,57 @@ func CopyPath(cx *core.Scope) string { return textFor(cx, textCopyPath) }
 
 // CopyPath is the package's CopyPath in the language of msgs.
 func (msgs Messages) CopyPath() string { return msgs.text(textCopyPath) }
+
+// OpenTrash says "Open the {trash}"
+// in the language the app shows under cx.
+//
+// A button on Windows, where {trash} is Recycle Bin.
+func OpenTrash(cx *core.Scope, trash string) string { return For(cx).OpenTrash(trash) }
+
+// OpenTrash is the package's OpenTrash in the language of msgs.
+func (msgs Messages) OpenTrash(trash string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OpenTrash(trash))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "openTrash", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].OpenTrash; f != nil {
+					return f(trash)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "openTrash", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].OpenTrash; f != nil {
+					return f(trash)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Open the " + msgs.arg(trash)
+		case "ja":
+			return trash + "を開く"
+		case "ko":
+			return trash + " 열기"
+		case "zh-Hans":
+			return "打开" + trash
+		case "zh-Hant":
+			return "打開" + trash
+		}
+	}
+}
 
 // ListShown says "Showing {shown, number} of {total, plural, one {# item} other {# items}}"
 // in the language the app shows under cx.

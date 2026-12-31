@@ -1014,7 +1014,7 @@ func TestRecycleBinCard(t *testing.T) {
 	p.Find("id:rec-confirm >> text:600 MB（1 项）会移到回收站，需要时可以在回收站里还原。")
 	p.Press("id:confirm-ok")
 	p.ticking(func() bool { return p.toast() != nil })
-	if got := p.toast(); got.Text != "已移到回收站 600 MB，需要时可以在回收站里还原" || got.UndoRun != "" || got.Duration != 6*time.Second {
+	if got := p.toast(); got.Text != "已移到回收站 600 MB，需要时可以在回收站里还原" || got.UndoRun != "" || !got.Recycled || got.Duration != 6*time.Second {
 		t.Errorf("toast %+v", got)
 	}
 }

@@ -242,7 +242,9 @@ func TestRunShowsProgressThenTheSummary(t *testing.T) {
 	p.Find("text:正在维护系统…，共 5 项任务")
 
 	events <- app.ProgressEvent{Kind: app.ProgressStarted, TaskID: "dns", Done: 0, Total: 5}
-	p.WaitUntil(wait, func() bool { return p.Exists("id:run-overlay >> text:刷新 DNS 缓存") && p.Exists("text:刷新 DNS 缓存 · 已完成 0/5") })
+	p.WaitUntil(wait, func() bool {
+		return p.Exists("id:run-overlay >> text:刷新 DNS 缓存") && p.Exists("text:刷新 DNS 缓存 · 已完成 0/5")
+	})
 	for _, ev := range []app.ProgressEvent{
 		{Kind: app.ProgressFinished, TaskID: "dns", Done: 1, Total: 5},
 		{Kind: app.ProgressStarted, TaskID: "icons", Done: 1, Total: 5},

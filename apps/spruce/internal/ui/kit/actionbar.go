@@ -45,7 +45,6 @@ func (a ActionBar) Render(cx *core.Scope) core.Node {
 		Children: []core.Node{
 			statView(p, "action-start", a.Start),
 			end,
-
 			notes(p, a.Notes),
 			Button{Text: b.Label, TextFunc: b.LabelFunc, OnPress: b.OnPress, Disabled: b.Disabled, Ref: b.Ref, TestID: b.TestID, Label: b.Why, Tooltip: b.Why, Variant: ButtonAccent, Large: true}.render(p, b.Tooltip),
 		}}

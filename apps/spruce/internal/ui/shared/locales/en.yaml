@@ -17,6 +17,9 @@ revealIn:
   message: "Show in {fileManager}"
   description: "A menu item that shows a file in the system's file manager, Finder or File Explorer."
 copyPath: "Copy path"
+openTrash:
+  message: "Open the {trash}"
+  description: "A button on Windows, where {trash} is Recycle Bin."
 listShown:
   message: "Showing {shown, number} of {total, plural, one {# item} other {# items}}"
   description: "How many items of a list a search leaves."

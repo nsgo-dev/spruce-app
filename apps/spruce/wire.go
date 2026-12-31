@@ -276,10 +276,16 @@ func wire(e env) (shell.Deps, error) {
 	vitalsSvc := app.NewSysinfo(vitals)
 	diagnostics := &app.Diagnostics{Version: version, Home: e.home, LogsDir: e.logsDir, Settings: settingsSvc.Get, System: vitalsSvc.Info, Log: e.log}
 
+	// Where Spruce cannot put items back, the Recycle Bin can.
+	var openTrash func(ctx context.Context) error
+	if !trash.CanRestore() {
+		openTrash = files.OpenTrash
+	}
+
 	return shell.Deps{
 		ShowsLanguage: func(lang string) { shown.Store(lang) },
 		Stores: store.Deps{Settings: settingsSvc, SettingsFeed: settingsStore, History: historySvc, Alerts: healthSvc,
-			Permissions: permissions, Guide: store.GuideFullDiskAccess, Locations: spaceSvc, Overview: overview},
+			Permissions: permissions, Guide: store.GuideFullDiskAccess, Locations: spaceSvc, Overview: overview, OpenTrash: openTrash},
 		Overview:    uioverview.Deps{Files: files, Home: e.home},
 		SystemJunk:  uisystemjunk.Deps{Files: files},
 		DevJunk:     uidevjunk.Deps{Files: files},

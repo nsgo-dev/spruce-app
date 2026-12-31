@@ -15,6 +15,7 @@ revealFailed: "Couldn't show the item in {fileManager}"
 trashNeedsAccess:
   message: "Spruce needs Full Disk Access to read the {trash}"
   description: "Full Disk Access is the macOS permission of that name."
+trashNotOpened: "Couldn't open the {trash}"
 trashUnreadable: "Couldn't read the {trash}"
 trashUnreadableLogged: "Couldn't read the {trash}; details are in the log"
 sourceSystemJunk:

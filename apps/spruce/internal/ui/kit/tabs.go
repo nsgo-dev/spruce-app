@@ -130,16 +130,34 @@ func (s Segmented[T]) Render(cx *core.Scope) core.Node {
 			Children:  []core.Node{core.Text{Content: o.Label}}}
 	}
 	track := core.Style{Direction: core.Row, AlignSelf: core.AlignStart, AlignItems: core.AlignCenter, Wrap: core.Wrap, MaxWidth: core.Pct(100), FlexShrink: core.Shrink(1), MinWidth: core.Pt(0),
-		Gap: 2, Padding: core.All(3), CornerRadius: 9, Background: p.SegmentTrack}
+		Gap: segmentGap, Padding: core.All(segmentInset), CornerRadius: 9, Background: p.SegmentTrack}
 	if p.HighContrast {
 		track.BorderWidth, track.BorderColor = 1, p.BorderCard
 	}
 	return base.RadioGroup{Label: s.Label, TestID: s.TestID, Children: segments, Style: track}
 }
 
+// Width is how wide the control is on one line, for a page that shows a Select in its place where that does not fit.
+func (s Segmented[T]) Width(cx *core.Scope) core.Points {
+	font := core.Font{Family: FontSans(), Size: FontBody * core.Points(cx.Env().FontScale()), Weight: Medium}
+	w := core.Points(2*segmentInset + segmentGap*(len(s.Options)-1))
+	for _, o := range s.Options {
+		// A point each, for the rounding of the laid out text.
+		w += core.Points(cx.MeasureText(o.Label, font).Width) + 2*segmentPadding + 1
+	}
+	return w
+}
+
+// The track's own padding, the gap between its segments and the padding beside a label.
+const (
+	segmentInset   = 3
+	segmentGap     = 2
+	segmentPadding = 10
+)
+
 // segmentStyle keeps the hit area and label width stable when selection moves.
 func segmentStyle(p Palette, selected, disabled bool) core.Style {
-	st := core.Style{MinHeight: core.Pt(29), Padding: core.Symmetric(0, 10), CornerRadius: 6, JustifyContent: core.JustifyCenter,
+	st := core.Style{MinHeight: core.Pt(29), Padding: core.Symmetric(0, segmentPadding), CornerRadius: 6, JustifyContent: core.JustifyCenter,
 		FontFamily: FontSans(), FontWeight: Medium, FontSize: FontBody, Color: p.TextSecondary,
 		Cursor: core.CursorPointer, FocusVisible: FocusRingOf(p, 2, 1)}
 	switch {

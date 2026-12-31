@@ -432,7 +432,7 @@ func TrashToast(lang string, res app.SpaceTrashResult, undo bool) store.Toast {
 	}
 	failed := len(res.Failed)
 	if !undo {
-		t := store.Toast{Text: whole(msgs.MovedRestore(size, trash)), Duration: toastShort}
+		t := store.Toast{Text: whole(msgs.MovedRestore(size, trash)), Duration: toastShort, Recycled: true}
 		if failed > 0 {
 			t.ViewRun = res.RunID
 		}

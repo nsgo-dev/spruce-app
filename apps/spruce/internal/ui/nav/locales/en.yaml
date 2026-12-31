@@ -35,7 +35,6 @@ energyTitle: "Energy"
 historyTitle:
   message: "History"
   description: "The page of what Spruce has done."
-historySubtitle: "Every maintenance run, cleanup and uninstall Spruce has done"
 settingsTitle: "Settings"
 aboutTitle:
   message: "About this computer"

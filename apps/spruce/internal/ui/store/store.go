@@ -72,6 +72,8 @@ type Deps struct {
 	Locations LocationService
 	// Overview is 概览's controller; nil until it is wired (see Overview).
 	Overview OverviewService
+	// OpenTrash shows the Recycle Bin; nil where Spruce puts items back itself (macOS).
+	OpenTrash func(ctx context.Context) error
 }
 
 // Stores are the app-wide stores.
@@ -101,7 +103,7 @@ func New(cx *core.Scope, ctx context.Context, d Deps) *Stores {
 		History:    newHistory(cx, ctx, d.History),
 		Alerts:     newAlerts(cx, ctx, d.Alerts),
 		Permission: newPermission(cx, ctx, d.Permissions, d.Guide),
-		Trash:      &Trash{gen: core.NewSignal(cx, 0)},
+		Trash:      &Trash{cx: cx, ctx: ctx, gen: core.NewSignal(cx, 0), open: d.OpenTrash},
 		Locations:  newLocations(cx, ctx, d.Locations),
 		Overview:   newOverview(cx, ctx, d.Overview),
 		Toasts:     newToasts(cx),
@@ -157,7 +159,9 @@ func (h *History) Restorable(cx *core.Scope, ctx context.Context, runs []history
 
 // RestorableItems reads, on a goroutine, what 放回原处 still offers of the run runID and calls done in cx, the caller's scope, with ctx the caller's.
 func (h *History) RestorableItems(cx *core.Scope, ctx context.Context, runID string, done func([]app.RestorableItem)) {
-	async.Do(cx, ctx, func(context.Context) ([]app.RestorableItem, error) { return h.svc.RestorableItems(runID, time.Now()), nil },
+	async.Do(cx, ctx, func(context.Context) ([]app.RestorableItem, error) {
+		return h.svc.RestorableItems(runID, time.Now()), nil
+	},
 		func(items []app.RestorableItem, _ error) { done(items) })
 }
 
@@ -222,7 +226,18 @@ func (a *Alerts) OpenSystemMonitor(done func(error)) {
 
 // Trash counts the changes to the Trash: every clean, uninstall and move to the Trash bumps it, so what shows the Trash's size measures again.
 type Trash struct {
-	gen *core.Signal[int]
+	cx   *core.Scope
+	ctx  context.Context
+	gen  *core.Signal[int]
+	open func(ctx context.Context) error
+}
+
+// CanOpen reports whether Open shows the Recycle Bin, which is where Windows restores items.
+func (t *Trash) CanOpen() bool { return t.open != nil }
+
+// Open shows the Recycle Bin and calls done with the error, if any.
+func (t *Trash) Open(done func(error)) {
+	async.Do(t.cx, t.ctx, func(ctx context.Context) (struct{}, error) { return struct{}{}, t.open(ctx) }, func(_ struct{}, err error) { done(err) })
 }
 
 // Generation changes on every Bump; reading it subscribes.

@@ -15,6 +15,7 @@ import (
 	"spruce/apps/spruce/internal/ui/kit/tone"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/history/locales"
+	"spruce/apps/spruce/internal/ui/pages/maintenance"
 )
 
 // Limit is how many runs the page asks for: everything the store keeps.
@@ -76,14 +77,48 @@ func KindTitle(m locales.Messages, lang string, k enginehist.Kind) string {
 	return m.KindOther()
 }
 
-// RunTitle is a row's title: an automatic run's rule label, as 设置 → 自动清理 shows it, else its kind's title.
-func RunTitle(m locales.Messages, lang string, r enginehist.Run) string {
-	if r.Kind == enginehist.KindAuto {
+// RunTitle is a row's title in lang and its messages m: what the run was about where it was about one thing, else its kind's title. An automatic run's is its rule's label, as 设置 → 自动清理 shows it, an uninstall's 「卸载 Xcode」, a run of one maintenance task the task's by the name catalog gives it, and one file moved to the Trash in 空间透视 the file's name; home is the user's home folder. Runs an older version recorded may not say.
+func RunTitle(m locales.Messages, lang string, r enginehist.Run, catalog []app.TaskView, home string) string {
+	switch r.Kind {
+	case enginehist.KindAuto:
 		if s, ok := rules.Lookup(rules.ID(r.Rule)); ok {
 			return engmsg.Render(lang, s.Title)
 		}
+	case enginehist.KindUninstall:
+		for _, l := range r.Lines {
+			if name, _ := l.Msg.Args["app"].(string); name != "" {
+				return m.TitleUninstall(name)
+			}
+		}
+	case enginehist.KindMaintenance:
+		if len(r.Results) == 1 {
+			if t := maintenance.TaskLines(lang, r.Results, catalog)[0]; t.Title != t.TaskID {
+				return t.Title
+			}
+		}
+	case enginehist.KindSpace:
+		if p := onlyMoved(r, home); p != "" {
+			return filepath.Base(p)
+		}
 	}
 	return KindTitle(m, lang, r.Kind)
+}
+
+// onlyMoved is the item a run of 空间透视 moved to the Trash when it moved just one, "" otherwise.
+func onlyMoved(r enginehist.Run, home string) string {
+	if r.Kind != enginehist.KindSpace || r.Summary == nil || r.Summary.Items != 1 {
+		return ""
+	}
+	path := ""
+	for _, l := range RunLines(r, home) {
+		if l.Moved {
+			if path != "" {
+				return ""
+			}
+			path = l.Path
+		}
+	}
+	return path
 }
 
 // DayGroup is the runs of one local calendar day, newest first.
@@ -135,47 +170,88 @@ func RunTimes(m locales.Messages, f format.Format, r enginehist.Run) string {
 	return m.Times(r.StartedAt.Local(), r.EndedAt.Local(), f.Duration(r.EndedAt.Sub(r.StartedAt)))
 }
 
-// CompletedCount counts the maintenance tasks that completed, as the 维护 done card's big number does: applied or nothing to change.
-func CompletedCount(results []taskresult.Result) int {
-	n := 0
-	for _, r := range results {
-		if r.Outcome == taskresult.Applied || r.Outcome == taskresult.Unchanged {
-			n++
-		}
-	}
-	return n
+// Summary is a row's one line: what the run did, and what it left undone.
+type Summary struct {
+	Outcome, Problem string
+	// Attention is set when Problem is worth the user's look: a task that needs something, an item that did not come back, or a clean-up that achieved nothing. A few files in use among many cleaned ones are not.
+	Attention bool
 }
 
-// RunSummary is a row's one line: for maintenance "5 tasks completed, 1 not completed"; for a clean-up the space freed, what went to the Trash, the items and the failures, e.g. "Freed 1.2 GB, 34 items, 2 items could not be processed".
-func RunSummary(m locales.Messages, f format.Format, r enginehist.Run) string {
+// String is the line as one text.
+func (s Summary) String() string {
+	if s.Outcome != "" && s.Problem != "" {
+		return s.Outcome + " · " + s.Problem
+	}
+	return s.Outcome + s.Problem
+}
+
+// RunSummary is a row's one line in lang and its messages m and f: for maintenance "5 tasks completed · 1 task not completed", or how its only task ended; for a clean-up the space freed, what went to the Trash, the items and the failures.
+func RunSummary(m locales.Messages, f format.Format, lang string, r enginehist.Run) Summary {
 	if r.Kind == enginehist.KindMaintenance {
-		done := CompletedCount(r.Results)
-		return m.SummaryTasks(done, len(r.Results)-done)
+		return maintenanceSummary(m, lang, r.Results)
 	}
 	s := r.Summary
-	switch {
-	case s == nil:
-		return m.SummaryNone()
-	case r.Kind == enginehist.KindRestore:
-		return m.SummaryRestored(s.Items, format.Bytes(s.Trashed), max(s.Failed, 0))
-	case s.Trashed <= 0:
-		return m.SummaryFreed(format.Bytes(s.Freed), s.Items, max(s.Failed, 0))
-	case s.Freed <= 0:
-		return m.SummaryTrashed(format.Bytes(s.Trashed), f.Trash(), s.Items, max(s.Failed, 0))
+	if s == nil {
+		return Summary{Outcome: m.SummaryNone()}
 	}
-	return m.SummaryFreedTrashed(format.Bytes(s.Freed), format.Bytes(s.Trashed), f.Trash(), s.Items, max(s.Failed, 0))
+	var out Summary
+	switch {
+	case r.Kind == enginehist.KindRestore:
+		out.Outcome = m.SummaryRestored(s.Items, format.Bytes(s.Trashed))
+	case s.Trashed <= 0:
+		out.Outcome = m.SummaryFreed(format.Bytes(s.Freed), s.Items)
+	case s.Freed <= 0:
+		out.Outcome = m.SummaryTrashed(format.Bytes(s.Trashed), f.Trash(), s.Items)
+	default:
+		out.Outcome = m.SummaryFreedTrashed(format.Bytes(s.Freed), format.Bytes(s.Trashed), f.Trash(), s.Items)
+	}
+	if s.Failed <= 0 {
+		return out
+	}
+	out.Problem = m.SummaryFailed(s.Failed)
+	if r.Kind == enginehist.KindRestore {
+		out.Problem = m.SummaryNotRestored(s.Failed)
+	}
+	out.Attention = r.Kind == enginehist.KindRestore || s.Items == 0
+	if s.Items == 0 {
+		out.Outcome = ""
+	}
+	return out
 }
 
-// TotalFreed adds up the space the clean-ups among runs freed for good (what went to the Trash is freed only once it is emptied); cleanups counts those runs.
-func TotalFreed(runs []enginehist.Run) (bytes int64, cleanups int) {
+func maintenanceSummary(m locales.Messages, lang string, results []taskresult.Result) Summary {
+	if len(results) == 1 {
+		t := maintenance.TaskLines(lang, results, nil)[0]
+		if !t.Attention {
+			return Summary{Outcome: t.Status}
+		}
+		problem := t.Status
+		if t.Message != "" {
+			problem += " · " + t.Message
+		}
+		return Summary{Problem: problem, Attention: true}
+	}
+	done := maintenance.OKCount(results)
+	var out Summary
+	if left := len(results) - done; left > 0 {
+		out.Problem, out.Attention = m.SummaryTasksLeft(left), true
+	}
+	if done > 0 || out.Problem == "" {
+		out.Outcome = m.SummaryTasks(done)
+	}
+	return out
+}
+
+// Totals adds up the space the clean-ups among runs freed for good and what they moved to the Trash, which is freed only once that is emptied; the two are never one sum.
+func Totals(runs []enginehist.Run) (freed, trashed int64) {
 	for _, r := range runs {
 		if r.Summary == nil || r.Kind == enginehist.KindRestore {
 			continue
 		}
-		bytes += r.Summary.Freed
-		cleanups++
+		freed += r.Summary.Freed
+		trashed += r.Summary.Trashed
 	}
-	return bytes, cleanups
+	return freed, trashed
 }
 
 // KindsIn lists the kinds that occur in runs, in KindOrder, unknown kinds last in the order they first occur.
@@ -196,7 +272,7 @@ func KindsIn(runs []enginehist.Run) []enginehist.Kind {
 	return kinds
 }
 
-// CountText is the overview's count of the records, with the days the history keeps when the settings are known.
+// CountText is the count of the records under the page's title, with the days the history keeps when the settings are known.
 func CountText(m locales.Messages, n, retentionDays int, known bool) string {
 	if !known {
 		return m.Count(n)
@@ -244,7 +320,7 @@ func wholePath(p, home string) string {
 	return ""
 }
 
-// RestoredNote is what a run's summary line adds once 放回原处 put its items back, from the KindRestore runs among runs: 「 · 已放回原处」 when one left nothing in the Trash (a restore that stopped part-way counts what it did not get to as Failed), else 「 · 已放回 {a} 项」 with all they put back; "" before any.
+// RestoredNote is what a run's summary line adds once 放回原处 put its items back, from the KindRestore runs among runs: 「已放回原处」 when they put back all it could, else 「已放回 {a} 项」; "" before any.
 func RestoredNote(m locales.Messages, run enginehist.Run, runs []enginehist.Run) string {
 	restored, whole := 0, false
 	for _, r := range runs {
@@ -252,17 +328,18 @@ func RestoredNote(m locales.Messages, run enginehist.Run, runs []enginehist.Run)
 			continue
 		}
 		restored += r.Summary.Items
-		if r.Summary.Failed == 0 && r.Summary.Items > 0 {
-			whole = true
-		}
+		whole = whole || r.Summary.Failed == 0
+	}
+	if run.Undo != nil {
+		whole = restored >= run.Undo.Items
 	}
 	switch {
+	case restored == 0:
+		return ""
 	case whole:
-		return " · " + m.NoteRestored()
-	case restored > 0:
-		return " · " + m.NoteRestoredSome(restored)
+		return m.NoteRestored()
 	}
-	return ""
+	return m.NoteRestoredSome(restored)
 }
 
 // Restore toasts last 6 s, or 10 s with 查看.
