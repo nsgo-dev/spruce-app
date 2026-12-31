@@ -168,7 +168,7 @@ About this computer
 
 // textsJa are the messages without arguments in ja, one a line.
 var textsJa = i18n.NewTextLines(`
-モニタ
+モニタリング
 ハードウェア
 概要
 Spruceがバックグラウンドで定期的にチェックし、解放できる容量を見積もります
