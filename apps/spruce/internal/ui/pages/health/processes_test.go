@@ -233,10 +233,21 @@ func TestPressStaysOnItsProcess(t *testing.T) {
 
 // An app opens to its processes, and only those can be quit.
 func TestProcessesByApp(t *testing.T) {
+	// Both run off the UI's goroutine.
+	var mu sync.Mutex
 	var quit []int32
 	var shown []string
-	a, send := processesPage(t, Deps{Reveal: func(_ context.Context, path string) error { shown = append(shown, path); return nil },
+	quits := func() []int32 { mu.Lock(); defer mu.Unlock(); return slices.Clone(quit) }
+	a, send := processesPage(t, Deps{
+		Reveal: func(_ context.Context, path string) error {
+			mu.Lock()
+			defer mu.Unlock()
+			shown = append(shown, path)
+			return nil
+		},
 		Quit: func(_ context.Context, p sysinfo.ProcessUsage, force bool) error {
+			mu.Lock()
+			defer mu.Unlock()
 			quit = append(quit, p.PID)
 			return nil
 		}})
@@ -268,7 +279,11 @@ func TestProcessesByApp(t *testing.T) {
 		fileManager = "资源管理器"
 	}
 	a.ChoosePopup("在" + fileManager + "中显示")
-	a.WaitUntil(time.Second, func() bool { return slices.Equal(shown, []string{"/Applications/Editor.app"}) })
+	a.WaitUntil(time.Second, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Equal(shown, []string{"/Applications/Editor.app"})
+	})
 
 	a.Press("id:" + table.ToggleTestID(processTableID, appKey("Editor")))
 	a.WaitFor(processID(helper), time.Second)
@@ -280,11 +295,11 @@ func TestProcessesByApp(t *testing.T) {
 	a.RightClick(processID(helper))
 	a.ChoosePopup("退出进程…")
 	a.WaitFor("id:quit-process-dialog >> text:/PID 71/", time.Second)
-	if len(quit) != 0 {
+	if len(quits()) != 0 {
 		t.Fatal("quit before the confirmation")
 	}
 	a.Press("id:confirm-ok")
-	a.WaitUntil(time.Second, func() bool { return slices.Equal(quit, []int32{71}) })
+	a.WaitUntil(time.Second, func() bool { return slices.Equal(quits(), []int32{71}) })
 
 	// The first process of the system stays out of reach.
 	a.Press(processID(system))
