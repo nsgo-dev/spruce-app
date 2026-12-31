@@ -314,6 +314,7 @@ func TestOverviewFitsLongTexts(t *testing.T) {
 	a.Press("id:rec-app-caches-head")
 	a.WaitFor("id:rec-app-caches-items", wait)
 	fits(t, a, "id:overview-page")
+	fits(t, a, "id:conclusion-column")
 
 	release := make(chan struct{})
 	ov.OnClean = func(context.Context, cleanup.CleanRequest, app.CleanOrigin, func(cleanup.Progress)) (app.OverviewOutcome, error) {
