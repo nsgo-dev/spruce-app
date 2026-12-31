@@ -202,7 +202,8 @@ func TestShowsTheCardsInEnglish(t *testing.T) {
 	p.has("card-memory", "Elevated")
 	p.has("card-disk", "available of "+health.FormatBytes(494e9))
 	p.has("card-battery", "38 min until full")
-	p.has("alert-settings", "High CPU alerts: when one process uses more than 40% CPU for 10 minutes")
+	// The settings load on their own.
+	p.WaitFor("id:alert-settings >> text:High CPU alerts: when one process uses more than 40% CPU for 10 minutes", wait)
 	p.has("top-cpu", "Highest CPU use")
 	p.has("top-cpu", "% of one core")
 	p.Find("id:top-memory-launchd-helper >> text:launchd-helper")
