@@ -3,6 +3,7 @@ package format
 
 import (
 	"math"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -91,4 +92,19 @@ func ParentPath(path string) string {
 		return p[:i+1]
 	}
 	return p[:i]
+}
+
+// Tilde writes path with the home folder as ~, as shells do, and leaves a path outside it, or any path without a home, as it is.
+func Tilde(path, home string) string {
+	if home == "" {
+		return path
+	}
+	rel, err := filepath.Rel(home, path)
+	switch {
+	case err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel):
+		return path
+	case rel == ".":
+		return "~"
+	}
+	return "~" + string(filepath.Separator) + rel
 }

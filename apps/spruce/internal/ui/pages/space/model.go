@@ -1,6 +1,7 @@
 package space
 
 import (
+	"cmp"
 	"math"
 	"path/filepath"
 	"slices"
@@ -56,6 +57,33 @@ func Matching(entries []app.SpaceEntry, query, base string) []app.SpaceEntry {
 		}
 	}
 	return out
+}
+
+// LargeOrder is how the 大文件 list is sorted.
+type LargeOrder uint8
+
+// The orders: the largest first, as the scan gives them, or those changed longest ago first.
+const (
+	LargeBySize LargeOrder = iota
+	LargeByAge
+)
+
+// sort returns entries in the order, those whose change is not known last by age.
+func (o LargeOrder) sort(entries []app.SpaceEntry) []app.SpaceEntry {
+	return slices.SortedStableFunc(slices.Values(entries), func(a, b app.SpaceEntry) int {
+		if o == LargeByAge {
+			if a.ModTime.IsZero() != b.ModTime.IsZero() {
+				if a.ModTime.IsZero() {
+					return 1
+				}
+				return -1
+			}
+			if c := a.ModTime.Compare(b.ModTime); c != 0 {
+				return c
+			}
+		}
+		return cmp.Compare(b.Size, a.Size)
+	})
 }
 
 // countEntries is how many of entries a search can find: all but the folded groups.
@@ -125,15 +153,126 @@ type Cell[T any] struct {
 // TreemapGap is the gap between neighbouring cells, in points.
 const TreemapGap = 3
 
-// Cells at least this large show their name and size; smaller ones show them as a tooltip.
+// CellLabel is how much of an entry its cell has room to say; the tooltip says the rest.
+type CellLabel uint8
+
+// The labels, from none: the name, the name and the size, and both in larger type.
 const (
-	LabelMinWidth  = 72
-	LabelMinHeight = 38
+	LabelNone CellLabel = iota
+	LabelName
+	LabelBoth
+	LabelLarge
 )
 
-// CellShowsLabel reports whether a cell is large enough to be labelled.
-func CellShowsLabel(width, height float64) bool {
-	return width >= LabelMinWidth && height >= LabelMinHeight
+// LabelOf returns the label a cell of width by height has room for.
+func LabelOf(width, height float64) CellLabel {
+	switch {
+	case width >= 160 && height >= 90:
+		return LabelLarge
+	case width >= 72 && height >= 44:
+		return LabelBoth
+	case width >= 56 && height >= 26:
+		return LabelName
+	}
+	return LabelNone
+}
+
+// An entry whose cell would be under foldBelow square points has no room for its name there: those entries fold into one cell while that takes no more than a foldShare-th of the map. In a folder of many small entries it would take more, and only those too small to hit, under foldTiny, fold. foldAtLeast is how many it takes.
+const (
+	foldBelow   = 1500
+	foldTiny    = 400
+	foldShare   = 6
+	foldAtLeast = 3
+)
+
+// mapEntry is what one cell of the map stands for: an entry, or, with Folded, the smallest entries of the folder together, each too small for a cell of its own.
+type mapEntry struct {
+	app.SpaceEntry
+	Folded []app.SpaceEntry
+}
+
+// foldSmall returns the cells' entries for a map of area square points: those whose share of it is too small go into one last entry along with the groups the scan folded, whose Folded are the ones the list shows, largest first. It leaves entries as they are while fewer than foldAtLeast are that small.
+func foldSmall(entries []app.SpaceEntry, area float64) []mapEntry {
+	var total int64
+	for _, e := range entries {
+		total += max(0, e.Size)
+	}
+	below := float64(foldBelow)
+	small := func(e app.SpaceEntry) bool {
+		return !IsGroup(e) && float64(max(0, e.Size))*area < below*float64(total)
+	}
+	count := func() (n int, size int64) {
+		for _, e := range entries {
+			if small(e) {
+				n++
+			}
+			if small(e) || IsGroup(e) {
+				size += e.Size
+			}
+		}
+		return n, size
+	}
+	n, size := count()
+	if size*foldShare > total {
+		below = foldTiny
+		n, _ = count()
+	}
+	fold := area > 0 && n >= foldAtLeast
+	out := make([]mapEntry, 0, len(entries))
+	rest := mapEntry{SpaceEntry: app.SpaceEntry{Kind: app.SpaceOther}}
+	for _, e := range entries {
+		if !fold || !small(e) && !IsGroup(e) {
+			out = append(out, mapEntry{SpaceEntry: e})
+			continue
+		}
+		rest.Folded = append(rest.Folded, e)
+		rest.Size += e.Size
+		rest.Count += groupCount(e)
+	}
+	if fold {
+		out = append(out, rest)
+	}
+	return out
+}
+
+// groupCount is how many entries e stands for.
+func groupCount(e app.SpaceEntry) int64 {
+	if IsGroup(e) {
+		return int64(e.Count)
+	}
+	return 1
+}
+
+// Hue is the colour an entry has in the map, and its row beside the map: an index into cellTones, or one of the two below.
+type Hue int
+
+// HueGroup is the grey of folded groups, HueLocked the slate of entries the page may not move, among others it may.
+const (
+	HueGroup  Hue = -1
+	HueLocked Hue = -2
+)
+
+// huesOf gives each of entries, a folder's children, its hue by entryKey: one after another down the list, so neighbours differ. An entry that had one in before keeps it, so what is left after a move to the Trash does not change colour. Entries that cannot be moved are slate only among some that can: in the home folder or at the top of a disk nothing can, and slate would say nothing there.
+func huesOf(entries []app.SpaceEntry, before map[string]Hue) map[string]Hue {
+	mixed := slices.ContainsFunc(entries, func(e app.SpaceEntry) bool { return !IsGroup(e) && e.Locked.IsZero() })
+	hues := make(map[string]Hue, len(entries))
+	next := 0
+	for _, e := range entries {
+		key := entryKey(e)
+		switch had, ok := before[key]; {
+		case IsGroup(e):
+			hues[key] = HueGroup
+		case mixed && !e.Locked.IsZero():
+			hues[key] = HueLocked
+		case ok && had >= 0:
+			hues[key] = had
+			next = int(had) + 1
+		default:
+			hues[key] = Hue(next % len(cellTones))
+			next++
+		}
+	}
+	return hues
 }
 
 // tile is a node of the layout: an item's value and its rectangle.
@@ -315,25 +454,25 @@ func TrashToast(lang string, res app.SpaceTrashResult, undo bool) store.Toast {
 	return t
 }
 
-// GrowthWhen is when a growth started: hours within a day, the weekday within a week, else the date.
+// GrowthWhen is over how long a location grew: 「最近 6 小时」 within a day, 「从周二起」 within a week, else 「从10月25日起」.
 func GrowthWhen(lang string, since, now time.Time) string {
-	d := now.Sub(since)
+	t, d := locales.In(lang), now.Sub(since)
 	switch {
 	case d < 24*time.Hour:
-		return locales.In(lang).GrowthHoursAgo(max(1, int(d/time.Hour)))
+		return t.GrowthHoursAgo(max(1, int(d/time.Hour)))
 	case d < 7*24*time.Hour:
-		return locales.In(lang).GrowthWeekday(since.In(now.Location()))
+		return t.GrowthSince(t.GrowthWeekday(since.In(now.Location())))
 	}
-	return format.In(lang).MonthDay(since, now)
+	return t.GrowthSince(format.In(lang).MonthDay(since, now))
 }
 
-// GrowthSentence is a growth row's sentence: 「从周二到现在涨了 6 GB」, 「至少涨了」 for a folder that was too small to be listed before.
-func GrowthSentence(lang string, g growth.Growth, now time.Time) string {
-	t, size, when := locales.In(lang), format.Bytes(g.After-g.Before), GrowthWhen(lang, g.Since, now)
+// GrowthFigure is how much a location grew: 「+6 GB」, 「至少 +6 GB」 for a folder that was too small to be listed before.
+func GrowthFigure(lang string, g growth.Growth) string {
+	size := "+" + format.Bytes(g.After-g.Before)
 	if g.AtLeast {
-		return t.GrowthSinceAtLeast(size, when)
+		return locales.In(lang).GrowthAtLeast(size)
 	}
-	return t.GrowthSince(size, when)
+	return size
 }
 
 // GrowthName is a growth row's name in lang: its label, else its path with the home folder written ~, shortened in the middle.
@@ -341,16 +480,7 @@ func GrowthName(lang string, g growth.Growth, home string) string {
 	if !g.Label.IsZero() {
 		return engmsg.Render(lang, g.Label)
 	}
-	p := g.Path
-	if home != "" {
-		if rel, err := filepath.Rel(home, p); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
-			p = "~"
-			if rel != "." {
-				p += string(filepath.Separator) + rel
-			}
-		}
-	}
-	return format.TruncateMiddle(p, 48)
+	return format.TruncateMiddle(format.Tilde(g.Path, home), 48)
 }
 
 // GrowthWindow is a tab of 最近变化.

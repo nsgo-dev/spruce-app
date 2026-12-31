@@ -41,7 +41,7 @@ func (p *page) undo(runID string) {
 	p.Settle()
 }
 
-// TestOneClickMoveOffersUndoAndScansAgainAfterIt: a move that can be undone happens at once with 撤销 in the toast; its undo scans the location again while the results stay, dimmed, with the scan's progress and 停止 in the action bar, and the newer scan opens at the folder that was open.
+// TestOneClickMoveOffersUndoAndScansAgainAfterIt: a move that can be undone happens at once with 撤销 in the toast; its undo scans the location again while the results stay, with the scan's progress and 停止 in the header, and the newer scan opens at the folder that was open.
 func TestOneClickMoveOffersUndoAndScansAgainAfterIt(t *testing.T) {
 	svc := spacefake.New(time.Now())
 	trashed(svc)
@@ -67,8 +67,8 @@ func TestOneClickMoveOffersUndoAndScansAgainAfterIt(t *testing.T) {
 	if got := p.waitToast(); got.Text != movedText(3e9) || got.UndoRun != "run-1" || got.ViewRun != "" || got.Duration != 10*time.Second {
 		t.Errorf("toast %+v", got)
 	}
-	if _, v := p.actionStat(true); v != spacefake.Size(7e9) {
-		t.Errorf("stat %q", v)
+	if got := p.scanLine(); got != homeSize(7e9) {
+		t.Errorf("scan line %q", got)
 	}
 	if p.stores.Trash.Generation() == trashGen {
 		t.Error("the Trash's generation did not change")
@@ -88,18 +88,19 @@ func TestOneClickMoveOffersUndoAndScansAgainAfterIt(t *testing.T) {
 	if _, _, _, undos, _ := p.fakes.Overview.Calls(); !slices.Equal(undos, []string{"elsewhere", "run-1"}) {
 		t.Errorf("undos %v", undos)
 	}
-	// The results stay while the scan runs: dimmed, the action bar with its progress against the 7 GB the folder came to after the move, and 停止.
-	p.waitTicking("text:" + spacefake.Size(5e9))
+	// The results stay as they are while the scan runs; the header has its progress against the 7 GB the folder came to after the move, and 停止.
+	p.waitTicking("text:正在重新扫描 · " + spacefake.Size(5e9) + " · 71%")
 	p.Find(projects)
 	if p.Exists("id:space-scanning") {
 		t.Error("the scan took the results' place")
 	}
-	if o := p.Find("id:space-results").Style.Opacity; o == 0 || o >= 1 {
-		t.Errorf("the results are not dimmed: opacity %v", o)
+	if o := p.Find("id:space-results").Style.Opacity; o != 0 && o < 1 {
+		t.Errorf("the results are dimmed: opacity %v", o)
 	}
-	p.Find("text:正在重新扫描")
-	p.Find("text:71%")
 	p.Find("id:space-stop")
+	if p.Exists("id:rescan") {
+		t.Error("重新扫描 beside 停止")
+	}
 
 	close(release)
 	p.WaitFor("id:rescan", wait)
@@ -130,30 +131,19 @@ func TestUndoOverTheStartScreenScansOnReturn(t *testing.T) {
 	p.WaitFor(homeList, wait)
 }
 
-// TestActionBarRisesOverTheToast: the shell's toast sits at the bottom of the page area, 24 points up and at least 44 tall, so while it shows the figures and 重新扫描 stand above it, and come back down once it goes.
-func TestActionBarRisesOverTheToast(t *testing.T) {
+// TestResultsRiseOverTheToast: the shell's toast sits at the bottom of the page area, 24 points up and at least 44 tall, so while it shows the map and the list end above it, and come back down once it goes.
+func TestResultsRiseOverTheToast(t *testing.T) {
 	svc := spacefake.New(time.Now())
 	trashed(svc)
 	p := start(t, svc, undoable(t))
 	p.WaitFor(homeList, wait)
-	// bottom is where 重新扫描 ends, from the top of the window.
-	bottom := func() float32 {
-		v := p.Find("id:rescan")
-		y := float32(v.Frame.Size.Height)
-		for ; v != nil; v = v.Parent {
-			y += float32(v.Frame.Origin.Y)
-			if v.Props.TestID == "space-page" {
-				y -= float32(v.Offset.Y)
-			}
-		}
-		return y
-	}
+	bottom := func() float32 { return p.bottom("id:space-browser") }
 	without := bottom()
 	p.Press(moveButton(homeList, "big.iso"))
 	p.waitToast()
 	p.Settle()
 	if got := bottom(); got > 820-24-44-12 || got >= without {
-		t.Errorf("重新扫描 ends at %v with the toast, %v without it", got, without)
+		t.Errorf("the results end at %v with the toast, %v without it", got, without)
 	}
 	if page := p.Find("id:space-page"); page.Content.Height > page.Frame.Size.Height {
 		t.Errorf("the page scrolls with the toast: content %v in %v", page.Content.Height, page.Frame.Size.Height)
@@ -161,7 +151,7 @@ func TestActionBarRisesOverTheToast(t *testing.T) {
 	p.Post(p.stores.Toasts.Dismiss)
 	p.Settle()
 	if got := bottom(); got != without {
-		t.Errorf("重新扫描 ends at %v after the toast, %v before it", got, without)
+		t.Errorf("the results end at %v after the toast, %v before it", got, without)
 	}
 }
 
@@ -308,16 +298,17 @@ func TestGrowthRowsAndTabs(t *testing.T) {
 		t.Error("7 天 is not the first tab shown")
 	}
 	p.Find("id:space-growth >> text:每天记录一次，保留 90 天。")
-	if got := p.Find("id:growth-row-0-text").Text; got != "从"+weekdays[now.Add(-3*24*time.Hour).Weekday()]+"到现在涨了 "+spacefake.Size(6e9) {
+	if got := p.Find("id:growth-row-0-text").Text; got != "从"+weekdays[now.Add(-3*24*time.Hour).Weekday()]+"起" {
 		t.Errorf("row 0 %q", got)
 	}
 	p.Find("id:growth-row-0 >> text:" + spacefake.Native("~/Library/Caches/com.spotify.client"))
 	p.Find("id:growth-row-0 >> text:+" + spacefake.Size(6e9))
 	p.Find("id:growth-row-0 >> text:" + spacefake.Size(1e9) + " → " + spacefake.Size(7e9))
-	if got := p.Find("id:growth-row-1-text").Text; got != "从6 小时前到现在至少涨了 "+spacefake.Size(2e9) {
+	if got := p.Find("id:growth-row-1-text").Text; got != "最近 6 小时" {
 		t.Errorf("row 1 %q", got)
 	}
 	p.Find("id:growth-row-1 >> text:影片")
+	p.Find("id:growth-row-1 >> text:至少 +" + spacefake.Size(2e9))
 	if _, _, _, _, windows := fakes.Overview.Calls(); !slices.Equal(windows, []time.Duration{7 * 24 * time.Hour}) {
 		t.Errorf("windows %v", windows)
 	}
@@ -379,7 +370,7 @@ func TestGrowthEmpty(t *testing.T) {
 	fakes.Overview = storefake.NewOverview(app.OverviewState{Phase: app.OverviewIdle})
 	fakes.Overview.GrowthErr = growth.ErrNoHistory
 	p := start(t, &spacefake.Service{Listings: spacefake.Listings()}, fakes)
-	if got := p.WaitFor("id:growth-empty", wait).Text; got != "Spruce 每天记下一次主要位置的大小，保留 90 天；过一两天这里就会显示哪些位置在变大。" {
+	if got := p.WaitFor("id:growth-empty", wait).Text; p.Exists("id:growth-7d") || got != "Spruce 每天记下一次主要位置的大小，保留 90 天；过一两天这里就会显示哪些位置在变大。" {
 		t.Errorf("empty %q", got)
 	}
 

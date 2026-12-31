@@ -3,6 +3,8 @@ package space
 import (
 	"encoding/json"
 	"os"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -159,9 +161,114 @@ func TestLayoutTreemapEmpty(t *testing.T) {
 	}
 }
 
-func TestCellShowsLabel(t *testing.T) {
-	if !CellShowsLabel(120, 60) || CellShowsLabel(40, 60) || CellShowsLabel(120, 20) {
-		t.Error("label thresholds")
+func TestLabelOf(t *testing.T) {
+	for _, c := range []struct {
+		w, h float64
+		want CellLabel
+	}{{200, 120, LabelLarge}, {200, 60, LabelBoth}, {60, 200, LabelName}, {120, 30, LabelName}, {40, 60, LabelNone}, {120, 20, LabelNone}} {
+		if got := LabelOf(c.w, c.h); got != c.want {
+			t.Errorf("LabelOf(%v, %v) = %v, want %v", c.w, c.h, got, c.want)
+		}
+	}
+}
+
+// child is a file of the folder /f, for the map.
+func child(name string, size int64) app.SpaceEntry {
+	return app.SpaceEntry{Kind: app.SpaceFile, Name: name, Path: "/f/" + name, Size: size}
+}
+
+func TestSmallEntriesShareOneCell(t *testing.T) {
+	groups := []app.SpaceEntry{{Kind: app.SpaceOther, Count: 4, Size: 2}, {Kind: app.SpaceFiles, Count: 30, Size: 1}}
+	names := func(cells []mapEntry) (out []string) {
+		for _, c := range cells {
+			out = append(out, EntryLabel("en", c.SpaceEntry))
+		}
+		return out
+	}
+	entries := append([]app.SpaceEntry{child("a", 600), child("b", 380), child("c", 7), child("d", 6), child("e", 4)}, groups...)
+	got := foldSmall(entries, 100_000)
+	if !slices.Equal(names(got), []string{"a", "b", "37 other items"}) {
+		t.Fatalf("cells %q", names(got))
+	}
+	if rest := got[2]; rest.Size != 20 || len(rest.Folded) != 5 || rest.Folded[0].Name != "c" {
+		t.Errorf("the last cell stands for %+v", rest)
+	}
+	// A larger map has room for each.
+	if got := foldSmall(entries, 1_000_000); len(got) != len(entries) {
+		t.Errorf("cells %q in a large map", names(got))
+	}
+	// Two small ones are left as they are.
+	if got := foldSmall([]app.SpaceEntry{child("a", 980), child("c", 7), child("d", 6)}, 100_000); len(got) != 3 {
+		t.Errorf("cells %q", names(got))
+	}
+	// Many entries of one size are the folder: they keep their cells while those can be hit.
+	var same []app.SpaceEntry
+	for i := range 100 {
+		same = append(same, child(strconv.Itoa(i), 10))
+	}
+	if got := foldSmall(same, 100_000); len(got) != 100 {
+		t.Errorf("%d cells of 100 alike", len(got))
+	}
+}
+
+func TestHuesStayWithTheirEntries(t *testing.T) {
+	locked := child("locked", 5)
+	locked.Locked = msg.Raw("no")
+	entries := []app.SpaceEntry{child("a", 9), child("b", 8), locked, child("c", 4), {Kind: app.SpaceOther, Count: 2, Size: 1}}
+	first := huesOf(entries, nil)
+	if first["/f/locked"] != HueLocked || first["group-other"] != HueGroup {
+		t.Errorf("hues %v", first)
+	}
+	if first["/f/a"] == first["/f/b"] || first["/f/b"] == first["/f/c"] {
+		t.Errorf("neighbours share a hue: %v", first)
+	}
+	after := huesOf(entries[1:], first)
+	for _, k := range []string{"/f/b", "/f/c"} {
+		if after[k] != first[k] {
+			t.Errorf("%s went from %v to %v once a was gone", k, first[k], after[k])
+		}
+	}
+	// Where nothing can be moved, slate would say nothing.
+	if only := huesOf([]app.SpaceEntry{locked}, nil); only["/f/locked"] == HueLocked {
+		t.Error("a folder of locked entries is all slate")
+	}
+}
+
+func TestHiddenCrumbs(t *testing.T) {
+	widths := []float32{100, 80, 80, 60, 120}
+	for _, c := range []struct {
+		room float32
+		want int
+	}{{440, 0}, {400, 1}, {320, 2}, {250, 3}, {100, 3}} {
+		if got := hiddenCrumbs(widths, 30, c.room); got != c.want {
+			t.Errorf("hiddenCrumbs in %v = %d, want %d", c.room, got, c.want)
+		}
+	}
+	if got := hiddenCrumbs([]float32{300, 200}, 30, 100); got != 0 {
+		t.Errorf("%d of two folders hidden", got)
+	}
+}
+
+func TestLargeOrder(t *testing.T) {
+	at := func(name string, size int64, day int) app.SpaceEntry {
+		e := child(name, size)
+		if day > 0 {
+			e.ModTime = time.Date(2026, 1, day, 0, 0, 0, 0, time.UTC)
+		}
+		return e
+	}
+	entries := []app.SpaceEntry{at("unknown", 9, 0), at("new", 7, 20), at("old", 5, 2)}
+	names := func(o LargeOrder) (out []string) {
+		for _, e := range o.sort(entries) {
+			out = append(out, e.Name)
+		}
+		return out
+	}
+	if got := names(LargeBySize); !slices.Equal(got, []string{"unknown", "new", "old"}) {
+		t.Errorf("by size %q", got)
+	}
+	if got := names(LargeByAge); !slices.Equal(got, []string{"old", "new", "unknown"}) {
+		t.Errorf("by age %q", got)
 	}
 }
 
@@ -246,11 +353,11 @@ func TestGrowthText(t *testing.T) {
 		since time.Time
 		want  string
 	}{
-		{now.Add(-30 * time.Minute), "1 小时前"},
-		{now.Add(-6 * time.Hour), "6 小时前"},
-		{now.Add(-5 * 24 * time.Hour), "周二"},
-		{now.Add(-20 * 24 * time.Hour), "10月26日"},
-		{now.AddDate(-1, 0, -1), "2025年11月14日"},
+		{now.Add(-30 * time.Minute), "最近 1 小时"},
+		{now.Add(-6 * time.Hour), "最近 6 小时"},
+		{now.Add(-5 * 24 * time.Hour), "从周二起"},
+		{now.Add(-20 * 24 * time.Hour), "从10月26日起"},
+		{now.AddDate(-1, 0, -1), "从2025年11月14日起"},
 	}
 	for _, c := range cases {
 		if got := GrowthWhen("zh-Hans", c.since, now); got != c.want {
@@ -258,12 +365,12 @@ func TestGrowthText(t *testing.T) {
 		}
 	}
 	g := growth.Growth{Path: "/Users/me/Library/Caches/com.apple.Safari", Before: 1e9, After: 7e9, Since: now.Add(-5 * 24 * time.Hour)}
-	if got := GrowthSentence("zh-Hans", g, now); got != "从周二到现在涨了 "+spacefake.Size(6e9) {
-		t.Errorf("sentence %q", got)
+	if got := GrowthFigure("zh-Hans", g); got != "+"+spacefake.Size(6e9) {
+		t.Errorf("figure %q", got)
 	}
 	g.AtLeast = true
-	if got := GrowthSentence("zh-Hans", g, now); got != "从周二到现在至少涨了 "+spacefake.Size(6e9) {
-		t.Errorf("sentence %q", got)
+	if got := GrowthFigure("zh-Hans", g); got != "至少 +"+spacefake.Size(6e9) {
+		t.Errorf("figure %q", got)
 	}
 	if got := GrowthName("zh-Hans", g, "/Users/me"); got != spacefake.Native("~/Library/Caches/com.apple.Safari") {
 		t.Errorf("name %q", got)

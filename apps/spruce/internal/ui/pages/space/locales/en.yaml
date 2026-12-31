@@ -8,6 +8,10 @@ dropOne: "Only one folder can be analyzed at a time"
 dropFolder: "Only folders can be analyzed"
 volumeUsage: "{free} free of {total}"
 volumeUsed: "{percent, number}% used"
+volumeFree: "{free} free"
+volumeTotal:
+  message: "of {total}"
+  description: "After volumeFree on a disk's card, in quieter type."
 volumeLabel:
   message: "{name}, {usage}, {used}"
   description: "A disk's name for assistive technology: its name, volumeUsage and volumeUsed."
@@ -29,15 +33,17 @@ growthComing: "Spruce records the size of the main locations once a day and keep
 growthFailed: "Couldn't read the records of space changes"
 growthNote: "Recorded once a day and kept for 90 days."
 growthHoursAgo:
-  message: "{hours, plural, one {# hour ago} other {# hours ago}}"
-  description: "When a location started to grow, in growthSince and growthSinceAtLeast."
+  message: "{hours, plural, one {Last hour} other {Last # hours}}"
+  description: "Under a location that grew within a day: over how long."
 growthWeekday:
   message: "{since, date, ::EEEE}"
-  description: "The day a location started to grow, within a week, in growthSince and growthSinceAtLeast."
+  description: "The day a location started to grow, within a week, in growthSince."
 growthSince:
-  message: "Up {size} from {when}"
-  description: "How much a location grew. {when} is growthHoursAgo, growthWeekday or a date."
-growthSinceAtLeast: "Up at least {size} from {when}"
+  message: "Since {when}"
+  description: "Under a location that grew: since when. {when} is growthWeekday or a date."
+growthAtLeast:
+  message: "at least {size}"
+  description: "How much a location grew that was too small to be measured before. {size} is \"+1.6 GB\"."
 cleanUp:
   message: "Clean up"
   description: "A link to the recommendation that covers a location that grew."
@@ -66,14 +72,21 @@ tabLarge:
 location:
   message: "Location"
   description: "The name of the path to the open folder for assistive technology."
+goUp: "Enclosing folder"
+moreFolders:
+  message: "More folders"
+  description: "The name of the … in the middle of a long path, which opens a menu of the folders it stands for."
 selected: "Selected"
 selectedItems: "{count, plural, one {# item} other {# items}}"
 total:
   message: "Total"
   description: "The label of the size of the selected files."
-lastScan: "Last scan"
 rescan: "Scan again"
 rescanning: "Scanning again"
+scannedAgo:
+  message: "scanned {when}"
+  description: "After the size of the scanned location in the header: \"Home · 412 GB · scanned 3 minutes ago\"."
+scannedNow: "scanned just now"
 
 # The open folder and its map.
 searchFolder: "Search this folder"
@@ -102,11 +115,24 @@ folderDenied: "Spruce doesn't have permission to read it, so its size isn't coun
 folderEmpty: "This folder is empty"
 
 # The large files.
-largeNote:
-  message: "Files of {size} or more in “{name}”, 200 at most. You can change the size in {settings}."
-  description: "{settings} is a link with the name of the Settings page."
-largeEmptyTitle: "No large files found"
-largeEmpty: "No file here is that large"
+largeEmpty: "No files of {size} or more"
+largeOrder:
+  message: "Sort by"
+  description: "The name of the choice between largeBySize and largeByAge for assistive technology."
+largeBySize: "Size"
+largeByAge:
+  message: "Oldest"
+  description: "Sorts the large files by when they were changed, the longest ago first."
+largeFrom:
+  message: "{size} or more"
+  description: "The least size of the files listed, a link to where it is set."
+largeChange: "Change the size in Settings"
+largeFromChange:
+  message: "{from}. Change the size in Settings"
+  description: "The name of the link largeFrom for assistive technology."
+largeMost:
+  message: "Largest {count, number} only"
+  description: "Beside a list of large files that stops there."
 openFolderInMap:
   message: "Open {path} in the space map"
   description: "The name of the link on a large file's folder for assistive technology."

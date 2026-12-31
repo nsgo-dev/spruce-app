@@ -89,15 +89,11 @@ func (p *page) waitToast() store.Toast {
 	return *got
 }
 
-// actionStat is the action bar figure: start is the scanned location's, else 上次扫描.
-func (p *page) actionStat(start bool) (label, value string) {
-	id := "action-end"
-	if start {
-		id = "action-start"
-	}
-	stat := p.Find("id:" + id)
-	return stat.Children[0].Text, stat.Children[1].Text
-}
+// scanLine is what the header says about the scan under its title.
+func (p *page) scanLine() string { return p.Find("id:space-scan-line").Text }
+
+// homeSize is the header's line for the home folder of n bytes scanned just now.
+func homeSize(n int64) string { return "个人文件夹 · " + spacefake.Size(n) + " · 刚刚扫描" }
 
 // cellLabels are the labels of the treemap's buttons, in order.
 func (p *page) cellLabels() []string {
@@ -148,12 +144,13 @@ func TestStartListsDisksAndFolders(t *testing.T) {
 	if disk.Props.Label != "Macintosh HD，"+usage+"，已用 76%" {
 		t.Errorf("disk label %q", disk.Props.Label)
 	}
-	p.Find("id:volume-/ >> text:" + usage)
+	p.Find("id:volume-/ >> text:可用 " + spacefake.Size(120e9))
+	p.Find("id:volume-/ >> text:共 " + spacefake.Size(500e9))
 	p.Find("id:volume-/Volumes/Archive >> text:Archive")
 	for _, id := range []string{"home", "downloads", "applications"} {
 		p.Find("id:target-" + id)
 	}
-	p.Find(`id:target-downloads >> text:"` + filepath.Join(spacefake.Home, "Downloads") + `"`)
+	p.Find(`id:target-downloads >> text:"` + spacefake.Native("~/Downloads") + `"`)
 	p.Find("id:choose-folder >> text:选择其他文件夹…")
 	if p.Exists("id:return-results") || p.Exists("id:change-location") {
 		t.Error("a header action shows without a scan")
@@ -231,12 +228,11 @@ func TestScanShowsProgressThenResults(t *testing.T) {
 	p.Find(homeList + " >> text:其他 4 项")
 	p.Find(homeList + " >> text:30 个小文件")
 	p.Find(homeList + " >> text:60% · 4,000 个文件")
-	// The bottom bar: the scanned size, 重新扫描 and when.
-	if l, v := p.actionStat(true); l != "个人文件夹" || v != spacefake.Size(10e9) {
-		t.Errorf("start stat %q %q", l, v)
+	if got := p.scanLine(); got != homeSize(10e9) {
+		t.Errorf("scan line %q", got)
 	}
-	if l, v := p.actionStat(false); l != "上次扫描" || v != "刚刚" {
-		t.Errorf("end stat %q %q", l, v)
+	if p.Exists("id:action-bar") {
+		t.Error("a bar shows with nothing chosen")
 	}
 }
 
@@ -451,8 +447,8 @@ func TestTrashAfterConfirming(t *testing.T) {
 	if p.Exists("id:space-notice") {
 		t.Error("a notice shows beside the toast")
 	}
-	if _, v := p.actionStat(true); v != spacefake.Size(7e9) {
-		t.Errorf("stat %q", v)
+	if got := p.scanLine(); got != homeSize(7e9) {
+		t.Errorf("scan line %q", got)
 	}
 	// The folder is asked for again, so its sizes follow; the Trash's size is measured again.
 	p.WaitUntil(wait, func() bool {
@@ -577,9 +573,11 @@ func TestLargeFilesTab(t *testing.T) {
 		t.Errorf("large calls %d", svc.LargeCalls())
 	}
 	p.Find(`role:group "大文件" >> text:big.iso`)
-	p.Find(`role:group "大文件" >> text:"` + filepath.Join(spacefake.Home, "Projects") + `"`)
-	p.Find("id:space-large-note >> text:「个人文件夹」中 " + spacefake.Size(500e6) + " 以上的文件，最多列出 200 个。可以在")
-	p.Find("id:space-large-settings >> text:设置")
+	p.Find(`role:group "大文件" >> text:"` + spacefake.Native("~/Projects") + `"`)
+	p.Find("id:space-large-settings >> text:" + spacefake.Size(500e6) + " 以上")
+	if p.Exists("id:space-large-most") {
+		t.Error("two files are called the largest of more")
+	}
 	if p.Exists("id:treemap") {
 		t.Error("the map shows on the 大文件 tab")
 	}
@@ -707,7 +705,7 @@ func TestCardHeldWhileTheDisksAreReadAgain(t *testing.T) {
 		fresh.Volumes[0].Free = 90e9
 		p.fakes.SetLocations(fresh)
 		p.Post(p.stores.Locations.Bump)
-		p.WaitFor("id:volume-/ >> text:"+space.UsageOf("zh-Hans", fresh.Volumes[0]).Text, wait)
+		p.WaitFor("id:volume-/ >> text:可用 "+spacefake.Size(90e9), wait)
 		finger.Lift()
 		p.WaitFor("id:space-scanning", wait)
 	}

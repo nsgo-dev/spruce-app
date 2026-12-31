@@ -111,19 +111,17 @@ func TestEnglishTrashToast(t *testing.T) {
 func TestEnglishGrowth(t *testing.T) {
 	now := time.Date(2026, 11, 15, 14, 0, 0, 0, time.Local)
 	for since, want := range map[time.Time]string{
-		now.Add(-30 * time.Minute):    "1 hour ago",
-		now.Add(-6 * time.Hour):       "6 hours ago",
-		now.Add(-5 * 24 * time.Hour):  "Tuesday",
-		now.Add(-20 * 24 * time.Hour): format.In("en").MonthDay(now.Add(-20*24*time.Hour), now),
+		now.Add(-30 * time.Minute):    "Last hour",
+		now.Add(-6 * time.Hour):       "Last 6 hours",
+		now.Add(-5 * 24 * time.Hour):  "Since Tuesday",
+		now.Add(-20 * 24 * time.Hour): "Since " + format.In("en").MonthDay(now.Add(-20*24*time.Hour), now),
 	} {
-		g := growth.Growth{Before: 1e9, After: 7e9, Since: since}
-		if got := GrowthSentence("en", g, now); got != "Up "+spacefake.Size(6e9)+" from "+want {
-			t.Errorf("sentence %q", got)
+		if got := GrowthWhen("en", since, now); got != want {
+			t.Errorf("when %q, want %q", got, want)
 		}
-		g.AtLeast = true
-		if got := GrowthSentence("en", g, now); got != "Up at least "+spacefake.Size(6e9)+" from "+want {
-			t.Errorf("sentence %q", got)
-		}
+	}
+	if got := GrowthFigure("en", growth.Growth{Before: 1e9, After: 7e9, AtLeast: true}); got != "at least +"+spacefake.Size(6e9) {
+		t.Errorf("figure %q", got)
 	}
 	if got := GrowthNone("en", GrowthDay); got != "No location grew noticeably in the last 24 hours." {
 		t.Errorf("none %q", got)

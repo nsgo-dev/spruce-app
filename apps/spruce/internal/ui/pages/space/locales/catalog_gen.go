@@ -56,50 +56,56 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"VolumeUsage":        {"free", "total"},
-	"VolumeUsed":         {"percent"},
-	"VolumeLabel":        {"name", "usage", "used"},
-	"GrowthNone":         {"window"},
-	"GrowthHoursAgo":     {"hours"},
-	"GrowthWeekday":      {"since"},
-	"GrowthSince":        {"size", "when"},
-	"GrowthSinceAtLeast": {"size", "when"},
-	"Analyzing":          {"name"},
-	"Scanned":            {"files", "size"},
-	"ReturnTo":           {"name"},
-	"SelectedItems":      {"count"},
-	"SearchShown":        {"shown", "total"},
-	"ContentsOf":         {"name"},
-	"MapOf":              {"name"},
-	"OtherItems":         {"count"},
-	"SmallFiles":         {"count"},
-	"FileCount":          {"files"},
-	"OpenCell":           {"name", "size"},
-	"LargeNote":          {"size", "name", "settings"},
-	"OpenFolderInMap":    {"path"},
-	"ShowIn":             {"fileManager"},
-	"ShowItemIn":         {"name", "fileManager"},
-	"MoveToTrash":        {"trash"},
-	"MoveItemToTrash":    {"name", "trash"},
-	"SelectItem":         {"name"},
-	"ConfirmTwo":         {"move", "back"},
-	"ConfirmThree":       {"move", "recent", "back"},
-	"ConfirmItem":        {"name", "size", "trash"},
-	"ConfirmItems":       {"count", "size", "trash"},
-	"RecentItem":         {"when"},
-	"RecentFiles":        {"count"},
-	"CanRestore":         {"trash"},
-	"Moved":              {"size", "trash"},
-	"MovedRestore":       {"size", "trash"},
-	"MovedFailed":        {"size", "trash", "failed"},
-	"MovedNotUndoable":   {"size", "trash", "count"},
-	"ToastNotRecorded":   {"text"},
-	"Locked":             {"name", "reason"},
-	"NotMoved":           {"name", "reason"},
-	"NoneMoved":          {"count", "reason"},
-	"PreviewFailed":      {"name"},
-	"DeniedFolders":      {"count"},
-	"DeniedExample":      {"path"},
+	"VolumeUsage":      {"free", "total"},
+	"VolumeUsed":       {"percent"},
+	"VolumeFree":       {"free"},
+	"VolumeTotal":      {"total"},
+	"VolumeLabel":      {"name", "usage", "used"},
+	"GrowthNone":       {"window"},
+	"GrowthHoursAgo":   {"hours"},
+	"GrowthWeekday":    {"since"},
+	"GrowthSince":      {"when"},
+	"GrowthAtLeast":    {"size"},
+	"Analyzing":        {"name"},
+	"Scanned":          {"files", "size"},
+	"ReturnTo":         {"name"},
+	"SelectedItems":    {"count"},
+	"ScannedAgo":       {"when"},
+	"SearchShown":      {"shown", "total"},
+	"ContentsOf":       {"name"},
+	"MapOf":            {"name"},
+	"OtherItems":       {"count"},
+	"SmallFiles":       {"count"},
+	"FileCount":        {"files"},
+	"OpenCell":         {"name", "size"},
+	"LargeEmpty":       {"size"},
+	"LargeFrom":        {"size"},
+	"LargeFromChange":  {"from"},
+	"LargeMost":        {"count"},
+	"OpenFolderInMap":  {"path"},
+	"ShowIn":           {"fileManager"},
+	"ShowItemIn":       {"name", "fileManager"},
+	"MoveToTrash":      {"trash"},
+	"MoveItemToTrash":  {"name", "trash"},
+	"SelectItem":       {"name"},
+	"ConfirmTwo":       {"move", "back"},
+	"ConfirmThree":     {"move", "recent", "back"},
+	"ConfirmItem":      {"name", "size", "trash"},
+	"ConfirmItems":     {"count", "size", "trash"},
+	"RecentItem":       {"when"},
+	"RecentFiles":      {"count"},
+	"CanRestore":       {"trash"},
+	"Moved":            {"size", "trash"},
+	"MovedRestore":     {"size", "trash"},
+	"MovedFailed":      {"size", "trash", "failed"},
+	"MovedNotUndoable": {"size", "trash", "count"},
+	"ToastNotRecorded": {"text"},
+	"Locked":           {"name", "reason"},
+	"NotMoved":         {"name", "reason"},
+	"NoneMoved":        {"count", "reason"},
+	"PreviewFailed":    {"name"},
+	"DeniedFolders":    {"count"},
+	"DeniedExample":    {"path"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -107,51 +113,57 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts              map[string]string
-	VolumeUsage        func(free string, total string) string
-	VolumeUsed         func(percent int) string
-	VolumeLabel        func(name string, usage string, used string) string
-	GrowthNone         func(window string) string
-	GrowthHoursAgo     func(hours int) string
-	GrowthWeekday      func(hc string, since time.Time) string
-	GrowthSince        func(size string, when string) string
-	GrowthSinceAtLeast func(size string, when string) string
-	Analyzing          func(name string) string
-	Scanned            func(files int, size string) string
-	ReturnTo           func(name string) string
-	SelectedItems      func(count int) string
-	SearchShown        func(shown int, total int) string
-	ContentsOf         func(name string) string
-	MapOf              func(name string) string
-	OtherItems         func(count int) string
-	SmallFiles         func(count int) string
-	FileCount          func(files int) string
-	OpenCell           func(name string, size string) string
-	LargeNote          func(size string, name string, settings string) string
-	OpenFolderInMap    func(path string) string
-	ShowIn             func(fileManager string) string
-	ShowItemIn         func(name string, fileManager string) string
-	MoveToTrash        func(trash string) string
-	MoveItemToTrash    func(name string, trash string) string
-	SelectItem         func(name string) string
-	ConfirmTwo         func(move string, back string) string
-	ConfirmThree       func(move string, recent string, back string) string
-	ConfirmItem        func(name string, size string, trash string) string
-	ConfirmItems       func(count int, size string, trash string) string
-	RecentItem         func(when string) string
-	RecentFiles        func(count int) string
-	CanRestore         func(trash string) string
-	Moved              func(size string, trash string) string
-	MovedRestore       func(size string, trash string) string
-	MovedFailed        func(size string, trash string, failed int) string
-	MovedNotUndoable   func(size string, trash string, count int) string
-	ToastNotRecorded   func(text string) string
-	Locked             func(name string, reason string) string
-	NotMoved           func(name string, reason string) string
-	NoneMoved          func(count int, reason string) string
-	PreviewFailed      func(name string) string
-	DeniedFolders      func(count int) string
-	DeniedExample      func(path string) string
+	Texts            map[string]string
+	VolumeUsage      func(free string, total string) string
+	VolumeUsed       func(percent int) string
+	VolumeFree       func(free string) string
+	VolumeTotal      func(total string) string
+	VolumeLabel      func(name string, usage string, used string) string
+	GrowthNone       func(window string) string
+	GrowthHoursAgo   func(hours int) string
+	GrowthWeekday    func(hc string, since time.Time) string
+	GrowthSince      func(when string) string
+	GrowthAtLeast    func(size string) string
+	Analyzing        func(name string) string
+	Scanned          func(files int, size string) string
+	ReturnTo         func(name string) string
+	SelectedItems    func(count int) string
+	ScannedAgo       func(when string) string
+	SearchShown      func(shown int, total int) string
+	ContentsOf       func(name string) string
+	MapOf            func(name string) string
+	OtherItems       func(count int) string
+	SmallFiles       func(count int) string
+	FileCount        func(files int) string
+	OpenCell         func(name string, size string) string
+	LargeEmpty       func(size string) string
+	LargeFrom        func(size string) string
+	LargeFromChange  func(from string) string
+	LargeMost        func(count int) string
+	OpenFolderInMap  func(path string) string
+	ShowIn           func(fileManager string) string
+	ShowItemIn       func(name string, fileManager string) string
+	MoveToTrash      func(trash string) string
+	MoveItemToTrash  func(name string, trash string) string
+	SelectItem       func(name string) string
+	ConfirmTwo       func(move string, back string) string
+	ConfirmThree     func(move string, recent string, back string) string
+	ConfirmItem      func(name string, size string, trash string) string
+	ConfirmItems     func(count int, size string, trash string) string
+	RecentItem       func(when string) string
+	RecentFiles      func(count int) string
+	CanRestore       func(trash string) string
+	Moved            func(size string, trash string) string
+	MovedRestore     func(size string, trash string) string
+	MovedFailed      func(size string, trash string, failed int) string
+	MovedNotUndoable func(size string, trash string, count int) string
+	ToastNotRecorded func(text string) string
+	Locked           func(name string, reason string) string
+	NotMoved         func(name string, reason string) string
+	NoneMoved        func(count int, reason string) string
+	PreviewFailed    func(name string) string
+	DeniedFolders    func(count int) string
+	DeniedExample    func(path string) string
 }
 
 var supplyMu sync.Mutex
@@ -184,11 +196,13 @@ const (
 	textTabMap
 	textTabLarge
 	textLocation
+	textGoUp
+	textMoreFolders
 	textSelected
 	textTotal
-	textLastScan
 	textRescan
 	textRescanning
+	textScannedNow
 	textSearchFolder
 	textSearchLarge
 	textNoAccess
@@ -196,8 +210,10 @@ const (
 	textFolderDeniedTitle
 	textFolderDenied
 	textFolderEmpty
-	textLargeEmptyTitle
-	textLargeEmpty
+	textLargeOrder
+	textLargeBySize
+	textLargeByAge
+	textLargeChange
 	textOpen
 	textQuickLook
 	textRecentItemNow
@@ -240,11 +256,13 @@ var keyOfText = [numTexts]string{
 	"tabMap",
 	"tabLarge",
 	"location",
+	"goUp",
+	"moreFolders",
 	"selected",
 	"total",
-	"lastScan",
 	"rescan",
 	"rescanning",
+	"scannedNow",
 	"searchFolder",
 	"searchLarge",
 	"noAccess",
@@ -252,8 +270,10 @@ var keyOfText = [numTexts]string{
 	"folderDeniedTitle",
 	"folderDenied",
 	"folderEmpty",
-	"largeEmptyTitle",
-	"largeEmpty",
+	"largeOrder",
+	"largeBySize",
+	"largeByAge",
+	"largeChange",
 	"open",
 	"quickLook",
 	"recentItemNow",
@@ -294,11 +314,13 @@ View
 Space map
 Large files
 Location
+Enclosing folder
+More folders
 Selected
 Total
-Last scan
 Scan again
 Scanning again
+scanned just now
 Search this folder
 Search large files
 No permission to read
@@ -306,8 +328,10 @@ Click to open
 No permission to read this folder
 Spruce doesn't have permission to read it, so its size isn't counted in the results
 This folder is empty
-No large files found
-No file here is that large
+Sort by
+Size
+Oldest
+Change the size in Settings
 Open
 Quick Look
 It was still being changed just now and may be in use.
@@ -348,11 +372,13 @@ Spruceは主な場所のサイズを1日に1回記録し、90日間保存しま�
 容量マップ
 大きなファイル
 場所
+内包しているフォルダ
+ほかのフォルダ
 選択中
 合計
-前回のスキャン
 再スキャン
 再スキャン中
+たった今スキャン
 このフォルダを検索
 大きなファイルを検索
 アクセス権なし
@@ -360,8 +386,10 @@ Spruceは主な場所のサイズを1日に1回記録し、90日間保存しま�
 このフォルダを読み取る権限がありません
 Spruceに読み取る権限がないため、このフォルダのサイズは結果に含まれていません
 このフォルダは空です
-大きなファイルは見つかりませんでした
-この大きさに達するファイルはここにはありません
+並べ替え
+サイズ
+変更が古い順
+サイズを設定で変更
 開く
 クイックルック
 この項目はたった今まで変更されていたため、使用中の可能性があります。
@@ -402,11 +430,13 @@ Spruce는 하루에 한 번 주요 위치의 크기를 기록하고 90일 동안
 공간 지도
 큰 파일
 위치
+상위 폴더
+폴더 더 보기
 선택됨
 총
-마지막 스캔
 다시 스캔
 다시 스캔하는 중
+방금 스캔함
 이 폴더 검색
 큰 파일 검색
 읽을 권한 없음
@@ -414,8 +444,10 @@ Spruce는 하루에 한 번 주요 위치의 크기를 기록하고 90일 동안
 이 폴더를 읽을 권한이 없습니다
 Spruce에 읽을 권한이 없어 이 폴더의 크기는 결과에 포함되지 않습니다
 이 폴더는 비어 있습니다
-큰 파일을 찾지 못했습니다
-여기에는 그만큼 큰 파일이 없습니다
+정렬
+크기
+변경 오래된 순
+설정에서 크기 변경
 열기
 훑어보기
 방금 전까지도 변경되고 있었으므로 사용 중일 수 있습니다.
@@ -456,11 +488,13 @@ Spruce 每天记下一次主要位置的大小，保留 90 天；过一两天这
 空间分布
 大文件
 位置
+上层文件夹
+更多文件夹
 已选择
 共
-上次扫描
 重新扫描
 正在重新扫描
+刚刚扫描
 搜索这个文件夹
 搜索大文件
 无权读取
@@ -468,8 +502,10 @@ Spruce 每天记下一次主要位置的大小，保留 90 天；过一两天这
 无权读取这个文件夹
 Spruce 没有读取它的权限，它的大小没有算进结果
 这个文件夹是空的
-没有找到大文件
-这里没有达到这个大小的文件
+排序
+大小
+最久未改
+在设置中调整大小
 打开
 快速查看
 它刚刚还在修改，可能正在使用。
@@ -510,11 +546,13 @@ Spruce 每天記錄一次主要位置的大小，記錄保留 90 天。過一兩
 空間分布
 大型檔案
 位置
+上層資料夾
+更多資料夾
 已選取
 共
-上次掃描
 重新掃描
 正在重新掃描
+剛剛掃描
 搜尋這個資料夾
 搜尋大型檔案
 沒有讀取權限
@@ -522,8 +560,10 @@ Spruce 每天記錄一次主要位置的大小，記錄保留 90 天。過一兩
 沒有讀取這個資料夾的權限
 Spruce 沒有讀取它的權限，因此結果不包含它的大小
 這個資料夾是空的
-沒有找到大型檔案
-這裡沒有達到這個大小的檔案
+排序
+大小
+最久未改
+在設定中調整大小
 打開
 快速查看
 它剛剛還有變更，可能正在使用。
@@ -616,16 +656,19 @@ func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "volumeUsage", Params: []i18n.Param{{Name: "free", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "volumeUsed", Params: []i18n.Param{{Name: "percent", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "volumeFree", Params: []i18n.Param{{Name: "free", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "volumeTotal", Params: []i18n.Param{{Name: "total", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "volumeLabel", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "usage", Kind: i18n.ParamString}, {Name: "used", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "growthNone", Params: []i18n.Param{{Name: "window", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "growthHoursAgo", Params: []i18n.Param{{Name: "hours", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "growthWeekday", Params: []i18n.Param{{Name: "since", Kind: i18n.ParamTime}}},
-		i18n.MessageSpec{Key: "growthSince", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "when", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "growthSinceAtLeast", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "when", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "growthSince", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "growthAtLeast", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "analyzing", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "scanned", Params: []i18n.Param{{Name: "files", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "returnTo", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "selectedItems", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "scannedAgo", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "searchShown", Params: []i18n.Param{{Name: "shown", Kind: i18n.ParamInt}, {Name: "total", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "contentsOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "mapOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -633,7 +676,10 @@ func init() {
 		i18n.MessageSpec{Key: "smallFiles", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "fileCount", Params: []i18n.Param{{Name: "files", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "openCell", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "largeNote", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "name", Kind: i18n.ParamString}, {Name: "settings", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "largeEmpty", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "largeFrom", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "largeFromChange", Params: []i18n.Param{{Name: "from", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "largeMost", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "openFolderInMap", Params: []i18n.Param{{Name: "path", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "showIn", Params: []i18n.Param{{Name: "fileManager", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "showItemIn", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "fileManager", Kind: i18n.ParamString}}},
@@ -697,6 +743,12 @@ func Supply(lang string, t Translation) {
 	if t.VolumeUsed != nil {
 		s.VolumeUsed = t.VolumeUsed
 	}
+	if t.VolumeFree != nil {
+		s.VolumeFree = t.VolumeFree
+	}
+	if t.VolumeTotal != nil {
+		s.VolumeTotal = t.VolumeTotal
+	}
 	if t.VolumeLabel != nil {
 		s.VolumeLabel = t.VolumeLabel
 	}
@@ -712,8 +764,8 @@ func Supply(lang string, t Translation) {
 	if t.GrowthSince != nil {
 		s.GrowthSince = t.GrowthSince
 	}
-	if t.GrowthSinceAtLeast != nil {
-		s.GrowthSinceAtLeast = t.GrowthSinceAtLeast
+	if t.GrowthAtLeast != nil {
+		s.GrowthAtLeast = t.GrowthAtLeast
 	}
 	if t.Analyzing != nil {
 		s.Analyzing = t.Analyzing
@@ -726,6 +778,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.SelectedItems != nil {
 		s.SelectedItems = t.SelectedItems
+	}
+	if t.ScannedAgo != nil {
+		s.ScannedAgo = t.ScannedAgo
 	}
 	if t.SearchShown != nil {
 		s.SearchShown = t.SearchShown
@@ -748,8 +803,17 @@ func Supply(lang string, t Translation) {
 	if t.OpenCell != nil {
 		s.OpenCell = t.OpenCell
 	}
-	if t.LargeNote != nil {
-		s.LargeNote = t.LargeNote
+	if t.LargeEmpty != nil {
+		s.LargeEmpty = t.LargeEmpty
+	}
+	if t.LargeFrom != nil {
+		s.LargeFrom = t.LargeFrom
+	}
+	if t.LargeFromChange != nil {
+		s.LargeFromChange = t.LargeFromChange
+	}
+	if t.LargeMost != nil {
+		s.LargeMost = t.LargeMost
 	}
 	if t.OpenFolderInMap != nil {
 		s.OpenFolderInMap = t.OpenFolderInMap
@@ -986,6 +1050,106 @@ func (msgs Messages) VolumeUsed(percent int) string {
 	}
 }
 
+// VolumeFree says "{free} free"
+// in the language the app shows under cx.
+func VolumeFree(cx *core.Scope, free string) string { return For(cx).VolumeFree(free) }
+
+// VolumeFree is the package's VolumeFree in the language of msgs.
+func (msgs Messages) VolumeFree(free string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.VolumeFree(free))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "volumeFree", free); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].VolumeFree; f != nil {
+					return f(free)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "volumeFree", free); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].VolumeFree; f != nil {
+					return f(free)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(free) + " free"
+		case "ja":
+			return free + "空き"
+		case "ko":
+			return free + " 남음"
+		case "zh-Hans":
+			return "可用 " + free
+		case "zh-Hant":
+			return "可用 " + free
+		}
+	}
+}
+
+// VolumeTotal says "of {total}"
+// in the language the app shows under cx.
+//
+// After volumeFree on a disk's card, in quieter type.
+func VolumeTotal(cx *core.Scope, total string) string { return For(cx).VolumeTotal(total) }
+
+// VolumeTotal is the package's VolumeTotal in the language of msgs.
+func (msgs Messages) VolumeTotal(total string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.VolumeTotal(total))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "volumeTotal", total); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].VolumeTotal; f != nil {
+					return f(total)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "volumeTotal", total); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].VolumeTotal; f != nil {
+					return f(total)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "of " + msgs.arg(total)
+		case "ja":
+			return "全体 " + total
+		case "ko":
+			return "총 " + total
+		case "zh-Hans":
+			return "共 " + total
+		case "zh-Hant":
+			return "共 " + total
+		}
+	}
+}
+
 // VolumeLabel says "{name}, {usage}, {used}"
 // in the language the app shows under cx.
 //
@@ -1150,10 +1314,10 @@ func GrowthNote(cx *core.Scope) string { return textFor(cx, textGrowthNote) }
 // GrowthNote is the package's GrowthNote in the language of msgs.
 func (msgs Messages) GrowthNote() string { return msgs.text(textGrowthNote) }
 
-// GrowthHoursAgo says "{hours, plural, one {# hour ago} other {# hours ago}}"
+// GrowthHoursAgo says "{hours, plural, one {Last hour} other {Last # hours}}"
 // in the language the app shows under cx.
 //
-// When a location started to grow, in growthSince and growthSinceAtLeast.
+// Under a location that grew within a day: over how long.
 func GrowthHoursAgo(cx *core.Scope, hours int) string { return For(cx).GrowthHoursAgo(hours) }
 
 // GrowthHoursAgo is the package's GrowthHoursAgo in the language of msgs.
@@ -1191,21 +1355,21 @@ func (msgs Messages) GrowthHoursAgo(hours int) string {
 			var b strings.Builder
 			switch i18n.Cardinal("en", float64(hours)) {
 			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(hours))))
-				b.WriteString(" hour ago")
+				b.WriteString("Last hour")
 			default:
+				b.WriteString("Last ")
 				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(hours))))
-				b.WriteString(" hours ago")
+				b.WriteString(" hours")
 			}
 			return b.String()
 		case "ja":
-			return i18n.FormatNumber("ja", float64(hours)) + "時間前"
+			return "過去" + i18n.FormatNumber("ja", float64(hours)) + "時間"
 		case "ko":
-			return i18n.FormatNumber("ko", float64(hours)) + "시간 전"
+			return "최근 " + i18n.FormatNumber("ko", float64(hours)) + "시간"
 		case "zh-Hans":
-			return i18n.FormatNumber("zh-Hans", float64(hours)) + " 小时前"
+			return "最近 " + i18n.FormatNumber("zh-Hans", float64(hours)) + " 小时"
 		case "zh-Hant":
-			return i18n.FormatNumber("zh-Hant", float64(hours)) + " 小時前"
+			return "最近 " + i18n.FormatNumber("zh-Hant", float64(hours)) + " 小時"
 		}
 	}
 }
@@ -1213,7 +1377,7 @@ func (msgs Messages) GrowthHoursAgo(hours int) string {
 // GrowthWeekday says "{since, date, ::EEEE}"
 // in the language the app shows under cx.
 //
-// The day a location started to grow, within a week, in growthSince and growthSinceAtLeast.
+// The day a location started to grow, within a week, in growthSince.
 func GrowthWeekday(cx *core.Scope, since time.Time) string { return For(cx).GrowthWeekday(since) }
 
 // GrowthWeekday is the package's GrowthWeekday in the language of msgs.
@@ -1261,106 +1425,104 @@ func (msgs Messages) GrowthWeekday(since time.Time) string {
 	}
 }
 
-// GrowthSince says "Up {size} from {when}"
+// GrowthSince says "Since {when}"
 // in the language the app shows under cx.
 //
-// How much a location grew. {when} is growthHoursAgo, growthWeekday or a date.
-func GrowthSince(cx *core.Scope, size string, when string) string {
-	return For(cx).GrowthSince(size, when)
-}
+// Under a location that grew: since when. {when} is growthWeekday or a date.
+func GrowthSince(cx *core.Scope, when string) string { return For(cx).GrowthSince(when) }
 
 // GrowthSince is the package's GrowthSince in the language of msgs.
-func (msgs Messages) GrowthSince(size string, when string) string {
+func (msgs Messages) GrowthSince(when string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthSince(size, when))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthSince(when))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthSince", size, when); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthSince", when); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].GrowthSince; f != nil {
-					return f(size, when)
+					return f(when)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthSince", size, when); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthSince", when); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].GrowthSince; f != nil {
-					return f(size, when)
+					return f(when)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "Up " + msgs.arg(size) + " from " + msgs.arg(when)
+			return "Since " + msgs.arg(when)
 		case "ja":
-			return when + "から" + size + "増加"
+			return when + "から"
 		case "ko":
-			return when + "부터 " + size + " 늘었음"
+			return when + "부터"
 		case "zh-Hans":
-			return "从" + when + "到现在涨了 " + size
+			return "从" + when + "起"
 		case "zh-Hant":
-			return when + "到現在增加了 " + size
+			return "從" + when + "起"
 		}
 	}
 }
 
-// GrowthSinceAtLeast says "Up at least {size} from {when}"
+// GrowthAtLeast says "at least {size}"
 // in the language the app shows under cx.
-func GrowthSinceAtLeast(cx *core.Scope, size string, when string) string {
-	return For(cx).GrowthSinceAtLeast(size, when)
-}
+//
+// How much a location grew that was too small to be measured before. {size} is "+1.6 GB".
+func GrowthAtLeast(cx *core.Scope, size string) string { return For(cx).GrowthAtLeast(size) }
 
-// GrowthSinceAtLeast is the package's GrowthSinceAtLeast in the language of msgs.
-func (msgs Messages) GrowthSinceAtLeast(size string, when string) string {
+// GrowthAtLeast is the package's GrowthAtLeast in the language of msgs.
+func (msgs Messages) GrowthAtLeast(size string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthSinceAtLeast(size, when))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthAtLeast(size))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthSinceAtLeast", size, when); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthAtLeast", size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].GrowthSinceAtLeast; f != nil {
-					return f(size, when)
+				if f := (*s)[lang].GrowthAtLeast; f != nil {
+					return f(size)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthSinceAtLeast", size, when); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthAtLeast", size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].GrowthSinceAtLeast; f != nil {
-					return f(size, when)
+				if f := (*s)[Source].GrowthAtLeast; f != nil {
+					return f(size)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "Up at least " + msgs.arg(size) + " from " + msgs.arg(when)
+			return "at least " + msgs.arg(size)
 		case "ja":
-			return when + "から少なくとも" + size + "増加"
+			return "少なくとも " + size
 		case "ko":
-			return when + "부터 " + size + " 이상 늘었음"
+			return "최소 " + size
 		case "zh-Hans":
-			return "从" + when + "到现在至少涨了 " + size
+			return "至少 " + size
 		case "zh-Hant":
-			return when + "到現在至少增加了 " + size
+			return "至少 " + size
 		}
 	}
 }
@@ -1598,6 +1760,22 @@ func Location(cx *core.Scope) string { return textFor(cx, textLocation) }
 // Location is the package's Location in the language of msgs.
 func (msgs Messages) Location() string { return msgs.text(textLocation) }
 
+// GoUp says "Enclosing folder"
+// in the language the app shows under cx.
+func GoUp(cx *core.Scope) string { return textFor(cx, textGoUp) }
+
+// GoUp is the package's GoUp in the language of msgs.
+func (msgs Messages) GoUp() string { return msgs.text(textGoUp) }
+
+// MoreFolders says "More folders"
+// in the language the app shows under cx.
+//
+// The name of the … in the middle of a long path, which opens a menu of the folders it stands for.
+func MoreFolders(cx *core.Scope) string { return textFor(cx, textMoreFolders) }
+
+// MoreFolders is the package's MoreFolders in the language of msgs.
+func (msgs Messages) MoreFolders() string { return msgs.text(textMoreFolders) }
+
 // Selected says "Selected"
 // in the language the app shows under cx.
 func Selected(cx *core.Scope) string { return textFor(cx, textSelected) }
@@ -1672,13 +1850,6 @@ func Total(cx *core.Scope) string { return textFor(cx, textTotal) }
 // Total is the package's Total in the language of msgs.
 func (msgs Messages) Total() string { return msgs.text(textTotal) }
 
-// LastScan says "Last scan"
-// in the language the app shows under cx.
-func LastScan(cx *core.Scope) string { return textFor(cx, textLastScan) }
-
-// LastScan is the package's LastScan in the language of msgs.
-func (msgs Messages) LastScan() string { return msgs.text(textLastScan) }
-
 // Rescan says "Scan again"
 // in the language the app shows under cx.
 func Rescan(cx *core.Scope) string { return textFor(cx, textRescan) }
@@ -1692,6 +1863,64 @@ func Rescanning(cx *core.Scope) string { return textFor(cx, textRescanning) }
 
 // Rescanning is the package's Rescanning in the language of msgs.
 func (msgs Messages) Rescanning() string { return msgs.text(textRescanning) }
+
+// ScannedAgo says "scanned {when}"
+// in the language the app shows under cx.
+//
+// After the size of the scanned location in the header: "Home · 412 GB · scanned 3 minutes ago".
+func ScannedAgo(cx *core.Scope, when string) string { return For(cx).ScannedAgo(when) }
+
+// ScannedAgo is the package's ScannedAgo in the language of msgs.
+func (msgs Messages) ScannedAgo(when string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ScannedAgo(when))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "scannedAgo", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ScannedAgo; f != nil {
+					return f(when)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "scannedAgo", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ScannedAgo; f != nil {
+					return f(when)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "scanned " + msgs.arg(when)
+		case "ja":
+			return when + "にスキャン"
+		case "ko":
+			return when + " 스캔함"
+		case "zh-Hans":
+			return when + "扫描"
+		case "zh-Hant":
+			return when + "掃描"
+		}
+	}
+}
+
+// ScannedNow says "scanned just now"
+// in the language the app shows under cx.
+func ScannedNow(cx *core.Scope) string { return textFor(cx, textScannedNow) }
+
+// ScannedNow is the package's ScannedNow in the language of msgs.
+func (msgs Messages) ScannedNow() string { return msgs.text(textScannedNow) }
 
 // SearchFolder says "Search this folder"
 // in the language the app shows under cx.
@@ -2136,72 +2365,239 @@ func FolderEmpty(cx *core.Scope) string { return textFor(cx, textFolderEmpty) }
 // FolderEmpty is the package's FolderEmpty in the language of msgs.
 func (msgs Messages) FolderEmpty() string { return msgs.text(textFolderEmpty) }
 
-// LargeNote says "Files of {size} or more in “{name}”, 200 at most. You can change the size in {settings}."
+// LargeEmpty says "No files of {size} or more"
 // in the language the app shows under cx.
-//
-// {settings} is a link with the name of the Settings page.
-func LargeNote(cx *core.Scope, size string, name string, settings string) string {
-	return For(cx).LargeNote(size, name, settings)
-}
+func LargeEmpty(cx *core.Scope, size string) string { return For(cx).LargeEmpty(size) }
 
-// LargeNote is the package's LargeNote in the language of msgs.
-func (msgs Messages) LargeNote(size string, name string, settings string) string {
+// LargeEmpty is the package's LargeEmpty in the language of msgs.
+func (msgs Messages) LargeEmpty(size string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LargeNote(size, name, settings))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LargeEmpty(size))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "largeNote", size, name, settings); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "largeEmpty", size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].LargeNote; f != nil {
-					return f(size, name, settings)
+				if f := (*s)[lang].LargeEmpty; f != nil {
+					return f(size)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "largeNote", size, name, settings); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "largeEmpty", size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].LargeNote; f != nil {
-					return f(size, name, settings)
+				if f := (*s)[Source].LargeEmpty; f != nil {
+					return f(size)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "Files of " + msgs.arg(size) + " or more in “" + msgs.arg(name) + "”, 200 at most. You can change the size in " + msgs.arg(settings) + "."
+			return "No files of " + msgs.arg(size) + " or more"
 		case "ja":
-			return "「" + name + "」内の" + size + "以上のファイルを最大200個まで表示します。サイズは「" + settings + "」で変更できます。"
+			return size + "以上のファイルはありません"
 		case "ko":
-			return "‘" + name + "’에 있는 " + size + " 이상의 파일을 최대 200개까지 표시합니다. 크기는 " + settings + "에서 변경할 수 있습니다."
+			return size + " 이상인 파일 없음"
 		case "zh-Hans":
-			return "「" + name + "」中 " + size + " 以上的文件，最多列出 200 个。可以在" + settings + "中调整大小。"
+			return "没有 " + size + " 以上的文件"
 		case "zh-Hant":
-			return "「" + name + "」中 " + size + " 以上的檔案，最多列出 200 個。你可以在「" + settings + "」中變更大小。"
+			return "沒有 " + size + " 以上的檔案"
 		}
 	}
 }
 
-// LargeEmptyTitle says "No large files found"
+// LargeOrder says "Sort by"
 // in the language the app shows under cx.
-func LargeEmptyTitle(cx *core.Scope) string { return textFor(cx, textLargeEmptyTitle) }
+//
+// The name of the choice between largeBySize and largeByAge for assistive technology.
+func LargeOrder(cx *core.Scope) string { return textFor(cx, textLargeOrder) }
 
-// LargeEmptyTitle is the package's LargeEmptyTitle in the language of msgs.
-func (msgs Messages) LargeEmptyTitle() string { return msgs.text(textLargeEmptyTitle) }
+// LargeOrder is the package's LargeOrder in the language of msgs.
+func (msgs Messages) LargeOrder() string { return msgs.text(textLargeOrder) }
 
-// LargeEmpty says "No file here is that large"
+// LargeBySize says "Size"
 // in the language the app shows under cx.
-func LargeEmpty(cx *core.Scope) string { return textFor(cx, textLargeEmpty) }
+func LargeBySize(cx *core.Scope) string { return textFor(cx, textLargeBySize) }
 
-// LargeEmpty is the package's LargeEmpty in the language of msgs.
-func (msgs Messages) LargeEmpty() string { return msgs.text(textLargeEmpty) }
+// LargeBySize is the package's LargeBySize in the language of msgs.
+func (msgs Messages) LargeBySize() string { return msgs.text(textLargeBySize) }
+
+// LargeByAge says "Oldest"
+// in the language the app shows under cx.
+//
+// Sorts the large files by when they were changed, the longest ago first.
+func LargeByAge(cx *core.Scope) string { return textFor(cx, textLargeByAge) }
+
+// LargeByAge is the package's LargeByAge in the language of msgs.
+func (msgs Messages) LargeByAge() string { return msgs.text(textLargeByAge) }
+
+// LargeFrom says "{size} or more"
+// in the language the app shows under cx.
+//
+// The least size of the files listed, a link to where it is set.
+func LargeFrom(cx *core.Scope, size string) string { return For(cx).LargeFrom(size) }
+
+// LargeFrom is the package's LargeFrom in the language of msgs.
+func (msgs Messages) LargeFrom(size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LargeFrom(size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "largeFrom", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LargeFrom; f != nil {
+					return f(size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "largeFrom", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LargeFrom; f != nil {
+					return f(size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(size) + " or more"
+		case "ja":
+			return size + "以上"
+		case "ko":
+			return size + " 이상"
+		case "zh-Hans":
+			return size + " 以上"
+		case "zh-Hant":
+			return size + " 以上"
+		}
+	}
+}
+
+// LargeChange says "Change the size in Settings"
+// in the language the app shows under cx.
+func LargeChange(cx *core.Scope) string { return textFor(cx, textLargeChange) }
+
+// LargeChange is the package's LargeChange in the language of msgs.
+func (msgs Messages) LargeChange() string { return msgs.text(textLargeChange) }
+
+// LargeFromChange says "{from}. Change the size in Settings"
+// in the language the app shows under cx.
+//
+// The name of the link largeFrom for assistive technology.
+func LargeFromChange(cx *core.Scope, from string) string { return For(cx).LargeFromChange(from) }
+
+// LargeFromChange is the package's LargeFromChange in the language of msgs.
+func (msgs Messages) LargeFromChange(from string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LargeFromChange(from))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "largeFromChange", from); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LargeFromChange; f != nil {
+					return f(from)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "largeFromChange", from); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LargeFromChange; f != nil {
+					return f(from)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(from) + ". Change the size in Settings"
+		case "ja":
+			return from + "。サイズを設定で変更"
+		case "ko":
+			return from + ", 설정에서 크기 변경"
+		case "zh-Hans":
+			return from + "，在设置中调整大小"
+		case "zh-Hant":
+			return from + "，在設定中調整大小"
+		}
+	}
+}
+
+// LargeMost says "Largest {count, number} only"
+// in the language the app shows under cx.
+//
+// Beside a list of large files that stops there.
+func LargeMost(cx *core.Scope, count int) string { return For(cx).LargeMost(count) }
+
+// LargeMost is the package's LargeMost in the language of msgs.
+func (msgs Messages) LargeMost(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LargeMost(count))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "largeMost", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LargeMost; f != nil {
+					return f(count)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "largeMost", count); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LargeMost; f != nil {
+					return f(count)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Largest " + msgs.arg(i18n.FormatNumber("en", float64(count))) + " only"
+		case "ja":
+			return "大きい順に" + i18n.FormatNumber("ja", float64(count)) + "個まで"
+		case "ko":
+			return "가장 큰 " + i18n.FormatNumber("ko", float64(count)) + "개만 표시"
+		case "zh-Hans":
+			return "只列出最大的 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 个"
+		case "zh-Hant":
+			return "只列出最大的 " + i18n.FormatNumber("zh-Hant", float64(count)) + " 個"
+		}
+	}
+}
 
 // OpenFolderInMap says "Open {path} in the space map"
 // in the language the app shows under cx.

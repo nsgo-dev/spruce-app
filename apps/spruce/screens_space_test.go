@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,10 +101,15 @@ func TestScreensSpace(t *testing.T) {
 	a.Clear("id:space-list-search")
 	a.WaitForGone("id:space-list-shown", wait)
 
-	// 重新扫描 keeps the results, dimmed, with the scan's progress in the action bar.
+	// A row chosen rings its cell.
+	a.Press(`id:space-list >> role:option "Projects"`)
+	a.Settle()
+	a.Screenshot("space-picked")
+
+	// 重新扫描 keeps the results, with the scan's progress in the header.
 	a.Press("id:rescan")
 	a.WaitUntil(wait, func() bool {
-		if a.Exists("text:正在重新扫描") && a.Exists("text:"+format.Bytes(61.7e9)) {
+		if strings.Contains(a.Find("id:space-scan-line").Text, "正在重新扫描 · "+format.Bytes(61.7e9)) {
 			return true
 		}
 		a.Advance(20 * time.Millisecond)

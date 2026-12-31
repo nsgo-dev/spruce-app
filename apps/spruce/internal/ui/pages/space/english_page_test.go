@@ -2,6 +2,7 @@ package space_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,7 +11,6 @@ import (
 
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/ui/format"
-	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/space/spacefake"
 )
 
@@ -28,10 +28,10 @@ func TestStartInEnglish(t *testing.T) {
 	p.Find(`id:space-growth >> role:header "Recent changes"`)
 	p.Find("id:growth-7d >> text:7 days")
 	p.Find("id:space-growth >> text:Recorded once a day and kept for 90 days.")
-	if got := p.Find("id:growth-row-0-text").Text; got != "Up "+spacefake.Size(6e9)+" from "+now.Add(-3*24*time.Hour).Weekday().String() {
+	if got := p.Find("id:growth-row-0-text").Text; got != "Since "+now.Add(-3*24*time.Hour).Weekday().String() {
 		t.Errorf("row 0 %q", got)
 	}
-	if got := p.Find("id:growth-row-1-text").Text; got != "Up at least "+spacefake.Size(2e9)+" from 6 hours ago" {
+	if got := p.Find("id:growth-row-1-text").Text; got != "Last 6 hours" {
 		t.Errorf("row 1 %q", got)
 	}
 }
@@ -52,8 +52,8 @@ func TestResultsInEnglish(t *testing.T) {
 	if got := p.cellLabels(); !slices.Contains(got, "Open Projects, "+spacefake.Size(6e9)) {
 		t.Errorf("cells %q", got)
 	}
-	if l, v := p.actionStat(false); l != "Last scan" || v != "just now" {
-		t.Errorf("end stat %q %q", l, v)
+	if got := p.scanLine(); got != "个人文件夹 · "+spacefake.Size(10e9)+" · scanned just now" {
+		t.Errorf("scan line %q", got)
 	}
 	p.Find("text:1 folder couldn't be read for lack of permission")
 	p.WaitFor("text:Turn on Full Disk Access and scan again to count these folders", wait)
@@ -67,8 +67,10 @@ func TestResultsInEnglish(t *testing.T) {
 
 	p.Press("id:tab-large")
 	p.WaitFor(`role:group "Large files"`, wait)
-	p.Find("id:space-large-settings >> text:" + nav.Settings.TitleIn("en"))
-	p.Find("id:space-large-note >> text:Files of " + spacefake.Size(500e6) + " or more in “个人文件夹”, 200 at most. You can change the size in")
+	p.Find("id:space-large-settings >> text:" + spacefake.Size(500e6) + " or more")
+	if got := p.Find("id:space-large-settings").Props.Label; got != spacefake.Size(500e6)+" or more. Change the size in Settings" {
+		t.Errorf("settings link %q", got)
+	}
 }
 
 // TestLanguageChangesWhileThePageShows checks that the page's words follow a change of language and that the folder open stays open.
@@ -81,8 +83,8 @@ func TestLanguageChangesWhileThePageShows(t *testing.T) {
 	p.Post(func() { p.root.SetLocale("en") })
 	p.WaitFor(`role:group "Contents of Projects"`, wait)
 	p.Find("id:rescan >> text:Scan again")
-	if l, _ := p.actionStat(false); l != "Last scan" {
-		t.Errorf("stat %q", l)
+	if got := p.scanLine(); !strings.HasSuffix(got, "scanned just now") {
+		t.Errorf("scan line %q", got)
 	}
 	if n := len(p.svc.Scans()); n != 0 {
 		t.Errorf("%d scans after the change", n)
