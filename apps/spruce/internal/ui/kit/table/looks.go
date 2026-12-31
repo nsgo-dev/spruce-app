@@ -8,9 +8,9 @@ import (
 
 // looks are the table's colors in one appearance.
 type looks struct {
-	text, secondary, muted, highlight core.Color
-	line, hover                       core.Color
-	badge, badgeBorder                core.Color
+	text, secondary, muted core.Color
+	line, hover            core.Color
+	badge, badgeBorder     core.Color
 	// selected fills the selected row, and quietSelected is what secondary and muted texts are written in on it.
 	selected, quietSelected core.Color
 	focus                   *core.Style
@@ -19,7 +19,7 @@ type looks struct {
 
 // looksOf is the only place the table chooses colors in.
 func looksOf(p kit.Palette) looks {
-	l := looks{text: p.Text, secondary: p.TextSecondary, muted: p.TextMuted, highlight: p.Warning,
+	l := looks{text: p.Text, secondary: p.TextSecondary, muted: p.TextMuted,
 		line: p.BorderSubtle, hover: p.SurfaceRowHover, badge: p.BorderSubtle,
 		selected: p.SurfaceNavActive, quietSelected: p.TextSecondary, focus: kit.FocusRingOf(p, 2, -2),
 		tooltip: core.Style{MaxWidth: core.Pt(420), Padding: core.Symmetric(4, 8), CornerRadius: 6, Background: p.SurfaceTooltip, Color: p.TextTooltip, FontFamily: kit.FontSans(), FontSize: kit.FontSmall}}
@@ -41,8 +41,6 @@ func (l looks) ink(e Emphasis, selected bool) core.Color {
 		return l.secondary
 	case e == Muted:
 		return l.muted
-	case e == Highlight:
-		return l.highlight
 	}
 	return l.text
 }
