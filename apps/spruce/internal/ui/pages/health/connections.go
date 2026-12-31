@@ -443,7 +443,7 @@ func (l *connectionList) columns(m locales.Messages) []table.Column[connectionRo
 		}, nil),
 		text(colLocal, m.ColumnLocal(), 132, 8, func(r connectionRow) string { return r.Local }, func(r connectionRow) string { return r.Local }, secondary),
 		text(colProtocol, m.ColumnProtocol(), 68, 7, func(r connectionRow) string { return strings.TrimRight(r.Protocol, "46") }, func(r connectionRow) string { return r.Protocol }, secondary),
-		text(colState, m.ColumnState(), 80, 4, func(r connectionRow) string { return stateText(m, r.State) }, func(r connectionRow) string { return r.State }, secondary),
+		text(colState, m.ColumnState(), 90, 4, func(r connectionRow) string { return stateText(m, r.State) }, func(r connectionRow) string { return r.State }, secondary),
 	}
 	if runtime.GOOS == "darwin" {
 		columns = append(columns,

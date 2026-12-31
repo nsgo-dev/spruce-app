@@ -178,8 +178,9 @@ func CoresText(m locales.Messages, info sysinfo.SystemInfo) string {
 	return m.CoresPhysical(physical)
 }
 
-// CPUFoot is the CPU card's last line, the model and the cores, e.g. "Apple M4 Max · 12 cores (8 performance + 4 efficiency)"; "" when neither is known.
+// CPUFoot is the line beside the CPU page's title, the model and the cores, e.g. "Apple M4 Max · 12 cores"; "" when neither is known. The kinds of cores do not fit beside the ranges in every language, and the cores' own card tells them apart.
 func CPUFoot(m locales.Messages, info sysinfo.SystemInfo) string {
+	info.PerformanceCores, info.EfficiencyCores = 0, 0
 	var parts []string
 	for _, s := range []string{info.CPUModel, CoresText(m, info)} {
 		if s != "" {

@@ -32,7 +32,8 @@ func tablePair(left, right core.Node) core.Node {
 }
 
 // usageLead is a chart's newest figure under head, with the average and the peak of what the chart shows.
-func usageLead(cx *core.Scope, s *State, p kit.Palette, head core.Node, chart func() Chart, format func(float64) string) core.Node {
+func usageLead(cx *core.Scope, plot historyPlot, p kit.Palette, head core.Node, format func(float64) string) core.Node {
+	chart := plot.chart
 	return reading(p, head, func() string {
 		c := chart()
 		if len(c.X) > 0 {
@@ -51,7 +52,7 @@ func usageLead(cx *core.Scope, s *State, p kit.Palette, head core.Node, chart fu
 		var count int
 		for i, x := range c.X {
 			n := c.Y[0][i]
-			if c.X[len(c.X)-1]-x <= float64(s.span.Get()) && !math.IsNaN(n) && !math.IsInf(n, 0) {
+			if c.X[len(c.X)-1]-x <= float64(plot.seconds()) && !math.IsNaN(n) && !math.IsInf(n, 0) {
 				sum += n
 				peak = max(peak, n)
 				count++
@@ -86,7 +87,7 @@ func cpuPage(cx *core.Scope, s *State, showHeat *core.Signal[bool]) core.Node {
 		return kit.Segmented[bool]{Label: m.ProcessorUse() + " / " + m.CpuTemperature(), TestID: "cpu-shows", Value: hot.Get, OnChange: showHeat.Set,
 			Options: []kit.Option[bool]{{Value: false, Label: m.UsageShort(), TestID: "cpu-shows-usage"}, {Value: true, Label: m.HeatShort(), TestID: "cpu-shows-heat"}}}
 	}, Else: func(*core.Scope) core.Node { return leadLabel(p, m.ProcessorUse()) }}
-	lead := usageLead(cx, s, p, head, chart, func(v float64) string {
+	lead := usageLead(cx, historyPlot{state: s, chart: chart}, p, head, func(v float64) string {
 		if hot.Get() {
 			return FormatHeat(v)
 		}
@@ -130,7 +131,7 @@ func cpuPage(cx *core.Scope, s *State, showHeat *core.Signal[bool]) core.Node {
 	top := appRanking(cx, s, "cpu-page-top", m.TopCPU(), pageRanks, colCPU, colCPU, colMemory)
 	top.Bar = wideBar
 	top.More = pageLink(cx, m.DashboardAllProcesses(), "cpu-page-processes", func(n *nav.Navigator) { n.Go(nav.Processes) })
-	return kit.Page{TestID: "cpu-page", ScrollKey: nav.CPU, Header: hardwareHeader(cx, nav.CPU, s, func() string { return CPUFoot(m, c.info()) }), Children: []core.Node{
+	return kit.Page{TestID: "cpu-page", ScrollKey: nav.CPU, Header: hardwareHeader(cx, nav.CPU, s, func() string { return CPUFoot(m, c.info()) }, nil), Children: []core.Node{
 		cpuAlert(), watchErrorBanner(s), chartCard(cx, plot, lead, stats), coreDetails(cx, c), top,
 	}}
 }
@@ -219,7 +220,7 @@ func memoryPage(cx *core.Scope, s *State) core.Node {
 	top := appRanking(cx, s, "memory-page-top", locales.For(cx).TopMemory(), pageRanks, colMemory, colMemory, colCPU)
 	top.Bar = wideBar
 	top.More = pageLink(cx, locales.For(cx).DashboardAllProcesses(), "memory-page-processes", func(n *nav.Navigator) { n.GoApp("", string(colMemory)) })
-	return kit.Page{TestID: "memory-page", ScrollKey: nav.Memory, Header: hardwareHeader(cx, nav.Memory, s, nil), Children: []core.Node{
+	return kit.Page{TestID: "memory-page", ScrollKey: nav.Memory, Header: hardwareHeader(cx, nav.Memory, s, nil, nil), Children: []core.Node{
 		watchErrorBanner(s), chart, top,
 	}}
 }
@@ -311,7 +312,8 @@ func gpuPage(cx *core.Scope, s *State) core.Node {
 			}
 			return hardwareNotice(p, "gpu", msg)
 		}
-		return chartCard(cx, historyPlot{state: s, id: "gpu-page-chart", chart: chart.Get, unit: percentPlot}, usageLead(cx, s, p, leadLabel(p, locales.For(cx).GraphicsUse()), chart.Get, FormatPercent), stats)
+		plot := historyPlot{state: s, id: "gpu-page-chart", chart: chart.Get, unit: percentPlot}
+		return chartCard(cx, plot, usageLead(cx, plot, p, leadLabel(p, locales.For(cx).GraphicsUse()), FormatPercent), stats)
 	})
 	engines := core.Dynamic(func(*core.Scope) core.Node {
 		v := s.Latest()
@@ -337,7 +339,7 @@ func gpuPage(cx *core.Scope, s *State) core.Node {
 		}
 		return gaugeCard(p, locales.For(cx).EngineUsage(), "gpu-engines", nodes)
 	})
-	return kit.Page{TestID: "gpu-page", ScrollKey: nav.GPU, Header: hardwareHeader(cx, nav.GPU, s, model), Children: []core.Node{watchErrorBanner(s), body, gpuTelemetry(cx, s), engines}}
+	return kit.Page{TestID: "gpu-page", ScrollKey: nav.GPU, Header: hardwareHeader(cx, nav.GPU, s, model, nil), Children: []core.Node{watchErrorBanner(s), body, gpuTelemetry(cx, s), engines}}
 }
 
 // Keep temperature and power on independent axes. Missing counters stay
@@ -417,7 +419,7 @@ func diskPage(cx *core.Scope, s *State) core.Node {
 			return facts(p, fact{name: locales.For(cx).ReadTotal(), value: capacity(v.DiskTotals.Read)}, fact{name: locales.For(cx).Written(), value: capacity(v.DiskTotals.Written)})
 		})
 	}}
-	return kit.Page{TestID: "disk-page", ScrollKey: nav.Disk, Header: hardwareHeader(cx, nav.Disk, s, nil), Children: []core.Node{
+	return kit.Page{TestID: "disk-page", ScrollKey: nav.Disk, Header: hardwareHeader(cx, nav.Disk, s, nil, nil), Children: []core.Node{
 		watchErrorBanner(s), chartCard(cx, historyPlot{state: s, id: "disk-page-chart", chart: c.disk.Get, unit: ratePlot}, lead, totals), volumes(cx),
 		tablePair(appRanking(cx, s, "disk-page-read", locales.For(cx).TopRead(), pageRanks, colRead), appRanking(cx, s, "disk-page-write", locales.For(cx).TopWrite(), pageRanks, colWrite)),
 	}}
@@ -438,7 +440,7 @@ func networkPage(cx *core.Scope, s *State, all *core.Signal[bool]) core.Node {
 		}
 		return "—", "—"
 	})
-	return kit.Page{TestID: "network-page", ScrollKey: nav.Network, Header: hardwareHeader(cx, nav.Network, s, nil), Children: []core.Node{
+	return kit.Page{TestID: "network-page", ScrollKey: nav.Network, Header: hardwareHeader(cx, nav.Network, s, nil, nil), Children: []core.Node{
 		watchErrorBanner(s), chartCard(cx, historyPlot{state: s, id: "network-page-chart", chart: c.net.Get, unit: ratePlot}, lead), appTraffic(cx, s), interfaces(cx, s, all),
 	}}
 }
@@ -461,8 +463,8 @@ func energyPage(cx *core.Scope, s *State) core.Node {
 			if !hasHeat.Get() {
 				return nil
 			}
-			lead := usageLead(cx, s, p, leadLabel(p, locales.For(cx).CpuTemperature()), heat.Get, FormatHeat)
-			return chartCard(cx, historyPlot{state: s, id: "energy-page-chart", chart: heat.Get, unit: temperaturePlot}, lead)
+			plot := historyPlot{state: s, id: "energy-page-chart", chart: heat.Get, unit: temperaturePlot}
+			return chartCard(cx, plot, usageLead(cx, plot, p, leadLabel(p, locales.For(cx).CpuTemperature()), FormatHeat))
 		}
 		lead := mainReading(p, locales.For(cx).BatteryRemaining(), func() string { return FormatPercent(c.battery().Percent) }, func() string {
 			return cmp.Or(BatteryCaption(locales.For(cx), c.battery()), locales.For(cx).PowerUnknown())
@@ -503,15 +505,20 @@ func energyPage(cx *core.Scope, s *State) core.Node {
 		return PointChart(s.Points(), func(p sysinfo.Point) (float64, bool) { return p.MachineWatts, p.HasMachineWatts })
 	}, nil)
 	power := core.Show{When: func() bool { _, ok := s.Latest().MachineWatts(); return ok }, Then: func(cx *core.Scope) core.Node {
-		return chartCard(cx, historyPlot{state: s, id: "energy-page-power", chart: watts.Get, unit: powerPlot}, usageLead(cx, s, p, leadLabel(p, locales.For(cx).PowerMachine()), watts.Get, FormatWatts))
+		return core.Dynamic(func(cx *core.Scope) core.Node {
+			plot := historyPlot{state: s, id: "energy-page-power", chart: watts.Get, unit: powerPlot, hour: present.Get()}
+			return chartCard(cx, plot, usageLead(cx, plot, p, leadLabel(p, locales.For(cx).PowerMachine()), FormatWatts))
+		})
 	}}
+	// A battery's charge moves too slowly for less than an hour, so the whole page shows one and has no ranges to choose from.
+	ranges := func() bool { return s.Latest() != nil && !present.Get() }
 	model := func() string {
 		if s.Latest() != nil && !present.Get() {
 			return locales.For(cx).BatteryAbsent()
 		}
 		return ""
 	}
-	return kit.Page{TestID: "energy-page", ScrollKey: nav.Energy, Header: hardwareHeader(cx, nav.Energy, s, model), Children: []core.Node{
+	return kit.Page{TestID: "energy-page", ScrollKey: nav.Energy, Header: hardwareHeader(cx, nav.Energy, s, model, ranges), Children: []core.Node{
 		cpuAlert(), watchErrorBanner(s), card, energyUse(cx, s), power, alertNote(cx),
 	}}
 }

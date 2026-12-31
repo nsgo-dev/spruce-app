@@ -656,7 +656,7 @@ Looking up…
 No host name
 Services are guessed from their ports. “Look up host name” sends the address to the system’s DNS.
 Search by process, PID or path
-Group by app
+By app
 Name
 Read
 Write
@@ -693,7 +693,7 @@ Apps
 App traffic
 Engine load
 Performance
-Processes
+By process
 Cannot read processes
 Memory clock
 Group by
@@ -705,7 +705,7 @@ Core
 Core clock
 Reading GPU…
 Reading processes…
-Temp
+Temperature
 Renderer
 Now
 Power source unknown
@@ -864,7 +864,7 @@ GPUメモリ
 ホスト名なし
 サービスはポートから推測しています。「ホスト名を調べる」を使うと、アドレスがシステムのDNSに送信されます。
 プロセス、PID、パスで検索
-アプリ別にまとめる
+アプリ別
 名前
 読み取り
 書き込み
@@ -1072,7 +1072,7 @@ GPU 메모리
 호스트 이름 없음
 서비스는 포트를 바탕으로 추정합니다. ‘호스트 이름 조회’를 누르면 주소를 시스템의 DNS로 보냅니다.
 프로세스, PID 또는 경로로 검색
-앱별로 묶기
+앱별
 이름
 읽기
 쓰기
@@ -1280,7 +1280,7 @@ CPU 温度
 无主机名
 服务按端口推测。点击「查主机名」会向系统 DNS 查询该地址。
 搜索进程、PID 或路径
-按应用分组
+按应用
 名称
 读取
 写入
@@ -1488,7 +1488,7 @@ GPU 記憶體
 沒有主機名稱
 服務是依連接埠推測的。「查詢主機名稱」會將該位址傳送給系統 DNS。
 依處理程序、PID 或路徑搜尋
-依 App 分組
+依 App
 名稱
 讀取
 寫入
@@ -3824,7 +3824,7 @@ func ProcessSearchHint(cx *core.Scope) string { return textFor(cx, textProcessSe
 // ProcessSearchHint is the package's ProcessSearchHint in the language of msgs.
 func (msgs Messages) ProcessSearchHint() string { return msgs.text(textProcessSearchHint) }
 
-// ProcessGroup says "Group by app"
+// ProcessGroup says "By app"
 // in the language the app shows under cx.
 func ProcessGroup(cx *core.Scope) string { return textFor(cx, textProcessGroup) }
 
@@ -4457,7 +4457,7 @@ func PerformanceShort(cx *core.Scope) string { return textFor(cx, textPerformanc
 // PerformanceShort is the package's PerformanceShort in the language of msgs.
 func (msgs Messages) PerformanceShort() string { return msgs.text(textPerformanceShort) }
 
-// ByProcess says "Processes"
+// ByProcess says "By process"
 // in the language the app shows under cx.
 func ByProcess(cx *core.Scope) string { return textFor(cx, textByProcess) }
 
@@ -4541,7 +4541,7 @@ func WaitingProcesses(cx *core.Scope) string { return textFor(cx, textWaitingPro
 // WaitingProcesses is the package's WaitingProcesses in the language of msgs.
 func (msgs Messages) WaitingProcesses() string { return msgs.text(textWaitingProcesses) }
 
-// HeatShort says "Temp"
+// HeatShort says "Temperature"
 // in the language the app shows under cx.
 func HeatShort(cx *core.Scope) string { return textFor(cx, textHeatShort) }
 
