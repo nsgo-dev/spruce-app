@@ -35,10 +35,10 @@ The app and its command line are in English, Simplified Chinese, Traditional Chi
 ## Features
 
 - **Overview and recommendations.** Checks system junk, developer files and installers automatically on launch and in the background, presenting actionable cards with reasons and consequences instead of raw checkboxes.
-- **Undo and history (macOS).** Trash moves can be undone immediately from the toast or put back from History within 30 days without overwriting existing files.
+- **Undo and history (macOS).** Trash moves can be undone immediately from the toast or put back from History, a whole run or single items, within 30 days without overwriting existing files.
 - **Space Lens and growth tracking.** Visualizes any folder as a treemap with a largest-files list, and records daily size snapshots for 90 days to show 24-hour, 7-day and 30-day growth.
 - **Developer cleanup.** Detects idle project build outputs (Node, Rust, Maven, Gradle, Python, .NET, SwiftPM, Flutter and more) with Git state checks, and runs native cleanup commands for tool caches such as Xcode, Homebrew, npm and Cargo.
-- **System junk and uninstall.** Cleans app/browser caches, logs and crash reports without touching cookies or logins. Uninstalls apps with selectable leftovers (Trash on macOS; native uninstaller plus Recycle Bin leftovers on Windows).
+- **System junk and uninstall.** Cleans app/browser caches, logs and crash reports without touching cookies or logins. Uninstalls apps with selectable leftovers, and on macOS asks a running app to quit first (Trash on macOS; native uninstaller plus Recycle Bin leftovers on Windows).
 - **Maintenance and health.** Runs platform maintenance tasks (DNS flush, icon/thumbnail caches, Spotlight or Windows Search checks) and monitors CPU, memory, GPU, disk, network, battery, temperatures and running processes. Search and group processes, inspect their history and connections, or confirm a quit or force quit for one of your own processes.
 - **Menu bar (macOS).** Click Spruce for a one-minute overview of CPU, memory, GPU, disk, network, temperature and battery. Pin individual readings with trends, show free space or get low-space alerts. Right-click for checks and automatic cleanup.
 - **Automatic rules (macOS).** Four opt-in rules move aged caches, installed installers, idle Git-clean build outputs and stale incomplete downloads to the Trash.

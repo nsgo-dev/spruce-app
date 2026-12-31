@@ -116,7 +116,7 @@ func TestTextsInEnglish(t *testing.T) {
 		{"found several", RowStatusText(en, SourceRow{Status: "done", Items: 4, Bytes: 2e6}), "Done. Found 4 items, 2 MB"},
 		{"nothing found", RowStatusText(en, SourceRow{Status: "done"}), "Done. Nothing to clean up"},
 		{"one suggestion", ConclusionSub(en, recs[1:], 0, time.Time{}), "1 suggestion"},
-		{"several suggestions", ConclusionSub(en, recs, 1e9, time.Time{}), "2 suggestions · 3.1 GB to the Trash first · 1 GB separately"},
+		{"several suggestions", ConclusionSub(en, recs, 1e9, time.Time{}), "2 suggestions · 3.1 GB to the Trash first · 1 GB by command"},
 		{"checked", CheckedAtText(en, at, false, true, cleanup.Progress{Done: 47, Total: 100}, now), "Last checked: 3 hours ago · Updating… 47%"},
 		{"checked long ago", CheckedAtText(en, at, true, false, cleanup.Progress{}, now), "Last checked: 3 hours ago. The results may have changed"},
 		{"button", cleanflow.ActionLabel(en, advice.ActionTrash, true, true, 1e9), "Move to Trash · 1 GB"},

@@ -49,7 +49,7 @@ const (
 	helperWait = 3 * time.Second
 )
 
-// Quit asks the app with ID appID to quit and waits until nothing of it runs, for at most quitWait. It only asks: a process that does not answer is never killed. The apps inside its bundle, such as a menu bar helper, are asked only once the app itself is not open. Elsewhere than on macOS it returns errors.ErrUnsupported: a program's uninstaller sees to that there.
+// Quit asks the app with ID appID to quit and waits until nothing of it runs, for at most quitWait, or a little longer when the app closes near its end. It only asks: a process that does not answer is never killed. The apps inside its bundle, such as a menu bar helper, are asked only once the app itself is not open. Elsewhere than on macOS it returns errors.ErrUnsupported: a program's uninstaller sees to that there.
 func (e *Engine) Quit(ctx context.Context, appID string) (QuitOutcome, error) {
 	app, err := e.app(appID)
 	if err != nil {
@@ -99,9 +99,9 @@ func (e *Engine) Quit(ctx context.Context, appID string) (QuitOutcome, error) {
 			}
 		}
 		switch {
-		case now.Sub(seen) >= helperWait, now.Sub(started) >= quitWait && len(main) == 0:
+		case now.Sub(seen) >= helperWait, len(main) == 0 && now.Sub(started) >= quitWait && now.Sub(helpersFrom) >= helperWait:
 			return QuitBackground, nil
-		case now.Sub(started) >= quitWait:
+		case len(main) > 0 && now.Sub(started) >= quitWait:
 			return QuitOpen, nil
 		}
 		select {

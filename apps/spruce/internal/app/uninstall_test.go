@@ -263,11 +263,11 @@ func TestUninstallErrors(t *testing.T) {
 	cases := map[error]string{
 		cleanup.NewUserError(msg.Raw("请先退出「Foo」再卸载"), nil): "请先退出「Foo」再卸载",
 		uninstall.ErrBusy:       "已有卸载正在进行，请等它结束后再试",
-		uninstall.ErrUnknownApp: "应用列表已更新，请刷新后重新选择",
+		uninstall.ErrUnknownApp: "应用列表已更新，请重新检查后再选择",
 		fmt.Errorf("%w: leftover x", uninstall.ErrStalePlan): "相关文件已过期，请重新选择应用",
 		uninstall.ErrNothingSelected:                         "没有选择任何项目",
 		uninstall.ErrNotUninstalled:                          "请先运行它的卸载程序，卸载完成后再清理相关文件",
-		fmt.Errorf("uninstall: %w", fs.ErrNotExist):          "这个应用已经不存在了，请刷新列表",
+		fmt.Errorf("uninstall: %w", fs.ErrNotExist):          "这个应用已经不存在了，请重新检查",
 		errors.New("disk on fire"):                           "卸载没能开始，详情已记录到日志",
 	}
 	if runtime.GOOS == "darwin" {

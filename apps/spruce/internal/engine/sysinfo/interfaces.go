@@ -33,17 +33,19 @@ func prefixed(name string, prefixes ...string) bool {
 	return slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(name, p) })
 }
 
-// machineTraffic adds up what the machine as a whole moved, from what each interface did: the real ones, or all of them while nothing went through a real one.
+// machineTraffic adds up what the machine as a whole moved, from what each interface did: the real ones, or the busiest of the others while nothing went through a real one, as a bridge and its members count the same bytes.
 func machineTraffic(moved map[string]NetCount, virtual func(string) bool) NetCount {
-	var all, real NetCount
+	var busiest, real NetCount
 	for name, c := range moved {
-		all.Received, all.Sent = all.Received+c.Received, all.Sent+c.Sent
-		if !virtual(name) {
+		switch {
+		case !virtual(name):
 			real.Received, real.Sent = real.Received+c.Received, real.Sent+c.Sent
+		case c.Received+c.Sent > busiest.Received+busiest.Sent:
+			busiest = c
 		}
 	}
 	if real == (NetCount{}) {
-		return all
+		return busiest
 	}
 	return real
 }

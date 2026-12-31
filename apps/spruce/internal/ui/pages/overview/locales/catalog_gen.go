@@ -604,7 +604,7 @@ var textsKo = i18n.NewTextLines(`
 완료. 정리할 항목 없음
 확인을 완료할 수 없습니다
 확인 중…
-확인 중이며 보통 1분도 걸리지 않습니다
+확인 중입니다. 보통 1분도 걸리지 않습니다
 아직 확인 결과가 없습니다
 확인 중
 확인 진행 상황
@@ -1685,7 +1685,7 @@ func (msgs Messages) TrashedFirst(size string, trash string) string {
 	}
 }
 
-// CommandApart says "{size} separately"
+// CommandApart says "{size} by command"
 // in the language the app shows under cx.
 //
 // Follows suggestions after a dot: how much of the size the button leaves out, because a tool's own command frees it and its card asks about it.
@@ -1723,7 +1723,7 @@ func (msgs Messages) CommandApart(size string) string {
 		}
 		switch lang {
 		case "", "en":
-			return msgs.arg(size) + " separately"
+			return msgs.arg(size) + " by command"
 		case "ja":
 			return size + "は個別のコマンドで解放"
 		case "ko":

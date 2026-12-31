@@ -363,11 +363,11 @@ Couldn't run the uninstaller; details are in the log
 Couldn't read the installed programs; details are in the log
 Uninstalling stopped partway; the remaining items weren't changed
 An uninstall is already running; try again when it has finished
-The list of apps has changed; refresh it and choose again
+The list of apps has changed; check again, then choose the app
 The related files are out of date; choose the app again
 Run its uninstaller first, then clean up the related files once it has finished
 On macOS an app only needs to be moved to the Trash; it needs no uninstaller
-This app no longer exists; refresh the list
+This app no longer exists; check again
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
@@ -444,11 +444,11 @@ Spruceの終了処理中のため、クリーンアップを開始しません�
 インストール済みのプログラムを読み取れませんでした。詳細はログにあります
 アンインストールは途中で停止しました。残りの項目は変更されていません
 すでにアンインストールを実行中です。完了してからもう一度お試しください
-アプリのリストが変わりました。更新してから選び直してください
+アプリのリストが変わりました。再チェックしてから選び直してください
 関連ファイルの情報が古くなっています。アプリを選び直してください
 先にアンインストーラを実行し、終了してから関連ファイルをクリーンアップしてください
 macOSではアプリをゴミ箱に移動するだけで済み、アンインストーラは必要ありません
-このアプリはもう存在しません。リストを更新してください
+このアプリはもう存在しません。再チェックしてください
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
@@ -525,11 +525,11 @@ Spruce가 종료되는 중이어서 정리를 시작하지 않았습니다
 설치된 프로그램을 읽을 수 없습니다. 자세한 내용은 로그에 있습니다
 제거가 도중에 중지되었습니다. 나머지 항목은 변경되지 않았습니다
 이미 제거가 실행 중입니다. 끝나면 다시 시도하세요
-앱 목록이 변경되었습니다. 새로 고친 후 다시 선택하세요
+앱 목록이 변경되었습니다. 다시 확인한 후 선택하세요
 관련 파일이 오래되었습니다. 앱을 다시 선택하세요
 먼저 이 앱의 제거 프로그램을 실행하고, 끝난 후에 관련 파일을 정리하세요
 macOS에서는 앱을 휴지통으로 옮기기만 하면 되며, 제거 프로그램이 필요하지 않습니다
-이 앱은 더 이상 없습니다. 목록을 새로 고치세요
+이 앱은 더 이상 없습니다. 다시 확인하세요
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -606,11 +606,11 @@ Spruce 在清理时退出，这条记录是下次打开时补上的
 没能读取已安装的程序，详情已记录到日志
 卸载在中途停止，其余项目没有改动
 已有卸载正在进行，请等它结束后再试
-应用列表已更新，请刷新后重新选择
+应用列表已更新，请重新检查后再选择
 相关文件已过期，请重新选择应用
 请先运行它的卸载程序，卸载完成后再清理相关文件
 macOS 上的应用直接移到废纸篓即可，不需要卸载程序
-这个应用已经不存在了，请刷新列表
+这个应用已经不存在了，请重新检查
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
@@ -681,17 +681,17 @@ Spruce 在清理時結束，這筆記錄是下次打開時補上的
 無法讀取 App 的大小，詳情已寫入記錄檔
 無法尋找相關檔案，詳情已寫入記錄檔
 無法請它結束，詳情已寫入記錄檔
-無法切換到這個應用程式，詳情已寫入記錄檔
+無法切換到這個 App，詳情已寫入記錄檔
 解除安裝無法開始，詳情已寫入記錄檔
 無法執行解除安裝程式，詳情已寫入記錄檔
 無法讀取已安裝的程式，詳情已寫入記錄檔
 解除安裝中途停止，其餘項目沒有變更
 已有解除安裝正在進行，請等它完成後再試
-App 清單已變更，請重新整理後再選擇
+App 清單已變更，請重新檢查後再選擇
 相關檔案已過期，請重新選擇 App
 請先執行它的解除安裝程式，完成後再清理相關檔案
 在 macOS 上，App 只要移到垃圾桶即可，不需要解除安裝程式
-這個 App 已經不存在，請重新整理清單
+這個 App 已經不存在，請重新檢查
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -3338,7 +3338,7 @@ func UninstallBusy(cx *core.Scope) string { return textFor(cx, textUninstallBusy
 // UninstallBusy is the package's UninstallBusy in the language of msgs.
 func (msgs Messages) UninstallBusy() string { return msgs.text(textUninstallBusy) }
 
-// AppsChanged says "The list of apps has changed; refresh it and choose again"
+// AppsChanged says "The list of apps has changed; check again, then choose the app"
 // in the language the app shows under cx.
 func AppsChanged(cx *core.Scope) string { return textFor(cx, textAppsChanged) }
 
@@ -3366,7 +3366,7 @@ func NoUninstallerOnMac(cx *core.Scope) string { return textFor(cx, textNoUninst
 // NoUninstallerOnMac is the package's NoUninstallerOnMac in the language of msgs.
 func (msgs Messages) NoUninstallerOnMac() string { return msgs.text(textNoUninstallerOnMac) }
 
-// AppGone says "This app no longer exists; refresh the list"
+// AppGone says "This app no longer exists; check again"
 // in the language the app shows under cx.
 func AppGone(cx *core.Scope) string { return textFor(cx, textAppGone) }
 

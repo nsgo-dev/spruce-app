@@ -45,7 +45,7 @@ trashedFirst:
   message: "{size} to the {trash} first"
   description: "Follows suggestions after a dot: how much of the size is only moved to the Trash or Recycle Bin."
 commandApart:
-  message: "{size} separately"
+  message: "{size} by command"
   description: "Follows suggestions after a dot: how much of the size the button leaves out, because a tool's own command frees it and its card asks about it."
 checkedAt:
   message: "Last checked: {when}"

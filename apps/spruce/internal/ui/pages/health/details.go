@@ -309,7 +309,7 @@ func interfaces(cx *core.Scope, s *State, all *core.Signal[bool]) core.Node {
 }
 
 func connectionsLink(cx *core.Scope, m locales.Messages) core.Node {
-	return pageLink(cx, m.NetworkConnections(), "all-connections", func(n *nav.Navigator) { n.Go(nav.Connections) })
+	return pageLink(cx, m.NetworkConnections(), "all-connections", (*nav.Navigator).GoConnections)
 }
 
 // energyUse is what uses the power: the apps, where the system tells their power, else by their CPU use, beside what keeps the computer from sleeping and how hot it is.
@@ -356,7 +356,9 @@ func temperatures(cx *core.Scope, s *State) core.Node {
 		if len(rows) == 0 {
 			return nil
 		}
-		return gaugeCard(p, m.HeatShort(), "temperatures", rows)
+		card := gaugeCard(p, m.HeatShort(), "temperatures", rows)
+		card.Style.FlexGrow = 1
+		return card
 	})
 }
 
@@ -371,8 +373,8 @@ func gaugeRow(p kit.Palette, name, testID string, percent float64, value string)
 }
 
 // gaugeCard lays gaugeRows out in columns.
-func gaugeCard(p kit.Palette, title, testID string, rows []core.Node) core.Node {
-	return kit.Card{TestID: testID, Padding: core.Symmetric(16, 20), Gap: 12, Style: core.Style{FlexGrow: 1}, Children: []core.Node{
+func gaugeCard(p kit.Palette, title, testID string, rows []core.Node) kit.Card {
+	return kit.Card{TestID: testID, Padding: core.Symmetric(16, 20), Gap: 12, Children: []core.Node{
 		cardTitle(p, title),
 		core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", RowGap: 10, ColumnGap: 40}, Children: rows},
 	}}

@@ -82,6 +82,8 @@ var glyphs = map[string]glyph{
 	"chevron-down": {paths: `<path d="M6.5 9.5L12 15l5.5-5.5"/>`},
 	// Expanded category.
 	"chevron-up": {paths: `<path d="M6.5 14.5L12 9l5.5 5.5"/>`},
+	// Back to the page before.
+	"chevron-left": {paths: `<path d="M14.5 6.5L9 12l5.5 5.5"/>`},
 	// Collapsed row.
 	"chevron-right": {paths: `<path d="M9.5 6.5L15 12l-5.5 5.5"/>`},
 	// Put back where it was (放回原处).

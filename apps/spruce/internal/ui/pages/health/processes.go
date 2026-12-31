@@ -152,6 +152,10 @@ func (l *processList) show(r nav.ProcessRequest) {
 	case r.App != "":
 		l.apps.Set(true)
 		l.choose(&target{App: r.App})
+	case r.Process.PID == 0 && r.Process.Name != "":
+		// One whose alert is over: whatever runs under its name.
+		l.choose(nil)
+		l.query.Set(r.Process.Name)
 	case r.Process.PID == 0:
 		// The list alone, sorted.
 	case r.Process.Created == 0:

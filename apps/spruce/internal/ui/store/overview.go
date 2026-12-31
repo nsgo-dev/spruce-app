@@ -46,8 +46,8 @@ type Overview struct {
 	busy *core.Signal[bool]
 	// undone is the last Undo that put something back.
 	undone *core.Signal[Undone]
-	// undid are the runs of every Undo that put something back, for Undid.
-	undid map[string]bool
+	// undid counts, by run, the undos that put something back, for Undid.
+	undid map[string]int
 	// running is the Clean that runs through the store, its latest progress and the function that stops it; cleanSeq tells a newer Clean's from an older one's. They outlive the page that started the clean, so a page opened meanwhile shows it and can stop it.
 	running       *core.Signal[runningClean]
 	cleanProgress *core.Signal[cleanup.Progress]
@@ -69,7 +69,7 @@ type Undone struct {
 
 func newOverview(cx *core.Scope, ctx context.Context, svc OverviewService) *Overview {
 	o := &Overview{cx: cx, ctx: ctx, svc: svc, state: core.NewSignalFunc(cx, app.OverviewState{Phase: app.OverviewIdle}, nil), busy: core.NewSignal(cx, false),
-		undone: core.NewSignal(cx, Undone{}), undid: map[string]bool{}, running: core.NewSignal(cx, runningClean{}), cleanProgress: core.NewSignalFunc(cx, cleanup.Progress{}, nil)}
+		undone: core.NewSignal(cx, Undone{}), undid: map[string]int{}, running: core.NewSignal(cx, runningClean{}), cleanProgress: core.NewSignalFunc(cx, cleanup.Progress{}, nil)}
 	if svc == nil {
 		return o
 	}
@@ -214,7 +214,7 @@ func (o *Overview) UndoItems(cx *core.Scope, runID string, only []string, done, 
 		o.cx.Post(func() {
 			o.busy.Set(false)
 			if err == nil && out.Restored > 0 {
-				o.undid[runID] = true
+				o.undid[runID]++
 				o.undone.Set(Undone{RunID: runID, Seq: o.undone.GetUntracked().Seq + 1})
 			}
 			if outcome != nil {
@@ -230,8 +230,8 @@ func (o *Overview) UndoItems(cx *core.Scope, runID string, only []string, done, 
 // LastUndo returns the last Undo that put something back, zero before any; reading it subscribes. 空间透视 scans again when it undid one of its moves.
 func (o *Overview) LastUndo() Undone { return o.undone.Get() }
 
-// Undid reports whether an Undo of runID put something back since the app started, also while no page that cares was showing; it does not subscribe.
-func (o *Overview) Undid(runID string) bool { return o.undid[runID] }
+// Undid counts the undos of runID that put something back since the app started, also while no page that cares was showing: a run can go back an item at a time. It does not subscribe.
+func (o *Overview) Undid(runID string) int { return o.undid[runID] }
 
 // Growth lists what grew over window, with ctx the caller's; done runs in cx.
 func (o *Overview) Growth(cx *core.Scope, ctx context.Context, window time.Duration, done func([]growth.Growth, error)) {

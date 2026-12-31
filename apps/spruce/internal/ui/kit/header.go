@@ -11,7 +11,7 @@ import (
 
 // PageHeader is the top of every page, as the 维护 design draws it: the title and the subtitle, from the page's nav.Meta, and the actions on the right.
 //
-// The subtitle says a live fact or a safety promise, otherwise nothing: a page without one has no line for it. From left to right the actions are the links to other pages and the secondary actions (Actions), then the button that reads the page again (Reread), always at the right edge. It reaches the top of the window and drags it; the actions stay clear of the Windows caption buttons. A drill-down view (a route with a Parent) has a link back above the title, 「‹ 概览」, which calls Navigator.Back; it needs the shell's Navigator (nav.Key) and is left out without one.
+// The subtitle says a live fact or a safety promise, otherwise nothing: a page without one has no line for it. From left to right the actions are the links to other pages and the secondary actions (Actions), then the button that reads the page again (Reread), always at the right edge. It reaches the top of the window and drags it; the actions stay clear of the Windows caption buttons. A drill-down view (a route with a Parent) has a button back beside the title, which calls Navigator.Back; it needs the shell's Navigator (nav.Key) and is left out without one. The title stands at the same height on every page, with or without a subtitle, actions or the button.
 type PageHeader struct {
 	Route nav.Route
 	// Subtitle replaces the route's own, for a page that says what it shows now; the line is gone while it is "".
@@ -23,26 +23,16 @@ type PageHeader struct {
 	Reread core.Node
 }
 
-// Render implements core.Node.
-func (h PageHeader) Render(cx *core.Scope) core.Node {
-	m := h.Route.Meta()
-	row := h.row(cx, m)
-	navigator := nav.Use(cx)
-	if m.Parent == "" || navigator == nil {
-		return row
-	}
-	back := core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Style: core.Style{AlignSelf: core.AlignStart, Margin: core.Edges{Left: -4}},
-		Children: []core.Node{Button{Variant: ButtonLink, Quiet: true, TextFunc: func() string { return "‹ " + m.Parent.Title(cx) }, TestID: "back", OnPress: navigator.Back}}}
-	row.StyleFunc = func() core.Style {
-		return core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween,
-			Gap: 12, Padding: core.Edges{Right: desktop.TitleBar(cx).Right}}
-	}
-	return core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn}, Style: core.Style{Padding: core.Edges{Top: 4}},
-		Children: []core.Node{back, row}}
+// HeaderTop is from the top of the window to the line a page's title stands on.
+const HeaderTop core.Points = 16
+
+// TitleLine is the line of a page's title: as tall as a button, so the title stays in place whether actions stand beside it or not.
+func TitleLine(children ...core.Node) core.View {
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, MinHeight: core.Pt(38), MinWidth: core.Pt(0)}, Children: children}
 }
 
-// row is the title and the subtitle, and the actions.
-func (h PageHeader) row(cx *core.Scope, m nav.Meta) core.View {
+// Render implements core.Node.
+func (h PageHeader) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
 	under := h.SubtitleNode
 	if under == nil {
@@ -54,10 +44,13 @@ func (h PageHeader) row(cx *core.Scope, m nav.Meta) core.View {
 			return TextFunc(subtitle, FontBody, Regular, p.TextSecondary)
 		}}
 	}
-	title := core.View{Style: core.Style{Gap: 3, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
-		core.Text{ContentFunc: func() string { return h.Route.Title(cx) }, Role: core.RoleHeader, Style: textStyle(FontTitle, Bold, p.Text)},
-		under,
-	}}
+	line := TitleLine(core.Text{ContentFunc: func() string { return h.Route.Title(cx) }, Role: core.RoleHeader, Style: textStyle(FontTitle, Bold, p.Text)})
+	if parent, navigator := h.Route.Meta().Parent, nav.Use(cx); parent != "" && navigator != nil {
+		// The glyph, not the button around it, stands on the page's left edge.
+		line.Children = slices.Insert(line.Children, 0, core.Node(core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Style: core.Style{Margin: core.Edges{Left: -9}},
+			Children: []core.Node{IconButton{Glyph: "chevron-left", LabelFunc: func() string { return parent.BackTo(cx) }, TestID: "back", OnPress: navigator.Back}}}))
+	}
+	title := core.View{Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{line, under}}
 	children := []core.Node{title}
 	actions := h.Actions
 	if h.Reread != nil {
@@ -71,7 +64,7 @@ func (h PageHeader) row(cx *core.Scope, m nav.Meta) core.View {
 		Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn},
 		StyleFunc: func() core.Style {
 			return core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween,
-				Gap: 12, Padding: core.Edges{Top: 20, Right: desktop.TitleBar(cx).Right}}
+				Gap: 12, Padding: core.Edges{Top: HeaderTop, Right: desktop.TitleBar(cx).Right}}
 		},
 		Children: children,
 	}

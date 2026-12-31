@@ -76,8 +76,8 @@ func TestSidebarPageOrder(t *testing.T) {
 func TestDrillDownLightsItsParentAndGoesBack(t *testing.T) {
 	a, _ := startShell(t, storefake.New(t.TempDir()), nav.SystemJunk)
 	a.WaitFor("id:back", wait)
-	if got := a.Find("id:back").Children[0].Text; got != "‹ 概览" {
-		t.Errorf("back link %q", got)
+	if got := a.Find("id:back").Props.Label; got != "返回概览" {
+		t.Errorf("back button %q", got)
 	}
 	if !a.Find("id:nav-overview").Props.Selected {
 		t.Error("概览 not lit on its drill-down view")

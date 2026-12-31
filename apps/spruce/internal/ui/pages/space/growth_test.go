@@ -111,6 +111,10 @@ func TestOneClickMoveOffersUndoAndScansAgainAfterIt(t *testing.T) {
 	if got := p.Find("id:space-path-current").Text; got != "Projects" {
 		t.Errorf("current %q", got)
 	}
+
+	// 操作历史 can put the rest of the run back later.
+	p.undo("run-1")
+	p.WaitUntil(wait, func() bool { return len(svc.Scans()) == 2 })
 }
 
 func TestUndoOverTheStartScreenScansOnReturn(t *testing.T) {
@@ -387,7 +391,7 @@ func TestGrowthRowsAndTabs(t *testing.T) {
 		t.Error("7 天 is not the first tab shown")
 	}
 	p.Find("id:space-growth >> text:每天记录一次，保留 90 天。")
-	if got := p.Find("id:growth-row-0-text").Text; got != "从"+weekdays[now.Add(-3*24*time.Hour).Weekday()]+"起" {
+	if got := p.Find("id:growth-row-0-text").Text; got != weekdays[now.Add(-3*24*time.Hour).Weekday()]+"以来" {
 		t.Errorf("row 0 %q", got)
 	}
 	p.Find("id:growth-row-0 >> text:" + spacefake.Native("~/Library/Caches/com.spotify.client"))

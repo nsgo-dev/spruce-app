@@ -119,8 +119,8 @@ func Provide(cx *core.Scope, d Deps) {
 
 // undoWatch is what 空间透视 keeps of its moves to the Trash beyond one showing of the page: the shell makes a new page (and State) on every visit, while the scan the service keeps and the toast's 撤销 stay, so an undo can come while another page shows.
 type undoWatch struct {
-	// moved are the history runs of the page's moves whose undo has not been seen; when 撤销 or 放回原处 puts one back, the page scans its location again (Undone).
-	moved map[string]bool
+	// moved are the history runs of the page's moves, each with how many undos of it were seen; when 撤销 or 放回原处 puts something of one back, the page scans its location again (Undone).
+	moved map[string]int
 	// pending is set when an undo was seen and the scan it asks for has not started: the results were not showing (the start screen over them, the page loading).
 	pending bool
 }
@@ -137,7 +137,7 @@ func undoWatchFor(svc Service) *undoWatch {
 	defer undoWatches.Unlock()
 	w := undoWatches.m[svc]
 	if w == nil {
-		w = &undoWatch{moved: map[string]bool{}}
+		w = &undoWatch{moved: map[string]int{}}
 		undoWatches.m[svc] = w
 	}
 	return w
@@ -415,15 +415,15 @@ func (s *State) ScanPath(path string) {
 // Moved remembers runID, the history run of a move to the Trash this page made, so its undo scans again.
 func (s *State) Moved(runID string) {
 	if runID != "" {
-		s.undo.moved[runID] = true
+		s.undo.moved[runID] = 0
 	}
 }
 
-// Undone looks for moves of the page that undid (store.Overview.Undid) reports put back, also while another page showed: then the last scan's sizes are out of date, so the page scans its location again, its results staying, at once when they show, else once they do. The page calls it as it opens and after every undo.
-func (s *State) Undone(undid func(runID string) bool) {
-	for id := range s.undo.moved {
-		if undid(id) {
-			delete(s.undo.moved, id)
+// Undone looks for moves of the page that undid (store.Overview.Undid) counts as put back, whole or in part, also while another page showed: then the last scan's sizes are out of date, so the page scans its location again, its results staying, at once when they show, else once they do. The page calls it as it opens and after every undo.
+func (s *State) Undone(undid func(runID string) int) {
+	for id, seen := range s.undo.moved {
+		if n := undid(id); n > seen {
+			s.undo.moved[id] = n
 			s.undo.pending = true
 		}
 	}

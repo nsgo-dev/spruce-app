@@ -3,6 +3,7 @@ package uninstall
 import (
 	"github.com/nsgo-dev/nsgo/core"
 
+	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
@@ -22,16 +23,28 @@ func action(cx *core.Scope, lang string, s *State, actionRef *core.Ref) core.Nod
 			cx.AfterFunc(0, quitRef.Focus)
 		}
 	})
-	// keyed is set once the keyboard quit the app: 卸载 takes the focus of the button it replaces as soon as it can be pressed.
-	keyed := false
+	// keyed is the app the keyboard quit: the button that takes that one's place, 卸载 or what is left to do about the app, takes the focus as soon as it can be pressed.
+	keyed := ""
+	hand := func(to *core.Ref) {
+		keyed = ""
+		cx.AfterFunc(0, to.Focus)
+	}
 	cx.Effect(func() {
-		if s.CanUninstall() && keyed {
-			keyed = false
-			cx.AfterFunc(0, actionRef.Focus)
+		can, step, open, id := s.CanUninstall(), s.Quitting.Get(), running.Get(), s.Selected.Get()
+		switch {
+		case keyed == "":
+		case id != keyed:
+			keyed = ""
+		case can:
+			hand(actionRef)
+		case open && step != QuitAsked:
+			hand(quitRef)
 		}
 	})
 	quit := func() {
-		keyed = quitRef.HoldsFocus()
+		if quitRef.HoldsFocus() {
+			keyed = s.Selected.GetUntracked()
+		}
 		s.Quit()
 	}
 	return core.Dynamic(func(*core.Scope) core.Node {
@@ -109,7 +122,7 @@ func runningRow(cx *core.Scope, pal kit.Palette, lang string, s *State, step Qui
 		button.Text, button.TestID, button.OnPress = t.SwitchTo(name), "show-app", s.ShowApp
 	case QuitBackground:
 		message = t.QuitBackground()
-		button.Text, button.TestID, button.OnPress = t.ShowProcesses(), "show-processes", func() { nav.Use(cx).Go(nav.Processes) }
+		button.Text, button.TestID, button.OnPress = t.ShowProcesses(), "show-processes", func() { nav.Use(cx).GoProcess(sysinfo.ProcessUsage{Name: name}) }
 	}
 	row := actionRow("running", pal.BorderWarning, pal.SurfaceWarning,
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(170), MinWidth: core.Pt(0)}, Children: []core.Node{

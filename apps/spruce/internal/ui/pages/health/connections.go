@@ -214,6 +214,13 @@ func newConnectionList(cx *core.Scope, s *State, read func() connections, resolv
 		selected: core.NewSignal[*connectionRow](cx, nil), hosts: core.NewSignalFunc(cx, map[string]hostName{}, nil),
 		icons: programIconsOf(cx), search: new(core.Ref), aside: newAside(cx)}
 	l.get = hold(cx, s, read, func(c connections) bool { return c.status == pollDone })
+	if n := nav.Use(cx); n != nil {
+		cx.Effect(func() {
+			if n.TakeConnections() {
+				l.query.Set("")
+			}
+		})
+	}
 	return l
 }
 

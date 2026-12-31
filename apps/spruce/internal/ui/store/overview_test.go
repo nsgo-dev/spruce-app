@@ -158,7 +158,7 @@ func TestOverviewFollowsTheControllerAndCleans(t *testing.T) {
 	if u := st.Overview.LastUndo(); u != (Undone{RunID: "r1", Seq: 1}) {
 		t.Errorf("last undo %+v", u)
 	}
-	if !st.Overview.Undid("r1") || st.Overview.Undid("r2") {
+	if st.Overview.Undid("r1") != 1 || st.Overview.Undid("r2") != 0 {
 		t.Error("Undid does not follow the undos")
 	}
 	restored = 0

@@ -130,7 +130,7 @@ func cpuPage(cx *core.Scope, s *State, showHeat *core.Signal[bool]) core.Node {
 	})
 	top := appRanking(cx, s, "cpu-page-top", m.TopCPU(), pageRanks, colCPU, colCPU, colMemory)
 	top.Bar = wideBar
-	top.More = pageLink(cx, m.DashboardAllProcesses(), "cpu-page-processes", func(n *nav.Navigator) { n.Go(nav.Processes) })
+	top.More = pageLink(cx, m.DashboardAllProcesses(), "cpu-page-processes", func(n *nav.Navigator) { n.GoApp("", "") })
 	return kit.Page{TestID: "cpu-page", ScrollKey: nav.CPU, Header: hardwareHeader(cx, nav.CPU, s, func() string { return CPUFoot(m, c.info()) }, nil), Children: []core.Node{
 		cpuAlert(), watchErrorBanner(s), chartCard(cx, plot, lead, stats), coreDetails(cx, c), top,
 	}}

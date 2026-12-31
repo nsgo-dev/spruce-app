@@ -446,7 +446,7 @@ Spruce에 읽을 권한이 없어 이 폴더의 크기는 결과에 포함되지
 이 폴더는 비어 있습니다
 정렬
 크기
-변경 오래된 순
+오래된 변경 순
 설정에서 크기 변경
 열기
 훑어보기
@@ -1365,7 +1365,7 @@ func (msgs Messages) GrowthHoursAgo(hours int) string {
 		case "ja":
 			return "過去" + i18n.FormatNumber("ja", float64(hours)) + "時間"
 		case "ko":
-			return "최근 " + i18n.FormatNumber("ko", float64(hours)) + "시간"
+			return "지난 " + i18n.FormatNumber("ko", float64(hours)) + "시간"
 		case "zh-Hans":
 			return "最近 " + i18n.FormatNumber("zh-Hans", float64(hours)) + " 小时"
 		case "zh-Hant":
@@ -1465,13 +1465,13 @@ func (msgs Messages) GrowthSince(when string) string {
 		case "", "en":
 			return "Since " + msgs.arg(when)
 		case "ja":
-			return when + "から"
+			return when + "以降"
 		case "ko":
-			return when + "부터"
+			return when + " 이후"
 		case "zh-Hans":
-			return "从" + when + "起"
+			return when + "以来"
 		case "zh-Hant":
-			return "從" + when + "起"
+			return when + "以來"
 		}
 	}
 }
@@ -1516,9 +1516,9 @@ func (msgs Messages) GrowthAtLeast(size string) string {
 		case "", "en":
 			return "at least " + msgs.arg(size)
 		case "ja":
-			return "少なくとも " + size
+			return size + "以上"
 		case "ko":
-			return "최소 " + size
+			return size + " 이상"
 		case "zh-Hans":
 			return "至少 " + size
 		case "zh-Hant":

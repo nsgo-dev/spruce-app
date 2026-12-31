@@ -53,17 +53,22 @@ func For(cx *core.Scope) Messages {
 // Parameters names the parameters of each message that has some, by
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
-var Parameters = map[string][]string{}
+var Parameters = map[string][]string{
+	"BackTo": {"page"},
+}
 
 // Translation is a language's messages another package supplies:
 // those without arguments in Texts, by key, and a function for each
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts map[string]string
+	Texts  map[string]string
+	BackTo func(page string) string
 }
 
 var supplyMu sync.Mutex
+
+var supplied atomic.Pointer[map[string]Translation]
 
 // The indexes of the messages without arguments in the tables.
 const (
@@ -345,7 +350,9 @@ func textFor(cx *core.Scope, i int) string {
 
 // Register the catalog's message schema for runtime partial merges.
 func init() {
-	Catalog.Define(keyOfText[:])
+	Catalog.Define(keyOfText[:],
+		i18n.MessageSpec{Key: "backTo", Params: []i18n.Param{{Name: "page", Kind: i18n.ParamString}}},
+	)
 }
 
 // Supply adds the messages t has in lang to the catalog, over its own.
@@ -372,7 +379,27 @@ func Supply(lang string, t Translation) {
 		next[lang] = &st
 		suppliedTexts.Store(&next)
 	}
+	next := map[string]Translation{}
+	if old := supplied.Load(); old != nil {
+		next = make(map[string]Translation, len(*old)+1)
+		maps.Copy(next, *old)
+	}
+	s := next[lang]
+	if t.BackTo != nil {
+		s.BackTo = t.BackTo
+	}
+	next[lang] = s
+	supplied.Store(&next)
 	Catalog.Add(lang)
+}
+
+// arg is what an argument wrote, marked in the source's message for a
+// pseudo locale.
+func (msgs Messages) arg(s string) string {
+	if msgs.mark {
+		return i18n.Arg(s)
+	}
+	return s
 }
 
 // SectionMonitoring says "Monitoring"
@@ -390,6 +417,57 @@ func SectionHardware(cx *core.Scope) string { return textFor(cx, textSectionHard
 
 // SectionHardware is the package's SectionHardware in the language of msgs.
 func (msgs Messages) SectionHardware() string { return msgs.text(textSectionHardware) }
+
+// BackTo says "Back to {page}"
+// in the language the app shows under cx.
+//
+// Names the button beside a page's title. page is the name of the page it goes back to.
+func BackTo(cx *core.Scope, page string) string { return For(cx).BackTo(page) }
+
+// BackTo is the package's BackTo in the language of msgs.
+func (msgs Messages) BackTo(page string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BackTo(page))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "backTo", page); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BackTo; f != nil {
+					return f(page)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "backTo", page); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BackTo; f != nil {
+					return f(page)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Back to " + msgs.arg(page)
+		case "ja":
+			return page + "に戻る"
+		case "ko":
+			return page + " 페이지로 돌아가기"
+		case "zh-Hans":
+			return "返回" + page
+		case "zh-Hant":
+			return "返回" + page
+		}
+	}
+}
 
 // OverviewTitle says "Overview"
 // in the language the app shows under cx.

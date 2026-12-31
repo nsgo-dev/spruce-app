@@ -1,5 +1,6 @@
 sectionMonitoring: "監測"
 sectionHardware: "硬體"
+backTo: "返回{page}"
 overviewTitle: "總覽"
 systemJunkTitle: "系統垃圾"
 systemJunkSubtitle: "清理 App 快取、記錄檔和暫存檔，不會動到你的文件和照片"
