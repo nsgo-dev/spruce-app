@@ -190,6 +190,8 @@ const (
 	textAppsFailed
 	textAppSizesFailed
 	textAppFilesFailed
+	textAppQuitFailed
+	textAppShowFailed
 	textUninstallFailed
 	textUninstallerFailed
 	textProgramsFailed
@@ -271,6 +273,8 @@ var keyOfText = [numTexts]string{
 	"appsFailed",
 	"appSizesFailed",
 	"appFilesFailed",
+	"appQuitFailed",
+	"appShowFailed",
 	"uninstallFailed",
 	"uninstallerFailed",
 	"programsFailed",
@@ -350,6 +354,8 @@ Couldn't confirm that this item can be moved
 Couldn't read the installed apps; details are in the log
 Couldn't read the sizes of the apps; details are in the log
 Couldn't look for related files; details are in the log
+Couldn't ask it to quit; details are in the log
+Couldn't switch to the app; details are in the log
 Uninstalling couldn't start; details are in the log
 Couldn't run the uninstaller; details are in the log
 Couldn't read the installed programs; details are in the log
@@ -429,6 +435,8 @@ Spruceの終了処理中のため、クリーンアップを開始しません�
 インストール済みのアプリを読み取れませんでした。詳細はログにあります
 アプリのサイズを読み取れませんでした。詳細はログにあります
 関連ファイルを検索できませんでした。詳細はログにあります
+終了を要求できませんでした。詳細はログにあります
+このアプリに切り替えられませんでした。詳細はログにあります
 アンインストールを開始できませんでした。詳細はログにあります
 アンインストーラを実行できませんでした。詳細はログにあります
 インストール済みのプログラムを読み取れませんでした。詳細はログにあります
@@ -508,6 +516,8 @@ Spruce가 종료되는 중이어서 정리를 시작하지 않았습니다
 설치된 앱을 읽을 수 없습니다. 자세한 내용은 로그에 있습니다
 앱의 크기를 읽을 수 없습니다. 자세한 내용은 로그에 있습니다
 관련 파일을 검색할 수 없습니다. 자세한 내용은 로그에 있습니다
+종료를 요청할 수 없습니다. 자세한 내용은 로그에 있습니다
+이 앱으로 전환할 수 없습니다. 자세한 내용은 로그에 있습니다
 제거를 시작할 수 없습니다. 자세한 내용은 로그에 있습니다
 제거 프로그램을 실행할 수 없습니다. 자세한 내용은 로그에 있습니다
 설치된 프로그램을 읽을 수 없습니다. 자세한 내용은 로그에 있습니다
@@ -587,6 +597,8 @@ Spruce 在清理时退出，这条记录是下次打开时补上的
 无法读取已安装的应用，详情已记录到日志
 无法读取应用的大小，详情已记录到日志
 没能查找相关文件，详情已记录到日志
+没能请它退出，详情已记录到日志
+没能切换到这个应用，详情已记录到日志
 卸载没能开始，详情已记录到日志
 没能运行卸载程序，详情已记录到日志
 没能读取已安装的程序，详情已记录到日志
@@ -666,6 +678,8 @@ Spruce 在清理時結束，這筆記錄是下次打開時補上的
 無法讀取已安裝的 App，詳情已寫入記錄檔
 無法讀取 App 的大小，詳情已寫入記錄檔
 無法尋找相關檔案，詳情已寫入記錄檔
+無法請它結束，詳情已寫入記錄檔
+無法切換到這個應用程式，詳情已寫入記錄檔
 解除安裝無法開始，詳情已寫入記錄檔
 無法執行解除安裝程式，詳情已寫入記錄檔
 無法讀取已安裝的程式，詳情已寫入記錄檔
@@ -2895,6 +2909,20 @@ func AppFilesFailed(cx *core.Scope) string { return textFor(cx, textAppFilesFail
 
 // AppFilesFailed is the package's AppFilesFailed in the language of msgs.
 func (msgs Messages) AppFilesFailed() string { return msgs.text(textAppFilesFailed) }
+
+// AppQuitFailed says "Couldn't ask it to quit; details are in the log"
+// in the language the app shows under cx.
+func AppQuitFailed(cx *core.Scope) string { return textFor(cx, textAppQuitFailed) }
+
+// AppQuitFailed is the package's AppQuitFailed in the language of msgs.
+func (msgs Messages) AppQuitFailed() string { return msgs.text(textAppQuitFailed) }
+
+// AppShowFailed says "Couldn't switch to the app; details are in the log"
+// in the language the app shows under cx.
+func AppShowFailed(cx *core.Scope) string { return textFor(cx, textAppShowFailed) }
+
+// AppShowFailed is the package's AppShowFailed in the language of msgs.
+func (msgs Messages) AppShowFailed() string { return msgs.text(textAppShowFailed) }
 
 // UninstallFailed says "Uninstalling couldn't start; details are in the log"
 // in the language the app shows under cx.

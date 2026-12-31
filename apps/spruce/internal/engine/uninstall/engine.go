@@ -214,6 +214,8 @@ type Config struct {
 	Exclusions func() []string
 	// Processes returns the executable paths of the running processes; nil means every process gopsutil can see.
 	Processes func(ctx context.Context) ([]string, error)
+	// Session asks open apps to quit (macOS); nil means the user's own.
+	Session Session
 	// AppDirs are the folders searched for apps (macOS); nil means /Applications and ~/Applications.
 	AppDirs []string
 	// Self is the running executable; the bundle holding it is left out of the list.
@@ -255,6 +257,9 @@ func New(cfg Config) *Engine {
 	}
 	if cfg.Processes == nil {
 		cfg.Processes = systemProcesses
+	}
+	if cfg.Session == nil {
+		cfg.Session = systemSession()
 	}
 	del := &recordingDeleter{Deleter: cfg.Deleter, errs: make(map[string]error)}
 	return &Engine{

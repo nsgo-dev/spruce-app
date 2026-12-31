@@ -140,6 +140,8 @@ lockedUnknown:
 appsFailed: "Couldn't read the installed apps; details are in the log"
 appSizesFailed: "Couldn't read the sizes of the apps; details are in the log"
 appFilesFailed: "Couldn't look for related files; details are in the log"
+appQuitFailed: "Couldn't ask it to quit; details are in the log"
+appShowFailed: "Couldn't switch to the app; details are in the log"
 uninstallFailed: "Uninstalling couldn't start; details are in the log"
 uninstallerFailed: "Couldn't run the uninstaller; details are in the log"
 programsFailed: "Couldn't read the installed programs; details are in the log"

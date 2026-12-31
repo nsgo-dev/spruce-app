@@ -25,6 +25,8 @@ type UninstallEngine interface {
 	Apps(ctx context.Context) ([]uninstall.App, error)
 	Details(ctx context.Context, emit func(uninstall.Details)) error
 	Plan(ctx context.Context, appID string) (uninstall.Plan, error)
+	Quit(ctx context.Context, appID string) (uninstall.QuitOutcome, error)
+	Show(ctx context.Context, appID string) error
 	Remove(ctx context.Context, req uninstall.Request, progress func(cleanup.Progress)) (uninstall.Result, error)
 	RunUninstaller(ctx context.Context, appID string, started func()) (uninstall.UninstallerResult, error)
 	CheckRemoved(appID string) (uninstall.UninstallerResult, error)
@@ -121,6 +123,18 @@ type UninstallPlan struct {
 	// SharedWith is another installed copy of the app whose files the leftovers may be; they then start unchecked.
 	SharedWith string `json:"sharedWith,omitempty"`
 }
+
+// UninstallQuit is what asking an app to quit came to.
+type UninstallQuit string
+
+const (
+	// UninstallQuitGone means nothing of the app runs any more.
+	UninstallQuitGone UninstallQuit = "gone"
+	// UninstallQuitOpen means the app is still open: it may be asking about unsaved work.
+	UninstallQuitOpen UninstallQuit = "open"
+	// UninstallQuitBackground means the app is closed, but a helper of it goes on.
+	UninstallQuitBackground UninstallQuit = "background"
+)
 
 // UninstallRequest names what Remove moves to the Trash: the planned app's bundle (always, on macOS) and the leftovers by ID.
 type UninstallRequest struct {
@@ -219,6 +233,24 @@ func (u *Uninstall) Leftovers(ctx context.Context, appID string) (UninstallPlan,
 		out.Leftovers[i] = leftoverView(l)
 	}
 	return out, nil
+}
+
+// Quit asks an app of the last Apps call to quit, as its own Quit command does, and answers once nothing of it runs or it had its time to; the app is never made to quit (macOS).
+func (u *Uninstall) Quit(ctx context.Context, appID string) (UninstallQuit, error) {
+	out, err := u.eng.Quit(ctx, appID)
+	if err != nil {
+		return "", u.userError(ctx, "quit", err, msg.New("app.appQuitFailed", nil))
+	}
+	u.log.Info("asked an app to quit before uninstalling it", "app", appID, "outcome", out)
+	return UninstallQuit(out), nil
+}
+
+// Show brings an app of the last Apps call to the front, for one that asks something before it quits (macOS).
+func (u *Uninstall) Show(ctx context.Context, appID string) error {
+	if err := u.eng.Show(ctx, appID); err != nil {
+		return u.userError(ctx, "show", err, msg.New("app.appShowFailed", nil))
+	}
+	return nil
 }
 
 func detailsView(d uninstall.Details) UninstallAppDetails {
