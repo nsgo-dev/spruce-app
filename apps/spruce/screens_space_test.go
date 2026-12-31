@@ -21,7 +21,7 @@ import (
 	"spruce/apps/spruce/internal/ui/store/storefake"
 )
 
-// TestScreensSpace shows the 空间透视 page before a scan, scanning a disk and a folder, with the results of a home folder of 302 cells, the list searched, scanning them again in place, on the 大文件 tab with files chosen and searched, and asking before a move to the Trash, for comparison with the design.
+// TestScreensSpace shows the 空间透视 page before a scan, scanning a disk and a folder, with the results of a home folder of 302 cells, the list searched, a row and its cell marked, scanning them again in place, on the 大文件 tab with files chosen and searched, and asking before a move to the Trash, for comparison with the design.
 func TestScreensSpace(t *testing.T) {
 	const wait = 10 * time.Second
 	svc := spacefake.Crowded(time.Now().Add(-3 * time.Minute))
@@ -101,10 +101,11 @@ func TestScreensSpace(t *testing.T) {
 	a.Clear("id:space-list-search")
 	a.WaitForGone("id:space-list-shown", wait)
 
-	// A row chosen rings its cell.
-	a.Press(`id:space-list >> role:option "Projects"`)
+	// A row under the pointer rings its cell.
+	a.Hover(`id:space-list >> role:option "Projects"`)
 	a.Settle()
 	a.Screenshot("space-picked")
+	a.HoverOut()
 
 	// 重新扫描 keeps the results, with the scan's progress in the header.
 	a.Press("id:rescan")
