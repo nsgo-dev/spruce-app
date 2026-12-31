@@ -20,9 +20,9 @@ type Vitals struct {
 	DiskIO *DiskIO    `json:"diskIo"`
 	// DiskTotals is what the disks attached now have read and written since the system started, or since they were attached; nil when DiskIO's counters could not be read.
 	DiskTotals *DiskCount
-	// Network sums every interface except loopback.
+	// Network sums the interfaces of the machine: not loopback, and not the tunnels and bridges (VirtualInterface) whose traffic a real interface carries as well, unless only they moved anything.
 	Network *NetworkIO `json:"network"`
-	// NetworkTotals is what the interfaces Network sums have received and sent since the system started, or since they came up. Traffic through a VPN counts on its own interface and on the one carrying it, as in Network.
+	// NetworkTotals is what the interfaces Network sums have received and sent since the system started, or since they came up.
 	NetworkTotals *NetCount
 	// Battery is nil when it could not be read; Present is false on a machine without one.
 	Battery   *BatteryStats `json:"battery"`
@@ -132,7 +132,7 @@ type DiskIO struct {
 	WritePerSec float64 `json:"writePerSec"`
 }
 
-// NetworkIO is the throughput of every interface except loopback together since the previous sample, in bytes per second.
+// NetworkIO is the throughput of an interface, a process or the whole machine since the previous sample, in bytes per second.
 type NetworkIO struct {
 	UploadPerSec   float64 `json:"uploadPerSec"`
 	DownloadPerSec float64 `json:"downloadPerSec"`
