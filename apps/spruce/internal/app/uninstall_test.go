@@ -32,6 +32,8 @@ type fakeUninstallEngine struct {
 	runErr    error
 	reqs      []uninstall.Request
 	started   bool
+	quit      uninstall.QuitOutcome
+	quitErr   error
 }
 
 func (f *fakeUninstallEngine) Apps(context.Context) ([]uninstall.App, error) {
@@ -46,6 +48,12 @@ func (f *fakeUninstallEngine) Details(_ context.Context, emit func(uninstall.Det
 func (f *fakeUninstallEngine) Plan(context.Context, string) (uninstall.Plan, error) {
 	return f.plan, f.planErr
 }
+
+func (f *fakeUninstallEngine) Quit(context.Context, string) (uninstall.QuitOutcome, error) {
+	return f.quit, f.quitErr
+}
+
+func (f *fakeUninstallEngine) Show(context.Context, string) error { return f.quitErr }
 
 func (f *fakeUninstallEngine) Remove(_ context.Context, req uninstall.Request, progress func(cleanup.Progress)) (uninstall.Result, error) {
 	f.reqs = append(f.reqs, req)
@@ -232,6 +240,22 @@ func TestUninstallRunUninstallerRecordsHistory(t *testing.T) {
 	eng.runner = uninstall.UninstallerResult{App: "Foo", Removed: true, Waited: true}
 	if out, err := u.CheckRemoved(t.Context(), "a"); err != nil || !out.Removed {
 		t.Errorf("CheckRemoved = %+v, %v", out, err)
+	}
+}
+
+func TestUninstallQuit(t *testing.T) {
+	for in, want := range map[uninstall.QuitOutcome]UninstallQuit{uninstall.QuitGone: UninstallQuitGone, uninstall.QuitOpen: UninstallQuitOpen, uninstall.QuitBackground: UninstallQuitBackground} {
+		u, _, _ := newTestUninstall(t, &fakeUninstallEngine{quit: in})
+		if got, err := u.Quit(t.Context(), "a"); got != want || err != nil {
+			t.Errorf("Quit = %q, %v, want %q", got, err, want)
+		}
+	}
+	u, _, _ := newTestUninstall(t, &fakeUninstallEngine{quitErr: errors.New("no AppKit")})
+	if _, err := u.Quit(t.Context(), "a"); err == nil || err.Error() != "没能请它退出，详情已记录到日志" {
+		t.Errorf("Quit err = %v", err)
+	}
+	if err := u.Show(t.Context(), "a"); err == nil || err.Error() != "没能切换到这个应用，详情已记录到日志" {
+		t.Errorf("Show err = %v", err)
 	}
 }
 

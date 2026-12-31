@@ -100,6 +100,8 @@ func init() {
 		"app.appFilesOutdated": func(lang string, _ args) string { return app.In(lang).AppFilesOutdated() },
 		"app.appGone":          func(lang string, _ args) string { return app.In(lang).AppGone() },
 		"app.appMoved":         func(lang string, a args) string { return app.In(lang).AppMoved(a.str("app"), a.str("trash")) },
+		"app.appQuitFailed":    func(lang string, _ args) string { return app.In(lang).AppQuitFailed() },
+		"app.appShowFailed":    func(lang string, _ args) string { return app.In(lang).AppShowFailed() },
 		"app.appSizesFailed":   func(lang string, _ args) string { return app.In(lang).AppSizesFailed() },
 		"app.appsChanged":      func(lang string, _ args) string { return app.In(lang).AppsChanged() },
 		"app.appsFailed":       func(lang string, _ args) string { return app.In(lang).AppsFailed() },
