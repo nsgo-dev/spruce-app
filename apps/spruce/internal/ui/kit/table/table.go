@@ -38,7 +38,7 @@ const (
 // Emphasis is how much a cell stands out.
 type Emphasis uint8
 
-// The emphases: Secondary is for columns of lesser interest (a PID, a user), Muted for values that say nothing (a zero) and Highlight for the ones to look at. On the selected row's fill Muted reads as Secondary and Highlight as plain text, whose contrast the fill leaves enough.
+// The emphases: Secondary is for columns of lesser interest (a PID, a user), Muted for values that say nothing (a zero) and Highlight, in a heavier weight, for the ones to look at. On the selected row's fill Muted reads as Secondary, whose contrast the fill leaves enough.
 const (
 	Normal Emphasis = iota
 	Secondary

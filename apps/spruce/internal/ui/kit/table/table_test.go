@@ -589,18 +589,22 @@ func TestCellsTakeTheirEmphasis(t *testing.T) {
 	f := &fixture{}
 	a := start(t, f, procs(8))
 	p := kit.LightPalette
-	color := func(key string, column int) core.Color {
+	text := func(key string, column int) *nsgotest.View {
 		for v := tabletest.Cells(tabletest.Row(t, a, "procs", key))[column]; ; v = v.Children[0] {
 			if v.Kind == nsgotest.KindText {
-				return v.TextStyle.Color
+				return v
 			}
 		}
+	}
+	color := func(key string, column int) core.Color { return text(key, column).TextStyle.Color }
+	if highlighted, plain := text("106", 1).TextStyle.Font.Weight, text("101", 1).TextStyle.Font.Weight; highlighted <= plain {
+		t.Errorf("a highlighted cell weighs %v, a plain one %v", highlighted, plain)
 	}
 	for _, c := range []struct {
 		key    string
 		column int
 		want   core.Color
-	}{{"100", 1, p.TextMuted}, {"101", 1, p.Text}, {"106", 1, p.Warning}, {"100", 2, p.Text}, {"100", 3, p.TextSecondary}} {
+	}{{"100", 1, p.TextMuted}, {"101", 1, p.Text}, {"106", 1, p.Text}, {"100", 2, p.Text}, {"100", 3, p.TextSecondary}} {
 		if got := color(c.key, c.column); got != c.want {
 			t.Errorf("column %d of %s is %#x, want %#x", c.column, c.key, got, c.want)
 		}
