@@ -95,7 +95,7 @@ func watchTraffic(cx *core.Scope, runner execx.Runner, eager bool) *trafficFeed 
 	}
 	w := cx.CurrentWindow()
 	cx.Effect(func() {
-		if w != nil && !w.Visible() {
+		if !onScreen(cx, w) {
 			return
 		}
 		f.viewers++
