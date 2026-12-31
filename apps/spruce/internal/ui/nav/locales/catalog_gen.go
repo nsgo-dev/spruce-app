@@ -93,6 +93,7 @@ const (
 	textGpuTitle
 	textDiskTitle
 	textNetworkTitle
+	textNetworkTile
 	textEnergyTitle
 	textHistoryTitle
 	textSettingsTitle
@@ -124,6 +125,7 @@ var keyOfText = [numTexts]string{
 	"gpuTitle",
 	"diskTitle",
 	"networkTitle",
+	"networkTile",
 	"energyTitle",
 	"historyTitle",
 	"settingsTitle",
@@ -152,6 +154,7 @@ CPU
 Memory
 GPU
 Disk
+Network
 Network
 Energy
 History
@@ -182,6 +185,7 @@ CPU
 GPU
 ディスク
 ネットワーク
+ネット
 エネルギー
 履歴
 設定
@@ -210,6 +214,7 @@ CPU
 메모리
 GPU
 디스크
+네트워크
 네트워크
 에너지
 작업 기록
@@ -240,6 +245,7 @@ CPU
 GPU
 磁盘
 网络
+网络
 能耗
 操作历史
 设置
@@ -268,6 +274,7 @@ CPU
 記憶體
 GPU
 磁碟
+網路
 網路
 能源
 操作記錄
@@ -611,6 +618,15 @@ func NetworkTitle(cx *core.Scope) string { return textFor(cx, textNetworkTitle) 
 
 // NetworkTitle is the package's NetworkTitle in the language of msgs.
 func (msgs Messages) NetworkTitle() string { return msgs.text(textNetworkTitle) }
+
+// NetworkTile says "Network"
+// in the language the app shows under cx.
+//
+// The name of the network page on its small tile in the sidebar, which has room for about four wide characters. Shorten networkTitle where it is longer.
+func NetworkTile(cx *core.Scope) string { return textFor(cx, textNetworkTile) }
+
+// NetworkTile is the package's NetworkTile in the language of msgs.
+func (msgs Messages) NetworkTile() string { return msgs.text(textNetworkTile) }
 
 // EnergyTitle says "Energy"
 // in the language the app shows under cx.

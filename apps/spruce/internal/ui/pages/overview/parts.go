@@ -4,7 +4,6 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/ui/kit"
-	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/overview/locales"
 )
 
@@ -24,9 +23,6 @@ func gradientFigure(pal kit.Palette, text func() string, testID string) core.Nod
 			Children: []core.Node{core.Text{ContentFunc: text, Style: top}}},
 	}}
 }
-
-// to is a fixed link target.
-func to(r nav.Route) func() nav.Route { return func() nav.Route { return r } }
 
 // text is the message say names, in the language the page shows.
 func (p *page) text(say func(locales.Messages) string) func() string {

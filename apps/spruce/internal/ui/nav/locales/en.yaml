@@ -34,6 +34,9 @@ memoryTitle: "Memory"
 gpuTitle: "GPU"
 diskTitle: "Disk"
 networkTitle: "Network"
+networkTile:
+  message: "Network"
+  description: "The name of the network page on its small tile in the sidebar, which has room for about four wide characters. Shorten networkTitle where it is longer."
 energyTitle: "Energy"
 historyTitle:
   message: "History"
