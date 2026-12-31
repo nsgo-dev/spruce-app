@@ -67,8 +67,7 @@ var supplyMu sync.Mutex
 
 // The indexes of the messages without arguments in the tables.
 const (
-	textSectionApps = iota
-	textSectionPerformance
+	textSectionMonitoring = iota
 	textSectionHardware
 	textOverviewTitle
 	textOverviewSubtitle
@@ -81,41 +80,29 @@ const (
 	textUninstallTitle
 	textUninstallSubtitle
 	textSpaceTitle
-	textSpaceSubtitle
 	textMaintenanceTitle
 	textMaintenanceSubtitle
 	textHealthTitle
 	textHealthSubtitle
 	textProcessesTitle
-	textProcessesSubtitle
 	textConnectionsTitle
-	textConnectionsSubtitle
 	textCpuTitle
-	textCpuSubtitle
 	textMemoryTitle
-	textMemorySubtitle
 	textGpuTitle
-	textGpuSubtitle
 	textDiskTitle
-	textDiskSubtitle
 	textNetworkTitle
-	textNetworkSubtitle
 	textEnergyTitle
-	textEnergySubtitle
 	textHistoryTitle
 	textHistorySubtitle
 	textSettingsTitle
-	textSettingsSubtitle
 	textAboutTitle
-	textAboutSubtitle
 	numTexts
 )
 
 // keyOfText is the key of the message without arguments at each
 // index, by which Supply reads a Translation's Texts.
 var keyOfText = [numTexts]string{
-	"sectionApps",
-	"sectionPerformance",
+	"sectionMonitoring",
 	"sectionHardware",
 	"overviewTitle",
 	"overviewSubtitle",
@@ -128,39 +115,27 @@ var keyOfText = [numTexts]string{
 	"uninstallTitle",
 	"uninstallSubtitle",
 	"spaceTitle",
-	"spaceSubtitle",
 	"maintenanceTitle",
 	"maintenanceSubtitle",
 	"healthTitle",
 	"healthSubtitle",
 	"processesTitle",
-	"processesSubtitle",
 	"connectionsTitle",
-	"connectionsSubtitle",
 	"cpuTitle",
-	"cpuSubtitle",
 	"memoryTitle",
-	"memorySubtitle",
 	"gpuTitle",
-	"gpuSubtitle",
 	"diskTitle",
-	"diskSubtitle",
 	"networkTitle",
-	"networkSubtitle",
 	"energyTitle",
-	"energySubtitle",
 	"historyTitle",
 	"historySubtitle",
 	"settingsTitle",
-	"settingsSubtitle",
 	"aboutTitle",
-	"aboutSubtitle",
 }
 
 // textsEn are the messages without arguments in en, one a line.
 var textsEn = i18n.NewTextLines(`
-Apps and space
-Performance
+Monitoring
 Hardware
 Overview
 Spruce checks in the background to estimate how much space you can free up.
@@ -173,39 +148,27 @@ Finds installers and disk images you haven't used since installing
 Uninstall apps
 Removes apps together with the caches and settings they leave behind
 Space Lens
-See what is taking up your disk space
 Maintenance
 Light upkeep for your system that doesn't touch your documents or photos
 Health
 See live CPU, memory, disk, network and battery use, and find the processes that take the most resources
 Processes
-Live use, history and parent and child processes, by app or by process
 Connections
-Network endpoints, services and traffic of the processes on this computer
 CPU
-Live processor load, the load of each core and the processes that use the most CPU
 Memory
-What physical memory is used for, memory pressure, swap and the processes that use the most memory
 GPU
-Live graphics processor use and graphics memory in use
 Disk
-Space used on the system volume and live read and write speeds
 Network
-Live download and upload speeds
 Energy
-Battery status, battery health and the processes that use the most energy
 History
 Every maintenance run, cleanup and uninstall Spruce has done
 Settings
-Adjust reminders, what is cleaned, excluded folders and the history
 About this computer
-The hardware and the system of this computer
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
 var textsJa = i18n.NewTextLines(`
-アプリと容量
-パフォーマンス
+モニタ
 ハードウェア
 概要
 Spruceがバックグラウンドで定期的にチェックし、解放できる容量を見積もります
@@ -218,39 +181,27 @@ Spruceがバックグラウンドで定期的にチェックし、解放でき�
 アンインストール
 アプリと、アプリが残すキャッシュや設定をまとめて削除します
 スペースレンズ
-何がディスク容量を使っているかを確認できます
 メンテナンス
 システムを軽く手入れします。書類や写真には触れません
 ヘルスモニタ
 CPU、メモリ、ディスク、ネットワーク、バッテリーの状況をリアルタイムで表示し、リソースを多く使っているプロセスを見つけます
 プロセス
-使用状況、履歴、親子関係を、アプリ別またはプロセス別にリアルタイムで表示します
 接続
-このコンピュータのプロセスのネットワークエンドポイント、サービス、通信量
 CPU
-プロセッサのリアルタイムの負荷、各コアの負荷、CPUを多く使っているプロセス
 メモリ
-物理メモリの内訳、メモリプレッシャー、スワップ、メモリを多く使っているプロセス
 GPU
-グラフィックスプロセッサのリアルタイムの使用率と、使用中のGPUメモリ
 ディスク
-システムボリュームの使用容量と、リアルタイムの読み書き速度
 ネットワーク
-リアルタイムのダウンロード速度とアップロード速度
 エネルギー
-バッテリーの状態と劣化の度合い、エネルギーを多く使っているプロセス
 履歴
 Spruceが行ったすべてのメンテナンス、クリーンアップ、アンインストール
 設定
-通知、クリーンアップの対象、除外するフォルダ、履歴を調整します
 コンピュータ情報
-このコンピュータのハードウェアとシステム
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
 var textsKo = i18n.NewTextLines(`
-앱 및 공간
-성능
+모니터링
 하드웨어
 개요
 Spruce가 백그라운드에서 정기적으로 확인해 확보할 수 있는 공간을 추정합니다
@@ -263,39 +214,27 @@ Spruce가 백그라운드에서 정기적으로 확인해 확보할 수 있는 �
 앱 제거
 앱이 남긴 캐시와 설정까지 함께 제거합니다
 공간 렌즈
-무엇이 디스크 공간을 차지하고 있는지 살펴보세요
 유지 관리
 문서나 사진은 건드리지 않고 시스템을 가볍게 관리합니다
 상태 모니터
 CPU, 메모리, 디스크, 네트워크, 배터리 사용 현황을 실시간으로 보고 리소스를 가장 많이 쓰는 프로세스를 찾습니다
 프로세스
-실시간 사용량, 기록, 상위 및 하위 프로세스를 앱별 또는 프로세스별로 봅니다
 연결
-이 컴퓨터에 있는 프로세스의 네트워크 엔드포인트, 서비스, 트래픽을 봅니다
 CPU
-실시간 프로세서 부하, 코어별 부하, CPU를 가장 많이 쓰는 프로세스
 메모리
-실제 메모리 용도, 메모리 압력, 스왑, 메모리를 가장 많이 쓰는 프로세스
 GPU
-실시간 그래픽 프로세서 사용량과 사용 중인 그래픽 메모리
 디스크
-시스템 볼륨의 사용 공간과 실시간 읽기 및 쓰기 속도
 네트워크
-실시간 다운로드 및 업로드 속도
 에너지
-배터리 상태, 배터리 성능 상태, 에너지를 가장 많이 쓰는 프로세스
 작업 기록
 Spruce가 실행한 모든 유지 관리, 정리, 앱 제거
 설정
-알림, 정리 대상, 제외할 폴더, 작업 기록을 조정합니다
 이 컴퓨터에 관하여
-이 컴퓨터의 하드웨어와 시스템
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
-应用与空间
-性能
+监测
 硬件
 概览
 Spruce 会在后台定期检查，估算可释放的空间
@@ -308,39 +247,27 @@ Spruce 会在后台定期检查，估算可释放的空间
 应用卸载
 连同应用留下的缓存和设置一起移除
 空间透视
-看看磁盘空间都被什么占用了
 维护
 给系统做一次轻量保养，不会动你的文档和照片
 健康监测
 实时查看 CPU、内存、磁盘、网络和电池，找出最占资源的进程
 进程
-按应用或进程查看实时占用、历史和父子关系
 连接
-查看本机进程的网络端点、服务和流量
 CPU
-实时处理器负载、每核热力分布与占用最高的进程
 内存
-物理内存构成、压力状态、交换空间与内存占用最高的进程
 GPU
-图形处理器实时利用率与显存占用
 磁盘
-系统卷空间使用与实时读写吞吐
 网络
-实时下载与上传吞吐走势
 能耗
-电池状态、健康度与高耗能进程
 操作历史
 Spruce 做过的每一次维护、清理和卸载
 设置
-调整提醒、清理范围、排除的文件夹和历史记录
 关于本机
-这台电脑的硬件和系统
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
 var textsZhHant = i18n.NewTextLines(`
-App 與空間
-效能
+監測
 硬體
 總覽
 Spruce 會在背景定期檢查，估算可以釋放的空間
@@ -353,33 +280,22 @@ Spruce 會在背景定期檢查，估算可以釋放的空間
 解除安裝 App
 連同 App 留下的快取和設定一起移除
 空間透視
-看看磁碟空間都被什麼佔用了
 維護
 為系統做簡單的保養，不會動到你的文件和照片
 健康監測
 即時查看 CPU、記憶體、磁碟、網路和電池，找出最耗資源的處理程序
 處理程序
-依 App 或處理程序查看即時用量、歷程和父子關係
 連線
-這台電腦上各處理程序的網路端點、服務和流量
 CPU
-即時處理器負載、各核心的負載和 CPU 用量最高的處理程序
 記憶體
-實體記憶體的用途、記憶體壓力、交換空間和記憶體用量最高的處理程序
 GPU
-圖形處理器的即時使用率和使用中的 GPU 記憶體
 磁碟
-系統磁碟的已用空間和即時讀寫速度
 網路
-即時下載和上傳速度
 能源
-電池狀態、電池健康度和最耗能的處理程序
 操作記錄
 Spruce 做過的每一次維護、清理和解除安裝
 設定
-調整提醒、清理範圍、排除的資料夾和操作記錄
 關於這部電腦
-這部電腦的硬體和系統
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -487,21 +403,14 @@ func Supply(lang string, t Translation) {
 	Catalog.Add(lang)
 }
 
-// SectionApps says "Apps and space"
+// SectionMonitoring says "Monitoring"
 // in the language the app shows under cx.
 //
-// A group of the sidebar: uninstalling apps and what takes up the disk.
-func SectionApps(cx *core.Scope) string { return textFor(cx, textSectionApps) }
+// A group of the sidebar: the pages that show what the computer is doing.
+func SectionMonitoring(cx *core.Scope) string { return textFor(cx, textSectionMonitoring) }
 
-// SectionApps is the package's SectionApps in the language of msgs.
-func (msgs Messages) SectionApps() string { return msgs.text(textSectionApps) }
-
-// SectionPerformance says "Performance"
-// in the language the app shows under cx.
-func SectionPerformance(cx *core.Scope) string { return textFor(cx, textSectionPerformance) }
-
-// SectionPerformance is the package's SectionPerformance in the language of msgs.
-func (msgs Messages) SectionPerformance() string { return msgs.text(textSectionPerformance) }
+// SectionMonitoring is the package's SectionMonitoring in the language of msgs.
+func (msgs Messages) SectionMonitoring() string { return msgs.text(textSectionMonitoring) }
 
 // SectionHardware says "Hardware"
 // in the language the app shows under cx.
@@ -593,13 +502,6 @@ func SpaceTitle(cx *core.Scope) string { return textFor(cx, textSpaceTitle) }
 // SpaceTitle is the package's SpaceTitle in the language of msgs.
 func (msgs Messages) SpaceTitle() string { return msgs.text(textSpaceTitle) }
 
-// SpaceSubtitle says "See what is taking up your disk space"
-// in the language the app shows under cx.
-func SpaceSubtitle(cx *core.Scope) string { return textFor(cx, textSpaceSubtitle) }
-
-// SpaceSubtitle is the package's SpaceSubtitle in the language of msgs.
-func (msgs Messages) SpaceSubtitle() string { return msgs.text(textSpaceSubtitle) }
-
 // MaintenanceTitle says "Maintenance"
 // in the language the app shows under cx.
 func MaintenanceTitle(cx *core.Scope) string { return textFor(cx, textMaintenanceTitle) }
@@ -637,13 +539,6 @@ func ProcessesTitle(cx *core.Scope) string { return textFor(cx, textProcessesTit
 // ProcessesTitle is the package's ProcessesTitle in the language of msgs.
 func (msgs Messages) ProcessesTitle() string { return msgs.text(textProcessesTitle) }
 
-// ProcessesSubtitle says "Live use, history and parent and child processes, by app or by process"
-// in the language the app shows under cx.
-func ProcessesSubtitle(cx *core.Scope) string { return textFor(cx, textProcessesSubtitle) }
-
-// ProcessesSubtitle is the package's ProcessesSubtitle in the language of msgs.
-func (msgs Messages) ProcessesSubtitle() string { return msgs.text(textProcessesSubtitle) }
-
 // ConnectionsTitle says "Connections"
 // in the language the app shows under cx.
 //
@@ -653,26 +548,12 @@ func ConnectionsTitle(cx *core.Scope) string { return textFor(cx, textConnection
 // ConnectionsTitle is the package's ConnectionsTitle in the language of msgs.
 func (msgs Messages) ConnectionsTitle() string { return msgs.text(textConnectionsTitle) }
 
-// ConnectionsSubtitle says "Network endpoints, services and traffic of the processes on this computer"
-// in the language the app shows under cx.
-func ConnectionsSubtitle(cx *core.Scope) string { return textFor(cx, textConnectionsSubtitle) }
-
-// ConnectionsSubtitle is the package's ConnectionsSubtitle in the language of msgs.
-func (msgs Messages) ConnectionsSubtitle() string { return msgs.text(textConnectionsSubtitle) }
-
 // CpuTitle says "CPU"
 // in the language the app shows under cx.
 func CpuTitle(cx *core.Scope) string { return textFor(cx, textCpuTitle) }
 
 // CpuTitle is the package's CpuTitle in the language of msgs.
 func (msgs Messages) CpuTitle() string { return msgs.text(textCpuTitle) }
-
-// CpuSubtitle says "Live processor load, the load of each core and the processes that use the most CPU"
-// in the language the app shows under cx.
-func CpuSubtitle(cx *core.Scope) string { return textFor(cx, textCpuSubtitle) }
-
-// CpuSubtitle is the package's CpuSubtitle in the language of msgs.
-func (msgs Messages) CpuSubtitle() string { return msgs.text(textCpuSubtitle) }
 
 // MemoryTitle says "Memory"
 // in the language the app shows under cx.
@@ -681,26 +562,12 @@ func MemoryTitle(cx *core.Scope) string { return textFor(cx, textMemoryTitle) }
 // MemoryTitle is the package's MemoryTitle in the language of msgs.
 func (msgs Messages) MemoryTitle() string { return msgs.text(textMemoryTitle) }
 
-// MemorySubtitle says "What physical memory is used for, memory pressure, swap and the processes that use the most memory"
-// in the language the app shows under cx.
-func MemorySubtitle(cx *core.Scope) string { return textFor(cx, textMemorySubtitle) }
-
-// MemorySubtitle is the package's MemorySubtitle in the language of msgs.
-func (msgs Messages) MemorySubtitle() string { return msgs.text(textMemorySubtitle) }
-
 // GpuTitle says "GPU"
 // in the language the app shows under cx.
 func GpuTitle(cx *core.Scope) string { return textFor(cx, textGpuTitle) }
 
 // GpuTitle is the package's GpuTitle in the language of msgs.
 func (msgs Messages) GpuTitle() string { return msgs.text(textGpuTitle) }
-
-// GpuSubtitle says "Live graphics processor use and graphics memory in use"
-// in the language the app shows under cx.
-func GpuSubtitle(cx *core.Scope) string { return textFor(cx, textGpuSubtitle) }
-
-// GpuSubtitle is the package's GpuSubtitle in the language of msgs.
-func (msgs Messages) GpuSubtitle() string { return msgs.text(textGpuSubtitle) }
 
 // DiskTitle says "Disk"
 // in the language the app shows under cx.
@@ -709,13 +576,6 @@ func DiskTitle(cx *core.Scope) string { return textFor(cx, textDiskTitle) }
 // DiskTitle is the package's DiskTitle in the language of msgs.
 func (msgs Messages) DiskTitle() string { return msgs.text(textDiskTitle) }
 
-// DiskSubtitle says "Space used on the system volume and live read and write speeds"
-// in the language the app shows under cx.
-func DiskSubtitle(cx *core.Scope) string { return textFor(cx, textDiskSubtitle) }
-
-// DiskSubtitle is the package's DiskSubtitle in the language of msgs.
-func (msgs Messages) DiskSubtitle() string { return msgs.text(textDiskSubtitle) }
-
 // NetworkTitle says "Network"
 // in the language the app shows under cx.
 func NetworkTitle(cx *core.Scope) string { return textFor(cx, textNetworkTitle) }
@@ -723,26 +583,12 @@ func NetworkTitle(cx *core.Scope) string { return textFor(cx, textNetworkTitle) 
 // NetworkTitle is the package's NetworkTitle in the language of msgs.
 func (msgs Messages) NetworkTitle() string { return msgs.text(textNetworkTitle) }
 
-// NetworkSubtitle says "Live download and upload speeds"
-// in the language the app shows under cx.
-func NetworkSubtitle(cx *core.Scope) string { return textFor(cx, textNetworkSubtitle) }
-
-// NetworkSubtitle is the package's NetworkSubtitle in the language of msgs.
-func (msgs Messages) NetworkSubtitle() string { return msgs.text(textNetworkSubtitle) }
-
 // EnergyTitle says "Energy"
 // in the language the app shows under cx.
 func EnergyTitle(cx *core.Scope) string { return textFor(cx, textEnergyTitle) }
 
 // EnergyTitle is the package's EnergyTitle in the language of msgs.
 func (msgs Messages) EnergyTitle() string { return msgs.text(textEnergyTitle) }
-
-// EnergySubtitle says "Battery status, battery health and the processes that use the most energy"
-// in the language the app shows under cx.
-func EnergySubtitle(cx *core.Scope) string { return textFor(cx, textEnergySubtitle) }
-
-// EnergySubtitle is the package's EnergySubtitle in the language of msgs.
-func (msgs Messages) EnergySubtitle() string { return msgs.text(textEnergySubtitle) }
 
 // HistoryTitle says "History"
 // in the language the app shows under cx.
@@ -767,13 +613,6 @@ func SettingsTitle(cx *core.Scope) string { return textFor(cx, textSettingsTitle
 // SettingsTitle is the package's SettingsTitle in the language of msgs.
 func (msgs Messages) SettingsTitle() string { return msgs.text(textSettingsTitle) }
 
-// SettingsSubtitle says "Adjust reminders, what is cleaned, excluded folders and the history"
-// in the language the app shows under cx.
-func SettingsSubtitle(cx *core.Scope) string { return textFor(cx, textSettingsSubtitle) }
-
-// SettingsSubtitle is the package's SettingsSubtitle in the language of msgs.
-func (msgs Messages) SettingsSubtitle() string { return msgs.text(textSettingsSubtitle) }
-
 // AboutTitle says "About this computer"
 // in the language the app shows under cx.
 //
@@ -782,10 +621,3 @@ func AboutTitle(cx *core.Scope) string { return textFor(cx, textAboutTitle) }
 
 // AboutTitle is the package's AboutTitle in the language of msgs.
 func (msgs Messages) AboutTitle() string { return msgs.text(textAboutTitle) }
-
-// AboutSubtitle says "The hardware and the system of this computer"
-// in the language the app shows under cx.
-func AboutSubtitle(cx *core.Scope) string { return textFor(cx, textAboutSubtitle) }
-
-// AboutSubtitle is the package's AboutSubtitle in the language of msgs.
-func (msgs Messages) AboutSubtitle() string { return msgs.text(textAboutSubtitle) }

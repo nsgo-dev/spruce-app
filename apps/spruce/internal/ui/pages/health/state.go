@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"spruce/apps/spruce/internal/ui/pages/health/locales"
-	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -223,28 +223,49 @@ func (s *State) start() {
 func hardwareValues(cx *core.Scope, v *sysinfo.Vitals) kit.HardwareValues {
 	out := kit.HardwareValues{}
 	if v.CPU != nil {
-		out[nav.CPU] = kit.HardwareReading{Label: "", Value: FormatPercent(v.CPU.Percent)}
+		out[nav.CPU] = kit.HardwareReading{Value: FormatPercent(v.CPU.Percent)}
 	}
 	if v.GPU != nil {
-		out[nav.GPU] = kit.HardwareReading{Label: "", Value: FormatPercent(v.GPU.UtilizationPercent)}
+		out[nav.GPU] = kit.HardwareReading{Value: FormatPercent(v.GPU.UtilizationPercent)}
 	}
 	if v.Memory != nil {
-		out[nav.Memory] = kit.HardwareReading{Label: "", Value: FormatPercent(v.Memory.Percent)}
+		out[nav.Memory] = kit.HardwareReading{Value: FormatPercent(v.Memory.Percent)}
 	}
 	if v.Disk != nil && v.Disk.Total > 0 {
-		out[nav.Disk] = kit.HardwareReading{Label: "", Value: FormatPercent(DiskUsedPercent(*v.Disk))}
+		out[nav.Disk] = kit.HardwareReading{Value: FormatPercent(DiskUsedPercent(*v.Disk))}
 	}
 	if v.Network != nil {
-		out[nav.Network] = kit.HardwareReading{Label: locales.For(cx).NetworkCombined(), Value: strings.Replace(FormatRate(v.Network.DownloadPerSec+v.Network.UploadPerSec), " ", "", 1)}
+		out[nav.Network] = kit.HardwareReading{Value: FormatRate(v.Network.DownloadPerSec + v.Network.UploadPerSec), Hint: locales.For(cx).NetworkCombined()}
 	}
 	if b := v.Battery; b != nil && b.Present {
-		out[nav.Energy] = kit.HardwareReading{Label: locales.For(cx).CardBattery(), Value: FormatPercent(b.Percent)}
+		out[nav.Energy] = kit.HardwareReading{Value: FormatPercent(b.Percent)}
 	} else if b != nil && b.SystemWatts != nil {
-		out[nav.Energy] = kit.HardwareReading{Label: locales.For(cx).InputShort(), Value: fmt.Sprintf("%.0f W", *b.SystemWatts)}
+		out[nav.Energy] = kit.HardwareReading{Value: fmt.Sprintf("%.0f W", *b.SystemWatts)}
 	} else if temp, ok := v.CPUHeat(); ok {
-		out[nav.Energy] = kit.HardwareReading{Label: locales.For(cx).HeatShort(), Glyph: "thermometer", Value: fmt.Sprintf("CPU %.0f°", temp)}
+		out[nav.Energy] = kit.HardwareReading{Glyph: "thermometer", Value: fmt.Sprintf("%.0f °C", temp)}
 	}
 	return out
+}
+
+// needsHeat reports whether the sidebar's 能耗 tile can only show the processor's temperature: v tells of no battery and of no power drawn.
+func needsHeat(v *sysinfo.Vitals) bool {
+	return v.Battery == nil || !v.Battery.Present && v.Battery.SystemWatts == nil
+}
+
+// heatEvery is how many samples share one reading of the sensors for the sidebar: they cost more than all the other figures beside a page together, and a temperature moves slowly.
+const heatEvery = 10
+
+// sidebarNeeds is what the sidebar asks of the next sample, on the sampler's goroutine, once a sample.
+type sidebarNeeds struct {
+	heat    atomic.Bool
+	samples atomic.Uint32
+}
+
+func (n *sidebarNeeds) detail() sysinfo.Detail {
+	if n.heat.Load() && (n.samples.Add(1)-1)%heatEvery == 0 {
+		return sysinfo.WithGPU | sysinfo.WithSensors
+	}
+	return sysinfo.WithGPU
 }
 
 // WatchSidebar keeps navigation current independently of the mounted page.
@@ -256,6 +277,23 @@ func WatchSidebar(cx *core.Scope) {
 		return
 	}
 	w := cx.CurrentWindow()
+	var needs sidebarNeeds
+	// energy is the tile's last figure, which stays between two readings of the sensors.
+	var energy kit.HardwareReading
+	show := func(vs []sysinfo.Vitals) {
+		last := &vs[len(vs)-1]
+		needs.heat.Store(needsHeat(last))
+		for i := range vs {
+			if e, ok := hardwareValues(cx, &vs[i])[nav.Energy]; ok {
+				energy = e
+			}
+		}
+		now := hardwareValues(cx, last)
+		if energy.Value != "" {
+			now[nav.Energy] = energy
+		}
+		values.Set(now)
+	}
 	var stop context.CancelFunc
 	cx.Effect(func() {
 		if stop != nil {
@@ -269,12 +307,12 @@ func WatchSidebar(cx *core.Scope) {
 		stop = cancel
 		batch := async.NewBatch(cx, sampleEvery, func(vs []sysinfo.Vitals) {
 			if ctx.Err() == nil && len(vs) > 0 {
-				values.Set(hardwareValues(cx, &vs[len(vs)-1]))
+				show(vs)
 			}
 		})
 		go func() {
 			defer batch.Flush()
-			svc.WatchMetrics(ctx, func() sysinfo.Detail { return sysinfo.WithGPU }, func(v sysinfo.Vitals) error { batch.Send(v); return ctx.Err() })
+			svc.WatchMetrics(ctx, needs.detail, func(v sysinfo.Vitals) error { batch.Send(v); return ctx.Err() })
 		}()
 	})
 }
