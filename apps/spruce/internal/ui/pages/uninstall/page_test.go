@@ -157,15 +157,9 @@ func (p *page) selected() string {
 	return ""
 }
 
-// stat reads the action bar's figure under label: the text after the last label, the action bar being the page's last.
-func (p *page) stat(label string) string {
-	texts := p.Texts()
-	for i := len(texts) - 2; i >= 0; i-- {
-		if texts[i] == label {
-			return texts[i+1]
-		}
-	}
-	return ""
+// action reads what stands beside 卸载: the size of what it takes and what that is.
+func (p *page) action() (size, takes string) {
+	return p.Find("id:action-start").Text, p.Find("id:action-end").Text
 }
 
 func (p *page) doneLines() []string { return strings.Split(p.Find("id:done-lines").Text, "\n") }
@@ -178,7 +172,7 @@ func TestListShowsTheStreamedDetailsSearchesAndSorts(t *testing.T) {
 	p := start(t, macService(), uninstall.PlatformMac)
 	p.waitList()
 	p.Find("text:应用卸载")
-	p.Find("text:连同应用留下的缓存和设置一起移除")
+	p.Find("text:3 个应用 · 系统自带的应用不会列出")
 	if got := p.rows(); !slices.Equal(got, []string{"Bar", "Foo", "Runner"}) {
 		t.Fatalf("rows %v", got)
 	}
@@ -188,7 +182,9 @@ func TestListShowsTheStreamedDetailsSearchesAndSorts(t *testing.T) {
 	p.Find("id:app-list >> text:运行中")
 	// Runner's size never came: once measuring ends it is unknown.
 	p.settle(func() bool { return p.Exists("id:app-list >> text:大小未知") })
-	p.Find("text:共 3 个应用")
+	if p.Exists("text:/找到/") {
+		t.Error("counts matches with no search")
+	}
 
 	// The list is ordered by size until the user picks another order.
 	if !p.Find("id:sort-size").Props.Selected || p.Find("id:sort-name").Props.Selected {
@@ -332,8 +328,8 @@ func TestASearchThatHidesThePickedAppPicksTheFirstMatch(t *testing.T) {
 	p.Clear("id:search")
 	p.Type("id:search", "zzz")
 	p.WaitFor("text:选择一个应用", wait)
-	if p.Enabled("id:uninstall") {
-		t.Error("卸载 is on for an app the search hides")
+	if p.Exists("id:uninstall") {
+		t.Error("卸载 is there for an app the search hides")
 	}
 }
 
@@ -379,8 +375,8 @@ func TestUninstallsTheAppWithTheCheckedLeftovers(t *testing.T) {
 	}
 	p := start(t, svc, uninstall.PlatformMac)
 	p.waitList()
-	if p.Enabled("id:uninstall") {
-		t.Error("卸载 enabled with no app picked")
+	if p.Exists("id:uninstall") {
+		t.Error("卸载 is there with no app picked")
 	}
 	p.Find("text:选择一个应用")
 	p.pick("Foo")
@@ -390,19 +386,13 @@ func TestUninstallsTheAppWithTheCheckedLeftovers(t *testing.T) {
 			t.Errorf("%s checked %v", id, got)
 		}
 	}
-	if got := p.stat("已选择"); got != "3 项" {
-		t.Errorf("selected %q", got)
+	if size, takes := p.action(); size != "125 MB" || takes != "应用和 2 个相关文件 · 将移到废纸篓" {
+		t.Errorf("takes %q, %q", size, takes)
 	}
-	if got := p.stat("将移到废纸篓"); got != "125 MB" {
-		t.Errorf("size %q", got)
-	}
-	p.Find("text:已选 2/3 项，共 25 MB")
+	p.Find("text:2/3 项 · 25 MB")
 	p.Press("role:checkbox 缓存：cache")
-	if got := p.stat("已选择"); got != "2 项" {
-		t.Errorf("selected %q", got)
-	}
-	if got := p.stat("将移到废纸篓"); got != "120 MB" {
-		t.Errorf("size %q", got)
+	if size, takes := p.action(); size != "120 MB" || takes != "应用和 1 个相关文件 · 将移到废纸篓" {
+		t.Errorf("takes %q, %q", size, takes)
 	}
 
 	p.Press("id:uninstall")
@@ -422,7 +412,7 @@ func TestUninstallsTheAppWithTheCheckedLeftovers(t *testing.T) {
 	p.Find("id:removing >> text:正在卸载「Foo」…")
 	send := <-progress
 	send(cleanup.Progress{Phase: cleanup.PhaseCleaning, Path: "/Applications/Foo.app", Done: 1, Total: 2, Bytes: 100_000_000})
-	p.waitTicking("id:removing >> text:已处理 1/2 · 已释放 100 MB")
+	p.waitTicking("id:removing >> text:已处理 1/2 · 已移走 100 MB")
 
 	gen := p.stores.Trash.Generation()
 	apps := p.appsCalls()
@@ -560,32 +550,148 @@ func TestCancelKeepsEverything(t *testing.T) {
 	}
 }
 
-func TestRefusesARunningAppUntilItQuits(t *testing.T) {
-	svc := macService()
+// runningPlan is the lookup of Runner, which runs or not.
+func runningPlan(running bool) app.UninstallPlan {
 	plan := fooPlan()
-	plan.AppID, plan.Running = "run", true
-	svc.Plan = plan
+	plan.AppID, plan.Running = "run", running
+	return plan
+}
+
+// startRunning starts the page with Runner picked and running; quit answers Quit.
+func startRunning(t *testing.T, quit func(context.Context, string) (app.UninstallQuit, error)) *page {
+	t.Helper()
+	svc := macService()
+	svc.Plan, svc.OnQuit = runningPlan(true), quit
 	p := start(t, svc, uninstall.PlatformMac)
 	p.waitList()
 	p.pick("Runner")
-	p.WaitFor("text:请先退出「Runner」再卸载", wait)
 	p.WaitFor("id:leftovers", wait)
-	if p.Enabled("id:uninstall") {
-		t.Error("卸载 enabled for a running app")
+	p.Find("id:running >> text:正在运行，退出后才能卸载")
+	if p.Exists("id:uninstall") {
+		t.Fatal("卸载 is offered for a running app")
 	}
-	// The button says why it is off.
-	p.Hover("id:uninstall")
-	p.settle(func() bool { return p.Exists("text:先退出「Runner」") })
-	p.HoverOut()
-	plan.Running = false
-	svc.SetPlan(plan, nil)
-	p.Press("id:recheck-running")
+	return p
+}
+
+func TestQuitsARunningAppSoItCanBeUninstalled(t *testing.T) {
+	release := make(chan struct{})
+	p := startRunning(t, func(context.Context, string) (app.UninstallQuit, error) { <-release; return app.UninstallQuitGone, nil })
+	p.Press("id:quit-app")
+	p.WaitFor("id:running >> text:正在退出…", wait)
+	if p.Enabled("id:quit-app") {
+		t.Error("asks again while the app quits")
+	}
+	// Coming back to Spruce meanwhile, from the app's own window for one, does not stop the wait.
+	p.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleInactive})
+	p.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive})
+	p.Find("id:running >> role:progressbar")
+	// The app writes a last file as it goes.
+	plan := runningPlan(false)
+	plan.Leftovers = append(plan.Leftovers, uninstallfake.Leftover("logs", app.UninstallKindLogs, 3000, true))
+	p.svc.SetPlan(plan, nil)
+	close(release)
+	p.WaitForGone("id:running", wait)
+	p.WaitFor("id:leftover-logs", wait)
 	p.WaitUntil(wait, func() bool { return p.Enabled("id:uninstall") })
-	if p.Exists("text:请先退出「Runner」再卸载") {
-		t.Error("the prompt stays")
-	}
-	// The list's badge goes with it.
 	p.WaitForGone("id:app-list >> text:运行中", wait)
+	if got := p.svc.Quits(); !slices.Equal(got, []string{"run"}) {
+		t.Errorf("asked %v to quit", got)
+	}
+	// Quitting is not uninstalling: that still takes 卸载 and its question.
+	if p.Exists("id:confirm") || len(p.svc.Removes()) != 0 {
+		t.Error("an uninstall started by itself")
+	}
+}
+
+func TestAnAppThatStaysOpenCanBeSwitchedTo(t *testing.T) {
+	p := startRunning(t, func(context.Context, string) (app.UninstallQuit, error) { return app.UninstallQuitOpen, nil })
+	p.Press("id:quit-app")
+	p.WaitFor("id:running >> text:它还开着，可能在等你确认", wait)
+	p.Press("id:show-app")
+	p.WaitUntil(wait, func() bool { return slices.Equal(p.svc.Shows(), []string{"run"}) })
+	// Another app picked and Runner again: the page starts over.
+	p.pick("Foo")
+	p.pick("Runner")
+	p.WaitFor("id:quit-app", wait)
+	// The user answers the app's question in its window and comes back.
+	p.svc.SetPlan(runningPlan(false), nil)
+	p.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleInactive})
+	p.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Lifecycle: core.LifecycleActive})
+	p.WaitForGone("id:running", wait)
+}
+
+func TestABackgroundProgramLeadsToTheProcesses(t *testing.T) {
+	p := startRunning(t, func(context.Context, string) (app.UninstallQuit, error) { return app.UninstallQuitBackground, nil })
+	p.Press("id:quit-app")
+	p.WaitFor("id:running >> text:应用已退出，但它的后台程序还在运行", wait)
+	p.Press("id:show-processes")
+	if got := p.nav.Current(); got != nav.Processes {
+		t.Errorf("on %v", got)
+	}
+}
+
+func TestSaysWhyAnAppCouldNotBeAskedToQuit(t *testing.T) {
+	p := startRunning(t, func(context.Context, string) (app.UninstallQuit, error) { return "", errors.New("没能退出应用") })
+	p.Press("id:quit-app")
+	p.WaitFor("id:running >> text:没能退出应用", wait)
+	if !p.Enabled("id:quit-app") {
+		t.Error("cannot be tried again")
+	}
+	p.pick("Foo")
+	p.pick("Runner")
+	p.WaitFor("id:quit-app", wait)
+	if p.Exists("text:没能退出应用") {
+		t.Error("the error stays with another app")
+	}
+}
+
+// TestUninstallingARunningAppGoesToItsQuitButton checks the ways to ask for an uninstall other than 卸载, which a running app does not have.
+func TestUninstallingARunningAppGoesToItsQuitButton(t *testing.T) {
+	for name, ask := range map[string]func(p *page){
+		"Return": func(p *page) { p.Key("enter") },
+		"menu": func(p *page) {
+			p.RightClick("id:app-list >> text:Runner")
+			p.ChoosePopup("卸载…")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startRunning(t, nil)
+			ask(p)
+			p.WaitUntil(wait, func() bool { return p.Find("id:quit-app").Focused })
+			if len(p.svc.Quits()) != 0 || p.Exists("id:confirm") {
+				t.Error("did more than show the button")
+			}
+			// Quit with the keyboard, the focus goes on to 卸载.
+			p.svc.SetPlan(runningPlan(false), nil)
+			p.Key("enter")
+			p.WaitFor("id:uninstall", wait)
+			p.WaitUntil(wait, func() bool { return p.Find("id:uninstall").Focused })
+		})
+	}
+}
+
+func TestTheHeaderChecksEveryLeftoverOrNone(t *testing.T) {
+	p := start(t, macService(), uninstall.PlatformMac)
+	p.waitList()
+	p.pick("Foo")
+	p.WaitFor("id:leftovers", wait)
+	head := func() (checked, some bool) { v := p.Find("id:leftovers-all").Props; return v.Checked, v.Indeterminate }
+	if checked, some := head(); checked || !some {
+		t.Errorf("two of three: checked %v, some %v", checked, some)
+	}
+	p.Press("id:leftovers-all")
+	if checked, some := head(); !checked || some {
+		t.Errorf("all: checked %v, some %v", checked, some)
+	}
+	p.Find("text:3/3 项 · 25 MB")
+	// The whole header takes the press, like a file's row.
+	p.Press("text:相关文件")
+	if checked, some := head(); checked || some {
+		t.Errorf("none: checked %v, some %v", checked, some)
+	}
+	if size, takes := p.action(); size != "100 MB" || takes != "只有应用本身 · 将移到废纸篓" {
+		t.Errorf("takes %q, %q", size, takes)
+	}
 }
 
 func TestComingBackToSpruceChecksARunningAppAgain(t *testing.T) {
@@ -757,20 +863,21 @@ func TestTheTotalWaitsForTheLeftovers(t *testing.T) {
 		}
 		return fooPlan(), nil
 	}
+	svc.List = append(svc.List, app.UninstallApp{ID: "new", Name: "New", Path: "/Applications/New.app"})
 	p := start(t, svc, uninstall.PlatformMac)
 	p.waitList()
-	p.pick("Runner")
-	// Runner's size is not known: the total waits.
-	if got := p.stat("将移到废纸篓"); got != "…" {
+	p.pick("New")
+	// New's size is not known: the total waits.
+	if got, _ := p.action(); got != "…" {
 		t.Errorf("total %q while the leftovers are looked up", got)
 	}
 	p.waitTicking("id:app-list >> text:120 MB")
 	p.pick("Foo")
-	if got := p.stat("将移到废纸篓"); got != "120 MB" {
+	if got, _ := p.action(); got != "120 MB" {
 		t.Errorf("total %q while the leftovers are looked up", got)
 	}
 	close(release)
-	p.WaitUntil(wait, func() bool { return p.stat("将移到废纸篓") == "125 MB" })
+	p.WaitUntil(wait, func() bool { size, _ := p.action(); return size == "125 MB" })
 }
 
 func TestTheOrderHoldsWhileSizesStreamIn(t *testing.T) {
@@ -927,7 +1034,7 @@ func TestShowsWhyTheLeftoversCouldNotBeFound(t *testing.T) {
 		t.Error("卸载 enabled without the leftovers")
 	}
 	// The total is not known, and no longer looked for.
-	if got := p.stat("将移到废纸篓"); got != "—" {
+	if got := p.Find("id:action-start").Text; got != "—" {
 		t.Errorf("size %q after the lookup failed", got)
 	}
 	svc.SetPlan(fooPlan(), nil)
@@ -974,13 +1081,11 @@ func TestWindowsRunsTheUninstallerThenOffersWhatItLeft(t *testing.T) {
 	p.Find("id:sort-unused >> text:安装时间")
 	p.Find("text:/Microsoft Store 应用/")
 	p.pick("Foo")
-	p.WaitFor("text:卸载方式 >> nth=0", wait)
+	p.WaitFor("text:卸载方式", wait)
+	p.Find("text:/「Foo」自带的卸载程序/")
 	// The leftovers are looked up only after the uninstaller.
 	if _, leftovers, _, _ := svc.Calls(); leftovers != 0 {
 		t.Errorf("leftovers looked up %d times", leftovers)
-	}
-	if got := p.stat("卸载方式"); got != "自带卸载程序" {
-		t.Errorf("method %q", got)
 	}
 	p.Press("id:uninstall")
 	p.WaitFor("id:confirm", wait)

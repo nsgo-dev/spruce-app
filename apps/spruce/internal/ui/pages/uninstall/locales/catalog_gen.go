@@ -65,13 +65,13 @@ var Parameters = map[string][]string{
 	"DetailsOf":          {"name"},
 	"Version":            {"version"},
 	"MethodNote":         {"name", "trash"},
-	"QuitBefore":         {"name"},
-	"QuitFirst":          {"name"},
+	"QuitApp":            {"name"},
+	"SwitchTo":           {"name"},
 	"SharedWith":         {"name", "path"},
-	"LeftoversSelected":  {"count", "total", "size"},
+	"LeftoverTotals":     {"count", "total", "size"},
 	"LeftoverLabel":      {"kind", "name"},
-	"SelectedItems":      {"count"},
-	"ToTrash":            {"trash"},
+	"TakesApp":           {"trash"},
+	"TakesAppAndFiles":   {"count", "trash"},
 	"ConfirmTitle":       {"name"},
 	"ConfirmApp":         {"name", "size", "trash"},
 	"ConfirmAppAndFiles": {"name", "count", "size", "trash"},
@@ -120,13 +120,13 @@ type Translation struct {
 	DetailsOf          func(name string) string
 	Version            func(version string) string
 	MethodNote         func(name string, trash string) string
-	QuitBefore         func(name string) string
-	QuitFirst          func(name string) string
+	QuitApp            func(name string) string
+	SwitchTo           func(name string) string
 	SharedWith         func(name string, path string) string
-	LeftoversSelected  func(count int, total int, size string) string
+	LeftoverTotals     func(count int, total int, size string) string
 	LeftoverLabel      func(kind string, name string) string
-	SelectedItems      func(count int) string
-	ToTrash            func(trash string) string
+	TakesApp           func(trash string) string
+	TakesAppAndFiles   func(count int, trash string) string
 	ConfirmTitle       func(name string) string
 	ConfirmApp         func(name string, size string, trash string) string
 	ConfirmAppAndFiles func(name string, count int, size string, trash string) string
@@ -166,7 +166,6 @@ var supplied atomic.Pointer[map[string]Translation]
 // The indexes of the messages without arguments in the tables.
 const (
 	textRefresh = iota
-	textRefreshing
 	textRetry
 	textLoadingLabel
 	textLoading
@@ -197,15 +196,17 @@ const (
 	textUnknown
 	textLocation
 	textMethod
-	textOwnUninstaller
 	textRelatedFiles
 	textFindingLabel
 	textFinding
 	textNoLeftovers
-	textRecheck
+	textQuitNeeded
+	textQuitting
+	textQuitOpen
+	textQuitBackground
+	textShowProcesses
 	textDenied
 	textSelectAll
-	textSelectNone
 	textSelect
 	textKindApp
 	textKindSupport
@@ -222,7 +223,6 @@ const (
 	textKindAppData
 	textKindLocalAppData
 	textKindPrograms
-	textSelected
 	textOneProgram
 	textUninstall
 	textOpenUninstaller
@@ -253,7 +253,6 @@ const (
 // index, by which Supply reads a Translation's Texts.
 var keyOfText = [numTexts]string{
 	"refresh",
-	"refreshing",
 	"retry",
 	"loadingLabel",
 	"loading",
@@ -284,15 +283,17 @@ var keyOfText = [numTexts]string{
 	"unknown",
 	"location",
 	"method",
-	"ownUninstaller",
 	"relatedFiles",
 	"findingLabel",
 	"finding",
 	"noLeftovers",
-	"recheck",
+	"quitNeeded",
+	"quitting",
+	"quitOpen",
+	"quitBackground",
+	"showProcesses",
 	"denied",
 	"selectAll",
-	"selectNone",
 	"select",
 	"kindApp",
 	"kindSupport",
@@ -309,7 +310,6 @@ var keyOfText = [numTexts]string{
 	"kindAppData",
 	"kindLocalAppData",
 	"kindPrograms",
-	"selected",
 	"oneProgram",
 	"uninstall",
 	"openUninstaller",
@@ -337,8 +337,7 @@ var keyOfText = [numTexts]string{
 
 // textsEn are the messages without arguments in en, one a line.
 var textsEn = i18n.NewTextLines(`
-Refresh
-Refreshing…
+Check again
 Try again
 Reading installed apps
 Reading installed apps…
@@ -347,7 +346,7 @@ Couldn't read the installed apps
 No apps to uninstall found
 The Applications folder has no apps other than the ones that come with the system.
 The list of installed programs has no desktop programs that can be uninstalled.
-Apps that come with the system aren't listed.
+Apps that come with the system aren't listed
 Search apps
 Sort by
 Name
@@ -369,15 +368,17 @@ Last used
 Unknown
 Location
 Uninstall method
-Its own uninstaller
 Related files
 Looking for related files
 Looking for related files…
 No files left by it were found. Uninstalling removes only the app itself.
-Check again
+It's running and has to quit first
+Quitting…
+It's still open and may be asking you something
+The app has quit, but a background program of it is still running
+Show processes
 Some locations couldn't be read for lack of permission, so the files and sizes listed may be incomplete.
 Select all
-Select none
 Select
 App
 App support files
@@ -394,7 +395,6 @@ Login item
 User data (Roaming)
 Local data (Local)
 Install folder
-Selected
 1 program
 Uninstall
 Open uninstaller
@@ -422,8 +422,7 @@ It isn't in the list of apps
 
 // textsJa are the messages without arguments in ja, one a line.
 var textsJa = i18n.NewTextLines(`
-更新
-更新中…
+再チェック
 再試行
 インストール済みのアプリを読み取り中
 インストール済みのアプリを読み取り中…
@@ -432,7 +431,7 @@ var textsJa = i18n.NewTextLines(`
 アンインストールできるアプリは見つかりませんでした
 「アプリケーション」フォルダには、システムに付属するアプリしかありません。
 インストール済みプログラムのリストに、アンインストールできるデスクトッププログラムはありません。
-システムに付属するアプリは表示されません。
+システムに付属するアプリは表示されません
 アプリを検索
 並べ替え
 名前
@@ -454,15 +453,17 @@ var textsJa = i18n.NewTextLines(`
 不明
 場所
 アンインストール方法
-プログラム自身のアンインストーラ
 関連ファイル
 関連ファイルを検索中
 関連ファイルを検索中…
 残されるファイルは見つかりませんでした。アンインストールではアプリ本体だけを削除します。
-再チェック
+起動中です。終了するとアンインストールできます
+終了しています…
+まだ開いています。確認を求めている可能性があります
+アプリは終了しましたが、バックグラウンドのプログラムがまだ動作しています
+プロセスを表示
 権限がないため読み取れない場所がありました。表示されているファイルとサイズは不完全な可能性があります。
 すべて選択
-すべて選択解除
 選択
 アプリ本体
 アプリのサポートファイル
@@ -479,7 +480,6 @@ Cookie
 ユーザーデータ（Roaming）
 ローカルデータ（Local）
 インストールフォルダ
-選択中
 1個のプログラム
 アンインストール
 アンインストーラを開く
@@ -507,8 +507,7 @@ Cookie
 
 // textsKo are the messages without arguments in ko, one a line.
 var textsKo = i18n.NewTextLines(`
-새로 고침
-새로 고치는 중…
+다시 확인
 다시 시도
 설치된 앱 읽는 중
 설치된 앱 읽는 중…
@@ -517,7 +516,7 @@ var textsKo = i18n.NewTextLines(`
 제거할 수 있는 앱을 찾지 못했습니다
 응용 프로그램 폴더에 시스템에 기본으로 포함된 앱 외에 다른 앱이 없습니다.
 설치된 프로그램 목록에 제거할 수 있는 데스크톱 프로그램이 없습니다.
-시스템에 기본으로 포함된 앱은 나열되지 않습니다.
+시스템에 기본으로 포함된 앱은 나열되지 않습니다
 앱 검색
 정렬 기준
 이름
@@ -539,15 +538,17 @@ var textsKo = i18n.NewTextLines(`
 알 수 없음
 위치
 제거 방법
-자체 제거 프로그램
 관련 파일
 관련 파일 찾는 중
 관련 파일 찾는 중…
 앱이 남긴 파일을 찾지 못했습니다. 제거하면 앱 자체만 제거됩니다.
-다시 확인
+실행 중입니다. 종료해야 제거할 수 있습니다
+종료하는 중…
+아직 열려 있습니다. 확인을 기다리고 있을 수 있습니다
+앱은 종료되었지만 백그라운드 프로그램이 아직 실행 중입니다
+프로세스 보기
 권한이 없어 일부 위치를 읽을 수 없으므로, 나열된 파일과 크기가 완전하지 않을 수 있습니다.
 모두 선택
-모두 선택 해제
 선택
 앱
 앱 지원 파일
@@ -564,7 +565,6 @@ var textsKo = i18n.NewTextLines(`
 사용자 데이터(Roaming)
 로컬 데이터(Local)
 설치 폴더
-선택됨
 프로그램 1개
 제거
 제거 프로그램 열기
@@ -592,8 +592,7 @@ var textsKo = i18n.NewTextLines(`
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
-刷新
-正在刷新…
+重新检查
 重试
 正在读取已安装的应用
 正在读取已安装的应用…
@@ -602,7 +601,7 @@ var textsZhHans = i18n.NewTextLines(`
 没有找到可以卸载的应用
 应用程序文件夹里没有系统自带应用以外的应用。
 已安装的程序列表里没有可以卸载的桌面程序。
-系统自带的应用不会列出。
+系统自带的应用不会列出
 搜索应用
 排序方式
 名称
@@ -624,15 +623,17 @@ var textsZhHans = i18n.NewTextLines(`
 未知
 位置
 卸载方式
-自带卸载程序
 相关文件
 正在查找相关文件
 正在查找相关文件…
 没有找到它留下的文件，卸载时只会移除应用本身。
-重新检查
+正在运行，退出后才能卸载
+正在退出…
+它还开着，可能在等你确认
+应用已退出，但它的后台程序还在运行
+查看进程
 部分位置没有权限读取，列出的文件和大小可能不完整。
 全选
-全不选
 勾选
 应用本身
 应用支持文件
@@ -649,7 +650,6 @@ Cookie
 用户数据（Roaming）
 本地数据（Local）
 安装文件夹
-已选择
 1 个程序
 卸载
 打开卸载程序
@@ -677,8 +677,7 @@ Cookie
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
 var textsZhHant = i18n.NewTextLines(`
-重新整理
-正在重新整理…
+重新檢查
 重試
 正在讀取已安裝的 App
 正在讀取已安裝的 App…
@@ -687,7 +686,7 @@ var textsZhHant = i18n.NewTextLines(`
 沒有找到可以解除安裝的 App
 「應用程式」資料夾裡除了系統內建的 App，沒有其他 App。
 已安裝的程式清單裡沒有可以解除安裝的桌面程式。
-系統內建的 App 不會列出。
+系統內建的 App 不會列出
 搜尋 App
 排序方式
 名稱
@@ -709,15 +708,17 @@ App
 不明
 位置
 解除安裝方式
-內建的解除安裝程式
 相關檔案
 正在尋找相關檔案
 正在尋找相關檔案…
 沒有找到它的殘留檔案，解除安裝時只會移除 App 本身。
-重新檢查
+正在執行，結束後才能解除安裝
+正在結束…
+它還開著，可能在等你確認
+App 已結束，但它的背景程式還在執行
+查看處理程序
 部分位置沒有讀取權限，列出的檔案和大小可能不完整。
 全選
-全不選
 選取
 App 本身
 App 支援檔案
@@ -734,7 +735,6 @@ Cookie
 使用者資料（Roaming）
 本機資料（Local）
 安裝資料夾
-已選取
 1 個程式
 解除安裝
 打開解除安裝程式
@@ -846,13 +846,13 @@ func init() {
 		i18n.MessageSpec{Key: "detailsOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "version", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "methodNote", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "quitBefore", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "quitFirst", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "quitApp", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "switchTo", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "sharedWith", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "path", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "leftoversSelected", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "total", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "leftoverTotals", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "total", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "leftoverLabel", Params: []i18n.Param{{Name: "kind", Kind: i18n.ParamString}, {Name: "name", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "selectedItems", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "toTrash", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "takesApp", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "takesAppAndFiles", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "confirmTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "confirmApp", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "confirmAppAndFiles", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "count", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}}},
@@ -946,26 +946,26 @@ func Supply(lang string, t Translation) {
 	if t.MethodNote != nil {
 		s.MethodNote = t.MethodNote
 	}
-	if t.QuitBefore != nil {
-		s.QuitBefore = t.QuitBefore
+	if t.QuitApp != nil {
+		s.QuitApp = t.QuitApp
 	}
-	if t.QuitFirst != nil {
-		s.QuitFirst = t.QuitFirst
+	if t.SwitchTo != nil {
+		s.SwitchTo = t.SwitchTo
 	}
 	if t.SharedWith != nil {
 		s.SharedWith = t.SharedWith
 	}
-	if t.LeftoversSelected != nil {
-		s.LeftoversSelected = t.LeftoversSelected
+	if t.LeftoverTotals != nil {
+		s.LeftoverTotals = t.LeftoverTotals
 	}
 	if t.LeftoverLabel != nil {
 		s.LeftoverLabel = t.LeftoverLabel
 	}
-	if t.SelectedItems != nil {
-		s.SelectedItems = t.SelectedItems
+	if t.TakesApp != nil {
+		s.TakesApp = t.TakesApp
 	}
-	if t.ToTrash != nil {
-		s.ToTrash = t.ToTrash
+	if t.TakesAppAndFiles != nil {
+		s.TakesAppAndFiles = t.TakesAppAndFiles
 	}
 	if t.ConfirmTitle != nil {
 		s.ConfirmTitle = t.ConfirmTitle
@@ -1071,19 +1071,12 @@ func (msgs Messages) arg(s string) string {
 	return s
 }
 
-// Refresh says "Refresh"
+// Refresh says "Check again"
 // in the language the app shows under cx.
 func Refresh(cx *core.Scope) string { return textFor(cx, textRefresh) }
 
 // Refresh is the package's Refresh in the language of msgs.
 func (msgs Messages) Refresh() string { return msgs.text(textRefresh) }
-
-// Refreshing says "Refreshing…"
-// in the language the app shows under cx.
-func Refreshing(cx *core.Scope) string { return textFor(cx, textRefreshing) }
-
-// Refreshing is the package's Refreshing in the language of msgs.
-func (msgs Messages) Refreshing() string { return msgs.text(textRefreshing) }
 
 // Retry says "Try again"
 // in the language the app shows under cx.
@@ -1145,7 +1138,7 @@ func EmptyWindows(cx *core.Scope) string { return textFor(cx, textEmptyWindows) 
 // EmptyWindows is the package's EmptyWindows in the language of msgs.
 func (msgs Messages) EmptyWindows() string { return msgs.text(textEmptyWindows) }
 
-// FootnoteMac says "Apps that come with the system aren't listed."
+// FootnoteMac says "Apps that come with the system aren't listed"
 // in the language the app shows under cx.
 func FootnoteMac(cx *core.Scope) string { return textFor(cx, textFootnoteMac) }
 
@@ -1304,9 +1297,9 @@ func (msgs Messages) AppCount(total int) string {
 		case "ko":
 			return "앱 " + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개"
 		case "zh-Hans":
-			return "共 " + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 个应用"
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 个应用"
 		case "zh-Hant":
-			return "共 " + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 個 App"
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 個 App"
 		}
 	}
 }
@@ -1818,15 +1811,6 @@ func Method(cx *core.Scope) string { return textFor(cx, textMethod) }
 // Method is the package's Method in the language of msgs.
 func (msgs Messages) Method() string { return msgs.text(textMethod) }
 
-// OwnUninstaller says "Its own uninstaller"
-// in the language the app shows under cx.
-//
-// The uninstall method of a Windows program.
-func OwnUninstaller(cx *core.Scope) string { return textFor(cx, textOwnUninstaller) }
-
-// OwnUninstaller is the package's OwnUninstaller in the language of msgs.
-func (msgs Messages) OwnUninstaller() string { return msgs.text(textOwnUninstaller) }
-
 // MethodNote says "Uninstalling opens the uninstaller that comes with “{name}”. Follow its steps to finish. When it ends, Spruce looks for the files it left in your user folder, and you decide whether to move them to the {trash}."
 // in the language the app shows under cx.
 func MethodNote(cx *core.Scope, name string, trash string) string {
@@ -1908,112 +1892,146 @@ func NoLeftovers(cx *core.Scope) string { return textFor(cx, textNoLeftovers) }
 // NoLeftovers is the package's NoLeftovers in the language of msgs.
 func (msgs Messages) NoLeftovers() string { return msgs.text(textNoLeftovers) }
 
-// QuitBefore says "Quit “{name}” before you uninstall it"
+// QuitNeeded says "It's running and has to quit first"
 // in the language the app shows under cx.
-func QuitBefore(cx *core.Scope, name string) string { return For(cx).QuitBefore(name) }
+func QuitNeeded(cx *core.Scope) string { return textFor(cx, textQuitNeeded) }
 
-// QuitBefore is the package's QuitBefore in the language of msgs.
-func (msgs Messages) QuitBefore(name string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.QuitBefore(name))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "quitBefore", name); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].QuitBefore; f != nil {
-					return f(name)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "quitBefore", name); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].QuitBefore; f != nil {
-					return f(name)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Quit “" + msgs.arg(name) + "” before you uninstall it"
-		case "ja":
-			return "アンインストールの前に「" + name + "」を終了してください"
-		case "ko":
-			return "제거하기 전에 ‘" + name + "’ 앱을 종료하세요"
-		case "zh-Hans":
-			return "请先退出「" + name + "」再卸载"
-		case "zh-Hant":
-			return "請先結束「" + name + "」再解除安裝"
-		}
-	}
-}
+// QuitNeeded is the package's QuitNeeded in the language of msgs.
+func (msgs Messages) QuitNeeded() string { return msgs.text(textQuitNeeded) }
 
-// QuitFirst says "Quit “{name}” first"
+// QuitApp says "Quit “{name}”"
 // in the language the app shows under cx.
 //
-// The tooltip of the Uninstall button while the app runs.
-func QuitFirst(cx *core.Scope, name string) string { return For(cx).QuitFirst(name) }
+// The button that asks the picked app to quit, so it can be uninstalled.
+func QuitApp(cx *core.Scope, name string) string { return For(cx).QuitApp(name) }
 
-// QuitFirst is the package's QuitFirst in the language of msgs.
-func (msgs Messages) QuitFirst(name string) string {
+// QuitApp is the package's QuitApp in the language of msgs.
+func (msgs Messages) QuitApp(name string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.QuitFirst(name))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.QuitApp(name))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "quitFirst", name); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "quitApp", name); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].QuitFirst; f != nil {
+				if f := (*s)[lang].QuitApp; f != nil {
 					return f(name)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "quitFirst", name); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "quitApp", name); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].QuitFirst; f != nil {
+				if f := (*s)[Source].QuitApp; f != nil {
 					return f(name)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "Quit “" + msgs.arg(name) + "” first"
+			return "Quit “" + msgs.arg(name) + "”"
 		case "ja":
-			return "先に「" + name + "」を終了してください"
+			return "「" + name + "」を終了"
 		case "ko":
-			return "먼저 ‘" + name + "’ 앱을 종료하세요"
+			return "‘" + name + "’ 종료"
 		case "zh-Hans":
-			return "先退出「" + name + "」"
+			return "退出「" + name + "」"
 		case "zh-Hant":
-			return "請先結束「" + name + "」"
+			return "結束「" + name + "」"
 		}
 	}
 }
 
-// Recheck says "Check again"
+// Quitting says "Quitting…"
 // in the language the app shows under cx.
-func Recheck(cx *core.Scope) string { return textFor(cx, textRecheck) }
+func Quitting(cx *core.Scope) string { return textFor(cx, textQuitting) }
 
-// Recheck is the package's Recheck in the language of msgs.
-func (msgs Messages) Recheck() string { return msgs.text(textRecheck) }
+// Quitting is the package's Quitting in the language of msgs.
+func (msgs Messages) Quitting() string { return msgs.text(textQuitting) }
+
+// QuitOpen says "It's still open and may be asking you something"
+// in the language the app shows under cx.
+//
+// The app did not quit when asked; it may ask to save.
+func QuitOpen(cx *core.Scope) string { return textFor(cx, textQuitOpen) }
+
+// QuitOpen is the package's QuitOpen in the language of msgs.
+func (msgs Messages) QuitOpen() string { return msgs.text(textQuitOpen) }
+
+// SwitchTo says "Switch to “{name}”"
+// in the language the app shows under cx.
+//
+// The button that brings the app to the front.
+func SwitchTo(cx *core.Scope, name string) string { return For(cx).SwitchTo(name) }
+
+// SwitchTo is the package's SwitchTo in the language of msgs.
+func (msgs Messages) SwitchTo(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SwitchTo(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "switchTo", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SwitchTo; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "switchTo", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SwitchTo; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Switch to “" + msgs.arg(name) + "”"
+		case "ja":
+			return "「" + name + "」に切り替える"
+		case "ko":
+			return "‘" + name + "’ 앱으로 전환"
+		case "zh-Hans":
+			return "切换到「" + name + "」"
+		case "zh-Hant":
+			return "切換到「" + name + "」"
+		}
+	}
+}
+
+// QuitBackground says "The app has quit, but a background program of it is still running"
+// in the language the app shows under cx.
+func QuitBackground(cx *core.Scope) string { return textFor(cx, textQuitBackground) }
+
+// QuitBackground is the package's QuitBackground in the language of msgs.
+func (msgs Messages) QuitBackground() string { return msgs.text(textQuitBackground) }
+
+// ShowProcesses says "Show processes"
+// in the language the app shows under cx.
+//
+// The button that opens the Processes page.
+func ShowProcesses(cx *core.Scope) string { return textFor(cx, textShowProcesses) }
+
+// ShowProcesses is the package's ShowProcesses in the language of msgs.
+func (msgs Messages) ShowProcesses() string { return msgs.text(textShowProcesses) }
 
 // SharedWith says "Another copy of “{name}” ({path}) may also use these files, so none of them is selected by default."
 // in the language the app shows under cx.
@@ -2075,67 +2093,55 @@ func Denied(cx *core.Scope) string { return textFor(cx, textDenied) }
 // Denied is the package's Denied in the language of msgs.
 func (msgs Messages) Denied() string { return msgs.text(textDenied) }
 
-// LeftoversSelected says "{count, number} of {total, plural, one {# item} other {# items}} selected, {size} in total"
+// LeftoverTotals says "{count, number} of {total, number} · {size}"
 // in the language the app shows under cx.
-func LeftoversSelected(cx *core.Scope, count int, total int, size string) string {
-	return For(cx).LeftoversSelected(count, total, size)
+//
+// How many of the files are selected, and their size.
+func LeftoverTotals(cx *core.Scope, count int, total int, size string) string {
+	return For(cx).LeftoverTotals(count, total, size)
 }
 
-// LeftoversSelected is the package's LeftoversSelected in the language of msgs.
-func (msgs Messages) LeftoversSelected(count int, total int, size string) string {
+// LeftoverTotals is the package's LeftoverTotals in the language of msgs.
+func (msgs Messages) LeftoverTotals(count int, total int, size string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LeftoversSelected(count, total, size))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LeftoverTotals(count, total, size))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "leftoversSelected", count, total, size); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "leftoverTotals", count, total, size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].LeftoversSelected; f != nil {
+				if f := (*s)[lang].LeftoverTotals; f != nil {
 					return f(count, total, size)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "leftoversSelected", count, total, size); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "leftoverTotals", count, total, size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].LeftoversSelected; f != nil {
+				if f := (*s)[Source].LeftoverTotals; f != nil {
 					return f(count, total, size)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			var b strings.Builder
-			b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-			b.WriteString(" of ")
-			switch i18n.Cardinal("en", float64(total)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(total))))
-				b.WriteString(" item")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(total))))
-				b.WriteString(" items")
-			}
-			b.WriteString(" selected, ")
-			b.WriteString(msgs.arg(size))
-			b.WriteString(" in total")
-			return b.String()
+			return msgs.arg(i18n.FormatNumber("en", float64(count))) + " of " + msgs.arg(i18n.FormatNumber("en", float64(total))) + " · " + msgs.arg(size)
 		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "項目中" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を選択、合計" + size
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "/" + i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "項目 · " + size
 		case "ko":
-			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개 선택됨, 총 " + size
+			return i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "/" + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 · " + size
 		case "zh-Hans":
-			return "已选 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 项，共 " + size
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 项 · " + size
 		case "zh-Hant":
-			return "已選取 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 項，共 " + size
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 項 · " + size
 		}
 	}
 }
@@ -2146,13 +2152,6 @@ func SelectAll(cx *core.Scope) string { return textFor(cx, textSelectAll) }
 
 // SelectAll is the package's SelectAll in the language of msgs.
 func (msgs Messages) SelectAll() string { return msgs.text(textSelectAll) }
-
-// SelectNone says "Select none"
-// in the language the app shows under cx.
-func SelectNone(cx *core.Scope) string { return textFor(cx, textSelectNone) }
-
-// SelectNone is the package's SelectNone in the language of msgs.
-func (msgs Messages) SelectNone() string { return msgs.text(textSelectNone) }
 
 // Select says "Select"
 // in the language the app shows under cx.
@@ -2323,69 +2322,118 @@ func KindPrograms(cx *core.Scope) string { return textFor(cx, textKindPrograms) 
 // KindPrograms is the package's KindPrograms in the language of msgs.
 func (msgs Messages) KindPrograms() string { return msgs.text(textKindPrograms) }
 
-// Selected says "Selected"
+// TakesApp says "The app only · to the {trash}"
 // in the language the app shows under cx.
 //
-// The label of how many items are selected.
-func Selected(cx *core.Scope) string { return textFor(cx, textSelected) }
+// What an uninstall takes, under its size: the app without any files.
+func TakesApp(cx *core.Scope, trash string) string { return For(cx).TakesApp(trash) }
 
-// Selected is the package's Selected in the language of msgs.
-func (msgs Messages) Selected() string { return msgs.text(textSelected) }
-
-// SelectedItems says "{count, plural, one {# item} other {# items}}"
-// in the language the app shows under cx.
-func SelectedItems(cx *core.Scope, count int) string { return For(cx).SelectedItems(count) }
-
-// SelectedItems is the package's SelectedItems in the language of msgs.
-func (msgs Messages) SelectedItems(count int) string {
+// TakesApp is the package's TakesApp in the language of msgs.
+func (msgs Messages) TakesApp(trash string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SelectedItems(count))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TakesApp(trash))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "selectedItems", count); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "takesApp", trash); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].SelectedItems; f != nil {
-					return f(count)
+				if f := (*s)[lang].TakesApp; f != nil {
+					return f(trash)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "selectedItems", count); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "takesApp", trash); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].SelectedItems; f != nil {
-					return f(count)
+				if f := (*s)[Source].TakesApp; f != nil {
+					return f(trash)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The app only · to the " + msgs.arg(trash)
+		case "ja":
+			return "アプリ本体のみ · " + trash + "に移動します"
+		case "ko":
+			return "앱만 해당 · " + trash + "으로 옮깁니다"
+		case "zh-Hans":
+			return "只有应用本身 · 将移到" + trash
+		case "zh-Hant":
+			return "只有 App 本身 · 將移到" + trash
+		}
+	}
+}
+
+// TakesAppAndFiles says "The app and {count, plural, one {# related file} other {# related files}} · to the {trash}"
+// in the language the app shows under cx.
+//
+// What an uninstall takes, under its size.
+func TakesAppAndFiles(cx *core.Scope, count int, trash string) string {
+	return For(cx).TakesAppAndFiles(count, trash)
+}
+
+// TakesAppAndFiles is the package's TakesAppAndFiles in the language of msgs.
+func (msgs Messages) TakesAppAndFiles(count int, trash string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TakesAppAndFiles(count, trash))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "takesAppAndFiles", count, trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TakesAppAndFiles; f != nil {
+					return f(count, trash)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "takesAppAndFiles", count, trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TakesAppAndFiles; f != nil {
+					return f(count, trash)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
 			var b strings.Builder
+			b.WriteString("The app and ")
 			switch i18n.Cardinal("en", float64(count)) {
 			case i18n.One:
 				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" item")
+				b.WriteString(" related file")
 			default:
 				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" items")
+				b.WriteString(" related files")
 			}
+			b.WriteString(" · to the ")
+			b.WriteString(msgs.arg(trash))
 			return b.String()
 		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目"
+			return "アプリと" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "個の関連ファイル · " + trash + "に移動します"
 		case "ko":
-			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개"
+			return "앱과 관련 파일 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개 · " + trash + "으로 옮깁니다"
 		case "zh-Hans":
-			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项"
+			return "应用和 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 个相关文件 · 将移到" + trash
 		case "zh-Hant":
-			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項"
+			return "App 和 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 個相關檔案 · 將移到" + trash
 		}
 	}
 }
@@ -2396,57 +2444,6 @@ func OneProgram(cx *core.Scope) string { return textFor(cx, textOneProgram) }
 
 // OneProgram is the package's OneProgram in the language of msgs.
 func (msgs Messages) OneProgram() string { return msgs.text(textOneProgram) }
-
-// ToTrash says "To move to the {trash}"
-// in the language the app shows under cx.
-//
-// The label of the size an uninstall would move to the Trash.
-func ToTrash(cx *core.Scope, trash string) string { return For(cx).ToTrash(trash) }
-
-// ToTrash is the package's ToTrash in the language of msgs.
-func (msgs Messages) ToTrash(trash string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ToTrash(trash))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "toTrash", trash); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ToTrash; f != nil {
-					return f(trash)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "toTrash", trash); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ToTrash; f != nil {
-					return f(trash)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "To move to the " + msgs.arg(trash)
-		case "ja":
-			return trash + "に移動する容量"
-		case "ko":
-			return trash + "으로 옮길 용량"
-		case "zh-Hans":
-			return "将移到" + trash
-		case "zh-Hant":
-			return "將移到" + trash
-		}
-	}
-}
 
 // Uninstall says "Uninstall"
 // in the language the app shows under cx.
@@ -2781,7 +2778,7 @@ func (msgs Messages) MovingBack(trash string) string {
 	}
 }
 
-// Progress says "{done, number}/{total, number} processed · {size} freed"
+// Progress says "{done, number}/{total, number} processed · {size} moved"
 // in the language the app shows under cx.
 func Progress(cx *core.Scope, done int, total int, size string) string {
 	return For(cx).Progress(done, total, size)
@@ -2819,15 +2816,15 @@ func (msgs Messages) Progress(done int, total int, size string) string {
 		}
 		switch lang {
 		case "", "en":
-			return msgs.arg(i18n.FormatNumber("en", float64(done))) + "/" + msgs.arg(i18n.FormatNumber("en", float64(total))) + " processed · " + msgs.arg(size) + " freed"
+			return msgs.arg(i18n.FormatNumber("en", float64(done))) + "/" + msgs.arg(i18n.FormatNumber("en", float64(total))) + " processed · " + msgs.arg(size) + " moved"
 		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "項目中" + i18n.FormatNumberSkeleton("ja", float64(done), "group-off") + "項目を処理 · " + size + "を解放"
+			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "項目中" + i18n.FormatNumberSkeleton("ja", float64(done), "group-off") + "項目を処理 · " + size + "を移動"
 		case "ko":
-			return i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(done), "group-off") + "개 처리됨 · " + size + " 확보"
+			return i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(done), "group-off") + "개 처리됨 · " + size + " 옮김"
 		case "zh-Hans":
-			return "已处理 " + i18n.FormatNumberSkeleton("zh-Hans", float64(done), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " · 已释放 " + size
+			return "已处理 " + i18n.FormatNumberSkeleton("zh-Hans", float64(done), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " · 已移走 " + size
 		case "zh-Hant":
-			return "已處理 " + i18n.FormatNumberSkeleton("zh-Hant", float64(done), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " · 已釋放 " + size
+			return "已處理 " + i18n.FormatNumberSkeleton("zh-Hant", float64(done), "group-off") + "/" + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " · 已移走 " + size
 		}
 	}
 }

@@ -103,6 +103,10 @@ func TestDefaultContrastRatios(t *testing.T) {
 			for what, c := range map[string]core.Color{"checkbox": p.CheckboxOff, "field": p.InputBorder, "switch off": p.SwitchOff, "switch on": p.SwitchOn, "checkbox on": p.CheckboxOn} {
 				check(what, on, over(c, bg), bg, 3)
 			}
+			if on == "card" {
+				check("warning", "a warning box", p.Warning, over(p.SurfaceWarning, bg), 4.5)
+				check("warning", "a running app's badge", p.Warning, over(p.BadgeRunning, bg), 4.5)
+			}
 			check("switch thumb", "an off switch on the "+on, p.SwitchThumb, over(p.SwitchOff, bg), 3)
 			track := over(p.SegmentTrack, bg)
 			check("segment", "its track on the "+on, p.TextSecondary, track, 4.5)
@@ -113,7 +117,7 @@ func TestDefaultContrastRatios(t *testing.T) {
 
 func TestHighContrastRatios(t *testing.T) {
 	for name, p := range map[string]kit.Palette{"dark": kit.HighContrastDarkPalette, "light": kit.HighContrastLightPalette} {
-		surfaces := map[string]core.Color{"page": p.BgDeep, "sidebar": p.SurfaceSidebar, "card": p.SurfaceCard, "card muted": p.SurfaceCardMuted, "banner": p.SurfaceBanner,
+		surfaces := map[string]core.Color{"page": p.BgDeep, "sidebar": p.SurfaceSidebar, "card": p.SurfaceCard, "card muted": p.SurfaceCardMuted, "banner": p.SurfaceBanner, "warning box": p.SurfaceWarning,
 			"dialog": p.SurfaceDialog, "list": p.SurfaceList, "ghost button": p.SurfaceButtonGhost, "row hover": p.SurfaceRowHover, "card hover": p.CardHover,
 			"badge": p.BadgeBg, "running badge": p.BadgeRunning, "toast": p.ToastBase, "input": p.InputBackground, "group cell": p.CellGroup}
 		selected := map[string]core.Color{"nav": p.SurfaceNavActive, "row": p.RowSelected}
@@ -139,7 +143,7 @@ func TestHighContrastRatios(t *testing.T) {
 			check("selection", s, "card", bg, p.SurfaceCard, 1.6)
 		}
 		for s, bg := range map[string]core.Color{"page": p.BgDeep, "card": p.SurfaceCard, "input": p.InputBackground} {
-			for n, c := range map[string]core.Color{"subtle": p.BorderSubtle, "card": p.BorderCard, "dialog": p.BorderDialog, "input": p.InputBorder, "checkbox": p.CheckboxOff, "cell": p.CellEdge, "banner": p.BorderBanner,
+			for n, c := range map[string]core.Color{"subtle": p.BorderSubtle, "card": p.BorderCard, "dialog": p.BorderDialog, "input": p.InputBorder, "checkbox": p.CheckboxOff, "cell": p.CellEdge, "banner": p.BorderBanner, "warning box": p.BorderWarning,
 				"switch off": p.SwitchOff, "switch on": p.SwitchOn, "checkbox on": p.CheckboxOn, "progress": p.ProgressFill, "slider": p.SliderFill,
 				"cpu": p.ChartCPU, "memory": p.ChartMemory, "gpu": p.ChartGPU, "net up": p.ChartNetUp, "net down": p.ChartNetDown, "disk read": p.ChartDiskRead, "disk write": p.ChartDiskWrite} {
 				check("outline", n, s, c, bg, 3)

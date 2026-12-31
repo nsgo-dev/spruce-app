@@ -8,7 +8,6 @@ devJunkSubtitle: "開發工具的快取和專案裡的建置產物，大多會�
 installersTitle: "安裝檔"
 installersSubtitle: "找出安裝後就沒再用過的安裝檔和磁碟映像檔"
 uninstallTitle: "解除安裝 App"
-uninstallSubtitle: "連同 App 留下的快取和設定一起移除"
 spaceTitle: "空間透視"
 maintenanceTitle: "維護"
 maintenanceSubtitle: "為系統做簡單的保養，不會動到你的文件和照片"

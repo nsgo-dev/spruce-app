@@ -24,13 +24,13 @@ func highContrastDark() Palette {
 
 	p.SurfaceSidebar, p.SurfaceCard, p.SurfaceCardMuted, p.SurfaceBanner, p.SurfaceDialog, p.SurfaceList = card, card, card, card, card, card
 	p.SurfaceButtonGhost, p.SurfaceRowHover, p.CardHover, p.RowIconBg, p.BadgeBg, p.CellGroup = raised, raised, raised, raised, raised, raised
-	p.SurfaceBannerIcon, p.BadgeRunning = core.RGB(0x332607), core.RGB(0x332607)
+	p.SurfaceBannerIcon, p.SurfaceWarning, p.BadgeRunning = core.RGB(0x332607), core.RGB(0x332607), core.RGB(0x332607)
 	p.SurfaceNavActive, p.RowSelected, p.SegmentTrack, p.SegmentSelected, p.SegmentText = selected, selected, card, selected, p.Text
 	p.SurfaceTooltip, p.ToastBase, p.ToastSheen, p.InputBackground = page, raised, 0, page
 	p.Scrim = core.RGBA(0x000000, 0.8)
 
 	p.BorderSubtle, p.BorderCard, p.BorderDialog, p.InputBorder, p.CellGroupBorder, p.CellEdge, p.CheckboxOff, p.SliderEdge = line, line, line, line, line, line, line, line
-	p.BorderBanner, p.BorderCardHint, p.RowSelectedBorder = p.Warning, p.Warning, p.Warning
+	p.BorderBanner, p.BorderWarning, p.BorderCardHint, p.RowSelectedBorder = p.Warning, p.Warning, p.Warning, p.Warning
 	p.CellTextShadow = 0
 
 	p.SwitchOn, p.SwitchOff = core.RGB(0x3f7fe0), core.RGB(0x6c788c)
@@ -58,13 +58,13 @@ func highContrastLight() Palette {
 
 	p.SurfaceSidebar, p.SurfaceCard, p.SurfaceCardMuted, p.SurfaceBanner, p.SurfaceDialog, p.SurfaceList = white, white, white, white, white, white
 	p.SurfaceButtonGhost, p.SurfaceRowHover, p.CardHover, p.RowIconBg, p.BadgeBg, p.CellGroup = raised, raised, raised, raised, raised, raised
-	p.SurfaceBannerIcon, p.BadgeRunning = core.RGB(0xffedcc), core.RGB(0xffedcc)
+	p.SurfaceBannerIcon, p.SurfaceWarning, p.BadgeRunning = core.RGB(0xffedcc), core.RGB(0xffedcc), core.RGB(0xffedcc)
 	p.SurfaceNavActive, p.RowSelected, p.SegmentTrack, p.SegmentSelected, p.SegmentText = selected, selected, white, selected, p.Text
 	p.SurfaceTooltip, p.ToastBase, p.ToastSheen, p.InputBackground = black, white, 0, white
 	p.Scrim = core.RGBA(0x000000, 0.6)
 
 	p.BorderSubtle, p.BorderCard, p.BorderDialog, p.InputBorder, p.CellGroupBorder, p.CellEdge, p.CheckboxOff, p.SliderEdge = line, line, line, line, line, line, line, line
-	p.BorderBanner, p.BorderCardHint, p.RowSelectedBorder = amber, amber, amber
+	p.BorderBanner, p.BorderWarning, p.BorderCardHint, p.RowSelectedBorder = amber, amber, amber, amber
 	p.CellTextShadow = 0
 
 	p.SwitchOn, p.SwitchOff = blue, core.RGB(0x66707e)

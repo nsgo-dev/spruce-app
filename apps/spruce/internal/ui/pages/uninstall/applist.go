@@ -41,25 +41,32 @@ func sortOptions(lang string, windows bool) []kit.Option[SortKey] {
 	return []kit.Option[SortKey]{{Value: SortName, Label: t.Name(), TestID: "sort-name"}, {Value: SortSize, Label: t.Size(), TestID: "sort-size"}, {Value: SortUnused, Label: unused, TestID: "sort-unused"}}
 }
 
-// appList is the left column: the search field, the order, the count and the apps as a single-selection list box. In the search field ↑ and ↓ move the selection, Return picks the first match and Escape clears the search.
+// appList is the left column: the search field, the order and the apps, with how many a search found, as a single-selection list box. In the search field ↑ and ↓ move the selection, Return picks the first match and Escape clears the search.
 func appList(cx *core.Scope, lang string, s *State, searchRef *core.Ref, narrow func() bool) core.Node {
 	t := locales.In(lang)
 	search := kit.SearchField{Label: t.SearchApps(), TestID: "search", Value: s.Query.Get, OnChange: s.Query.Set, OnSubmit: s.PickFirst, OnMove: s.Move, Ref: searchRef}
 	pal := kit.PaletteOf(cx)
 	sorts := sortOptions(lang, s.Windows())
-	tools := core.View{Style: core.Style{Gap: 10, Padding: core.Edges{Top: 16, Right: 16, Bottom: 8, Left: 16}}, Children: []core.Node{
+	tools := core.View{Style: core.Style{Gap: 10, Padding: core.Edges{Top: 16, Right: 16, Bottom: 12, Left: 16}}, Children: []core.Node{
 		core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{search}},
 		kit.Segmented[SortKey]{Label: t.SortBy(), Options: sorts, Value: s.Sort.Get, OnChange: s.SetSort},
 	}}
+	searching := func() bool { return strings.TrimSpace(s.Query.Get()) != "" }
 	count := kit.Tabular(core.Text{LiveRegion: core.LiveRegionPolite, TestID: "app-count",
 		ContentFunc: func() string {
-			total := len(s.Apps.Get())
-			if strings.TrimSpace(s.Query.Get()) != "" {
-				return t.AppsFound(len(s.Visible()), total)
+			if !searching() {
+				return ""
 			}
-			return t.AppCount(total)
+			return t.AppsFound(len(s.Visible()), len(s.Apps.Get()))
 		},
-		Style: core.Style{Padding: core.Edges{Left: 18, Right: 18, Bottom: 8}, FontFamily: kit.FontSans(), FontSize: kit.FontSmall, Color: pal.TextMuted}})
+		// It stays while there is no search, so screen readers hear the first count.
+		StyleFunc: func() core.Style {
+			st := core.Style{Padding: core.Edges{Left: 18, Right: 18, Bottom: 8}, FontFamily: kit.FontSans(), FontSize: kit.FontSmall, Color: pal.TextMuted}
+			if !searching() {
+				st.Padding, st.Height, st.Overflow = core.Edges{}, core.Pt(0), core.Hidden
+			}
+			return st
+		}})
 
 	dropErr := core.View{Style: core.Style{Padding: core.Symmetric(0, 18)}, Children: []core.Node{kit.ErrorLine{Text: func() string { return s.DropErr.Get().in(lang) }, TestID: "drop-error"}}}
 
@@ -204,7 +211,8 @@ func appRow(cx *core.Scope, lang string, s *State, row core.ListRow, narrow func
 		if a.Version != "" {
 			parts = append(parts, a.Version)
 		}
-		if u := UsageText(lang, a, details(), s.Windows(), time.Now()); u != "" {
+		// Its badge says that a running app is in use.
+		if u := UsageText(lang, a, details(), s.Windows(), time.Now()); u != "" && !a.Running {
 			parts = append(parts, u)
 		}
 		return strings.Join(parts, " · ")
@@ -214,7 +222,7 @@ func appRow(cx *core.Scope, lang string, s *State, row core.ListRow, narrow func
 		if a.ID == "" {
 			return nil
 		}
-		items := []desktop.MenuItem{{Label: t.UninstallMenu(), Disabled: s.Step.GetUntracked() != StepIdle || !s.Windows() && a.Running,
+		items := []desktop.MenuItem{{Label: t.UninstallMenu(), Disabled: s.Step.GetUntracked() != StepIdle,
 			OnSelect: func() { s.UninstallApp(a.ID) }}}
 		if a.Path != "" {
 			items = append(items, desktop.MenuItem{Label: t.ShowIn(fileManagerName(lang, s.Windows())), OnSelect: func() { s.Reveal(a.Path) }}, kit.CopyPathItem(cx, a.Path))

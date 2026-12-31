@@ -93,8 +93,8 @@ func TestPageHeadersFit(t *testing.T) {
 			return core.View{TestID: "area", Style: core.Style{Width: core.Pt(mainArea), Padding: core.Symmetric(0, 32)}, Children: headers}
 		}, nsgotest.Locale(locale), nsgotest.Size(960, 3000))
 		kittest.Fits(t, a, "id:area", mainArea)
-		if locale == "en" && !a.Exists("text:Removes apps together with the caches and settings they leave behind") {
-			t.Error("Uninstall has no English subtitle")
+		if locale == "en" && !a.Exists("text:Clears app caches, logs and temporary files without touching your documents or photos") {
+			t.Error("System junk has no English subtitle")
 		}
 	}
 }

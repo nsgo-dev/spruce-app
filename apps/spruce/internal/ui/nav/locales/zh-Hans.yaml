@@ -8,7 +8,6 @@ devJunkSubtitle: "开发工具的缓存和项目里的构建产物，大多会�
 installersTitle: "安装包"
 installersSubtitle: "找出装完就没再用的安装包和磁盘映像"
 uninstallTitle: "应用卸载"
-uninstallSubtitle: "连同应用留下的缓存和设置一起移除"
 spaceTitle: "空间透视"
 maintenanceTitle: "维护"
 maintenanceSubtitle: "给系统做一次轻量保养，不会动你的文档和照片"

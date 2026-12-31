@@ -8,7 +8,6 @@ devJunkSubtitle: "개발 도구 캐시와 빌드 산출물로, 대부분 필요�
 installersTitle: "설치 파일"
 installersSubtitle: "설치한 뒤로 쓰지 않은 설치 파일과 디스크 이미지를 찾습니다"
 uninstallTitle: "앱 제거"
-uninstallSubtitle: "앱이 남긴 캐시와 설정까지 함께 제거합니다"
 spaceTitle: "공간 렌즈"
 maintenanceTitle: "유지 관리"
 maintenanceSubtitle: "문서나 사진은 건드리지 않고 시스템을 가볍게 관리합니다"

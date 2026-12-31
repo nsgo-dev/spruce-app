@@ -5,7 +5,6 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 
-	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/uninstall/locales"
@@ -64,7 +63,7 @@ func pageIn(cx *core.Scope, lang string) core.Node {
 	refresh := kit.Reread{TestID: "refresh", Disabled: s.Fetching.Get, OnPress: s.Refresh,
 		TextFunc: func() string {
 			if s.Fetching.Get() && s.Apps.Get() != nil {
-				return t.Refreshing()
+				return t.Checking()
 			}
 			return t.Refresh()
 		}}
@@ -106,85 +105,40 @@ func pageIn(cx *core.Scope, lang string) core.Node {
 				}
 				return kit.EmptyState{Title: t.EmptyTitle(), Description: desc, Tone: kit.ToneBlue, Glyph: nav.Uninstall.Meta().Glyph, TestID: "apps-empty"}
 			}
-			return columns(cx, lang, s, searchRef)
+			return columns(cx, lang, s, searchRef, actionRef)
 		})
 	})
 
-	footnote := t.FootnoteMac()
-	if windows {
-		footnote = t.FootnoteWindows(bin)
+	children := []core.Node{body}
+	subtitle := func() string {
+		if apps := s.Apps.Get(); len(apps) > 0 {
+			return t.AppCount(len(apps)) + " · " + t.FootnoteMac()
+		}
+		return t.FootnoteMac()
 	}
-
-	bar := kit.ActionBar{
-		Start: func() kit.Stat {
-			_, ok := s.App()
-			switch {
-			case !ok:
-				return kit.Stat{Label: t.Selected(), Value: t.SelectedItems(0)}
-			case windows:
-				return kit.Stat{Label: t.Selected(), Value: t.OneProgram()}
+	if windows {
+		// Where the programs that are not listed are uninstalled takes more than the header's line.
+		children = append(children, core.Text{Content: t.FootnoteWindows(bin), Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}})
+		subtitle = func() string {
+			if apps := s.Apps.Get(); len(apps) > 0 {
+				return t.AppCount(len(apps))
 			}
-			n, _ := s.Totals()
-			return kit.Stat{Label: t.Selected(), Value: t.SelectedItems(1 + n)}
-		},
-		End: func() kit.Stat {
-			if windows {
-				return kit.Stat{Label: t.Method(), Value: t.OwnUninstaller()}
-			}
-			label := t.ToTrash(bin)
-			a, ok := s.App()
-			if !ok {
-				return kit.Stat{Label: label, Value: format.BytesIn(0, windows)}
-			}
-			if s.Plan.Get() == nil {
-				// Until its leftovers are found the total is not known: the app's own size, when measured, else an ellipsis, or a dash once the lookup failed.
-				if d := s.DetailsOf(a.ID); d.HasSize {
-					return kit.Stat{Label: label, Value: format.BytesIn(d.Size, windows)}
-				}
-				if s.PlanErr.Get() != nil {
-					return kit.Stat{Label: label, Value: "—"}
-				}
-				return kit.Stat{Label: label, Value: "…"}
-			}
-			_, size := s.Totals()
-			return kit.Stat{Label: label, Value: format.BytesIn(s.BundleSize()+size, windows)}
-		},
-		Button: kit.ActionButton{Label: t.Uninstall(), Ref: actionRef, TestID: "uninstall", OnPress: s.Start, Disabled: func() bool { return !s.CanUninstall() },
-			Tooltip: blockedTip(cx, lang, s)},
+			return ""
+		}
 	}
 
 	return core.Group{
-		kit.Page{Fixed: true, TestID: "uninstall-page", Header: kit.PageHeader{Route: nav.Uninstall, Reread: refresh}, Footer: bar, Children: []core.Node{
-			body,
-			core.Text{Content: footnote, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, LineHeightMultiple: 1.5, Color: kit.PaletteOf(cx).TextMuted}},
-		}},
+		kit.Page{Fixed: true, TestID: "uninstall-page", Header: kit.PageHeader{Route: nav.Uninstall, Subtitle: subtitle, Reread: refresh}, Children: children},
 		kit.LiveStatus{Text: func() string { return s.LiveText(lang) }},
 		flow(cx, lang, s, actionRef),
 	}
 }
 
-// blockedTip is the tooltip of 卸载 while the picked app runs, which says why it is off; it shows nothing otherwise.
-func blockedTip(cx *core.Scope, lang string, s *State) core.Node {
-	reason := core.NewMemo(cx, func() string {
-		if a, ok := s.App(); ok && !s.windows && s.Running() {
-			return locales.In(lang).QuitFirst(a.Name)
-		}
-		return ""
-	})
-	return core.Dynamic(func(*core.Scope) core.Node {
-		r := reason.Get()
-		if r == "" {
-			return core.Group{}
-		}
-		return core.Func(func(cx *core.Scope) core.Node { return kit.TooltipOf(kit.PaletteOf(cx), r) })
-	})
-}
-
 // narrowBelow is the width of the columns under which they share it evenly and the rows drop the App Store badge: the design's 1080-point window less the sidebar and the page's margins.
 const narrowBelow = 1080 - kit.SidebarWidth - 2*kit.PageMargin
 
-// columns is the page's body once the apps are listed: the app list and the picked app side by side, filling the height between the header and the action bar. The window's minimum height leaves the columns more than their 300-point minimum, also while the footer has risen above the toast. On macOS an app dragged in from the Finder is picked in the list.
-func columns(cx *core.Scope, lang string, s *State, searchRef *core.Ref) core.Node {
+// columns is the page's body once the apps are listed: the app list and the picked app side by side, filling the height under the header. The window's minimum height leaves the columns more than their 300-point minimum, also while the page ends above the toast. On macOS an app dragged in from the Finder is picked in the list.
+func columns(cx *core.Scope, lang string, s *State, searchRef, actionRef *core.Ref) core.Node {
 	narrow := core.NewSignal(cx, false)
 	share := func(grow float32, minWide, minNarrow core.Points) func() core.Style {
 		return func() core.Style {
@@ -199,7 +153,7 @@ func columns(cx *core.Scope, lang string, s *State, searchRef *core.Ref) core.No
 		Style:    core.Style{Direction: core.Row, Gap: 16, FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(300)},
 		Children: []core.Node{
 			core.View{StyleFunc: share(1, 280, 260), Children: []core.Node{appList(cx, lang, s, searchRef, narrow.Get)}},
-			core.View{StyleFunc: share(1.15, 300, 280), Children: []core.Node{detail(cx, lang, s)}},
+			core.View{StyleFunc: share(1.15, 300, 280), Children: []core.Node{detail(cx, lang, s, actionRef)}},
 		},
 	}
 	if s.Windows() {

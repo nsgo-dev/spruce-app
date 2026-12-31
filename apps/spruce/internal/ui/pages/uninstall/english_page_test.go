@@ -16,8 +16,7 @@ import (
 func TestPageInEnglish(t *testing.T) {
 	p := start(t, macService(), uninstall.PlatformMac, nsgotest.Locale("en"))
 	p.waitList()
-	p.Find("text:Apps that come with the system aren't listed.")
-	p.Find("text:3 apps")
+	p.Find("text:3 apps · Apps that come with the system aren't listed")
 	p.waitTicking("id:app-list >> text:Never used")
 	p.Find("id:app-list >> text:Running")
 	p.Find("id:sort-unused >> text:Longest unused")
@@ -25,17 +24,14 @@ func TestPageInEnglish(t *testing.T) {
 	p.Type("id:search", "example.f")
 	p.WaitFor("text:Found 1 of 3 apps", wait)
 	p.Clear("id:search")
-	p.WaitFor("text:3 apps", wait)
+	p.settle(func() bool { return len(p.Query("text:Found 1 of 3 apps")) == 0 })
 
 	p.pick("Foo")
 	p.WaitFor("id:leftovers", wait)
-	p.Find("text:2 of 3 items selected, 25 MB in total")
+	p.Find("text:2 of 3 · 25 MB")
 	p.Find("role:checkbox Caches: cache")
-	if got := p.stat("Selected"); got != "3 items" {
-		t.Errorf("selected %q", got)
-	}
-	if got := p.stat("To move to the Trash"); got != "125 MB" {
-		t.Errorf("size %q", got)
+	if size, takes := p.action(); size != "125 MB" || takes != "The app and 2 related files · to the Trash" {
+		t.Errorf("takes %q, %q", size, takes)
 	}
 	p.Press("role:checkbox Caches: cache")
 	p.Press("id:uninstall")
@@ -56,7 +52,7 @@ func TestWindowsPageInEnglish(t *testing.T) {
 	p.Find("text:This lists desktop programs installed by an installer. Uninstall Microsoft Store apps in Windows, under Settings > Apps. Uninstalling runs the program's own uninstaller; Spruce only moves the files it leaves behind to the Recycle Bin.")
 	p.Find("id:sort-unused >> text:Install date")
 	p.pick("Foo")
-	p.WaitFor("text:Its own uninstaller >> nth=0", wait)
+	p.WaitFor("text:Uninstall method", wait)
 	p.Press("id:uninstall")
 	p.WaitFor("id:confirm >> role:button Open uninstaller", wait)
 	p.Find("id:confirm >> text:The uninstaller that comes with “Foo” will open. Follow its steps to finish uninstalling. When it ends, Spruce looks for the files it left behind, and you decide whether to move them to the Recycle Bin.")
@@ -84,7 +80,7 @@ func TestLanguageChangesWhileThePageShows(t *testing.T) {
 	p.Press("role:checkbox 缓存：cache")
 
 	p.Post(func() { p.root.SetLocale("en") })
-	p.WaitFor("text:4 apps", wait)
+	p.WaitFor("text:4 apps · Apps that come with the system aren't listed", wait)
 	p.WaitUntil(wait, func() bool { return slices.Equal(p.rows(), []string{"Bar", "Foo", "Runner", "微信"}) })
 	if got := p.selected(); got != "Foo" {
 		t.Errorf("selected %q", got)
@@ -92,12 +88,12 @@ func TestLanguageChangesWhileThePageShows(t *testing.T) {
 	if p.Find("role:checkbox Caches: cache").Props.Checked {
 		t.Error("the file unchecked before the change is checked")
 	}
-	if got := p.stat("Selected"); got != "2 items" {
-		t.Errorf("selected %q", got)
+	if _, takes := p.action(); takes != "The app and 1 related file · to the Trash" {
+		t.Errorf("takes %q", takes)
 	}
 
 	p.Post(func() { p.root.SetLocale("zh-Hans") })
-	p.WaitFor("text:共 4 个应用", wait)
+	p.WaitFor("text:4 个应用 · 系统自带的应用不会列出", wait)
 	p.WaitUntil(wait, func() bool { return slices.Equal(p.rows(), []string{"微信", "Bar", "Foo", "Runner"}) })
 }
 

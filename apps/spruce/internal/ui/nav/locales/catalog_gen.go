@@ -77,7 +77,6 @@ const (
 	textInstallersTitle
 	textInstallersSubtitle
 	textUninstallTitle
-	textUninstallSubtitle
 	textSpaceTitle
 	textMaintenanceTitle
 	textMaintenanceSubtitle
@@ -111,7 +110,6 @@ var keyOfText = [numTexts]string{
 	"installersTitle",
 	"installersSubtitle",
 	"uninstallTitle",
-	"uninstallSubtitle",
 	"spaceTitle",
 	"maintenanceTitle",
 	"maintenanceSubtitle",
@@ -143,7 +141,6 @@ Tool caches and project build output, mostly recreated when needed
 Installers
 Finds installers and disk images you haven't used since installing
 Uninstall apps
-Removes apps together with the caches and settings they leave behind
 Space Lens
 Maintenance
 Light upkeep for your system that doesn't touch your documents or photos
@@ -175,7 +172,6 @@ var textsJa = i18n.NewTextLines(`
 インストーラ
 インストール後に使っていないインストーラとディスクイメージを探します
 アンインストール
-アプリと、アプリが残すキャッシュや設定をまとめて削除します
 スペースレンズ
 メンテナンス
 システムを軽く手入れします。書類や写真には触れません
@@ -207,7 +203,6 @@ var textsKo = i18n.NewTextLines(`
 설치 파일
 설치한 뒤로 쓰지 않은 설치 파일과 디스크 이미지를 찾습니다
 앱 제거
-앱이 남긴 캐시와 설정까지 함께 제거합니다
 공간 렌즈
 유지 관리
 문서나 사진은 건드리지 않고 시스템을 가볍게 관리합니다
@@ -239,7 +234,6 @@ var textsZhHans = i18n.NewTextLines(`
 安装包
 找出装完就没再用的安装包和磁盘映像
 应用卸载
-连同应用留下的缓存和设置一起移除
 空间透视
 维护
 给系统做一次轻量保养，不会动你的文档和照片
@@ -271,7 +265,6 @@ var textsZhHant = i18n.NewTextLines(`
 安裝檔
 找出安裝後就沒再用過的安裝檔和磁碟映像檔
 解除安裝 App
-連同 App 留下的快取和設定一起移除
 空間透視
 維護
 為系統做簡單的保養，不會動到你的文件和照片
@@ -471,13 +464,6 @@ func UninstallTitle(cx *core.Scope) string { return textFor(cx, textUninstallTit
 
 // UninstallTitle is the package's UninstallTitle in the language of msgs.
 func (msgs Messages) UninstallTitle() string { return msgs.text(textUninstallTitle) }
-
-// UninstallSubtitle says "Removes apps together with the caches and settings they leave behind"
-// in the language the app shows under cx.
-func UninstallSubtitle(cx *core.Scope) string { return textFor(cx, textUninstallSubtitle) }
-
-// UninstallSubtitle is the package's UninstallSubtitle in the language of msgs.
-func (msgs Messages) UninstallSubtitle() string { return msgs.text(textUninstallSubtitle) }
 
 // SpaceTitle says "Space Lens"
 // in the language the app shows under cx.

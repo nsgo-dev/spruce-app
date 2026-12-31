@@ -14,7 +14,6 @@ devJunkSubtitle: "Tool caches and project build output, mostly recreated when ne
 installersTitle: "Installers"
 installersSubtitle: "Finds installers and disk images you haven't used since installing"
 uninstallTitle: "Uninstall apps"
-uninstallSubtitle: "Removes apps together with the caches and settings they leave behind"
 spaceTitle:
   message: "Space Lens"
   description: "The page that draws a folder's contents by size."

@@ -1,6 +1,5 @@
 # The page's own controls.
-refresh: "Refresh"
-refreshing: "Refreshing…"
+refresh: "Check again"
 retry: "Try again"
 loadingLabel:
   message: "Reading installed apps"
@@ -13,7 +12,7 @@ loadFailed: "Couldn't read the installed apps"
 emptyTitle: "No apps to uninstall found"
 emptyMac: "The Applications folder has no apps other than the ones that come with the system."
 emptyWindows: "The list of installed programs has no desktop programs that can be uninstalled."
-footnoteMac: "Apps that come with the system aren't listed."
+footnoteMac: "Apps that come with the system aren't listed"
 footnoteWindows:
   message: "This lists desktop programs installed by an installer. Uninstall Microsoft Store apps in Windows, under Settings > Apps. Uninstalling runs the program's own uninstaller; Spruce only moves the files it leaves behind to the {trash}."
   description: "{trash} is what the system calls its Trash."
@@ -82,9 +81,6 @@ location:
 method:
   message: "Uninstall method"
   description: "The label of how the picked Windows program is uninstalled."
-ownUninstaller:
-  message: "Its own uninstaller"
-  description: "The uninstall method of a Windows program."
 methodNote: "Uninstalling opens the uninstaller that comes with “{name}”. Follow its steps to finish. When it ends, Spruce looks for the files it left in your user folder, and you decide whether to move them to the {trash}."
 relatedFiles: "Related files"
 findingLabel:
@@ -92,20 +88,31 @@ findingLabel:
   description: "The progress ring's name for assistive technology."
 finding: "Looking for related files…"
 noLeftovers: "No files left by it were found. Uninstalling removes only the app itself."
-quitBefore: "Quit “{name}” before you uninstall it"
-quitFirst:
-  message: "Quit “{name}” first"
-  description: "The tooltip of the Uninstall button while the app runs."
-recheck: "Check again"
+quitNeeded: "It's running and has to quit first"
+quitApp:
+  message: "Quit “{name}”"
+  description: "The button that asks the picked app to quit, so it can be uninstalled."
+quitting: "Quitting…"
+quitOpen:
+  message: "It's still open and may be asking you something"
+  description: "The app did not quit when asked; it may ask to save."
+switchTo:
+  message: "Switch to “{name}”"
+  description: "The button that brings the app to the front."
+quitBackground: "The app has quit, but a background program of it is still running"
+showProcesses:
+  message: "Show processes"
+  description: "The button that opens the Processes page."
 sharedWith:
   message: "Another copy of “{name}” ({path}) may also use these files, so none of them is selected by default."
   description: "{path} is where the other copy is."
 denied: "Some locations couldn't be read for lack of permission, so the files and sizes listed may be incomplete."
+leftoverTotals:
+  message: "{count, number} of {total, number} · {size}"
+  description: "How many of the files are selected, and their size."
 
 # The files an app leaves behind.
-leftoversSelected: "{count, number} of {total, plural, one {# item} other {# items}} selected, {size} in total"
 selectAll: "Select all"
-selectNone: "Select none"
 select:
   message: "Select"
   description: "A checkable item of a file's menu."
@@ -129,16 +136,15 @@ kindLaunchAgents: "Login item"
 kindAppData: "User data (Roaming)"
 kindLocalAppData: "Local data (Local)"
 kindPrograms: "Install folder"
+takesApp:
+  message: "The app only · to the {trash}"
+  description: "What an uninstall takes, under its size: the app without any files."
+takesAppAndFiles:
+  message: "The app and {count, plural, one {# related file} other {# related files}} · to the {trash}"
+  description: "What an uninstall takes, under its size."
 
-# The bar under the page.
-selected:
-  message: "Selected"
-  description: "The label of how many items are selected."
-selectedItems: "{count, plural, one {# item} other {# items}}"
+# The action, under the picked app.
 oneProgram: "1 program"
-toTrash:
-  message: "To move to the {trash}"
-  description: "The label of the size an uninstall would move to the Trash."
 uninstall:
   message: "Uninstall"
   description: "The button that asks to uninstall the picked app, and the one that confirms it."
@@ -153,7 +159,7 @@ openUninstaller: "Open uninstaller"
 # While it goes on.
 uninstalling: "Uninstalling “{name}”…"
 movingBack: "Moving to the {trash}. It can be put back at any time"
-progress: "{done, number}/{total, number} processed · {size} freed"
+progress: "{done, number}/{total, number} processed · {size} moved"
 preparing: "Preparing…"
 opening: "Opening the uninstaller…"
 waiting: "Waiting for the uninstaller…"

@@ -270,6 +270,17 @@ func UsageText(lang string, a app.UninstallApp, d AppDetails, windows bool, now 
 	return ""
 }
 
+// WhenText is the value under 最近使用 (安装时间 on Windows) in an app's details, whose label says what the time is of: the relative time, 从未使用, or "" when unknown.
+func WhenText(lang string, a app.UninstallApp, d AppDetails, windows bool, now time.Time) string {
+	if at, ok := RecentTime(a, d, windows); ok {
+		return format.In(lang).Relative(at, now)
+	}
+	if !windows && d.Usage == app.UninstallNeverUsed {
+		return locales.In(lang).NeverUsed()
+	}
+	return ""
+}
+
 // justNow reports whether format.Relative writes at as "just now", which stands alone and has its own sentence here.
 func justNow(at, now time.Time) bool {
 	d := now.Sub(at)

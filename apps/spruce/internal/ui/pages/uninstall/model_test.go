@@ -287,10 +287,23 @@ func TestWindowsSummaries(t *testing.T) {
 }
 
 func TestProgressLine(t *testing.T) {
-	if got := ProgressLine("zh-Hans", cleanup.Progress{Done: 1, Total: 2, Bytes: 100_000_000}, false); got != "已处理 1/2 · 已释放 100 MB" {
+	if got := ProgressLine("zh-Hans", cleanup.Progress{Done: 1, Total: 2, Bytes: 100_000_000}, false); got != "已处理 1/2 · 已移走 100 MB" {
 		t.Errorf("line %q", got)
 	}
 	if got := ProgressLine("zh-Hans", cleanup.Progress{}, false); got != "正在准备…" {
 		t.Errorf("line %q", got)
+	}
+}
+
+// TestWhenTextLeavesTheLabelOut checks the value under 最近使用: its label says what the time is of.
+func TestWhenTextLeavesTheLabelOut(t *testing.T) {
+	apps, details := testApps(), testDetails()
+	for i, want := range map[int]string{0: "前天", 1: "从未使用"} {
+		if got := WhenText("zh-Hans", apps[i], details[apps[i].ID], false, now); got != want {
+			t.Errorf("%s: %q, want %q", apps[i].ID, got, want)
+		}
+	}
+	if got := WhenText("zh-Hans", apps[0], AppDetails{}, false, now); got != "" {
+		t.Errorf("unknown use reads %q", got)
 	}
 }
