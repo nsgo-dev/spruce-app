@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.9.0 - 2027-01-01
+
+### Features
+
+- Show how far an update is in the sidebar and in About
+
 ## 0.8.0 - 2026-12-31
 
 ### Features
