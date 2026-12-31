@@ -36,17 +36,41 @@ func TestApplicationMenu(t *testing.T) {
 	quits := 0
 	menu := applicationMenu("zh-Hans", menuState{nav: n, show: n.Go, away: inSight, mac: true, quit: func() { quits++ }})
 
-	// The sidebar's pages: first nine on Cmd+1 to Cmd+9, the rest without numbered shortcuts.
+	// The sidebar's pages: first nine on Cmd+1 to Cmd+9, 操作历史 on Cmd+Shift+H, the rest without.
 	goTo := item(t, menu, "前往").Items
 	for i, r := range nav.Pages {
 		wantKey := ""
 		if i < 9 {
 			wantKey = "mod+" + string(rune('1'+i))
+		} else if r == nav.History {
+			wantKey = "mod+shift+h"
 		}
 		if it := goTo[i]; it.Label != r.TitleIn("zh-Hans") || it.Shortcut != wantKey || it.Disabled {
 			t.Errorf("前往 item %d: %+v", i, it)
 		}
 	}
+	// The commands on the page's items have their keys too, none of which another item of the menu takes.
+	for label, key := range map[string]string{"打开": "mod+o", "在访达中显示": "mod+shift+r", "快速查看": "mod+y"} {
+		if it := item(t, menu, "操作", label); it.Shortcut != key || it.When != core.MenuNotEditing {
+			t.Errorf("%s: %+v", label, it)
+		}
+	}
+	seen := map[string]string{}
+	var walk func(items []desktop.MenuItem)
+	walk = func(items []desktop.MenuItem) {
+		for _, it := range items {
+			walk(it.Items)
+			key := it.Shortcut
+			if key == "" {
+				key = it.Role.Shortcut(true)
+			}
+			if other, taken := seen[key]; taken && key != "" {
+				t.Errorf("%s is %q and %q", key, other, it.Label)
+			}
+			seen[key] = it.Label
+		}
+	}
+	walk(menu)
 	item(t, menu, "前往", "空间透视").OnSelect()
 	if n.Current() != nav.Space {
 		t.Errorf("前往 → 空间透视 shows %q", n.Current())
@@ -178,7 +202,7 @@ func TestApplicationMenuOnWindowsHasOnlyItsOwnShortcuts(t *testing.T) {
 		}
 	}
 	walk(applicationMenu("zh-Hans", menuState{nav: nav.NewNavigator(root, nav.Overview), away: inSight}))
-	want := []string{"mod+,", "mod+q", "mod+up", "mod+backspace", "mod+r", "mod+f", "mod+1", "mod+2", "mod+3", "mod+4", "mod+5", "mod+6", "mod+7", "mod+8", "mod+9", "mod+["}
+	want := []string{"mod+,", "mod+q", "mod+o", "mod+shift+r", "mod+up", "mod+backspace", "mod+r", "mod+f", "mod+1", "mod+2", "mod+3", "mod+4", "mod+5", "mod+6", "mod+7", "mod+8", "mod+9", "mod+shift+h", "mod+["}
 	if !slices.Equal(keys, want) {
 		t.Errorf("shortcuts on Windows %v, want %v", keys, want)
 	}
