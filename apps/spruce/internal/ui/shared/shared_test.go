@@ -29,12 +29,10 @@ func TestAlertTitle(t *testing.T) {
 }
 
 func TestAlertSub(t *testing.T) {
-	mac := monitorFor("zh-Hans", "darwin")
-	if got := AlertSub("zh-Hans", 0, mac); got != "如果不是你正在用它，可以在活动监视器里看看。高占用提醒不会自动结束进程。" {
+	if got := AlertSub("zh-Hans", 0, "darwin"); got != "如果不是你正在用它，可以在「进程」里退出它。高占用提醒不会自动结束进程。" {
 		t.Errorf("mac = %q", got)
 	}
-	win := monitorFor("zh-Hans", "windows")
-	if got := AlertSub("zh-Hans", 2, win); got != "另有 2 个进程也在高占用。占用按单个处理器核心计算，任务管理器按全部核心显示，数值会更低。如果不是你正在用它，可以在任务管理器里看看。高占用提醒不会自动结束进程。" {
+	if got := AlertSub("zh-Hans", 2, "windows"); got != "另有 2 个进程也在高占用。占用按单个处理器核心计算，任务管理器按全部核心显示，数值会更低。如果不是你正在用它，可以在「进程」里退出它。高占用提醒不会自动结束进程。" {
 		t.Errorf("windows = %q", got)
 	}
 }
@@ -71,14 +69,14 @@ func TestAlertInEnglish(t *testing.T) {
 	if got := AlertTitle("en", a); got != "Xcode has used 48% CPU for 1 minute" {
 		t.Errorf("title after a minute = %q", got)
 	}
-	const tail = "If you aren't using it, take a look in Activity Monitor. High CPU alerts never end a process on their own."
+	const tail = "If you aren't using it, you can quit it under Processes. High CPU alerts never end a process on their own."
 	for others, want := range map[int]string{0: tail, 1: "1 other process is using a lot of CPU as well. " + tail, 3: "3 other processes are using a lot of CPU as well. " + tail} {
-		if got := AlertSub("en", others, monitorFor("en", "darwin")); got != want {
+		if got := AlertSub("en", others, "darwin"); got != want {
 			t.Errorf("%d others = %q, want %q", others, got, want)
 		}
 	}
-	want := "1 other process is using a lot of CPU as well. Usage is measured against a single processor core. Task Manager measures against all cores and shows lower figures. If you aren't using it, take a look in Task Manager. High CPU alerts never end a process on their own."
-	if got := AlertSub("en", 1, monitorFor("en", "windows")); got != want {
+	want := "1 other process is using a lot of CPU as well. Usage is measured against a single processor core. Task Manager measures against all cores and shows lower figures. If you aren't using it, you can quit it under Processes. High CPU alerts never end a process on their own."
+	if got := AlertSub("en", 1, "windows"); got != want {
 		t.Errorf("windows = %q, want %q", got, want)
 	}
 }

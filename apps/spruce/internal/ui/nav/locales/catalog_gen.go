@@ -81,7 +81,6 @@ const (
 	textMaintenanceTitle
 	textMaintenanceSubtitle
 	textHealthTitle
-	textHealthSubtitle
 	textProcessesTitle
 	textConnectionsTitle
 	textCpuTitle
@@ -114,7 +113,6 @@ var keyOfText = [numTexts]string{
 	"maintenanceTitle",
 	"maintenanceSubtitle",
 	"healthTitle",
-	"healthSubtitle",
 	"processesTitle",
 	"connectionsTitle",
 	"cpuTitle",
@@ -145,7 +143,6 @@ Space Lens
 Maintenance
 Light upkeep for your system that doesn't touch your documents or photos
 Health
-See live CPU, memory, disk, network and battery use, and find the processes that take the most resources
 Processes
 Connections
 CPU
@@ -176,7 +173,6 @@ var textsJa = i18n.NewTextLines(`
 メンテナンス
 システムを軽く手入れします。書類や写真には触れません
 ヘルスモニタ
-CPU、メモリ、ディスク、ネットワーク、バッテリーの状況をリアルタイムで表示し、リソースを多く使っているプロセスを見つけます
 プロセス
 接続
 CPU
@@ -207,7 +203,6 @@ var textsKo = i18n.NewTextLines(`
 유지 관리
 문서나 사진은 건드리지 않고 시스템을 가볍게 관리합니다
 상태 모니터
-CPU, 메모리, 디스크, 네트워크, 배터리 사용 현황을 실시간으로 보고 리소스를 가장 많이 쓰는 프로세스를 찾습니다
 프로세스
 연결
 CPU
@@ -238,7 +233,6 @@ var textsZhHans = i18n.NewTextLines(`
 维护
 给系统做一次轻量保养，不会动你的文档和照片
 健康监测
-实时查看 CPU、内存、磁盘、网络和电池，找出最占资源的进程
 进程
 连接
 CPU
@@ -269,7 +263,6 @@ var textsZhHant = i18n.NewTextLines(`
 維護
 為系統做簡單的保養，不會動到你的文件和照片
 健康監測
-即時查看 CPU、記憶體、磁碟、網路和電池，找出最耗資源的處理程序
 處理程序
 連線
 CPU
@@ -496,13 +489,6 @@ func HealthTitle(cx *core.Scope) string { return textFor(cx, textHealthTitle) }
 
 // HealthTitle is the package's HealthTitle in the language of msgs.
 func (msgs Messages) HealthTitle() string { return msgs.text(textHealthTitle) }
-
-// HealthSubtitle says "See live CPU, memory, disk, network and battery use, and find the processes that take the most resources"
-// in the language the app shows under cx.
-func HealthSubtitle(cx *core.Scope) string { return textFor(cx, textHealthSubtitle) }
-
-// HealthSubtitle is the package's HealthSubtitle in the language of msgs.
-func (msgs Messages) HealthSubtitle() string { return msgs.text(textHealthSubtitle) }
 
 // ProcessesTitle says "Processes"
 // in the language the app shows under cx.

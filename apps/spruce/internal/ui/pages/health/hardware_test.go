@@ -24,15 +24,21 @@ import (
 // openHardware mounts the pages of the hardware as the shell does, r first.
 func openHardware(t *testing.T, r nav.Route, svc *healthfake.Service, deps health.Deps) *page {
 	t.Helper()
-	p := &page{t: t, svc: svc}
+	p := &page{t: t, svc: svc, fakes: newFakes(t)}
 	deps.Sysinfo = svc
 	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
-		storefake.Provide(cx, newFakes(t).Deps())
+		storefake.Provide(cx, p.fakes.Deps())
 		p.nav = nav.NewNavigator(cx, r)
 		nav.Key.Provide(cx, p.nav)
 		health.Provide(cx, deps)
-		return core.Dynamic(func(*core.Scope) core.Node { return core.Func(health.Pages[p.nav.Current()]) })
-	}, nsgotest.Size(1052, 820))
+		return core.Dynamic(func(*core.Scope) core.Node {
+			if page := health.Pages[p.nav.Current()]; page != nil {
+				return core.Func(page)
+			}
+			// Another package's page.
+			return nil
+		})
+	}, nsgotest.Size(1052, 820), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
 	p.WaitFor("id:"+string(r)+"-page", wait)
 	return p
 }
@@ -53,6 +59,7 @@ func cpuAt(sec int, percent float64) sysinfo.Vitals {
 func TestTheRangeMovesTheAverageAndIsKeptAcrossPages(t *testing.T) {
 	p := openHardware(t, nav.CPU, newService(), health.Deps{})
 	p.fill(cpuAt(0, 90), cpuAt(200, 20), cpuAt(202, 30))
+	p.Press("id:range-60")
 	p.has("cpu-page", "平均 25%   峰值 30%")
 	p.Press("id:range-600")
 	p.has("cpu-page", "平均 47%   峰值 90%")
@@ -90,9 +97,7 @@ func TestAboutCopiesTheFactsAndNamesNoOne(t *testing.T) {
 	svc := newService()
 	info := &svc.SystemInfo
 	info.ModelName, info.TotalMemory, info.Architecture, info.KernelVersion, info.HostName = "MacBook Pro", 48<<30, "arm64", "25.1.0", "somebodys-computer"
-	p := openHardware(t, nav.About, svc, health.Deps{Runner: execxtest.New(), Volumes: func(context.Context) []sysinfo.Volume {
-		return []sysinfo.Volume{{Mount: "/Volumes/Archive", Type: "exfat", DiskUsage: sysinfo.DiskUsage{Total: 2e12, Used: 1.9e12, Free: 1e11}}}
-	}})
+	p := openHardware(t, nav.About, svc, health.Deps{Runner: execxtest.New()})
 	p.fill(sample(0, nil))
 	p.has("about-computer", "Apple M4 Max · 48 GB")
 	for _, text := range []string{"MacBook Pro", "Mac16,8", "12 核（8 性能核 + 4 能效核）", "48 GB", "arm64"} {
@@ -101,7 +106,6 @@ func TestAboutCopiesTheFactsAndNamesNoOne(t *testing.T) {
 	for _, text := range []string{"macOS 26.1", "25B78", "3 天"} {
 		p.has("about-software", text)
 	}
-	p.WaitFor("id:about-page >> text:/Archive/", wait)
 	if p.Exists("text:/somebodys-computer/") {
 		t.Error("the page shows the computer's name")
 	}
@@ -136,4 +140,84 @@ func TestTheEnergyPageNamesWhatKeepsTheComputerAwake(t *testing.T) {
 	if n := len(p.Query(`id:energy-page >> text:"Music"`)); n != 1 {
 		t.Errorf("a program that asks twice has %d lines", n)
 	}
+}
+
+// The chart of the CPU's page shows its use or its temperature, which the page about its energy has only without a battery.
+func TestTheCPUPageShowsItsTemperature(t *testing.T) {
+	p := openHardware(t, nav.CPU, newService(), health.Deps{})
+	p.fill(cpuAt(0, 20))
+	if p.Exists("id:cpu-shows-heat") {
+		t.Error("a temperature nobody knows can be chosen")
+	}
+	hot := func(sec int, celsius float64) sysinfo.Vitals {
+		return sample(sec, func(v *sysinfo.Vitals) {
+			v.CPU.Percent = 20
+			v.Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: celsius}}
+		})
+	}
+	p.fill(hot(2, 50), hot(4, 60))
+	p.has("cpu-page", "20%")
+	p.Press("id:cpu-shows-heat")
+	p.has("cpu-page", "60 °C")
+	p.has("cpu-page", "平均 55 °C   峰值 60 °C")
+}
+
+// A volume opens in 空间透视: the system's its first page, any other a scan.
+func TestAVolumeOpensInSpace(t *testing.T) {
+	system, other := "/", "/Volumes/Archive"
+	if runtime.GOOS == "windows" {
+		system, other = "C:", "D:"
+		t.Setenv("SystemDrive", system)
+	}
+	p := openHardware(t, nav.Disk, newService(), health.Deps{Runner: execxtest.New(), Volumes: func(context.Context) []sysinfo.Volume {
+		return []sysinfo.Volume{{Mount: other, Type: "exfat", DiskUsage: sysinfo.DiskUsage{Total: 2e12, Used: 1.9e12, Free: 1e11}}, {Mount: system, Type: "apfs", DiskUsage: sysinfo.DiskUsage{Total: 494e9, Used: 249e9, Free: 245e9}}}
+	}})
+	p.WaitFor("id:volume-row-"+other, wait)
+	if a, b := p.Find("id:volume-row-"+system).WindowFrame().Origin.Y, p.Find("id:volume-row-"+other).WindowFrame().Origin.Y; a >= b {
+		t.Error("the system's volume is not first")
+	}
+	p.has("volume-row-"+system, "系统盘")
+	p.Press("id:volume-row-" + other)
+	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Space })
+	if got := p.nav.TakeSpacePath(); !strings.HasPrefix(got, other) {
+		t.Errorf("a scan of %q", got)
+	}
+	p.Post(func() { p.nav.Go(nav.Disk) })
+	p.WaitFor("id:volume-row-"+system, wait)
+	p.Press("id:volume-row-" + system)
+	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Space })
+	if got := p.nav.TakeSpacePath(); got != "" {
+		t.Errorf("the system's volume starts a scan of %q", got)
+	}
+}
+
+// The interfaces that carry the computer's traffic show, and the others behind a button.
+func TestTheNetworkPageListsTheInterfacesInUse(t *testing.T) {
+	card, tunnel := "en0", "utun3"
+	if runtime.GOOS == "windows" {
+		card, tunnel = "Ethernet", "Teredo Tunneling"
+	}
+	p := openHardware(t, nav.Network, newService(), health.Deps{})
+	p.fill(sample(0, func(v *sysinfo.Vitals) {
+		v.Interfaces = []sysinfo.Interface{{Name: tunnel, NetCount: sysinfo.NetCount{Received: 9e9}}, {Name: "idle"}, {Name: card, NetCount: sysinfo.NetCount{Received: 5e9, Sent: 1e9}, Rate: &sysinfo.NetworkIO{DownloadPerSec: 2e6}}}
+	}))
+	p.has("interface-"+card, health.FormatRate(2e6))
+	if p.Exists("id:interface-"+tunnel) || p.Exists("id:interface-idle") {
+		t.Error("an interface without traffic of its own shows")
+	}
+	p.has("interfaces-more", "显示其他 2 个")
+	p.Focus("id:interfaces-more")
+	p.Key("enter")
+	p.WaitFor("id:interface-"+tunnel, wait)
+	p.has("interfaces-more", "收起")
+	p.Press("id:all-connections")
+	p.WaitUntil(wait, func() bool { return p.nav.Current() == nav.Connections })
+}
+
+// The battery's chart always covers an hour: it moves too slowly for less.
+func TestTheBatteryChartCoversAnHour(t *testing.T) {
+	p := openHardware(t, nav.Energy, newService(), health.Deps{})
+	p.Press("id:range-60")
+	p.fill(sample(0, nil))
+	p.has("energy-page", "60 分钟前")
 }

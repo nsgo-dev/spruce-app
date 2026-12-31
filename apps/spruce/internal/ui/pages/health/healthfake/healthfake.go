@@ -130,7 +130,7 @@ func Info() sysinfo.SystemInfo {
 
 func ptr[T any](v T) *T { return &v }
 
-// Sample is a full sample at t: CPU 23%, memory 68% under warning pressure, a 494 GB disk, some disk and network traffic, a charging battery and two processes in each list.
+// Sample is a full sample at t: CPU 23%, memory 68% under warning pressure, a 494 GB disk, some disk and network traffic, a charging battery and three processes.
 func Sample(t time.Time) sysinfo.Vitals {
 	return sysinfo.Vitals{
 		At:      t,
@@ -142,6 +142,11 @@ func Sample(t time.Time) sysinfo.Vitals {
 		Battery: &sysinfo.BatteryStats{Present: true, Percent: 87, State: sysinfo.BatteryCharging, MinutesRemaining: ptr(38), CycleCount: ptr(213),
 			HealthPercent: ptr(89.2)},
 		Processes: &sysinfo.ProcessLists{
+			All: []sysinfo.ProcessUsage{
+				{PID: 812, Name: "Xcode", CPUPercent: ptr(148.2), Memory: ptr(uint64(3.1e9))},
+				{PID: 90, Name: "Safari", CPUPercent: ptr(4.26), Memory: ptr(uint64(1e9))},
+				{PID: 300, Name: "launchd-helper", Memory: ptr(uint64(2e9))},
+			},
 			TopCPU: []sysinfo.ProcessUsage{
 				{PID: 812, Name: "Xcode", CPUPercent: ptr(148.2), Memory: ptr(uint64(3.1e9))},
 				{PID: 90, Name: "Safari", CPUPercent: ptr(4.26), Memory: ptr(uint64(1e9))},

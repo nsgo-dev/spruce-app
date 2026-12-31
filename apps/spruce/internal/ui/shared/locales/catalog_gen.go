@@ -62,10 +62,9 @@ var Parameters = map[string][]string{
 	"ToastNotRecorded":  {"text"},
 	"UndoneAll":         {"restored"},
 	"UndoneSome":        {"restored", "failed"},
-	"MonitorFailed":     {"monitor"},
 	"AlertTitle":        {"name", "percent", "minutes"},
-	"AlertSub":          {"others", "monitor"},
-	"AlertSubUnit":      {"others", "unit", "monitor"},
+	"AlertSub":          {"others"},
+	"AlertSubUnit":      {"others", "unit"},
 	"ClearHistoryCount": {"count", "trash"},
 	"ClearHistoryAll":   {"trash"},
 	"LastClean":         {"when"},
@@ -87,10 +86,9 @@ type Translation struct {
 	ToastNotRecorded  func(text string) string
 	UndoneAll         func(restored int) string
 	UndoneSome        func(restored int, failed int) string
-	MonitorFailed     func(monitor string) string
 	AlertTitle        func(name string, percent int, minutes int) string
-	AlertSub          func(others int, monitor string) string
-	AlertSubUnit      func(others int, unit string, monitor string) string
+	AlertSub          func(others int) string
+	AlertSubUnit      func(others int, unit string) string
 	ClearHistoryCount func(count int, trash string) string
 	ClearHistoryAll   func(trash string) string
 	LastClean         func(when string) string
@@ -123,8 +121,6 @@ const (
 	textNotificationSettings
 	textPermissionGrant
 	textPermissionWaiting
-	textMonitorMac
-	textMonitorWindows
 	textMonitorUnitWindows
 	textAlertRegion
 	textAlertDetails
@@ -155,8 +151,6 @@ var keyOfText = [numTexts]string{
 	"notificationSettings",
 	"permissionGrant",
 	"permissionWaiting",
-	"monitorMac",
-	"monitorWindows",
 	"monitorUnitWindows",
 	"alertRegion",
 	"alertDetails",
@@ -185,8 +179,6 @@ Couldn't open Settings
 Open notification settings
 Grant access
 Waiting for access…
-Activity Monitor
-Task Manager
 Usage is measured against a single processor core. Task Manager measures against all cores and shows lower figures.
 CPU usage alert
 View details
@@ -215,8 +207,6 @@ OK
 通知設定を開く
 アクセスを許可
 許可を待っています…
-アクティビティモニタ
-タスク マネージャー
 使用率はプロセッサコア1個を基準に計算しています。タスク マネージャーはすべてのコアを基準にするため、より低い値が表示されます。
 CPU使用率の通知
 詳細を表示
@@ -245,8 +235,6 @@ var textsKo = i18n.NewTextLines(`
 알림 설정 열기
 접근 허용
 허용 대기 중…
-활성 상태 보기
-작업 관리자
 사용량은 프로세서 코어 하나를 기준으로 계산합니다. 작업 관리자는 모든 코어를 기준으로 계산하므로 더 낮은 값을 표시합니다.
 CPU 사용량 알림
 세부 정보 보기
@@ -275,8 +263,6 @@ var textsZhHans = i18n.NewTextLines(`
 打开通知设置
 去授权
 等待授权…
-活动监视器
-任务管理器
 占用按单个处理器核心计算，任务管理器按全部核心显示，数值会更低。
 CPU 占用提醒
 查看详情
@@ -305,8 +291,6 @@ var textsZhHant = i18n.NewTextLines(`
 打開通知設定
 授予權限
 正在等待授權…
-活動監視器
-工作管理員
 使用率以單一處理器核心計算；工作管理員以全部核心計算，顯示的數值會比較低。
 CPU 使用率提醒
 查看詳細資料
@@ -398,10 +382,9 @@ func init() {
 		i18n.MessageSpec{Key: "toastNotRecorded", Params: []i18n.Param{{Name: "text", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "undoneAll", Params: []i18n.Param{{Name: "restored", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "undoneSome", Params: []i18n.Param{{Name: "restored", Kind: i18n.ParamInt}, {Name: "failed", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "monitorFailed", Params: []i18n.Param{{Name: "monitor", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "alertTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "percent", Kind: i18n.ParamInt}, {Name: "minutes", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "alertSub", Params: []i18n.Param{{Name: "others", Kind: i18n.ParamInt}, {Name: "monitor", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "alertSubUnit", Params: []i18n.Param{{Name: "others", Kind: i18n.ParamInt}, {Name: "unit", Kind: i18n.ParamString}, {Name: "monitor", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "alertSub", Params: []i18n.Param{{Name: "others", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "alertSubUnit", Params: []i18n.Param{{Name: "others", Kind: i18n.ParamInt}, {Name: "unit", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "clearHistoryCount", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "clearHistoryAll", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "lastClean", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
@@ -461,9 +444,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.UndoneSome != nil {
 		s.UndoneSome = t.UndoneSome
-	}
-	if t.MonitorFailed != nil {
-		s.MonitorFailed = t.MonitorFailed
 	}
 	if t.AlertTitle != nil {
 		s.AlertTitle = t.AlertTitle
@@ -1068,24 +1048,6 @@ func PermissionWaiting(cx *core.Scope) string { return textFor(cx, textPermissio
 // PermissionWaiting is the package's PermissionWaiting in the language of msgs.
 func (msgs Messages) PermissionWaiting() string { return msgs.text(textPermissionWaiting) }
 
-// MonitorMac says "Activity Monitor"
-// in the language the app shows under cx.
-//
-// The macOS process monitor, as the system names it.
-func MonitorMac(cx *core.Scope) string { return textFor(cx, textMonitorMac) }
-
-// MonitorMac is the package's MonitorMac in the language of msgs.
-func (msgs Messages) MonitorMac() string { return msgs.text(textMonitorMac) }
-
-// MonitorWindows says "Task Manager"
-// in the language the app shows under cx.
-//
-// The Windows process monitor, as the system names it.
-func MonitorWindows(cx *core.Scope) string { return textFor(cx, textMonitorWindows) }
-
-// MonitorWindows is the package's MonitorWindows in the language of msgs.
-func (msgs Messages) MonitorWindows() string { return msgs.text(textMonitorWindows) }
-
 // MonitorUnitWindows says "Usage is measured against a single processor core. Task Manager measures against all cores and shows lower figures."
 // in the language the app shows under cx.
 //
@@ -1094,57 +1056,6 @@ func MonitorUnitWindows(cx *core.Scope) string { return textFor(cx, textMonitorU
 
 // MonitorUnitWindows is the package's MonitorUnitWindows in the language of msgs.
 func (msgs Messages) MonitorUnitWindows() string { return msgs.text(textMonitorUnitWindows) }
-
-// MonitorFailed says "Couldn't open {monitor}"
-// in the language the app shows under cx.
-//
-// monitor is Activity Monitor or Task Manager.
-func MonitorFailed(cx *core.Scope, monitor string) string { return For(cx).MonitorFailed(monitor) }
-
-// MonitorFailed is the package's MonitorFailed in the language of msgs.
-func (msgs Messages) MonitorFailed(monitor string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MonitorFailed(monitor))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "monitorFailed", monitor); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].MonitorFailed; f != nil {
-					return f(monitor)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "monitorFailed", monitor); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].MonitorFailed; f != nil {
-					return f(monitor)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Couldn't open " + msgs.arg(monitor)
-		case "ja":
-			return monitor + "を開けませんでした"
-		case "ko":
-			return monitor + "를 열 수 없습니다"
-		case "zh-Hans":
-			return "无法打开" + monitor
-		case "zh-Hant":
-			return "無法打開" + monitor
-		}
-	}
-}
 
 // AlertTitle says "{name} has used {percent, number}% CPU for {minutes, plural, one {# minute} other {# minutes}}"
 // in the language the app shows under cx.
@@ -1212,41 +1123,39 @@ func (msgs Messages) AlertTitle(name string, percent int, minutes int) string {
 	}
 }
 
-// AlertSub says "{others, plural, =0 {} one {# other process is using a lot of CPU as well. } other {# other processes are using a lot of CPU as well. }}If you aren't using it, take a look in {monitor}. High CPU alerts never end a process on their own."
+// AlertSub says "{others, plural, =0 {} one {# other process is using a lot of CPU as well. } other {# other processes are using a lot of CPU as well. }}If you aren't using it, you can quit it under Processes. High CPU alerts never end a process on their own."
 // in the language the app shows under cx.
 //
 // Under alertTitle; it is the process named there.
-func AlertSub(cx *core.Scope, others int, monitor string) string {
-	return For(cx).AlertSub(others, monitor)
-}
+func AlertSub(cx *core.Scope, others int) string { return For(cx).AlertSub(others) }
 
 // AlertSub is the package's AlertSub in the language of msgs.
-func (msgs Messages) AlertSub(others int, monitor string) string {
+func (msgs Messages) AlertSub(others int) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AlertSub(others, monitor))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AlertSub(others))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "alertSub", others, monitor); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "alertSub", others); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].AlertSub; f != nil {
-					return f(others, monitor)
+					return f(others)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "alertSub", others, monitor); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "alertSub", others); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].AlertSub; f != nil {
-					return f(others, monitor)
+					return f(others)
 				}
 			}
 		}
@@ -1265,9 +1174,7 @@ func (msgs Messages) AlertSub(others int, monitor string) string {
 					b.WriteString(" other processes are using a lot of CPU as well. ")
 				}
 			}
-			b.WriteString("If you aren't using it, take a look in ")
-			b.WriteString(msgs.arg(monitor))
-			b.WriteString(". High CPU alerts never end a process on their own.")
+			b.WriteString("If you aren't using it, you can quit it under Processes. High CPU alerts never end a process on their own.")
 			return b.String()
 		case "ja":
 			var b strings.Builder
@@ -1281,9 +1188,7 @@ func (msgs Messages) AlertSub(others int, monitor string) string {
 					b.WriteString("個のプロセスのCPU使用率が高くなっています。")
 				}
 			}
-			b.WriteString("ご自分で使っていない場合は、")
-			b.WriteString(monitor)
-			b.WriteString("で確認してみてください。高CPU使用率の通知がプロセスを自動的に終了することはありません。")
+			b.WriteString("ご自分で使っていない場合は、「プロセス」で終了できます。高CPU使用率の通知がプロセスを自動的に終了することはありません。")
 			return b.String()
 		case "ko":
 			var b strings.Builder
@@ -1297,9 +1202,7 @@ func (msgs Messages) AlertSub(others int, monitor string) string {
 					b.WriteString("개도 CPU를 많이 사용하고 있습니다. ")
 				}
 			}
-			b.WriteString("직접 사용하고 있는 것이 아니라면 ")
-			b.WriteString(monitor)
-			b.WriteString("에서 살펴보세요. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
+			b.WriteString("직접 사용하고 있는 것이 아니라면 '프로세스'에서 종료할 수 있습니다. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
 			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
@@ -1313,9 +1216,7 @@ func (msgs Messages) AlertSub(others int, monitor string) string {
 					b.WriteString(" 个进程也在高占用。")
 				}
 			}
-			b.WriteString("如果不是你正在用它，可以在")
-			b.WriteString(monitor)
-			b.WriteString("里看看。高占用提醒不会自动结束进程。")
+			b.WriteString("如果不是你正在用它，可以在「进程」里退出它。高占用提醒不会自动结束进程。")
 			return b.String()
 		case "zh-Hant":
 			var b strings.Builder
@@ -1329,49 +1230,47 @@ func (msgs Messages) AlertSub(others int, monitor string) string {
 					b.WriteString(" 個處理程序也佔用大量 CPU。")
 				}
 			}
-			b.WriteString("如果你沒有在使用它，可以到")
-			b.WriteString(monitor)
-			b.WriteString("看看。高 CPU 提醒不會自動結束處理程序。")
+			b.WriteString("如果你沒有在使用它，可以到「處理程序」結束它。高 CPU 提醒不會自動結束處理程序。")
 			return b.String()
 		}
 	}
 }
 
-// AlertSubUnit says "{others, plural, =0 {} one {# other process is using a lot of CPU as well. } other {# other processes are using a lot of CPU as well. }}{unit} If you aren't using it, take a look in {monitor}. High CPU alerts never end a process on their own."
+// AlertSubUnit says "{others, plural, =0 {} one {# other process is using a lot of CPU as well. } other {# other processes are using a lot of CPU as well. }}{unit} If you aren't using it, you can quit it under Processes. High CPU alerts never end a process on their own."
 // in the language the app shows under cx.
 //
 // As alertSub, with whole sentences, unit, about how the percentage is measured.
-func AlertSubUnit(cx *core.Scope, others int, unit string, monitor string) string {
-	return For(cx).AlertSubUnit(others, unit, monitor)
+func AlertSubUnit(cx *core.Scope, others int, unit string) string {
+	return For(cx).AlertSubUnit(others, unit)
 }
 
 // AlertSubUnit is the package's AlertSubUnit in the language of msgs.
-func (msgs Messages) AlertSubUnit(others int, unit string, monitor string) string {
+func (msgs Messages) AlertSubUnit(others int, unit string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AlertSubUnit(others, unit, monitor))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AlertSubUnit(others, unit))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "alertSubUnit", others, unit, monitor); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "alertSubUnit", others, unit); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].AlertSubUnit; f != nil {
-					return f(others, unit, monitor)
+					return f(others, unit)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "alertSubUnit", others, unit, monitor); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "alertSubUnit", others, unit); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].AlertSubUnit; f != nil {
-					return f(others, unit, monitor)
+					return f(others, unit)
 				}
 			}
 		}
@@ -1391,9 +1290,7 @@ func (msgs Messages) AlertSubUnit(others int, unit string, monitor string) strin
 				}
 			}
 			b.WriteString(msgs.arg(unit))
-			b.WriteString(" If you aren't using it, take a look in ")
-			b.WriteString(msgs.arg(monitor))
-			b.WriteString(". High CPU alerts never end a process on their own.")
+			b.WriteString(" If you aren't using it, you can quit it under Processes. High CPU alerts never end a process on their own.")
 			return b.String()
 		case "ja":
 			var b strings.Builder
@@ -1408,9 +1305,7 @@ func (msgs Messages) AlertSubUnit(others int, unit string, monitor string) strin
 				}
 			}
 			b.WriteString(unit)
-			b.WriteString("ご自分で使っていない場合は、")
-			b.WriteString(monitor)
-			b.WriteString("で確認してみてください。高CPU使用率の通知がプロセスを自動的に終了することはありません。")
+			b.WriteString("ご自分で使っていない場合は、「プロセス」で終了できます。高CPU使用率の通知がプロセスを自動的に終了することはありません。")
 			return b.String()
 		case "ko":
 			var b strings.Builder
@@ -1425,9 +1320,7 @@ func (msgs Messages) AlertSubUnit(others int, unit string, monitor string) strin
 				}
 			}
 			b.WriteString(unit)
-			b.WriteString(" 직접 사용하고 있는 것이 아니라면 ")
-			b.WriteString(monitor)
-			b.WriteString("에서 살펴보세요. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
+			b.WriteString(" 직접 사용하고 있는 것이 아니라면 '프로세스'에서 종료할 수 있습니다. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
 			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
@@ -1442,9 +1335,7 @@ func (msgs Messages) AlertSubUnit(others int, unit string, monitor string) strin
 				}
 			}
 			b.WriteString(unit)
-			b.WriteString("如果不是你正在用它，可以在")
-			b.WriteString(monitor)
-			b.WriteString("里看看。高占用提醒不会自动结束进程。")
+			b.WriteString("如果不是你正在用它，可以在「进程」里退出它。高占用提醒不会自动结束进程。")
 			return b.String()
 		case "zh-Hant":
 			var b strings.Builder
@@ -1459,9 +1350,7 @@ func (msgs Messages) AlertSubUnit(others int, unit string, monitor string) strin
 				}
 			}
 			b.WriteString(unit)
-			b.WriteString("如果你沒有在使用它，可以到")
-			b.WriteString(monitor)
-			b.WriteString("看看。高 CPU 提醒不會自動結束處理程序。")
+			b.WriteString("如果你沒有在使用它，可以到「處理程序」結束它。高 CPU 提醒不會自動結束處理程序。")
 			return b.String()
 		}
 	}
@@ -1479,7 +1368,7 @@ func (msgs Messages) AlertRegion() string { return msgs.text(textAlertRegion) }
 // AlertDetails says "View details"
 // in the language the app shows under cx.
 //
-// The button that opens Activity Monitor or Task Manager.
+// The button that opens the page Processes with that process selected.
 func AlertDetails(cx *core.Scope) string { return textFor(cx, textAlertDetails) }
 
 // AlertDetails is the package's AlertDetails in the language of msgs.

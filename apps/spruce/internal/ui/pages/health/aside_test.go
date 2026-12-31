@@ -89,6 +89,7 @@ func TestTablePageRisesAboveTheToast(t *testing.T) {
 		toast = core.NewSignal(cx, false)
 		kit.ToastShownKey.Provide(cx, toast.Get)
 		nav.Key.Provide(cx, nav.NewNavigator(cx, nav.Processes))
+		provideStores(t, cx)
 		Provide(cx, Deps{Sysinfo: &healthfake.Service{}})
 		return ProcessesPage(cx)
 	}, nsgotest.Size(800, 600), macDesktop)

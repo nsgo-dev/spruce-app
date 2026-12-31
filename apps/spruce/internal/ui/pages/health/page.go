@@ -1,6 +1,6 @@
 //go:build darwin || windows
 
-// Package health is the 健康监测 page: the CPU alert (as on 维护), the alert settings, live overview cards with two-minute sparklines, and the processes using the most CPU and memory. Sampling runs while the page is shown and stops when it goes.
+// Package health is the 健康监测 page and the pages about the hardware, the processes and the connections, which share its sampling.
 package health
 
 import (
@@ -15,42 +15,23 @@ import (
 	"spruce/apps/spruce/internal/ui/store"
 )
 
-// Page is the 健康监测 page.
-func Page(cx *core.Scope) core.Node {
-	s := NewState(cx, DepsKey.Use(cx).Sysinfo)
-	return translated(func(cx *core.Scope) core.Node { return healthPage(cx, s) })
-}
+func cpuAlert() core.Node { return shared.AlertBanner{} }
 
-func healthPage(cx *core.Scope, s *State) core.Node {
-	stores := store.Use(cx)
-	c := newCards(cx, s)
-	return kit.Page{TestID: "health-page", ScrollKey: nav.Health, Header: kit.PageHeader{Route: nav.Health}, Children: []core.Node{
-		shared.AlertBanner{},
-		watchErrorBanner(s), dashboardGrid(cx, s, c), alertSettings{settings: stores.Settings},
-		processSection{s: s, alerts: stores.Alerts},
-	}}
-}
-
-// alertSettings states the current high-CPU alert settings, which 设置 changes, and links there.
-type alertSettings struct {
-	settings *store.Settings
-}
-
-// Render implements core.Node.
-func (a alertSettings) Render(cx *core.Scope) core.Node {
-	pal, m := kit.PaletteOf(cx), locales.For(cx)
+// alertNote states what the high CPU alert is set to and links to 设置, which changes it.
+func alertNote(cx *core.Scope) core.Node {
+	pal, m, settings := kit.PaletteOf(cx), locales.For(cx), store.Use(cx).Settings
 	text := func() string {
-		if !a.settings.Loaded() {
+		if !settings.Loaded() {
 			return m.AlertReading()
 		}
-		h := a.settings.Value().Health
+		h := settings.Value().Health
 		if !h.Enabled {
 			return m.AlertOff()
 		}
 		return m.AlertOn(h.CPUThreshold, h.SustainMinutes)
 	}
 	link := func() string {
-		if a.settings.Loaded() && !a.settings.Value().Health.Enabled {
+		if settings.Loaded() && !settings.Value().Health.Enabled {
 			return m.AlertTurnOn()
 		}
 		return m.AlertAdjust()
@@ -58,56 +39,29 @@ func (a alertSettings) Render(cx *core.Scope) core.Node {
 	statement := kit.TextFunc(text, kit.FontBody, kit.Regular, pal.TextSecondary)
 	statement.Style.FlexShrink, statement.Style.MinWidth = core.Shrink(1), core.Pt(0)
 	return core.View{Role: core.RoleRegion, Label: m.AlertLabel(), TestID: "alert-settings",
-		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween,
-			RowGap: 8, ColumnGap: 16, Padding: core.Symmetric(12, 20), CornerRadius: kit.RadiusCard, Background: pal.SurfaceCardMuted,
-			BorderWidth: 1, BorderColor: pal.BorderCard},
+		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 4, ColumnGap: 10, Padding: core.Symmetric(0, 2)},
 		Children: []core.Node{
 			statement,
 			kit.Link{Start: true, Text: link, TestID: "alert-settings-link", OnPress: func() { nav.Use(cx).GoSettings(nav.SettingsHealth) }},
 		}}
 }
 
-// processSection is the page's process lists under their heading, with the button that opens the system's monitor and the note on what the figures count.
-type processSection struct {
-	s      *State
-	alerts *store.Alerts
-}
-
-// Render implements core.Node.
-func (p processSection) Render(cx *core.Scope) core.Node {
-	pal, m := kit.PaletteOf(cx), locales.For(cx)
-	open, openError := m.OpenMonitorMac(), m.OpenMonitorMacError()
+// systemMonitor are the button that opens the system's own monitor and the line that says it could not.
+func systemMonitor(cx *core.Scope) (open, problem core.Node) {
+	m, alerts := locales.For(cx), store.Use(cx).Alerts
+	label, failure := m.OpenMonitorMac(), m.OpenMonitorMacError()
 	if runtime.GOOS == "windows" {
-		open, openError = m.OpenMonitorWindows(), m.OpenMonitorWindowsError()
+		label, failure = m.OpenMonitorWindows(), m.OpenMonitorWindowsError()
 	}
-	openFailed := core.NewSignal(cx, false)
-	head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Gap: 12},
-		Children: []core.Node{
-			core.Text{Content: m.Processes(), Role: core.RoleHeader, Style: core.Style{FontFamily: kit.FontSans(), FontWeight: kit.Semibold,
-				FontSize: kit.FontCardTitle, Color: pal.Text}},
-			kit.Button{Text: open, Variant: kit.ButtonGhost, TestID: "open-monitor", OnPress: func() {
-				openFailed.Set(false)
-				p.alerts.OpenSystemMonitor(func(err error) { openFailed.Set(err != nil) })
-			}},
-		}}
-	grid := core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", Gap: 14},
-		Children: []core.Node{
-			processTable{Title: m.TopCPU(), Sorted: byCPU, TestID: "top-cpu", Latest: p.s.Latest},
-			processTable{Title: m.TopMemory(), Sorted: byMemory, TestID: "top-memory", Latest: p.s.Latest},
-		}}
-	return core.View{Role: core.RoleRegion, Label: m.Processes(), Style: core.Style{Gap: 12}, Children: []core.Node{
-		head,
-		kit.ErrorLine{TestID: "open-monitor-error", Text: func() string {
-			if openFailed.Get() {
-				return openError
-			}
-			return ""
-		}},
-		grid,
-		core.Text{Content: ProcessFootnote(m, runtime.GOOS), Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, LineHeightMultiple: 1.6,
-			Color: pal.TextMuted}},
+	failed := core.NewSignal(cx, false)
+	open = kit.Button{Text: label, Variant: kit.ButtonLink, TestID: "open-monitor", OnPress: func() {
+		failed.Set(false)
+		alerts.OpenSystemMonitor(func(err error) { failed.Set(err != nil) })
+	}}
+	return open, kit.ErrorLine{TestID: "open-monitor-error", Text: func() string {
+		if failed.Get() {
+			return failure
+		}
+		return ""
 	}}
 }
-
-func cpuAlert() core.Node                  { return shared.AlertBanner{} }
-func energyAlert(cx *core.Scope) core.Node { return alertSettings{settings: store.Use(cx).Settings} }

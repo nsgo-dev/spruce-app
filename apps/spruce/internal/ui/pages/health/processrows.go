@@ -23,6 +23,8 @@ const (
 	colWrite   column = "write"
 	colDisk    column = "disk"
 	colNetwork column = "network"
+	colDown    column = "down"
+	colUp      column = "up"
 	colEnergy  column = "energy"
 	colThreads column = "threads"
 	colTime    column = "time"
@@ -40,9 +42,15 @@ func (c column) title(m locales.Messages) string {
 	case colWrite:
 		return m.ColumnWrite()
 	case colEnergy:
-		return "W"
+		return m.ColumnPower()
+	case colNetwork:
+		return m.CardNetwork()
+	case colDown:
+		return m.Download()
+	case colUp:
+		return m.Upload()
 	}
-	return "CPU"
+	return m.ColumnOneCore()
 }
 
 // processRow is a row of the table: a process, or an app with what its processes use together. An app has no PID and no start, so nothing can take it for a process to quit.
@@ -262,6 +270,14 @@ func rowValue(p processRow, by column) float64 {
 	case colNetwork:
 		if p.Net != nil {
 			return p.Net.DownloadPerSec + p.Net.UploadPerSec
+		}
+	case colDown:
+		if p.Net != nil {
+			return p.Net.DownloadPerSec
+		}
+	case colUp:
+		if p.Net != nil {
+			return p.Net.UploadPerSec
 		}
 	case colEnergy:
 		if p.Watts != nil {

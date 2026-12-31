@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo/i18n"
 
 	spruceapp "spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/health"
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/format"
@@ -70,7 +71,7 @@ func App(d Deps) func(app *core.Scope) {
 		hasIcon := func() bool { return stores.Settings.Value().HasTrayIcon(goos) }
 		notices := newStartupNotices(app, d, stores, navigator, log)
 		w := &windows{host: host, nav: navigator, keepsRunning: func() bool { return core.Untracked(app, keepsRunning) }, hasIcon: func() bool { return core.Untracked(app, hasIcon) },
-			blocked: func() bool { return core.Untracked(app, stores.Block.Blocked) }, busy: busy}
+			blocked: func() bool { return core.Untracked(app, stores.Block.Blocked) }, busy: busy, alerts: func() []health.Alert { return core.Untracked(app, stores.Alerts.List) }}
 		w.view = func(cx *core.Scope) core.Node { return Root(cx, stores.Block, frame, w.gate, notices) }
 		mountQuit(app, d, w)
 		mountMenu(app, stores, w)

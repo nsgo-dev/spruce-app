@@ -128,6 +128,7 @@ const (
 	textMenuPreview
 	textMenuUp
 	textMenuTrash
+	textMenuQuitProcess
 	textMenuCheckAgain
 	textMenuFind
 	textMenuBack
@@ -193,6 +194,7 @@ var keyOfText = [numTexts]string{
 	"menuPreview",
 	"menuUp",
 	"menuTrash",
+	"menuQuitProcess",
 	"menuCheckAgain",
 	"menuFind",
 	"menuBack",
@@ -256,6 +258,7 @@ Open
 Quick Look
 Enclosing folder
 Move to Trash
+Quit process…
 Check again
 Find
 Back
@@ -319,6 +322,7 @@ Spruceを終了
 クイックルック
 内包しているフォルダ
 ゴミ箱に移動
+プロセスを終了…
 再チェック
 検索
 戻る
@@ -382,6 +386,7 @@ Spruce 종료
 훑어보기
 상위 폴더
 휴지통으로 옮기기
+프로세스 종료…
 다시 확인
 찾기
 뒤로
@@ -445,6 +450,7 @@ var textsZhHans = i18n.NewTextLines(`
 快速查看
 上层文件夹
 移到废纸篓
+退出进程…
 重新检查
 查找
 返回
@@ -508,6 +514,7 @@ var textsZhHant = i18n.NewTextLines(`
 快速查看
 上層資料夾
 移到垃圾桶
+結束處理程序…
 重新檢查
 尋找
 返回
@@ -873,6 +880,13 @@ func MenuTrash(cx *core.Scope) string { return textFor(cx, textMenuTrash) }
 
 // MenuTrash is the package's MenuTrash in the language of msgs.
 func (msgs Messages) MenuTrash() string { return msgs.text(textMenuTrash) }
+
+// MenuQuitProcess says "Quit process…"
+// in the language the app shows under cx.
+func MenuQuitProcess(cx *core.Scope) string { return textFor(cx, textMenuQuitProcess) }
+
+// MenuQuitProcess is the package's MenuQuitProcess in the language of msgs.
+func (msgs Messages) MenuQuitProcess() string { return msgs.text(textMenuQuitProcess) }
 
 // MenuCheckAgain says "Check again"
 // in the language the app shows under cx.

@@ -54,6 +54,9 @@ func FormatWatts(w float64) string {
 	return strconv.FormatFloat(w, 'f', 1, 64) + " W"
 }
 
+// FormatHeat renders a temperature, e.g. "52 °C".
+func FormatHeat(celsius float64) string { return strconv.FormatFloat(celsius, 'f', 0, 64) + " °C" }
+
 // FormatRate renders a throughput in bytes per second, e.g. "1.2 MB/s".
 func FormatRate(bytesPerSecond float64) string { return FormatBytes(bytesPerSecond) + "/s" }
 
@@ -208,15 +211,6 @@ func UptimeText(m locales.Messages, info sysinfo.SystemInfo, latest *sysinfo.Vit
 	return FormatUptime(m, latest.At.Sub(info.BootTime))
 }
 
-// CoresLabel is what assistive technology says for the per-core bars, e.g. "Use of each core: 10%, 40%, 5%, 39%".
-func CoresLabel(m locales.Messages, perCore []float64) string {
-	parts := make([]string, len(perCore))
-	for i, p := range perCore {
-		parts[i] = FormatPercent(p)
-	}
-	return m.CoresUse(strings.Join(parts, m.ListSeparator()))
-}
-
 // startedText is when a process started, to the second in local time and without the year, as its inspector shows it; "" where that is unknown.
 func startedText(cx *core.Scope, m locales.Messages, p sysinfo.ProcessUsage) string {
 	if p.Created <= 0 {
@@ -285,14 +279,6 @@ func SwapLabel(m locales.Messages, goos string) string {
 		return m.SwapPageFile()
 	}
 	return m.SwapSpace()
-}
-
-// ProcessFootnote is the note under the process lists: what the CPU figure counts on this system, and when a quit is allowed.
-func ProcessFootnote(m locales.Messages, goos string) string {
-	if goos == "windows" {
-		return m.FootnoteWindows()
-	}
-	return m.FootnoteMac()
 }
 
 // ProcessCPU is a process list's CPU cell, "—" when unknown.

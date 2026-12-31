@@ -113,7 +113,7 @@ func TestApplicationMenuInEnglish(t *testing.T) {
 	}
 	for title, want := range map[string][]string{
 		"Spruce":  {"Check for updates…", "Settings…", "Quit Spruce"},
-		"Actions": {"Open", "Show in Finder", "Quick Look", "Enclosing folder", "Move to Trash"},
+		"Actions": {"Open", "Show in Finder", "Quick Look", "Enclosing folder", "Move to Trash", "Quit process…"},
 		"View":    {"Check again", "Find"},
 		"Help":    {"Spruce help", "Release notes", "Report a problem"},
 	} {

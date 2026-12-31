@@ -6,6 +6,7 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/health/locales"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -14,7 +15,7 @@ import (
 	"spruce/apps/spruce/internal/ui/nav"
 )
 
-func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() string, actions ...core.Node) core.Node {
+func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() string) core.Node {
 	p := kit.PaletteOf(cx)
 	title := kit.Text(route.Title(cx), kit.FontTitle, kit.Bold, p.Text)
 	title.Role = core.RoleHeader
@@ -46,9 +47,6 @@ func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() stri
 		}, 12, kit.Medium, p.TextSecondary))
 		row.Children = append(row.Children, core.View{Tooltip: kit.TooltipOf(p, locales.For(cx).LastSample()), Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5}, Children: []core.Node{core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Children: []core.Node{pauseButton(m, s)}}, kit.Glyph{Name: "page/health", Size: 15, Color: p.TextMuted}, time}})
 	}
-	if len(actions) > 0 {
-		row.Children = append(row.Children, core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Children: actions})
-	}
 	row.Style.Padding = core.Edges{Top: 20, Right: desktop.TitleBar(cx).Right}
 	row.Style.Gap = 16
 	return row
@@ -68,6 +66,16 @@ type historyPlot struct {
 	id    string
 	chart func() Chart
 	unit  plotUnit
+	// hour always shows the last hour, for what changes too slowly for the shorter ranges, and keeps the pointer to itself, as its place means another time here than on the other charts.
+	hour bool
+}
+
+// seconds is how far back the chart reaches.
+func (g historyPlot) seconds() int {
+	if g.hour {
+		return pointsSpan
+	}
+	return g.state.span.Get()
 }
 
 // visible excludes older peaks when zooming in without changing the history.
@@ -113,7 +121,7 @@ func (g historyPlot) format(n float64) string {
 	case powerPlot:
 		return fmt.Sprintf("%.0f W", n)
 	case temperaturePlot:
-		return fmt.Sprintf("%.0f°C", n)
+		return FormatHeat(n)
 	case ratePlot:
 		return FormatRate(n)
 	default:
@@ -122,7 +130,7 @@ func (g historyPlot) format(n float64) string {
 }
 
 func (g historyPlot) scale() float64 {
-	chart := g.chart().visible(g.state.span.Get())
+	chart := g.chart().visible(g.seconds())
 	switch g.unit {
 	case ratePlot:
 		return chart.Top(0, minRateTop)
@@ -138,7 +146,10 @@ func (g historyPlot) scale() float64 {
 func (g historyPlot) Render(cx *core.Scope) core.Node {
 	p := kit.PaletteOf(cx)
 	blue, slate := kit.ActivityColors(p)
-	span, cursor := g.state.span.Get, g.state.cursor
+	span, cursor := g.seconds, g.state.cursor
+	if g.hour {
+		cursor = core.NewSignal(cx, -1.0)
+	}
 	var width core.Points
 	hover := func(e core.MouseEvent) {
 		if width > 8 {
@@ -269,20 +280,30 @@ func (g historyPlot) Render(cx *core.Scope) core.Node {
 }
 
 // The primary value and legend occupy a stable column as the plot scales.
-func chartCard(cx *core.Scope, g historyPlot, lead core.Node, below ...core.Node) core.Node {
+func chartCard(cx *core.Scope, plot, lead core.Node, below ...core.Node) core.Node {
 	p := kit.PaletteOf(cx)
-	row := line(core.View{Style: core.Style{Width: core.Pt(184), Gap: 4}, Children: []core.Node{lead}}, flexible(g))
+	row := line(core.View{Style: core.Style{Width: core.Pt(184), Gap: 4}, Children: []core.Node{lead}}, flexible(plot))
 	row.Style.Gap = 20
 	nodes := []core.Node{row}
 	if len(below) > 0 {
 		nodes = append(nodes, core.View{Style: core.Style{Gap: 13, Padding: core.Edges{Top: 15}, Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: below})
 	}
-	return kit.Card{Padding: core.Symmetric(18, 22), Gap: 17, Children: nodes}
+	return kit.Card{Padding: core.Symmetric(18, 20), Gap: 17, Children: nodes}
 }
 
 func mainReading(p kit.Palette, label string, value, caption func() string) core.Node {
+	return reading(p, leadLabel(p, label), value, caption)
+}
+
+// leadLabel names a chart's figure.
+func leadLabel(p kit.Palette, label string) core.Node {
+	return kit.Text(label, 13, kit.Medium, p.TextSecondary)
+}
+
+// reading is a chart's figure under head, which says what it is.
+func reading(p kit.Palette, head core.Node, value, caption func() string) core.Node {
 	return core.View{Style: core.Style{Gap: 5}, Children: []core.Node{
-		kit.Text(label, 13, kit.Medium, p.TextSecondary),
+		head,
 		kit.Tabular(kit.TextFunc(value, 38, kit.Bold, p.Text)),
 		kit.TextFunc(caption, 13, kit.Regular, p.TextSecondary),
 	}}
@@ -304,7 +325,11 @@ func pairedRates(p kit.Palette, first, second string, values func() (string, str
 	return core.View{Style: core.Style{Gap: 16}, Children: []core.Node{stat(first, primary, true), stat(second, secondary, false)}}
 }
 
-type fact struct{ name, value string }
+// fact is a figure under its name, with the color it has in a chart, 0 for none.
+type fact struct {
+	name, value string
+	color       core.Color
+}
 
 func facts(p kit.Palette, items ...fact) core.View { return factRow(p, items, nil) }
 
@@ -330,7 +355,7 @@ func factRows(p kit.Palette, rows ...[]fact) core.Node {
 
 // grow is the fact's share of its row, more for a long value.
 func (f fact) grow() float32 {
-	if len(f.value) > 15 {
+	if utf8.RuneCountInString(f.value) > 15 {
 		return 1.6
 	}
 	return 1
@@ -338,7 +363,7 @@ func (f fact) grow() float32 {
 
 func factRow(p kit.Palette, items []fact, widths []float32) core.View {
 	row := line()
-	row.Style.Gap = 14
+	row.Style.Gap, row.Style.AlignItems = 14, core.AlignStretch
 	column := func(i int, grow float32) core.View {
 		item := core.View{Style: core.Style{FlexGrow: grow, FlexBasis: core.Pt(0), MinWidth: core.Pt(0), Gap: 4}}
 		if i > 0 {
@@ -352,7 +377,11 @@ func factRow(p kit.Palette, items []fact, widths []float32) core.View {
 			grow = widths[i]
 		}
 		item := column(i, grow)
-		item.Children = []core.Node{kit.Text(v.name, 12, kit.Regular, p.TextSecondary), kit.Tabular(kit.Text(v.value, 16, kit.Semibold, p.Text))}
+		var name core.Node = kit.Text(v.name, 12, kit.Regular, p.TextSecondary)
+		if v.color != 0 {
+			name = core.HStack(core.Style{AlignItems: core.AlignCenter, Gap: 6}, swatch(v.color), name)
+		}
+		item.Children = []core.Node{name, kit.Tabular(kit.Text(v.value, 16, kit.Semibold, p.Text))}
 		if i > 0 {
 			item.Style.Borders = core.Edges{Left: 1}
 			item.Style.BorderColor = p.BorderSubtle

@@ -99,7 +99,7 @@ func TestConnectionsPause(t *testing.T) {
 	show(rows...)
 	a.WaitFor(`text:"3 个连接 · 2 个进程"`, 5*time.Second)
 	a.WaitFor("id:"+connectionTableID+" >> text:监听中", time.Second)
-	if texts := tabletest.Texts(tabletest.Row(t, a, connectionTableID, connectionID(rows[2]))); !slices.Contains(texts, "*") || !slices.Contains(texts, "监听中") {
+	if texts := tabletest.Texts(tabletest.Row(t, a, connectionTableID, connectionID(rows[2]))); !slices.Contains(texts, "监听 *:80") || !slices.Contains(texts, "监听中") {
 		t.Errorf("a listening socket reads %q", texts)
 	}
 	a.Press("id:pause")

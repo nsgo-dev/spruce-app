@@ -73,11 +73,7 @@ func screenSamples(end time.Time) []sysinfo.Vitals {
 		v.CPU.Percent, v.CPU.PerCore = cpu, perCore
 		v.CPU.UserPercent, v.CPU.SystemPercent = cpu*.72, cpu*.28
 		v.GPU = &sysinfo.GPUStats{Model: "Apple M4 Pro", UtilizationPercent: 20 + 12*math.Sin(f/5), MemoryInUse: 1400000000}
-		v.Processes.All = []sysinfo.ProcessUsage{
-			{PID: 812, Created: end.Add(-time.Hour).UnixMilli(), Name: "Xcode", Command: "Xcode", Executable: "/Applications/Xcode.app/Contents/MacOS/Xcode", CPUPercent: &cpu, Memory: v.Processes.TopCPU[0].Memory},
-			{PID: 90, Created: end.Add(-10 * time.Minute).UnixMilli(), Name: "Safari", Command: "Safari", Executable: "/Applications/Safari.app/Contents/MacOS/Safari", CPUPercent: v.Processes.TopCPU[1].CPUPercent, Memory: v.Processes.TopCPU[1].Memory},
-			{PID: 815, Parent: 812, Created: end.Add(-5 * time.Minute).UnixMilli(), Name: "Xcode", Command: "SourceKitService", CPUPercent: v.Processes.TopCPU[1].CPUPercent, Memory: v.Processes.TopMemory[1].Memory},
-		}
+		v.Processes.All = busyMac(v.At, 60).Processes.All
 		v.Memory.Total = 36 << 30
 		v.Memory.Percent = 70 + 3*math.Sin(f/9)
 		v.Memory.Used = uint64(v.Memory.Percent / 100 * float64(v.Memory.Total))
@@ -98,7 +94,7 @@ func samplePoints(end time.Time) []sysinfo.Point {
 		f := at.Sub(end).Seconds() / 60
 		cpu := 32 + 14*math.Sin(f/4) + 7*math.Sin(f*1.3) + 3*math.Sin(f*5)
 		out = append(out, sysinfo.Point{At: at.Round(0),
-			HasCPU: true, CPUPercent: cpu, CPUUser: cpu * .72, CPUSystem: cpu * .28,
+			HasCPU: true, CPUPercent: cpu, CPUUser: cpu * .72, CPUSystem: cpu * .28, HasCPUHeat: true, CPUCelsius: 48 + cpu*.3,
 			HasMemory: true, MemoryPercent: 68 + 4*math.Sin(f/11) + math.Sin(f/2),
 			HasGPU: true, GPUPercent: 18 + 9*math.Sin(f/5) + 5*math.Sin(f*1.9),
 			HasDiskIO: true, DiskReadPerSec: 1.8e6 + 1.2e6*math.Sin(f/3) + 5e5*math.Sin(f*2.3), DiskWritePerSec: 9e5 + 6e5*math.Cos(f/4),
@@ -140,9 +136,11 @@ func TestScreensHealth(t *testing.T) {
 	waitSamples(a, `id:card-cpu >> text:"`+health.FormatPercent(last.CPU.Percent)+`"`)
 	a.Screenshot("health-idle")
 
-	a.Scroll("id:health-page", 1000)
-	a.Screenshot("health-processes")
-	a.Scroll("id:health-page", -1000)
+	a.Resize(960, 680)
+	a.Settle()
+	a.Screenshot("health-small")
+	a.Resize(1280, 820)
+	a.Settle()
 
 	noBattery := healthfake.Sample(end.Add(2 * time.Second))
 	noBattery.CPU.Percent = 12
@@ -161,12 +159,10 @@ func TestScreensProcessInspector(t *testing.T) {
 	a.WaitFor("id:processes-page", 10*time.Second)
 	a.WaitUntil(10*time.Second, func() bool { n, open := svc.Watches(); return n == 2 && open })
 	samples := screenSamples(time.Now())
-	xcode := samples[len(samples)-1].Processes.All[0]
-	row := fmt.Sprintf("id:process-table-row-%d-%d", xcode.PID, xcode.Created)
+	first := samples[len(samples)-1].Processes.All[0]
+	row := fmt.Sprintf("id:process-table-row-%d-%d", first.PID, first.Created)
 	svc.Send(samples...)
-	waitSamples(a, row)
-	a.Press("id:process-group")
-	a.WaitFor("id:process-table-row-app-Xcode", 10*time.Second)
+	waitSamples(a, "id:process-table-row-app-"+first.Name)
 	a.Screenshot("health-grouped")
 	a.Press("id:process-separate")
 	a.WaitFor(row, 10*time.Second)
@@ -197,7 +193,7 @@ func TestHardwarePagesFitLongerTexts(t *testing.T) {
 				a.Advance(50 * time.Millisecond)
 			}
 			if r == nav.Processes {
-				row := fmt.Sprintf("id:process-table-row-%d-%d", last.Processes.All[0].PID, last.Processes.All[0].Created)
+				row := "id:process-table-row-app-" + last.Processes.All[0].Name
 				a.WaitFor(row, 10*time.Second)
 				a.Press(row)
 				a.WaitFor("id:process-inspector", 10*time.Second)
@@ -237,7 +233,7 @@ func TestScreensHardware(t *testing.T) {
 	info := healthfake.Info()
 	info.CPUModel = "Apple M4 Pro"
 	svc := &healthfake.Service{SystemInfo: info, Kept: samplePoints(time.Now())}
-	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: sampleConnections{}, Volumes: sampleVolumes}})
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: new(sampleConnections), Volumes: sampleVolumes}})
 	a.WaitUntil(10*time.Second, func() bool { _, open := svc.Watches(); return open })
 	a.Resize(960, 680)
 	a.Settle()
@@ -251,7 +247,9 @@ func TestScreensHardware(t *testing.T) {
 		a.WaitUntil(10*time.Second, func() bool { n, open := svc.Watches(); return open && n == i+2 })
 		samples := screenSamples(time.Now())
 		last := &samples[len(samples)-1]
-		last.Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: 52.4}, {Name: "GPU", Celsius: 46.8}}
+		for i := range samples {
+			samples[i].Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: 48 + samples[i].CPU.Percent*.3}, {Name: "GPU", Celsius: 46.8}, {Name: "NAND CH0 temp", Celsius: 38.2}, {Name: "PMU tdev1", Celsius: 44.1}, {Name: "gas gauge battery", Celsius: 31.2}}
+		}
 		last.Battery.SystemWatts = new(34.2)
 		last.Battery.PowerWatts = new(17.1)
 		last.Battery.FullChargeMAh, last.Battery.DesignMAh, last.Battery.Celsius, last.Battery.AdapterWatts = new(5512), new(6249), new(31.2), new(96.)
@@ -264,16 +262,20 @@ func TestScreensHardware(t *testing.T) {
 		last.Interfaces = []sysinfo.Interface{
 			{Name: "en0", NetCount: sysinfo.NetCount{Received: 67e8, Sent: 23e8}, Rate: last.Network},
 			{Name: "utun1", NetCount: sysinfo.NetCount{Received: 791e6, Sent: 18e6}, Rate: &sysinfo.NetworkIO{DownloadPerSec: 41e3, UploadPerSec: 80}},
+			{Name: "en5", NetCount: sysinfo.NetCount{Received: 48e6, Sent: 12e6}, Rate: &sysinfo.NetworkIO{}},
+			{Name: "awdl0", NetCount: sysinfo.NetCount{Received: 1e6, Sent: 3e6}, Rate: &sysinfo.NetworkIO{}},
+			{Name: "bridge0", Rate: &sysinfo.NetworkIO{}},
+			{Name: "en1", Rate: &sysinfo.NetworkIO{}},
 		}
-		// The process tables and app totals must describe the same sample.
-		procs := last.Processes.All
-		procs[0].Watts, procs[1].Watts, procs[2].Watts = new(3.18), new(.71), new(.43)
-		procs[0].Disk = last.DiskIO
-		procs[1].Disk = &sysinfo.DiskIO{ReadPerSec: 22e3, WritePerSec: 850}
-		last.Processes.TopCPU = procs
-		last.Processes.TopMemory = []sysinfo.ProcessUsage{procs[0], procs[2], procs[1]}
 		svc.Send(samples...)
 		a.Advance(350 * time.Millisecond)
+		if page == "network" {
+			// The traffic takes two reads.
+			for range 12 {
+				a.Advance(500 * time.Millisecond)
+				a.Settle()
+			}
+		}
 		a.Settle()
 		if v := a.Find("id:" + page + "-page-chart"); v == nil || v.Frame.Size.Width < 260 || v.Frame.Size.Height < 100 {
 			t.Fatalf("%s needs a legible history chart", page)
@@ -304,24 +306,18 @@ func sampleVolumes(context.Context) []sysinfo.Volume {
 	}
 }
 
-type sampleConnections struct{}
+type sampleConnections struct{ nettop }
 
-func (sampleConnections) Run(_ context.Context, cmd execx.Command) (execx.Output, error) {
+func (s *sampleConnections) Run(ctx context.Context, cmd execx.Command) (execx.Output, error) {
 	if strings.HasSuffix(cmd.Name, "pmset") {
 		return execx.Output{Stdout: []byte("   pid 803(Music): [0x1] 00:12:41 PreventUserIdleSystemSleep named: \"a\"\n   pid 802(TV): [0x3] 00:02:10 PreventUserIdleDisplaySleep named: \"b\"\n")}, nil
 	}
-	return execx.Output{Stdout: []byte(`,interface,state,bytes_in,bytes_out,rtt_avg,
-Safari.90,,,50000,6000,,
-tcp4 192.0.2.2:50102<->198.51.100.93:443,en0,Established,40000,4000,12 ms,
-tcp4 192.0.2.2:50103<->198.51.100.2:443,en0,Established,10000,2000,4 ms,
-Xcode.812,,,0,0,,
-tcp4 127.0.0.1:5050<->*:*,,Listen,,,,
-`)}, nil
+	return s.nettop.Run(ctx, cmd)
 }
 
 func TestScreensHardwareDark(t *testing.T) {
 	svc := &healthfake.Service{SystemInfo: sysinfo.SystemInfo{CPUModel: "Intel Xeon W", LogicalCores: 24, PhysicalCores: 12}}
-	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: sampleConnections{}, Volumes: sampleVolumes}})
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: new(sampleConnections), Volumes: sampleVolumes}})
 	a.Press("id:nav-settings")
 	a.WaitFor("id:appearance-dark", 10*time.Second)
 	a.Press("id:appearance-dark")
@@ -343,7 +339,6 @@ func TestScreensHardwareDark(t *testing.T) {
 			samples[i].GPU.Device = &sysinfo.GPUDevice{FreeVRAM: new(uint64(9323315200)), CoreMHz: new(330.), MemoryMHz: new(1988.), FanRPM: new(0.), Power: new(38 + 12*math.Sin(float64(i)/3)), Temperature: new(52 + 4*math.Sin(float64(i)/8))}
 
 		}
-		last.Processes.TopCPU = last.Processes.All
 		svc.Send(samples...)
 		a.Advance(350 * time.Millisecond)
 		a.Settle()
@@ -365,7 +360,7 @@ func TestScreensHardwareDark(t *testing.T) {
 
 func TestScreensHardwareConnections(t *testing.T) {
 	svc := &healthfake.Service{SystemInfo: healthfake.Info()}
-	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: sampleConnections{}, Volumes: sampleVolumes}})
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: new(sampleConnections), Volumes: sampleVolumes}})
 	a.Press("id:nav-connections")
 	a.WaitFor("id:connection-search", 10*time.Second)
 	a.Resize(960, 680)
@@ -383,7 +378,7 @@ func TestScreensAboutThisMac(t *testing.T) {
 	info.CPUModel, info.ModelName, info.KernelVersion, info.Architecture = "Apple M4 Pro", "MacBook Pro", "25.1.0", "arm64"
 	info.TotalMemory = 36 << 30
 	svc := &healthfake.Service{SystemInfo: info}
-	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: sampleConnections{}, Volumes: sampleVolumes}})
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: new(sampleConnections), Volumes: sampleVolumes}})
 	n, _ := svc.Watches()
 	a.Press("id:nav-about")
 	a.WaitFor("id:about-page", 10*time.Second)
