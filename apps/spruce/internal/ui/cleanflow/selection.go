@@ -172,15 +172,43 @@ func Between(items []cleanup.Item, from, to string) []string {
 	return ids
 }
 
-// SelectAll checks every item of every category that may be checked.
-func SelectAll(categories []cleanup.Category) Selection {
-	sel := Selection{}
+// SelectAll checks every item of every category that may be checked, leaving the Trash as sel has it: emptying it takes its own checkbox.
+func SelectAll(sel Selection, categories []cleanup.Category) Selection {
+	next := sel.clone()
 	for _, c := range categories {
-		if ids := itemIDs(c); len(ids) > 0 {
-			sel[c.ID] = set(ids)
+		if ids := itemIDs(c); len(ids) > 0 && c.Kind != cleanup.KindTrash {
+			next[c.ID] = set(ids)
 		}
 	}
-	return sel
+	return next
+}
+
+// Recommended reports whether sel checks exactly what the check recommends of categories (DefaultSelection).
+func Recommended(categories []cleanup.Category, sel Selection) bool {
+	def := DefaultSelection(categories)
+	for _, c := range categories {
+		if !maps.Equal(sel[c.ID], def[c.ID]) {
+			return false
+		}
+	}
+	return true
+}
+
+// without is sel without what other checks.
+func without(sel, other Selection) Selection {
+	out := Selection{}
+	for id, items := range sel {
+		for item := range items {
+			if other.Has(id, item) {
+				continue
+			}
+			if out[id] == nil {
+				out[id] = map[string]struct{}{}
+			}
+			out[id][item] = struct{}{}
+		}
+	}
+	return out
 }
 
 // Reconcile is sel over a newer scan of categories: the checks of items still there and not held stay, every other one goes. Categories not among categories keep nothing.
@@ -263,6 +291,24 @@ func (ch Choice) Change(next Selection, categories []cleanup.Category, whole str
 			out.Whole = map[string]bool{}
 		}
 		out.Whole[whole] = true
+	}
+	return out
+}
+
+// Recommend is ch with the check's defaults for the items of categories, which may show only some of a category's items. A category shown whole, going by all, the latest check's categories, counts as not changed again, and so does its source, so newer checks bring their defaults to it.
+func (ch Choice) Recommend(categories, all []cleanup.Category) Choice {
+	var refs []advice.ItemRef
+	for _, c := range categories {
+		for _, it := range c.Items {
+			refs = append(refs, advice.ItemRef{CategoryID: c.ID, ItemID: it.ID})
+		}
+	}
+	out := Choice{Sel: WithinRefs(ch.Sel, refs, DefaultSelection(categories)), Touched: maps.Clone(ch.Touched), Whole: maps.Clone(ch.Whole)}
+	for _, c := range categories {
+		if i := slices.IndexFunc(all, func(a cleanup.Category) bool { return a.ID == c.ID }); i >= 0 && len(all[i].Items) == len(c.Items) {
+			delete(out.Touched, c.ID)
+			delete(out.Whole, sourceOf(c))
+		}
 	}
 	return out
 }

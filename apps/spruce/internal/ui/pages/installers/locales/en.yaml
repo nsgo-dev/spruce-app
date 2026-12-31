@@ -3,23 +3,12 @@ listLabel:
   description: "Accessibility label of the list."
 emptyTitle: "No installers found"
 emptyDescription: "These folders have no old installers or disk images."
-noFolders: "There are no folders to search yet. You can add some in Settings."
-goToSettings: "Go to Settings"
+noFolders:
+  message: "No folders to search yet"
+  description: "Title of the page while no folder is set up to look in."
 scanMac:
   message: "Looks in the folders below, and one level of subfolders, for .dmg, .pkg, .iso, and .xip files, and .zip files that look like installers."
   description: "What the check looks for on macOS."
 scanWindows:
   message: "Looks in the folders below, and one level of subfolders, for .exe, .msi, .msix, and .appx installers and .iso images."
   description: "What the check looks for on Windows."
-trashLineMac:
-  message: "Installers you clean are moved to the Trash and can be put back at any time."
-  description: "Safety text above the list, on macOS."
-trashLineWindows:
-  message: "Installers you clean are moved to the Recycle Bin and can be put back at any time."
-  description: "Safety text above the list, on Windows."
-noticeMac:
-  message: "{trashLine} Installers downloaded in the last 7 days and ones still mounted aren't selected by default."
-  description: "Above the list on macOS; trashLine is the whole sentence of trashLineMac."
-noticeWindows:
-  message: "{trashLine} Installers downloaded in the last 7 days aren't selected by default."
-  description: "Above the list on Windows; trashLine is the whole sentence of trashLineWindows."

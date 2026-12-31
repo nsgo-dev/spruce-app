@@ -4,14 +4,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
 	"spruce/apps/spruce/internal/engine/cleanup"
 	engdev "spruce/apps/spruce/internal/engine/devjunk"
 	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow/cleanflowfake"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/devjunk"
+	"spruce/apps/spruce/internal/ui/pages/installers"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // devJunkRoots are the project folders the screens search, as the reference shows two.
@@ -96,7 +101,7 @@ func TestScreensDevJunk(t *testing.T) {
 	a.WaitFor("id:projects", wait)
 	a.Screenshot("dev-projects")
 	a.Press("id:clean")
-	a.WaitFor("id:confirm-projects", wait)
+	a.WaitFor("id:plan-permanent", wait)
 	a.Screenshot("dev-projects-confirm")
 	a.Press("id:confirm-cancel")
 	a.WaitForGone("id:confirm", wait)
@@ -123,6 +128,36 @@ func TestScreensDevJunk(t *testing.T) {
 	b := screensApp(t, none, shell.Deps{DevJunk: devjunk.Deps{Files: &cleanflowfake.Files{}}}, "dev-junk")
 	b.WaitFor("id:projects-roots", wait)
 	b.Screenshot("dev-projects-roots")
+}
+
+// TestScreensDrillDownsDark shows the drill-down views in English, dark and in the smallest window: 开发者's two tabs, with more checked than the check recommends, its question and 安装包.
+func TestScreensDrillDownsDark(t *testing.T) {
+	const wait = 10 * time.Second
+	dark := func(fakes *storefake.Services, d shell.Deps, page nav.Route) *nsgotest.App {
+		d.Stores, d.Start = fakes.Deps(), page
+		return testlang.StartApp(t, shell.App(d), nsgotest.Size(960, 680), wallNow, nsgotest.Locale("en"),
+			nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Dark: true}))
+	}
+	fakes := storefake.New(t.TempDir())
+	fakes.Settings.Cleanup.DevProjectRoots = devJunkRoots
+	fakes.Overview = devState(append(devTools(), devArtifacts()...)...)
+	a := dark(fakes, shell.Deps{DevJunk: devjunk.Deps{Files: &cleanflowfake.Files{}}}, nav.DevJunk)
+	a.WaitFor("id:projects", wait)
+	a.Screenshot("drill-dark-projects")
+	a.Press("id:tab-tools")
+	a.WaitFor("id:list-tools", wait)
+	a.Press("id:select-all")
+	a.Screenshot("drill-dark-tools")
+	a.Press("id:clean")
+	a.WaitFor("id:confirm", wait)
+	a.Screenshot("drill-dark-tools-confirm")
+
+	fakes = storefake.New(t.TempDir())
+	fakes.Settings.Cleanup.InstallerRoots = []string{"/Users/me/Downloads"}
+	fakes.Overview = storefake.NewOverview(drillState("installers", installerCategories()...))
+	b := dark(fakes, shell.Deps{Installers: installers.Deps{Files: &cleanflowfake.Files{}}}, nav.Installers)
+	b.WaitFor("id:category-list", wait)
+	b.Screenshot("drill-dark-installers")
 }
 
 // TestDevJunkFitsLongText shows both tabs of 开发者 and its question in English and in a language a third longer, in the smallest window: no text leaves the page or the dialog, and every project keeps room for its name.

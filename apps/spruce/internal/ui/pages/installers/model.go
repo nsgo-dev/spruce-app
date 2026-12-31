@@ -9,19 +9,3 @@ func ScanDescription(m locales.Messages, windows bool) string {
 	}
 	return m.ScanMac()
 }
-
-// TrashLine says where cleaned installers go: the Trash on macOS, the Recycle Bin on Windows.
-func TrashLine(m locales.Messages, windows bool) string {
-	if windows {
-		return m.TrashLineWindows()
-	}
-	return m.TrashLineMac()
-}
-
-// Notice is the line above the results: where the installers go and which ones are left unchecked.
-func Notice(m locales.Messages, windows bool) string {
-	if windows {
-		return m.NoticeWindows(TrashLine(m, true))
-	}
-	return m.NoticeMac(TrashLine(m, false))
-}

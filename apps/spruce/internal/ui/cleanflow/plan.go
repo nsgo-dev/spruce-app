@@ -15,6 +15,8 @@ type PlanLine struct {
 	Bytes int64
 	// Command is the tool command that cleans the category (Category.Command), for the commands group.
 	Command string
+	// Name, when set, is the line's name instead of Title, for a line that is not a category (开发者's projects), and Detail says under it what of it goes.
+	Name, Detail string
 }
 
 // Plan is a clean split by what happens to the checked items, one line per category in list order.

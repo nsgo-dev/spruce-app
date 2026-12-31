@@ -29,15 +29,19 @@ const (
 	itemRowHeight     core.Points = 48
 )
 
-// CategoryList is the result list of the cleaner pages: a toolbar with the totals, 全选 and 全不选 (acting on these categories only), and one glass card per category with its tri-state checkbox, tile, size and warning, expanding to its items, each with a checkbox, its folder, age and size and a button that shows it in Finder or Explorer. Selection is controlled: OnChange receives the next one (see selection.go). Reveal shows a path in the file manager; its error shows as a short toast (RevealFailed).
+// CategoryList is the result list of the cleaner pages: a toolbar with the totals, 推荐, 全选 (which leaves the Trash to its own checkbox) and 全不选 (acting on these categories only), and one glass card per category with its tri-state checkbox, tile, badge (whether its clean can be undone), size and warning, expanding to its items, each with a checkbox, its folder, age and size and a button that shows it in Finder or Explorer. Selection is controlled: OnChange receives the next one (see selection.go). Reveal shows a path in the file manager; its error shows as a short toast (RevealFailed).
 type CategoryList struct {
 	Categories func() []cleanup.Category
 	Selection  func() Selection
 	OnChange   func(Selection)
+	// OnRecommend checks what the check recommends of these categories again.
+	OnRecommend func()
+	// CanUndo reports whether moves to the Trash can be undone, for the badges.
+	CanUndo func() bool
 	// Label names the list for assistive technology, e.g. 可以清理的系统垃圾.
 	Label  string
 	Reveal func(ctx context.Context, path string) error
-	// Disabled disables every checkbox and 全选/全不选, e.g. while a clean runs.
+	// Disabled disables every checkbox and 推荐/全选/全不选, e.g. while a clean runs.
 	Disabled func() bool
 	// Open reports whether a category's items show, by its ID, and OnOpen opens or closes them: the drill-down view keeps them (Drill.Open), so the list opens as it was left.
 	Open   func(id string) bool
@@ -64,10 +68,9 @@ func (l CategoryList) Render(cx *core.Scope) core.Node {
 	toolbar := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, RowGap: 8, ColumnGap: 12}, Children: []core.Node{
 		core.View{Style: core.Style{AutoMargin: core.SideRight}, Children: []core.Node{
 			kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.PaletteOf(cx).TextSecondary))}},
-		kit.Button{Text: locales.SelectAll(cx), Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-all",
-			OnPress: func() { l.OnChange(SelectAll(core.Untracked(cx, l.Categories))) }},
-		kit.Button{Text: locales.SelectNone(cx), Variant: kit.ButtonLink, Quiet: true, Disabled: disabled, TestID: "select-none",
-			OnPress: func() { l.OnChange(NothingSelected) }},
+		SelectButtons(cx, SelectActions{Disabled: disabled, Recommended: func() bool { return Recommended(l.Categories(), l.Selection()) }, OnRecommend: l.OnRecommend,
+			OnAll:  func() { l.OnChange(SelectAll(core.Untracked(cx, l.Selection), core.Untracked(cx, l.Categories))) },
+			OnNone: func() { l.OnChange(NothingSelected) }}),
 	}}
 	cards := core.Each(l.Categories, func(c cleanup.Category) string { return c.ID }, func(cx *core.Scope, c func() cleanup.Category, index func() int) core.Node {
 		return categoryCard(cx, c, l, disabled, reveal, core.Untracked(cx, index))
@@ -83,6 +86,21 @@ func (l CategoryList) Render(cx *core.Scope) core.Node {
 		cx.Untrack(func() { kit.SettleLayout(cx, ref) })
 	})
 	return core.View{Role: core.RoleRegion, Label: l.Label, TestID: l.TestID, Ref: ref, Style: core.Style{Gap: 12}, Children: []core.Node{toolbar, cards}}
+}
+
+// SelectActions are what SelectButtons do; Recommended reports whether what the check recommends is what is checked, when 推荐 has nothing to do.
+type SelectActions struct {
+	Disabled, Recommended      func() bool
+	OnRecommend, OnAll, OnNone func()
+}
+
+// SelectButtons are 推荐, 全选 and 全不选 over a list of a drill-down view.
+func SelectButtons(cx *core.Scope, a SelectActions) core.Node {
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, ColumnGap: 12, FlexShrink: core.NoShrink, Margin: core.Edges{Right: -4}}, Children: []core.Node{
+		kit.Button{Text: locales.Recommended(cx), Variant: kit.ButtonLink, Disabled: func() bool { return a.Disabled() || a.Recommended() }, TestID: "select-recommended", OnPress: a.OnRecommend},
+		kit.Button{Text: locales.SelectAll(cx), Variant: kit.ButtonLink, Quiet: true, Disabled: a.Disabled, TestID: "select-all", OnPress: a.OnAll},
+		kit.Button{Text: locales.SelectNone(cx), Variant: kit.ButtonLink, Quiet: true, Disabled: a.Disabled, TestID: "select-none", OnPress: a.OnNone},
+	}}
 }
 
 // Revealer is reveal for the rows of a list made in cx, which tells why it failed as a short toast: the toolbar is often far from the row pressed, and the toast shows wherever the page is scrolled. A toast with 撤销 stays, and the failure shows once it goes (Toasts.ShowLater). nil reveal shows nothing.
@@ -132,6 +150,18 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 		}
 		return locales.Items(cx, len(cat.Items))
 	}
+	name := kit.TextFunc(title, kit.FontCardTitle, kit.Semibold, p.Text)
+	name.Style.FlexShrink = core.Shrink(1)
+	badge := core.Dynamic(func(*core.Scope) core.Node {
+		b := BadgeFor(i18n.Language(cx), CategoryAction(c()), l.CanUndo())
+		level := kit.LevelNormal
+		if b.Warning {
+			level = kit.LevelWarning
+		}
+		return core.Func(func(*core.Scope) core.Node {
+			return core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{kit.Badge{Text: b.Text, Glyph: b.Glyph, Level: level, TestID: "badge-" + id}}}
+		})
+	})
 	// The whole head opens and closes the items, and looks it only when there are items to show; the chevron stays the control the keyboard reaches.
 	head := core.View{TestID: "head-" + id, NoFocus: true, OnPress: func(core.PressEvent) { toggle() },
 		StyleFunc: func() core.Style {
@@ -152,7 +182,7 @@ func categoryCard(cx *core.Scope, c func() cleanup.Category, l CategoryList, dis
 				return core.Func(func(*core.Scope) core.Node { return kit.CategoryTile(icon) })
 			}),
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
-				kit.TextFunc(title, kit.FontCardTitle, kit.Semibold, p.Text),
+				core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, ColumnGap: 8, RowGap: 2}, Children: []core.Node{name, badge}},
 				core.Text{ContentFunc: line, StyleFunc: func() core.Style {
 					color := p.TextMuted
 					if !c().Warning.IsZero() {

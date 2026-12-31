@@ -2,13 +2,11 @@
 package installers
 
 import (
-	"runtime"
-
 	"github.com/nsgo-dev/nsgo/core"
 
+	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	flow "spruce/apps/spruce/internal/ui/cleanflow/locales"
-	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/installers/locales"
 	"spruce/apps/spruce/internal/ui/pages/overview"
@@ -19,26 +17,22 @@ import (
 func Page(cx *core.Scope) core.Node {
 	deps := DepsKey.Use(cx)
 	set := store.Use(cx).Settings
-	meta := nav.Installers.Meta()
 	return cleanflow.DrillPage{
 		Route:            nav.Installers,
 		Toast:            overview.CleanToast,
-		Notice:           func() string { return Notice(locales.For(cx), runtime.GOOS == "windows") },
 		ListLabel:        locales.ListLabel,
 		SizeLabel:        flow.SelectedSize,
 		EmptyTitle:       locales.EmptyTitle,
 		EmptyDescription: locales.EmptyDescription,
-		// With no folder to search there is nothing to find until one is added in 设置.
-		Empty: func(cx *core.Scope) core.Node {
+		// With no folder to search there is nothing to find until one is added.
+		Empty: func(cx *core.Scope, d *cleanflow.Drill) core.Node {
 			if !set.Loaded() || len(set.Value().Cleanup.InstallerRoots) > 0 {
 				return nil
 			}
-			return kit.EmptyState{Title: locales.EmptyTitle(cx), Description: locales.NoFolders(cx), Tone: meta.Tone, Glyph: meta.Glyph, TestID: "drill-empty",
-				Action: kit.Link{Text: func() string { return locales.GoToSettings(cx) }, TestID: "drill-settings-link", OnPress: func() {
-					if n := nav.Use(cx); n != nil {
-						n.GoSettings(nav.SettingsCleanup)
-					}
-				}}}
+			return cleanflow.NoFolders{Drill: d, Title: locales.NoFolders(cx), TestID: "drill-no-folders", Add: func(s settings.AppSettings, path string) settings.AppSettings {
+				s.Cleanup.InstallerRoots = []string{path}
+				return s
+			}}
 		},
 		Reveal: revealer(deps.Files),
 	}

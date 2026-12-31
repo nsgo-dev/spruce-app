@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/i18n"
 
 	engdev "spruce/apps/spruce/internal/engine/devjunk"
+	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	flow "spruce/apps/spruce/internal/ui/cleanflow/locales"
 	"spruce/apps/spruce/internal/ui/format"
@@ -17,7 +18,7 @@ import (
 	"spruce/apps/spruce/internal/ui/store"
 )
 
-// projectsTab is 项目: the filters, the order and the projects with 全选 and 全不选 (which leave held projects alone), whose 清理 is in the pinned bar (projectsBar); or why there are none.
+// projectsTab is 项目: the filters, the order and the projects with 推荐, 全选 and 全不选 (which leave held projects alone), whose 清理 is in the pinned bar (projectsBar); or why there are none.
 func projectsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, filter *core.Signal[ProjectFilter], order *core.Signal[ProjectSort], rev reveal) core.Node {
 	set := store.Use(cx).Settings
 	none := core.NewMemo(cx, func() bool { return len(l.projects.Get()) == 0 })
@@ -31,37 +32,25 @@ func projectsTab(cx *core.Scope, d *cleanflow.Drill, l *lists, filter *core.Sign
 	})
 }
 
-// noProjects is the 项目 tab without projects: no project folder set (with the way to 设置), the check of the source failed, or none found in them.
+// noProjects is the 项目 tab without projects: no project folder set, the check of the source failed, or none found in them.
 func noProjects(cx *core.Scope, d *cleanflow.Drill, set *store.Settings) core.Node {
-	pal := kit.PaletteOf(cx)
-	noRoots := func() bool { return set.Loaded() && len(set.Value().Cleanup.DevProjectRoots) == 0 }
-	text := func(s func() string, testID string) core.Text {
-		return core.Text{ContentFunc: s, TestID: testID, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5,
-			Color: pal.TextSecondary, TextAlign: core.TextAlignCenter}}
-	}
-	box := core.Style{AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(40, 0), FlexShrink: core.NoShrink}
+	meta := nav.DevJunk.Meta()
 	return core.Dynamic(func(*core.Scope) core.Node {
-		if noRoots() {
-			return core.Func(func(*core.Scope) core.Node {
-				return core.View{TestID: "projects-roots", Style: box, Children: []core.Node{
-					text(func() string { return locales.NoRoots(cx) }, ""),
-					kit.Link{Text: func() string { return locales.GoToSettings(cx) }, OnPress: func() {
-						if n := nav.Use(cx); n != nil {
-							n.GoSettings(nav.SettingsCleanup)
-						}
-					}},
+		switch {
+		case set.Loaded() && len(set.Value().Cleanup.DevProjectRoots) == 0:
+			return core.Func(func(cx *core.Scope) core.Node {
+				return cleanflow.NoFolders{Drill: d, Title: locales.NoRoots(cx), TestID: "projects-roots", Add: func(s settings.AppSettings, path string) settings.AppSettings {
+					s.Cleanup.DevProjectRoots = []string{path}
+					return s
 				}}
 			})
-		}
-		if d.Failed() {
+		case d.Checking():
+			return core.Group{}
+		case d.Failed():
 			return core.Func(func(cx *core.Scope) core.Node { return cleanflow.DrillFailed(cx, d) })
 		}
-		return core.Func(func(*core.Scope) core.Node {
-			return core.View{Style: box, Children: []core.Node{
-				text(func() string {
-					return RootsNotice(i18n.Language(cx), set.Value().Cleanup.DevProjectRoots, set.Loaded())
-				}, "projects-empty"),
-			}}
+		return core.Func(func(cx *core.Scope) core.Node {
+			return kit.EmptyState{Title: locales.RootsEmpty(cx), Tone: meta.Tone, Glyph: meta.Glyph, TestID: "projects-empty"}
 		})
 	})
 }
@@ -101,12 +90,15 @@ func projectList(cx *core.Scope, d *cleanflow.Drill, set *store.Settings, l *lis
 		Children: []core.Node{
 			core.View{Style: core.Style{AutoMargin: core.SideRight}, Children: []core.Node{
 				kit.Tabular(kit.TextFunc(summary, kit.FontBody, kit.Regular, kit.PaletteOf(cx).TextSecondary))}},
-			kit.Button{Text: flow.SelectAll(cx), Variant: kit.ButtonLink, Disabled: disabled, TestID: "select-all", OnPress: func() {
-				d.Change(SetProjects(d.Selection.GetUntracked(), shown.GetUntracked(), core.Untracked(cx, artifacts), true))
-			}},
-			kit.Button{Text: flow.SelectNone(cx), Variant: kit.ButtonLink, Quiet: true, Disabled: disabled, TestID: "select-none", OnPress: func() {
-				d.Change(SetProjects(d.Selection.GetUntracked(), shown.GetUntracked(), core.Untracked(cx, artifacts), false))
-			}},
+			cleanflow.SelectButtons(cx, cleanflow.SelectActions{Disabled: disabled,
+				Recommended: func() bool { return cleanflow.Recommended(l.shownArtifacts.Get(), d.Selection.Get()) },
+				OnRecommend: func() { d.Recommend(l.shownArtifacts.GetUntracked()) },
+				OnAll: func() {
+					d.Change(SetProjects(d.Selection.GetUntracked(), shown.GetUntracked(), core.Untracked(cx, artifacts), true))
+				},
+				OnNone: func() {
+					d.Change(SetProjects(d.Selection.GetUntracked(), shown.GetUntracked(), core.Untracked(cx, artifacts), false))
+				}}),
 		}}
 	// Past virtualAfter projects the list lays out at its full length in the page but mounts only the rows near view.
 	long := core.NewMemo(cx, func() bool { return len(shown.Get()) > virtualAfter })
@@ -236,7 +228,7 @@ func projectRow(cx *core.Scope, d *cleanflow.Drill, l *lists, p func() engdev.Pr
 			Children: []core.Node{core.Each(arts.Get, func(a ProjectArtifact) string { return a.Category.ID + "/" + a.Item.ID },
 				func(cx *core.Scope, a func() ProjectArtifact, _ func() int) core.Node {
 					art := core.Untracked(cx, a)
-					return cleanflow.ItemRow{Item: art.Item, Disabled: disabled, Reveal: reveal,
+					return cleanflow.ItemRow{Item: WithoutLabel(art.Item), Disabled: disabled, Reveal: reveal,
 						Checked: func() bool { return d.Selection.Get().Has(art.Category.ID, art.Item.ID) },
 						OnChange: func(on bool) {
 							d.Change(cleanflow.SetItem(d.Selection.GetUntracked(), art.Category, art.Item.ID, on))

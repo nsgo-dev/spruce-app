@@ -28,31 +28,12 @@ holdTracked:
   message: "The build output folders have files under version control. Deleting them would leave changes in the repository."
   description: "Why a project can't be checked."
 projectItems: "Build output of {name}"
-noRoots: "No project folders are set up yet, so only developer tool caches were checked."
-goToSettings: "Go to Settings"
-rootsNotSet: "No project folders are set up, so Spruce didn't look for build output in projects."
-rootsEmpty: "No build output was found in the project folders."
+noRoots:
+  message: "No project folders yet"
+  description: "Title of the Projects tab while no folder is set up to look in."
+rootsEmpty: "No build output found in the project folders"
 toolsEmptyTitle: "No developer tool caches found"
 toolsEmptyDescription: "The developer tool caches are already clean."
-listSeparator:
-  message: ", "
-  description: "Between the names of projects, and between commands, in a list after a colon."
-confirmSummary: "This will clean up {count, plural, one {# item} other {# items}}, {size} in total."
-confirmProjects:
-  message: "{count, plural, one {Project} other {Projects}}: {names}"
-  description: "The projects a clean covers, by name."
-confirmProjectsMore:
-  message: "{count, number} projects, including {names}"
-  description: "The projects a clean covers when there are more than the names listed."
-confirmCommands:
-  message: "Run {count, plural, one {# cleanup command} other {# cleanup commands}}: {commands}"
-  description: "Safety text: the developer tools' own commands that will run."
-confirmPermanent:
-  message: "Permanently delete {count, plural, one {# item. It} other {# items. They}} can't be recovered."
-  description: "Safety text: what is deleted for good."
-confirmTrash:
-  message: "Move {count, plural, one {# item to the {trash}. It} other {# items to the {trash}. They}} can be put back."
-  description: "Safety text: what goes to the Trash or Recycle Bin."
 overlayItems:
   message: "{count, plural, one {# item} other {# items}}"
   description: "Under Cleaning…: how many items the clean covers."

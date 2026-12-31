@@ -53,24 +53,17 @@ func For(cx *core.Scope) Messages {
 // Parameters names the parameters of each message that has some, by
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
-var Parameters = map[string][]string{
-	"NoticeMac":     {"trashLine"},
-	"NoticeWindows": {"trashLine"},
-}
+var Parameters = map[string][]string{}
 
 // Translation is a language's messages another package supplies:
 // those without arguments in Texts, by key, and a function for each
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts         map[string]string
-	NoticeMac     func(trashLine string) string
-	NoticeWindows func(trashLine string) string
+	Texts map[string]string
 }
 
 var supplyMu sync.Mutex
-
-var supplied atomic.Pointer[map[string]Translation]
 
 // The indexes of the messages without arguments in the tables.
 const (
@@ -78,11 +71,8 @@ const (
 	textEmptyTitle
 	textEmptyDescription
 	textNoFolders
-	textGoToSettings
 	textScanMac
 	textScanWindows
-	textTrashLineMac
-	textTrashLineWindows
 	numTexts
 )
 
@@ -93,11 +83,8 @@ var keyOfText = [numTexts]string{
 	"emptyTitle",
 	"emptyDescription",
 	"noFolders",
-	"goToSettings",
 	"scanMac",
 	"scanWindows",
-	"trashLineMac",
-	"trashLineWindows",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -105,12 +92,9 @@ var textsEn = i18n.NewTextLines(`
 Installers found
 No installers found
 These folders have no old installers or disk images.
-There are no folders to search yet. You can add some in Settings.
-Go to Settings
+No folders to search yet
 Looks in the folders below, and one level of subfolders, for .dmg, .pkg, .iso, and .xip files, and .zip files that look like installers.
 Looks in the folders below, and one level of subfolders, for .exe, .msi, .msix, and .appx installers and .iso images.
-Installers you clean are moved to the Trash and can be put back at any time.
-Installers you clean are moved to the Recycle Bin and can be put back at any time.
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
@@ -118,12 +102,9 @@ var textsJa = i18n.NewTextLines(`
 見つかったインストーラ
 インストーラは見つかりませんでした
 これらのフォルダに古いインストーラやディスクイメージはありません。
-検索するフォルダがまだありません。「設定」で追加できます。
-設定を開く
+検索するフォルダがまだありません
 下のフォルダとその1階層下のサブフォルダで、.dmg、.pkg、.iso、.xipファイルと、インストーラと思われる.zipファイルを探します。
 下のフォルダとその1階層下のサブフォルダで、.exe、.msi、.msix、.appxのインストーラと.isoイメージを探します。
-クリーンアップしたインストーラはゴミ箱に移動され、いつでも元に戻せます。
-クリーンアップしたインストーラはごみ箱に移動され、いつでも元に戻せます。
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
@@ -131,12 +112,9 @@ var textsKo = i18n.NewTextLines(`
 찾은 설치 파일
 설치 파일을 찾지 못했습니다
 이 폴더에는 오래된 설치 파일이나 디스크 이미지가 없습니다.
-아직 검색할 폴더가 없습니다. 설정에서 추가할 수 있습니다.
-설정으로 이동
+아직 검색할 폴더가 없습니다
 아래 폴더와 바로 아래 하위 폴더에서 .dmg, .pkg, .iso, .xip 파일과 설치 파일로 보이는 .zip 파일을 찾습니다.
 아래 폴더와 바로 아래 하위 폴더에서 .exe, .msi, .msix, .appx 설치 프로그램과 .iso 이미지를 찾습니다.
-정리한 설치 파일은 휴지통으로 옮겨지며 언제든지 원래 위치로 되돌려 놓을 수 있습니다.
-정리한 설치 파일은 휴지통으로 옮겨지며 언제든지 원래 위치로 되돌려 놓을 수 있습니다.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -144,12 +122,9 @@ var textsZhHans = i18n.NewTextLines(`
 找到的安装包
 没有找到安装包
 这些文件夹里没有旧的安装包或磁盘映像。
-还没有要查找的文件夹，可以在「设置」里添加。
-去设置
+还没有要查找的文件夹
 在下面的文件夹和它们的下一层子文件夹里查找 .dmg、.pkg、.iso、.xip 和像安装包的 .zip 文件。
 在下面的文件夹和它们的下一层子文件夹里查找 .exe、.msi、.msix、.appx 安装程序和 .iso 映像。
-清理的安装包会移到废纸篓，可以随时放回。
-清理的安装包会移到回收站，可以随时放回。
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
@@ -157,12 +132,9 @@ var textsZhHant = i18n.NewTextLines(`
 找到的安裝檔
 沒有找到安裝檔
 這些資料夾裡沒有舊的安裝檔或磁碟映像檔。
-還沒有要搜尋的資料夾，可以在「設定」中加入。
-前往設定
+還沒有要搜尋的資料夾
 在下列資料夾和它們的下一層子資料夾裡尋找 .dmg、.pkg、.iso、.xip 檔案，以及像安裝檔的 .zip 檔案。
 在下列資料夾和它們的下一層子資料夾裡尋找 .exe、.msi、.msix、.appx 安裝檔和 .iso 映像檔。
-清理的安裝檔會移到垃圾桶，可以隨時放回原處。
-清理的安裝檔會移到資源回收筒，可以隨時還原。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -240,10 +212,7 @@ func textFor(cx *core.Scope, i int) string {
 
 // Register the catalog's message schema for runtime partial merges.
 func init() {
-	Catalog.Define(keyOfText[:],
-		i18n.MessageSpec{Key: "noticeMac", Params: []i18n.Param{{Name: "trashLine", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "noticeWindows", Params: []i18n.Param{{Name: "trashLine", Kind: i18n.ParamString}}},
-	)
+	Catalog.Define(keyOfText[:])
 }
 
 // Supply adds the messages t has in lang to the catalog, over its own.
@@ -270,30 +239,7 @@ func Supply(lang string, t Translation) {
 		next[lang] = &st
 		suppliedTexts.Store(&next)
 	}
-	next := map[string]Translation{}
-	if old := supplied.Load(); old != nil {
-		next = make(map[string]Translation, len(*old)+1)
-		maps.Copy(next, *old)
-	}
-	s := next[lang]
-	if t.NoticeMac != nil {
-		s.NoticeMac = t.NoticeMac
-	}
-	if t.NoticeWindows != nil {
-		s.NoticeWindows = t.NoticeWindows
-	}
-	next[lang] = s
-	supplied.Store(&next)
 	Catalog.Add(lang)
-}
-
-// arg is what an argument wrote, marked in the source's message for a
-// pseudo locale.
-func (msgs Messages) arg(s string) string {
-	if msgs.mark {
-		return i18n.Arg(s)
-	}
-	return s
 }
 
 // ListLabel says "Installers found"
@@ -319,19 +265,14 @@ func EmptyDescription(cx *core.Scope) string { return textFor(cx, textEmptyDescr
 // EmptyDescription is the package's EmptyDescription in the language of msgs.
 func (msgs Messages) EmptyDescription() string { return msgs.text(textEmptyDescription) }
 
-// NoFolders says "There are no folders to search yet. You can add some in Settings."
+// NoFolders says "No folders to search yet"
 // in the language the app shows under cx.
+//
+// Title of the page while no folder is set up to look in.
 func NoFolders(cx *core.Scope) string { return textFor(cx, textNoFolders) }
 
 // NoFolders is the package's NoFolders in the language of msgs.
 func (msgs Messages) NoFolders() string { return msgs.text(textNoFolders) }
-
-// GoToSettings says "Go to Settings"
-// in the language the app shows under cx.
-func GoToSettings(cx *core.Scope) string { return textFor(cx, textGoToSettings) }
-
-// GoToSettings is the package's GoToSettings in the language of msgs.
-func (msgs Messages) GoToSettings() string { return msgs.text(textGoToSettings) }
 
 // ScanMac says "Looks in the folders below, and one level of subfolders, for .dmg, .pkg, .iso, and .xip files, and .zip files that look like installers."
 // in the language the app shows under cx.
@@ -350,123 +291,3 @@ func ScanWindows(cx *core.Scope) string { return textFor(cx, textScanWindows) }
 
 // ScanWindows is the package's ScanWindows in the language of msgs.
 func (msgs Messages) ScanWindows() string { return msgs.text(textScanWindows) }
-
-// TrashLineMac says "Installers you clean are moved to the Trash and can be put back at any time."
-// in the language the app shows under cx.
-//
-// Safety text above the list, on macOS.
-func TrashLineMac(cx *core.Scope) string { return textFor(cx, textTrashLineMac) }
-
-// TrashLineMac is the package's TrashLineMac in the language of msgs.
-func (msgs Messages) TrashLineMac() string { return msgs.text(textTrashLineMac) }
-
-// TrashLineWindows says "Installers you clean are moved to the Recycle Bin and can be put back at any time."
-// in the language the app shows under cx.
-//
-// Safety text above the list, on Windows.
-func TrashLineWindows(cx *core.Scope) string { return textFor(cx, textTrashLineWindows) }
-
-// TrashLineWindows is the package's TrashLineWindows in the language of msgs.
-func (msgs Messages) TrashLineWindows() string { return msgs.text(textTrashLineWindows) }
-
-// NoticeMac says "{trashLine} Installers downloaded in the last 7 days and ones still mounted aren't selected by default."
-// in the language the app shows under cx.
-//
-// Above the list on macOS; trashLine is the whole sentence of trashLineMac.
-func NoticeMac(cx *core.Scope, trashLine string) string { return For(cx).NoticeMac(trashLine) }
-
-// NoticeMac is the package's NoticeMac in the language of msgs.
-func (msgs Messages) NoticeMac(trashLine string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NoticeMac(trashLine))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "noticeMac", trashLine); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].NoticeMac; f != nil {
-					return f(trashLine)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "noticeMac", trashLine); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].NoticeMac; f != nil {
-					return f(trashLine)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(trashLine) + " Installers downloaded in the last 7 days and ones still mounted aren't selected by default."
-		case "ja":
-			return trashLine + "過去7日間にダウンロードしたものと、マウントされたままのものは、デフォルトでは選択されません。"
-		case "ko":
-			return trashLine + " 최근 7일 동안 다운로드했거나 아직 마운트되어 있는 설치 파일은 기본적으로 선택되지 않습니다."
-		case "zh-Hans":
-			return trashLine + "最近 7 天内下载的和仍在挂载的默认不选。"
-		case "zh-Hant":
-			return trashLine + "最近 7 天內下載的和仍掛載中的安裝檔預設不選取。"
-		}
-	}
-}
-
-// NoticeWindows says "{trashLine} Installers downloaded in the last 7 days aren't selected by default."
-// in the language the app shows under cx.
-//
-// Above the list on Windows; trashLine is the whole sentence of trashLineWindows.
-func NoticeWindows(cx *core.Scope, trashLine string) string { return For(cx).NoticeWindows(trashLine) }
-
-// NoticeWindows is the package's NoticeWindows in the language of msgs.
-func (msgs Messages) NoticeWindows(trashLine string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NoticeWindows(trashLine))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "noticeWindows", trashLine); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].NoticeWindows; f != nil {
-					return f(trashLine)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "noticeWindows", trashLine); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].NoticeWindows; f != nil {
-					return f(trashLine)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(trashLine) + " Installers downloaded in the last 7 days aren't selected by default."
-		case "ja":
-			return trashLine + "過去7日間にダウンロードしたものは、デフォルトでは選択されません。"
-		case "ko":
-			return trashLine + " 최근 7일 동안 다운로드한 설치 파일은 기본적으로 선택되지 않습니다."
-		case "zh-Hans":
-			return trashLine + "最近 7 天内下载的默认不选。"
-		case "zh-Hant":
-			return trashLine + "最近 7 天內下載的安裝檔預設不選取。"
-		}
-	}
-}

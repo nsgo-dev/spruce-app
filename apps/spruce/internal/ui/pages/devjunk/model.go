@@ -8,6 +8,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/cleanup"
 	engdev "spruce/apps/spruce/internal/engine/devjunk"
+	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/pages/devjunk/locales"
@@ -25,87 +26,45 @@ func SplitGroups(categories []cleanup.Category) (tools, projects []cleanup.Categ
 	return tools, projects
 }
 
-// Plan is what a clean of the selection will do, counted the way the confirmation tells it.
-type Plan struct {
-	Count int
-	Bytes int64
-	// Commands are the commands that will run, as typed in a terminal.
-	Commands []string
-	// Permanent counts the items deleted for good, Trashed the items moved to the Trash.
-	Permanent, Trashed int
-}
-
-// CleanPlan splits the selection into commands to run (categories with a command), items deleted for good and items moved to the Trash.
-func CleanPlan(categories []cleanup.Category, sel cleanflow.Selection) Plan {
-	t := cleanflow.SelectedTotals(categories, sel)
-	p := Plan{Count: t.Count, Bytes: t.Bytes}
-	for _, c := range categories {
-		ids := sel[c.ID]
-		if len(ids) == 0 {
-			continue
-		}
-		n := 0
-		for _, it := range c.Items {
-			if _, ok := ids[it.ID]; ok {
-				n++
+// ProjectPlan is the checked build output of projects in categories by what happens to it, a line per project that names the folders that go.
+func ProjectPlan(projects []engdev.Project, categories []cleanup.Category, sel cleanflow.Selection) cleanflow.Plan {
+	var plan cleanflow.Plan
+	idx := artifactIndex(categories)
+	for _, p := range projects {
+		var permanent, trash cleanflow.PlanLine
+		for _, a := range idx.of(p) {
+			if !sel.Has(a.Category.ID, a.Item.ID) {
+				continue
 			}
+			line := &permanent
+			if a.Category.Deletion == cleanup.DeleteTrash {
+				line = &trash
+			}
+			if line.Count > 0 {
+				line.Detail += " · "
+			}
+			line.Detail += format.BaseName(a.Item.Path)
+			line.Count++
+			line.Bytes += a.Item.Size
 		}
-		switch {
-		case n == 0:
-		case c.Command != "":
-			p.Commands = append(p.Commands, c.Command)
-		case c.Deletion == cleanup.DeleteTrash:
-			p.Trashed += n
-		default:
-			p.Permanent += n
+		permanent.ID, permanent.Name = p.ID, filepath.Base(p.Path)
+		trash.ID, trash.Name = permanent.ID, permanent.Name
+		if permanent.Count > 0 {
+			plan.Permanent = append(plan.Permanent, permanent)
+		}
+		if trash.Count > 0 {
+			plan.Trash = append(plan.Trash, trash)
 		}
 	}
-	return p
-}
-
-// Confirmation is a plan worded for the confirmation dialog.
-type Confirmation struct {
-	// Summary is the total; Lines one line per way things go.
-	Summary string
-	Lines   []string
-	// Danger is set when anything cannot be undone: an item deleted for good or a command run.
-	Danger bool
-}
-
-// ConfirmationLines words a plan in lang, a BCP 47 tag, for the confirmation dialog: the total, then one line per way things go.
-func ConfirmationLines(lang string, p Plan) Confirmation {
-	m := locales.In(lang)
-	var lines []string
-	if len(p.Commands) > 0 {
-		lines = append(lines, m.ConfirmCommands(len(p.Commands), strings.Join(p.Commands, m.ListSeparator())))
-	}
-	if p.Permanent > 0 {
-		lines = append(lines, m.ConfirmPermanent(p.Permanent))
-	}
-	if p.Trashed > 0 {
-		lines = append(lines, m.ConfirmTrash(p.Trashed, format.In(lang).Trash()))
-	}
-	return Confirmation{
-		Summary: m.ConfirmSummary(p.Count, format.Bytes(p.Bytes)),
-		Lines:   lines,
-		Danger:  p.Permanent > 0 || len(p.Commands) > 0,
-	}
+	return plan
 }
 
 // OverlaySub is the line under the cleaning overlay's title in lang: the count, and when a command runs, that stopping lets it finish first.
-func OverlaySub(lang string, p Plan) string {
+func OverlaySub(lang string, p cleanflow.Plan) string {
 	if len(p.Commands) > 0 {
-		return locales.In(lang).OverlayItemsCommand(p.Count)
+		return locales.In(lang).OverlayItemsCommand(p.Count())
 	}
-	return locales.In(lang).OverlayItems(p.Count)
-}
-
-// RootsNotice is the line in lang in place of the projects' section when the scan found no build output: whether there was nowhere to look (no project folder set, once the settings are loaded) or nothing in the folders.
-func RootsNotice(lang string, roots []string, loaded bool) string {
-	if loaded && len(roots) == 0 {
-		return locales.In(lang).RootsNotSet()
-	}
-	return locales.In(lang).RootsEmpty()
+	return locales.In(lang).OverlayItems(p.Count())
 }
 
 // DeniedNotice is the warning in lang above the results, or above the empty state, when the scan could not read denied places; empty when it read them all.
@@ -243,6 +202,28 @@ type ProjectArtifact struct {
 	Item     cleanup.Item
 }
 
+// WithoutLabel is it for the list of its own project: its note without the project's name (cleanup.Item.Label), which the engine puts first and the row over the list already says.
+func WithoutLabel(it cleanup.Item) cleanup.Item {
+	it.Note = noteWithout(it.Note, msg.Raw(it.Label))
+	return it
+}
+
+// noteWithout is the note n, which joins notes in pairs (cleaners.notes), without first when that is where it starts.
+func noteWithout(n, first msg.Msg) msg.Msg {
+	if n.Equal(first) {
+		return msg.Msg{}
+	}
+	head, ok := n.Args["first"].(msg.Msg)
+	second, ok2 := n.Args["second"].(msg.Msg)
+	if !ok || !ok2 {
+		return n
+	}
+	if head = noteWithout(head, first); head.IsZero() {
+		return second
+	}
+	return msg.New(n.Key, msg.Args{"first": head, "second": second})
+}
+
 // ProjectState is how much of a project's build output arts (ProjectItems) that may be checked is checked; a project with nothing that may be is CheckNone.
 func ProjectState(arts []ProjectArtifact, sel cleanflow.Selection) cleanflow.CheckState {
 	n, all := 0, 0
@@ -320,30 +301,6 @@ func ArtifactsOf(projects []engdev.Project, categories []cleanup.Category) []cle
 		}
 	}
 	return out
-}
-
-// shownNames is how many projects the confirmation names before 等.
-const shownNames = 5
-
-// ProjectNames names the projects with any build output checked, in lang, for the confirmation: 项目：shop、blog, past shownNames 项目：a、b、c、d、e 等 7 个; "" for none.
-func ProjectNames(lang string, projects []engdev.Project, sel cleanflow.Selection) string {
-	var names []string
-	for _, p := range projects {
-		for _, ref := range p.Items {
-			if sel.Has(ref.CategoryID, ref.ItemID) {
-				names = append(names, filepath.Base(p.Path))
-				break
-			}
-		}
-	}
-	m := locales.In(lang)
-	switch {
-	case len(names) == 0:
-		return ""
-	case len(names) > shownNames:
-		return m.ConfirmProjectsMore(len(names), strings.Join(names[:shownNames], m.ListSeparator()))
-	}
-	return m.ConfirmProjects(len(names), strings.Join(names, m.ListSeparator()))
 }
 
 // SelectedProjects counts the projects with any build output checked.

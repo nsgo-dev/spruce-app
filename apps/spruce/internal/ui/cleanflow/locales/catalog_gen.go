@@ -61,6 +61,12 @@ var Parameters = map[string][]string{
 	"Expand":               {"name"},
 	"Collapse":             {"name"},
 	"ShowItem":             {"name", "fileManager"},
+	"ActTrash":             {"trash"},
+	"ActPartial":           {"action", "size"},
+	"BarPermanent":         {"size"},
+	"BarCommands":          {"size"},
+	"BarTrash":             {"size", "trash"},
+	"BarExtra":             {"size"},
 	"Progress":             {"done", "total", "size"},
 	"OverlayItems":         {"count"},
 	"OverlayItemsAndTrash": {"count", "trash"},
@@ -93,6 +99,12 @@ type Translation struct {
 	Expand               func(name string) string
 	Collapse             func(name string) string
 	ShowItem             func(name string, fileManager string) string
+	ActTrash             func(trash string) string
+	ActPartial           func(action string, size string) string
+	BarPermanent         func(size string) string
+	BarCommands          func(size string) string
+	BarTrash             func(size string, trash string) string
+	BarExtra             func(size string) string
 	Progress             func(done int, total int, size string) string
 	OverlayItems         func(count int) string
 	OverlayItemsAndTrash func(count int, trash string) string
@@ -121,11 +133,20 @@ var supplied atomic.Pointer[map[string]Translation]
 const (
 	textSelected = iota
 	textSelectedSize
+	textRecommended
 	textSelectAll
 	textSelectNone
 	textSelect
 	textDeselect
 	textClean
+	textActDelete
+	textActCommand
+	textActMixed
+	textBadgeDelete
+	textBadgeCommand
+	textBadgeMixed
+	textBadgeUndo
+	textBadgeRecycle
 	textCleaning
 	textPreparing
 	textConfirmTitle
@@ -139,6 +160,9 @@ const (
 	textCheckAgainBusy
 	textFailedTitle
 	textFailedDescription
+	textFolderAdd
+	textFolderPickerFailed
+	textGoToSettings
 	textStaleNoResult
 	textStaleOutdated
 	numTexts
@@ -149,11 +173,20 @@ const (
 var keyOfText = [numTexts]string{
 	"selected",
 	"selectedSize",
+	"recommended",
 	"selectAll",
 	"selectNone",
 	"select",
 	"deselect",
 	"clean",
+	"actDelete",
+	"actCommand",
+	"actMixed",
+	"badgeDelete",
+	"badgeCommand",
+	"badgeMixed",
+	"badgeUndo",
+	"badgeRecycle",
 	"cleaning",
 	"preparing",
 	"confirmTitle",
@@ -167,6 +200,9 @@ var keyOfText = [numTexts]string{
 	"checkAgainBusy",
 	"failedTitle",
 	"failedDescription",
+	"folderAdd",
+	"folderPickerFailed",
+	"goToSettings",
 	"staleNoResult",
 	"staleOutdated",
 }
@@ -175,11 +211,20 @@ var keyOfText = [numTexts]string{
 var textsEn = i18n.NewTextLines(`
 Selected
 Selected size
+Recommended
 Select all
 Select none
 Select
 Deselect
 Clean
+Delete…
+Run cleanup…
+Clean up…
+Can't be undone
+Runs a command
+Partly can't be undone
+Can be undone
+Moves to Recycle Bin
 Cleaning…
 Preparing…
 Confirm cleanup
@@ -193,6 +238,9 @@ Check again
 Cleaning in progress. Check again when it finishes
 No results for now
 Check again to see the results here.
+Add folder…
+Couldn’t open the window for choosing a folder
+Go to Settings
 No check results yet
 Check again before you clean
 `)
@@ -201,11 +249,20 @@ Check again before you clean
 var textsJa = i18n.NewTextLines(`
 選択中
 選択した容量
+おすすめ
 すべて選択
 すべて選択解除
 選択
 選択解除
 クリーンアップ
+削除…
+クリーンアップを実行…
+クリーンアップ…
+取り消し不可
+コマンドを実行
+一部取り消し不可
+取り消し可能
+ごみ箱に移動
 クリーンアップ中…
 準備中…
 クリーンアップの確認
@@ -219,6 +276,9 @@ var textsJa = i18n.NewTextLines(`
 クリーンアップ中です。完了してから再チェックしてください
 まだ結果がありません
 再チェックすると、ここに結果が表示されます。
+フォルダを追加…
+フォルダを選択するウィンドウを開けませんでした
+設定を開く
 チェック結果はまだありません
 クリーンアップの前に再チェックしてください
 `)
@@ -227,11 +287,20 @@ var textsJa = i18n.NewTextLines(`
 var textsKo = i18n.NewTextLines(`
 선택됨
 선택한 크기
+추천
 모두 선택
 모두 선택 해제
 선택
 선택 해제
 정리
+삭제…
+정리 실행…
+정리…
+되돌릴 수 없음
+명령 실행
+일부는 되돌릴 수 없음
+실행 취소 가능
+휴지통으로 옮기기
 정리 중…
 준비 중…
 정리할까요?
@@ -245,6 +314,9 @@ var textsKo = i18n.NewTextLines(`
 정리 중입니다. 끝나면 다시 확인하세요
 지금은 결과가 없습니다
 다시 확인하면 여기에 결과가 표시됩니다.
+폴더 추가…
+폴더 선택 창을 열 수 없습니다
+설정으로 이동
 아직 확인 결과가 없습니다
 정리하기 전에 다시 확인하세요
 `)
@@ -253,11 +325,20 @@ var textsKo = i18n.NewTextLines(`
 var textsZhHans = i18n.NewTextLines(`
 已选择
 已选大小
+推荐
 全选
 全不选
 勾选
 取消勾选
 清理
+删除…
+运行清理…
+清理…
+无法撤销
+运行命令
+部分无法撤销
+可撤销
+移到回收站
 正在清理…
 正在准备…
 确认清理
@@ -271,6 +352,9 @@ var textsZhHans = i18n.NewTextLines(`
 正在清理，完成后再检查
 暂时没有结果
 重新检查后再来看看。
+添加文件夹…
+无法打开选择文件夹的窗口
+去设置
 还没有检查结果
 重新检查后才能清理
 `)
@@ -279,11 +363,20 @@ var textsZhHans = i18n.NewTextLines(`
 var textsZhHant = i18n.NewTextLines(`
 已選取
 已選取大小
+推薦
 全選
 全不選
 選取
 取消選取
 清理
+刪除…
+執行清理…
+清理…
+無法復原
+執行指令
+部分無法復原
+可以復原
+移到資源回收筒
 正在清理…
 正在準備…
 確認清理
@@ -297,6 +390,9 @@ var textsZhHant = i18n.NewTextLines(`
 正在清理，完成後再重新檢查
 目前沒有結果
 重新檢查後，結果會顯示在這裡。
+加入資料夾…
+無法打開選擇資料夾的視窗
+前往設定
 還沒有檢查結果
 請重新檢查後再清理
 `)
@@ -383,6 +479,12 @@ func init() {
 		i18n.MessageSpec{Key: "expand", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "collapse", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "showItem", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "fileManager", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "actTrash", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "actPartial", Params: []i18n.Param{{Name: "action", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "barPermanent", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "barCommands", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "barTrash", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "barExtra", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "progress", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamInt}, {Name: "total", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "overlayItems", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "overlayItemsAndTrash", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "trash", Kind: i18n.ParamString}}},
@@ -451,6 +553,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ShowItem != nil {
 		s.ShowItem = t.ShowItem
+	}
+	if t.ActTrash != nil {
+		s.ActTrash = t.ActTrash
+	}
+	if t.ActPartial != nil {
+		s.ActPartial = t.ActPartial
+	}
+	if t.BarPermanent != nil {
+		s.BarPermanent = t.BarPermanent
+	}
+	if t.BarCommands != nil {
+		s.BarCommands = t.BarCommands
+	}
+	if t.BarTrash != nil {
+		s.BarTrash = t.BarTrash
+	}
+	if t.BarExtra != nil {
+		s.BarExtra = t.BarExtra
 	}
 	if t.Progress != nil {
 		s.Progress = t.Progress
@@ -724,6 +844,15 @@ func (msgs Messages) ListSummary(count int, size string) string {
 	}
 }
 
+// Recommended says "Recommended"
+// in the language the app shows under cx.
+//
+// A button over a list: check again what Spruce suggests.
+func Recommended(cx *core.Scope) string { return textFor(cx, textRecommended) }
+
+// Recommended is the package's Recommended in the language of msgs.
+func (msgs Messages) Recommended() string { return msgs.text(textRecommended) }
+
 // SelectAll says "Select all"
 // in the language the app shows under cx.
 func SelectAll(cx *core.Scope) string { return textFor(cx, textSelectAll) }
@@ -931,6 +1060,386 @@ func Clean(cx *core.Scope) string { return textFor(cx, textClean) }
 
 // Clean is the package's Clean in the language of msgs.
 func (msgs Messages) Clean() string { return msgs.text(textClean) }
+
+// ActDelete says "Delete…"
+// in the language the app shows under cx.
+//
+// A button on Overview's cards and in the bar of a page's list. It asks before deleting for good.
+func ActDelete(cx *core.Scope) string { return textFor(cx, textActDelete) }
+
+// ActDelete is the package's ActDelete in the language of msgs.
+func (msgs Messages) ActDelete() string { return msgs.text(textActDelete) }
+
+// ActCommand says "Run cleanup…"
+// in the language the app shows under cx.
+//
+// As actDelete. It asks before running a tool's own cleanup command.
+func ActCommand(cx *core.Scope) string { return textFor(cx, textActCommand) }
+
+// ActCommand is the package's ActCommand in the language of msgs.
+func (msgs Messages) ActCommand() string { return msgs.text(textActCommand) }
+
+// ActMixed says "Clean up…"
+// in the language the app shows under cx.
+//
+// As actDelete, for items that are partly deleted for good and partly moved to the Trash. It asks first.
+func ActMixed(cx *core.Scope) string { return textFor(cx, textActMixed) }
+
+// ActMixed is the package's ActMixed in the language of msgs.
+func (msgs Messages) ActMixed() string { return msgs.text(textActMixed) }
+
+// ActTrash says "Move to {trash}"
+// in the language the app shows under cx.
+//
+// As actDelete, for items that go to the Trash or Recycle Bin.
+func ActTrash(cx *core.Scope, trash string) string { return For(cx).ActTrash(trash) }
+
+// ActTrash is the package's ActTrash in the language of msgs.
+func (msgs Messages) ActTrash(trash string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ActTrash(trash))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "actTrash", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ActTrash; f != nil {
+					return f(trash)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "actTrash", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ActTrash; f != nil {
+					return f(trash)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Move to " + msgs.arg(trash)
+		case "ja":
+			return trash + "に移動"
+		case "ko":
+			return trash + "으로 옮기기"
+		case "zh-Hans":
+			return "移到" + trash
+		case "zh-Hant":
+			return "移到" + trash
+		}
+	}
+}
+
+// ActPartial says "{action} · {size}"
+// in the language the app shows under cx.
+//
+// A card's button when only some of its items are selected; action is one of the texts above.
+func ActPartial(cx *core.Scope, action string, size string) string {
+	return For(cx).ActPartial(action, size)
+}
+
+// ActPartial is the package's ActPartial in the language of msgs.
+func (msgs Messages) ActPartial(action string, size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ActPartial(action, size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "actPartial", action, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ActPartial; f != nil {
+					return f(action, size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "actPartial", action, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ActPartial; f != nil {
+					return f(action, size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(action) + " · " + msgs.arg(size)
+		case "ja":
+			return action + " · " + size
+		case "ko":
+			return action + " · " + size
+		case "zh-Hans":
+			return action + " · " + size
+		case "zh-Hant":
+			return action + " · " + size
+		}
+	}
+}
+
+// BadgeDelete says "Can't be undone"
+// in the language the app shows under cx.
+//
+// Badge of a card or a category whose items are deleted for good.
+func BadgeDelete(cx *core.Scope) string { return textFor(cx, textBadgeDelete) }
+
+// BadgeDelete is the package's BadgeDelete in the language of msgs.
+func (msgs Messages) BadgeDelete() string { return msgs.text(textBadgeDelete) }
+
+// BadgeCommand says "Runs a command"
+// in the language the app shows under cx.
+//
+// Badge of a card or a category that a tool's own cleanup command cleans.
+func BadgeCommand(cx *core.Scope) string { return textFor(cx, textBadgeCommand) }
+
+// BadgeCommand is the package's BadgeCommand in the language of msgs.
+func (msgs Messages) BadgeCommand() string { return msgs.text(textBadgeCommand) }
+
+// BadgeMixed says "Partly can't be undone"
+// in the language the app shows under cx.
+//
+// Badge of a card some of whose items are deleted for good.
+func BadgeMixed(cx *core.Scope) string { return textFor(cx, textBadgeMixed) }
+
+// BadgeMixed is the package's BadgeMixed in the language of msgs.
+func (msgs Messages) BadgeMixed() string { return msgs.text(textBadgeMixed) }
+
+// BadgeUndo says "Can be undone"
+// in the language the app shows under cx.
+//
+// Badge of a card or a category whose items go to the Trash and can be put back.
+func BadgeUndo(cx *core.Scope) string { return textFor(cx, textBadgeUndo) }
+
+// BadgeUndo is the package's BadgeUndo in the language of msgs.
+func (msgs Messages) BadgeUndo() string { return msgs.text(textBadgeUndo) }
+
+// BadgeRecycle says "Moves to Recycle Bin"
+// in the language the app shows under cx.
+//
+// Badge of a card or a category on Windows whose items go to the Recycle Bin.
+func BadgeRecycle(cx *core.Scope) string { return textFor(cx, textBadgeRecycle) }
+
+// BadgeRecycle is the package's BadgeRecycle in the language of msgs.
+func (msgs Messages) BadgeRecycle() string { return msgs.text(textBadgeRecycle) }
+
+// BarPermanent says "{size} deleted for good"
+// in the language the app shows under cx.
+//
+// Beside the selected size, when only part of it is deleted for good.
+func BarPermanent(cx *core.Scope, size string) string { return For(cx).BarPermanent(size) }
+
+// BarPermanent is the package's BarPermanent in the language of msgs.
+func (msgs Messages) BarPermanent(size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BarPermanent(size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "barPermanent", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BarPermanent; f != nil {
+					return f(size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "barPermanent", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BarPermanent; f != nil {
+					return f(size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(size) + " deleted for good"
+		case "ja":
+			return size + "を完全に削除"
+		case "ko":
+			return size + " 영구 삭제"
+		case "zh-Hans":
+			return size + " 永久删除"
+		case "zh-Hant":
+			return size + " 永久刪除"
+		}
+	}
+}
+
+// BarCommands says "{size} by command"
+// in the language the app shows under cx.
+//
+// Beside the selected size, when only part of it is cleaned by a developer tool's own command.
+func BarCommands(cx *core.Scope, size string) string { return For(cx).BarCommands(size) }
+
+// BarCommands is the package's BarCommands in the language of msgs.
+func (msgs Messages) BarCommands(size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BarCommands(size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "barCommands", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BarCommands; f != nil {
+					return f(size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "barCommands", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BarCommands; f != nil {
+					return f(size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(size) + " by command"
+		case "ja":
+			return size + "をコマンドで削除"
+		case "ko":
+			return size + " 정리 명령으로 처리"
+		case "zh-Hans":
+			return size + " 由清理命令处理"
+		case "zh-Hant":
+			return size + " 由清理指令處理"
+		}
+	}
+}
+
+// BarTrash says "{size} to the {trash}"
+// in the language the app shows under cx.
+//
+// Beside the selected size, when only part of it goes to the Trash or Recycle Bin.
+func BarTrash(cx *core.Scope, size string, trash string) string { return For(cx).BarTrash(size, trash) }
+
+// BarTrash is the package's BarTrash in the language of msgs.
+func (msgs Messages) BarTrash(size string, trash string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BarTrash(size, trash))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "barTrash", size, trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BarTrash; f != nil {
+					return f(size, trash)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "barTrash", size, trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BarTrash; f != nil {
+					return f(size, trash)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(size) + " to the " + msgs.arg(trash)
+		case "ja":
+			return size + "を" + trash + "に移動"
+		case "ko":
+			return size + " " + trash + "으로 이동"
+		case "zh-Hans":
+			return size + " 移到" + trash
+		case "zh-Hant":
+			return size + " 移到" + trash
+		}
+	}
+}
+
+// BarExtra says "Includes {size} not selected by default"
+// in the language the app shows under cx.
+//
+// Beside the selected size: how much of it Spruce does not select on its own.
+func BarExtra(cx *core.Scope, size string) string { return For(cx).BarExtra(size) }
+
+// BarExtra is the package's BarExtra in the language of msgs.
+func (msgs Messages) BarExtra(size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BarExtra(size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "barExtra", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BarExtra; f != nil {
+					return f(size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "barExtra", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BarExtra; f != nil {
+					return f(size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Includes " + msgs.arg(size) + " not selected by default"
+		case "ja":
+			return "うち" + size + "は通常は選択されない項目"
+		case "ko":
+			return "이 중 " + size + "는 기본적으로 선택되지 않는 항목"
+		case "zh-Hans":
+			return "其中 " + size + " 默认不选"
+		case "zh-Hant":
+			return "其中 " + size + " 預設不選取"
+		}
+	}
+}
 
 // Cleaning says "Cleaning…"
 // in the language the app shows under cx.
@@ -1947,6 +2456,29 @@ func FailedDescription(cx *core.Scope) string { return textFor(cx, textFailedDes
 
 // FailedDescription is the package's FailedDescription in the language of msgs.
 func (msgs Messages) FailedDescription() string { return msgs.text(textFailedDescription) }
+
+// FolderAdd says "Add folder…"
+// in the language the app shows under cx.
+//
+// A button that opens the system's folder picker.
+func FolderAdd(cx *core.Scope) string { return textFor(cx, textFolderAdd) }
+
+// FolderAdd is the package's FolderAdd in the language of msgs.
+func (msgs Messages) FolderAdd() string { return msgs.text(textFolderAdd) }
+
+// FolderPickerFailed says "Couldn’t open the window for choosing a folder"
+// in the language the app shows under cx.
+func FolderPickerFailed(cx *core.Scope) string { return textFor(cx, textFolderPickerFailed) }
+
+// FolderPickerFailed is the package's FolderPickerFailed in the language of msgs.
+func (msgs Messages) FolderPickerFailed() string { return msgs.text(textFolderPickerFailed) }
+
+// GoToSettings says "Go to Settings"
+// in the language the app shows under cx.
+func GoToSettings(cx *core.Scope) string { return textFor(cx, textGoToSettings) }
+
+// GoToSettings is the package's GoToSettings in the language of msgs.
+func (msgs Messages) GoToSettings() string { return msgs.text(textGoToSettings) }
 
 // StaleFailed says "This check didn't finish: {reason}"
 // in the language the app shows under cx.

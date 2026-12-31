@@ -266,6 +266,11 @@ func (d *Drill) Change(sel Selection) {
 	d.kept.Choice.Set(ch.Change(WithinGroup(ch.Sel, cats, sel), cats, d.Source))
 }
 
+// Recommend checks what the check recommends among cats, categories of the source a list shows, instead of what the user changed there.
+func (d *Drill) Recommend(cats []cleanup.Category) {
+	d.kept.Choice.Set(d.kept.Choice.GetUntracked().Recommend(cats, d.cats.GetUntracked()))
+}
+
 // Open reports whether the row key of the view's lists (a category ID or a ProjectKey) is open, as the user left it; reading it subscribes.
 func (d *Drill) Open(key string) bool { return d.kept.Open(key) }
 
