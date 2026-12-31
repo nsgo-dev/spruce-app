@@ -51,9 +51,9 @@ func TestSmoke(t *testing.T) {
 
 	a.Press("id:nav-maintenance")
 	a.WaitFor("text:给系统做一次轻量保养，不会动你的文档和照片", 10*time.Second)
-	a.WaitUntil(10*time.Second, func() bool { return len(a.Query("role:switch")) > 0 })
-	if got, want := len(a.Query("role:switch")), len(maintenance.PlatformTasks()); got != want {
-		t.Errorf("维护 shows %d cards, want %d", got, want)
+	a.WaitUntil(10*time.Second, func() bool { return len(a.Query("id:tasks >> role:checkbox")) > 0 })
+	if got, want := len(a.Query("id:tasks >> role:checkbox")), len(maintenance.PlatformTasks()); got != want {
+		t.Errorf("维护 shows %d tasks, want %d", got, want)
 	}
 	a.Find("id:run")
 	a.Screenshot("smoke-maintenance")
