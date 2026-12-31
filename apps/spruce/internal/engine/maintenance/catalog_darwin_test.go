@@ -80,7 +80,7 @@ func TestPlatformTasksMatchTheDesign(t *testing.T) {
 		}
 		total += got.EstimatedSeconds
 	}
-	if hint := tasks[5].Hint; engmsg.Stored(hint) != "需要先退出 Safari 和邮件" {
+	if hint := tasks[5].Hint; engmsg.Stored(hint) != "需要先退出 Safari、邮件和信息" {
 		t.Errorf("databases hint = %q", hint)
 	}
 	// The design promises "约 1 分钟" for the whole catalog.
