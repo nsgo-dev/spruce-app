@@ -16,7 +16,7 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/overview/locales"
 )
 
-// The conclusion's frame is the same in every state, so what is under it stays where it is when a check or a clean starts or ends: heroHeight holds the label, the figure, one line and the action slot, and heroColumn and heroShare cap all of them beside the mountains, whose haze reaches to heroClear percent of the width.
+// The conclusion's frame is the same in every state, but for the second line a long text takes in a narrow window, so what is under it stays where it is when a check or a clean starts or ends: heroHeight holds the label, the figure, one line and the action slot, and heroColumn and heroShare cap all of them beside the mountains, whose haze reaches to heroClear percent of the width.
 const (
 	heroHeight core.Points = 222
 	heroColumn core.Points = 420
@@ -75,7 +75,7 @@ func storageCard(cx *core.Scope, p *page, mode func() view, hasCards func() bool
 		Style: core.Style{FlexShrink: core.NoShrink, MinHeight: core.Pt(heroHeight), Padding: core.Symmetric(22, storageInset), Position: core.Relative, Overflow: core.Hidden},
 		Children: []core.Node{
 			kit.LandscapeBeside(kit.PaletteOf(cx), heroClear),
-			core.View{Style: core.Style{Width: core.Pct(heroShare), MaxWidth: core.Pt(heroColumn), FlexGrow: 1}, Children: []core.Node{conclusion}},
+			core.View{TestID: "conclusion-column", Style: core.Style{Width: core.Pct(heroShare), MaxWidth: core.Pt(heroColumn), FlexGrow: 1}, Children: []core.Node{conclusion}},
 		}}
 	disk := func() bool { return p.state().Disk != nil }
 	trash := newTrash(cx, p)
@@ -154,13 +154,16 @@ func figure(cx *core.Scope, p *page) core.Node {
 		seenAuto.Store(p.ov, a.At)
 		return a
 	}
+	sub := bodyText(func() string {
+		if first() {
+			return p.msgs().ReadOnly()
+		}
+		return ConclusionSub(p.lang(), p.recs(), all.Get().Commands, p.now.Get())
+	}, pal.TextMuted, "conclusion-sub")
+	// A long one takes a second line rather than running over the mountains.
+	sub.Style.MinWidth, sub.Style.FlexShrink = core.Pt(0), core.Shrink(1)
 	line := core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter}, Children: []core.Node{
-		bodyText(func() string {
-			if first() {
-				return p.msgs().ReadOnly()
-			}
-			return ConclusionSub(p.lang(), p.recs(), all.Get().Commands, p.now.Get())
-		}, pal.TextMuted, "conclusion-sub"),
+		sub,
 		core.Show{When: func() bool { return auto() != nil }, Then: func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter}, Children: []core.Node{
 				bodyText(func() string {
