@@ -30,11 +30,13 @@ func languageOptions() []option {
 	return options
 }
 
-func generalTab(stores *store.Stores, notify *notifyPermission, windows bool, resetRef *core.Ref, onReset func()) []core.Node {
+// languageWidth is the language field's width, for the longest name.
+const languageWidth core.Points = 180
+
+// generalTab is 设置 → 通用: how Spruce looks, when it runs, what it may read, how long it remembers and the way back to the defaults.
+func generalTab(cx *core.Scope, stores *store.Stores, windows bool, clearRef, resetRef *core.Ref, onClear, onReset func()) []core.Node {
 	st := stores.Settings
-	general := []core.Node{
-		choiceSetting{Field: FieldAppearance, Label: locales.AppearanceLabel, Description: locales.AppearanceDescription, Options: appearanceOptions, TestID: "appearance"},
-		choiceSetting{Field: FieldLanguage, Label: locales.LanguageLabel, Options: languageOptions(), TestID: "language"},
+	running := []core.Node{
 		switchSetting{Field: FieldLaunchAtLogin, Label: locales.LaunchLabel, TestID: "launch-at-login", Fix: loginApproval,
 			Description: func(cx *core.Scope) string {
 				switch s := st.Value(); {
@@ -47,10 +49,10 @@ func generalTab(stores *store.Stores, notify *notifyPermission, windows bool, re
 			}},
 	}
 	if windows {
-		general = append(general, switchSetting{Field: FieldKeepInNotificationArea, Label: locales.KeepInNotificationAreaLabel, TestID: "close-to-tray",
+		running = append(running, switchSetting{Field: FieldKeepInNotificationArea, Label: locales.KeepInNotificationAreaLabel, TestID: "close-to-tray",
 			Description: locales.KeepInNotificationAreaDescription})
 	} else {
-		general = append(general, switchSetting{Field: FieldKeepInTray, Label: locales.KeepInMenuBarLabel, TestID: "close-to-tray",
+		running = append(running, switchSetting{Field: FieldKeepInTray, Label: locales.KeepInMenuBarLabel, TestID: "close-to-tray",
 			Description: locales.KeepInMenuBarDescription})
 	}
 	background := func(cx *core.Scope) string {
@@ -60,12 +62,13 @@ func generalTab(stores *store.Stores, notify *notifyPermission, windows bool, re
 		return locales.BackgroundDescription(cx)
 	}
 	return []core.Node{
-		group(nil, "section-general", general...),
-		group(locales.BackgroundSection, "section-background",
-			switchSetting{Field: FieldBackgroundEnabled, Label: locales.BackgroundLabel, Description: background, TestID: "background-check"},
+		group(nil, "section-general",
+			choiceSetting{Field: FieldAppearance, Label: locales.AppearanceLabel, Options: appearanceOptions, TestID: "appearance"},
+			choiceSetting{Field: FieldLanguage, Label: locales.LanguageLabel, Options: languageOptions(), ListWidth: languageWidth, TestID: "language"},
 		),
-		alertsGroup(st, notify),
+		group(nil, "section-background", append(running, switchSetting{Field: FieldBackgroundEnabled, Label: locales.BackgroundLabel, Description: background, TestID: "background-check"})...),
 		permissionsGroup(stores.Permission, windows),
+		historyGroup(cx, st, clearRef, onClear),
 		resetGroup(resetRef, onReset),
 	}
 }

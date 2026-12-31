@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/engine/rules"
 	"spruce/apps/spruce/internal/engine/settings"
@@ -151,18 +152,20 @@ func TestRuleStatusText(t *testing.T) {
 		st        *app.RuleStatus
 		hasResult bool
 		want      string
+		size      string
 	}{
-		{false, nil, false, "检查后会显示符合条件的项目"},
-		{false, nil, true, "检查后会显示符合条件的项目"},
-		{false, st, false, "检查后会显示符合条件的项目"},
-		{false, st, true, "现在符合条件的：12 项，" + format.Bytes(3<<30)},
-		{true, nil, false, "还没有运行过，下次后台检查时运行"},
-		{true, &app.RuleStatus{ID: "app-caches", Matching: 3}, true, "还没有运行过，下次后台检查时运行"},
-		{true, st, true, lastRun},
-		{true, st, false, lastRun},
+		{false, nil, false, "检查后会显示符合条件的项目", ""},
+		{false, nil, true, "检查后会显示符合条件的项目", ""},
+		{false, st, false, "检查后会显示符合条件的项目", ""},
+		{false, st, true, "现在符合条件的：12 项，" + format.Bytes(3<<30), format.Bytes(3 << 30)},
+		{false, &app.RuleStatus{ID: "app-caches"}, true, "现在没有符合条件的项目", ""},
+		{true, nil, false, "还没有运行过，下次后台检查时运行", ""},
+		{true, &app.RuleStatus{ID: "app-caches", Matching: 3}, true, "还没有运行过，下次后台检查时运行", ""},
+		{true, st, true, lastRun, format.Bytes(st.LastTrashed)},
+		{true, st, false, lastRun, format.Bytes(st.LastTrashed)},
 	} {
-		if got := RuleStatusText(zh, zhFormat, c.on, c.st, c.hasResult, now); got != c.want {
-			t.Errorf("RuleStatusText(%v, %+v, %v) = %q, want %q", c.on, c.st, c.hasResult, got, c.want)
+		if got, size := RuleStatusText(zh, zhFormat, c.on, c.st, c.hasResult, now); got != c.want || size != c.size {
+			t.Errorf("RuleStatusText(%v, %+v, %v) = %q, %q, want %q, %q", c.on, c.st, c.hasResult, got, size, c.want, c.size)
 		}
 	}
 
@@ -172,7 +175,7 @@ func TestRuleStatusText(t *testing.T) {
 	if got == nil || got.Matching != 12 {
 		t.Fatalf("status without a result %+v", got)
 	}
-	if text := RuleStatusText(zh, zhFormat, true, got, state.Result != nil, now); text != lastRun {
+	if text, _ := RuleStatusText(zh, zhFormat, true, got, state.Result != nil, now); text != lastRun {
 		t.Errorf("on, run, no result: %q, want %q", text, lastRun)
 	}
 	state.Result = &app.OverviewResult{}
@@ -181,6 +184,20 @@ func TestRuleStatusText(t *testing.T) {
 	}
 	if RuleStatusOf(state, rules.Installers) != nil {
 		t.Error("a status of a rule the controller did not report")
+	}
+}
+
+// The link under a rule goes to its latest run that the history still holds.
+func TestLastRuleRuns(t *testing.T) {
+	day := func(n int) time.Time { return time.Date(2026, 11, n, 12, 0, 0, 0, time.Local) }
+	got := LastRuleRuns([]history.Run{
+		{ID: "old", Kind: history.KindAuto, Rule: "app-caches", StartedAt: day(1)},
+		{ID: "new", Kind: history.KindAuto, Rule: "app-caches", StartedAt: day(3)},
+		{ID: "other", Kind: history.KindAuto, Rule: "installers", StartedAt: day(2)},
+		{ID: "scan", Kind: history.KindSmartScan, StartedAt: day(4)},
+	})
+	if len(got) != 2 || got["app-caches"] != "new" || got["installers"] != "other" {
+		t.Errorf("last runs %v", got)
 	}
 }
 

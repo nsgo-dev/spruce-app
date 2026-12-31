@@ -56,13 +56,15 @@ func For(cx *core.Scope) Messages {
 // binding that declares them to another language.
 var Parameters = map[string][]string{
 	"FullDiskAccessDescription":          {"trash"},
-	"AutoIntro":                          {"trash"},
+	"AutoOnlyTrash":                      {"trash"},
+	"AutoPutBack":                        {"trash"},
 	"RuleAppCachesDescription":           {"trash"},
 	"RuleInstallersDescription":          {"trash"},
 	"RuleBuildOutputDescription":         {"trash"},
 	"RuleIncompleteDownloadsDescription": {"trash"},
 	"RuleLastRun":                        {"when", "size", "trash"},
 	"RuleMatching":                       {"count", "size"},
+	"RuleShowRunLabel":                   {"rule"},
 	"FolderRemove":                       {"path"},
 	"FolderListFull":                     {"count"},
 	"FolderMaximum":                      {"count"},
@@ -92,13 +94,15 @@ var Parameters = map[string][]string{
 type Translation struct {
 	Texts                              map[string]string
 	FullDiskAccessDescription          func(trash string) string
-	AutoIntro                          func(trash string) string
+	AutoOnlyTrash                      func(trash string) string
+	AutoPutBack                        func(trash string) string
 	RuleAppCachesDescription           func(trash string) string
 	RuleInstallersDescription          func(trash string) string
 	RuleBuildOutputDescription         func(trash string) string
 	RuleIncompleteDownloadsDescription func(trash string) string
 	RuleLastRun                        func(when string, size string, trash string) string
 	RuleMatching                       func(count int, size string) string
+	RuleShowRunLabel                   func(rule string) string
 	FolderRemove                       func(path string) string
 	FolderListFull                     func(count int) string
 	FolderMaximum                      func(count int) string
@@ -133,12 +137,10 @@ const (
 	textTabNotificationArea
 	textTabAuto
 	textTabCleanup
-	textTabHealth
-	textTabHistory
+	textTabAlerts
 	textTabAbout
 	textFollowSystem
 	textAppearanceLabel
-	textAppearanceDescription
 	textAppearanceLight
 	textAppearanceDark
 	textLanguageLabel
@@ -151,11 +153,9 @@ const (
 	textKeepInNotificationAreaDescription
 	textKeepInMenuBarLabel
 	textKeepInMenuBarDescription
-	textBackgroundSection
 	textBackgroundLabel
 	textBackgroundDescription
 	textBackgroundDescriptionWhileOpen
-	textAlertsSection
 	textLowDiskLabel
 	textLowDiskDescription
 	textAlertThreshold
@@ -171,6 +171,7 @@ const (
 	textSystemSettingsNotOpened
 	textChecking
 	textResetLabel
+	textResetSummary
 	textResetDescription
 	textResetButton
 	textResetButtonLabel
@@ -205,12 +206,14 @@ const (
 	textTrayDiskLabel
 	textTrayDiskDescription
 	textAutoUnsupported
+	textAutoWhenIdle
 	textAutoRulesSection
-	textNotificationsSection
 	textWeeklySummaryLabel
 	textWeeklySummaryDescription
 	textRuleNotRunYet
 	textRuleAwaitsCheck
+	textRuleNothing
+	textRuleShowRun
 	textAllCleanupsSection
 	textExclusionsLabel
 	textExclusionsDescription
@@ -229,7 +232,6 @@ const (
 	textFolderPickerFailed
 	textFolderOnly
 	textFolderAdjusted
-	textCpuAlertSection
 	textCpuAlertLabel
 	textCpuAlertDescription
 	textCpuThresholdDescription
@@ -245,13 +247,11 @@ const (
 	textAdjustedOn
 	textAdjustedOff
 	textAboutDevelopmentVersion
-	textAboutTagline
 	textLinkSite
 	textLinkReleaseNotes
 	textLinkReport
 	textBrowserNotOpened
 	textUpdatesSection
-	textNewVersion
 	textCheckForUpdates
 	textUpdateDownloading
 	textUpdateInstalling
@@ -265,11 +265,9 @@ const (
 	textAutoDownloadLabel
 	textDataFolder
 	textLogsFolder
-	textPrivacySection
 	textPrivacyLabel
 	textPrivacyDescription
 	textLicensesTitle
-	textLicensesFull
 	textLicensesClose
 	textDiagnosticsLabel
 	textDiagnosticsDescription
@@ -302,12 +300,10 @@ var keyOfText = [numTexts]string{
 	"tabNotificationArea",
 	"tabAuto",
 	"tabCleanup",
-	"tabHealth",
-	"tabHistory",
+	"tabAlerts",
 	"tabAbout",
 	"followSystem",
 	"appearanceLabel",
-	"appearanceDescription",
 	"appearanceLight",
 	"appearanceDark",
 	"languageLabel",
@@ -320,11 +316,9 @@ var keyOfText = [numTexts]string{
 	"keepInNotificationAreaDescription",
 	"keepInMenuBarLabel",
 	"keepInMenuBarDescription",
-	"backgroundSection",
 	"backgroundLabel",
 	"backgroundDescription",
 	"backgroundDescriptionWhileOpen",
-	"alertsSection",
 	"lowDiskLabel",
 	"lowDiskDescription",
 	"alertThreshold",
@@ -340,6 +334,7 @@ var keyOfText = [numTexts]string{
 	"systemSettingsNotOpened",
 	"checking",
 	"resetLabel",
+	"resetSummary",
 	"resetDescription",
 	"resetButton",
 	"resetButtonLabel",
@@ -374,12 +369,14 @@ var keyOfText = [numTexts]string{
 	"trayDiskLabel",
 	"trayDiskDescription",
 	"autoUnsupported",
+	"autoWhenIdle",
 	"autoRulesSection",
-	"notificationsSection",
 	"weeklySummaryLabel",
 	"weeklySummaryDescription",
 	"ruleNotRunYet",
 	"ruleAwaitsCheck",
+	"ruleNothing",
+	"ruleShowRun",
 	"allCleanupsSection",
 	"exclusionsLabel",
 	"exclusionsDescription",
@@ -398,7 +395,6 @@ var keyOfText = [numTexts]string{
 	"folderPickerFailed",
 	"folderOnly",
 	"folderAdjusted",
-	"cpuAlertSection",
 	"cpuAlertLabel",
 	"cpuAlertDescription",
 	"cpuThresholdDescription",
@@ -414,13 +410,11 @@ var keyOfText = [numTexts]string{
 	"adjustedOn",
 	"adjustedOff",
 	"aboutDevelopmentVersion",
-	"aboutTagline",
 	"linkSite",
 	"linkReleaseNotes",
 	"linkReport",
 	"browserNotOpened",
 	"updatesSection",
-	"newVersion",
 	"checkForUpdates",
 	"updateDownloading",
 	"updateInstalling",
@@ -434,11 +428,9 @@ var keyOfText = [numTexts]string{
 	"autoDownloadLabel",
 	"dataFolder",
 	"logsFolder",
-	"privacySection",
 	"privacyLabel",
 	"privacyDescription",
 	"licensesTitle",
-	"licensesFull",
 	"licensesClose",
 	"diagnosticsLabel",
 	"diagnosticsDescription",
@@ -469,12 +461,10 @@ Menu bar
 Notification area
 Auto cleanup
 Cleanup
-Health
-History
+Alerts
 About
 Follow system
 Appearance
-Use a light or dark appearance, or follow the system.
 Light
 Dark
 Language
@@ -487,13 +477,11 @@ Keep running in the notification area after the window closes
 Spruce checks regularly in the background and alerts you when space is low.
 Keep running in the menu bar after the window closes
 Spruce checks regularly in the background and alerts you when space is low. When this is off, closing the window quits Spruce.
-Background checks
 Check regularly in the background
 Checks every few hours for space you can free. Runs only while the computer is plugged in and not busy, only reads, and never deletes anything.
 While Spruce is open, checks every few hours for space you can free. Runs only while the computer is plugged in and not busy, only reads, and never deletes anything.
-Alerts
 Alert me when space is low
-Sends a notification when the system disk has less free space than the value below.
+Sends a notification when the system disk has less free space than this value.
 Alert threshold
 Notifications are off. You can allow Spruce to send them in the system’s settings
 Permissions
@@ -507,6 +495,7 @@ Waiting for access…
 Couldn’t open System Settings
 Checking…
 Restore default settings
+All settings, folder lists and automatic cleanup rules
 All settings will go back to their initial values, excluded folders and search locations will be cleared or restored to their defaults, and “Open Spruce at login” and the automatic cleanup rules will be turned off. The history isn't affected.
 Restore defaults…
 Restore defaults
@@ -524,7 +513,7 @@ Icon and space
 Space only
 Icon and value
 Value only
-Graph
+Trend only
 Colored dots
 Show CPU indicator
 Shows live CPU use in the menu bar. Click it to see cores and processes.
@@ -541,12 +530,14 @@ Disk
 Show disk indicator
 Shows disk read and write speeds and free space in the menu bar.
 Automatic cleanup isn't available on Windows yet. When an item doesn't fit in the Recycle Bin, Windows asks whether to delete it permanently, so with no one at the computer Spruce can't guarantee that items only move to the Recycle Bin.
+Runs only while the computer is plugged in and not busy
 Rules
-Notifications
 Weekly summary
 Tells you every Monday how much was cleaned automatically.
 Hasn't run yet. Runs at the next background check
 Matching items show after a check
+Nothing matches now
+View
 All cleaning features
 Excluded folders
 No cleaning feature deletes anything in these locations.
@@ -565,13 +556,12 @@ This folder is already in the list
 Couldn’t open the window for choosing a folder
 Only folders can be added
 Duplicate or incomplete paths were removed from the list
-High CPU alerts
 Alert me about high CPU use
 Alerts you when a process uses a lot of CPU for a long time. It only alerts you and doesn't end the process.
 Measured against a single processor core: 100% is one full core, 200% is two full cores.
 Duration
 Alerts you only when a process stays above the threshold for this long.
-Days to keep
+Days to keep history
 Older history records are deleted automatically.
 Keep fewer days of history?
 Delete records
@@ -581,13 +571,11 @@ Clear history…
 Adjusted to on
 Adjusted to off
 Development version
-A desktop tool for cleaning disks and maintaining your system.
 Website
 Release notes
 Report a problem
 Couldn’t open the browser
 Updates
-New version
 Check for updates…
 Downloading
 Installing
@@ -601,18 +589,16 @@ Asks GitHub for a new version once a day and doesn't upload any data.
 Download automatically and install on quit
 Data folder
 Logs
-Privacy
 Settings and history are saved only on this computer and aren't uploaded
 Checking for updates contacts GitHub.
 Open source licenses
-View full license texts
 Close
 Diagnostics
 You can attach them when you report a problem.
 Export…
 Export diagnostics?
 This saves the Spruce version, system information, your settings, and recent logs and crash reports. They may contain file paths and app names. The file is saved only to the location you choose and isn't uploaded.
-Trend + value
+Trend and value
 Size
 Spacing
 Small
@@ -636,12 +622,10 @@ var textsJa = i18n.NewTextLines(`
 通知領域
 自動ルール
 クリーンアップ
-ヘルスモニタ
-履歴
+通知
 情報
 システムに合わせる
 外観
-ライトまたはダークの外観を使うか、システムに合わせます。
 ライト
 ダーク
 言語
@@ -654,13 +638,11 @@ var textsJa = i18n.NewTextLines(`
 Spruceはバックグラウンドで定期的にチェックし、空き容量が少なくなると通知します。
 ウィンドウを閉じてもメニューバーで動作を続ける
 Spruceはバックグラウンドで定期的にチェックし、空き容量が少なくなると通知します。オフにすると、ウィンドウを閉じたときにSpruceが終了します。
-バックグラウンドのチェック
 バックグラウンドで定期的にチェック
 解放できる容量を数時間ごとにチェックします。電源に接続中で、コンピュータの負荷が高くないときだけ実行します。読み取るだけで、何も削除しません。
 Spruceを開いている間、解放できる容量を数時間ごとにチェックします。電源に接続中で、コンピュータの負荷が高くないときだけ実行します。読み取るだけで、何も削除しません。
-通知
 空き容量が少なくなったら通知
-システムディスクの空き容量が下の値を下回ると通知します。
+システムディスクの空き容量がこの値を下回ると通知します。
 通知のしきい値
 通知がオフになっています。システムの設定でSpruceからの通知を許可できます
 アクセス権
@@ -674,6 +656,7 @@ Spruceを開いている間、解放できる容量を数時間ごとにチェ�
 システム設定を開けませんでした
 チェック中…
 デフォルトの設定に戻す
+すべての設定、フォルダのリスト、自動クリーンアップのルール
 すべての設定が初期値に戻ります。除外するフォルダと検索する場所のリストは空になるかデフォルトに戻り、「ログイン時にSpruceを開く」と自動クリーンアップのルールはオフになります。履歴には影響しません。
 デフォルトに戻す…
 デフォルトに戻す
@@ -691,7 +674,7 @@ Spruceのアイコンを表示
 空き容量のみ
 アイコンと値
 値のみ
-グラフ
+推移のみ
 カラードット
 CPUインジケータを表示
 CPUの使用率をメニューバーにリアルタイムで表示します。クリックするとコアとプロセスを確認できます。
@@ -708,12 +691,14 @@ CPUの使用率をメニューバーにリアルタイムで表示します。�
 ディスクインジケータを表示
 ディスクの読み書き速度と空き容量をメニューバーに表示します。
 Windows版では、自動クリーンアップはまだ利用できません。項目がごみ箱に入りきらない場合、Windowsは完全に削除するかどうかを確認します。そのため、コンピュータの前に誰もいない状態では、項目が必ずごみ箱に移動されることをSpruceは保証できません。
+電源に接続中で、コンピュータの負荷が高くないときだけ実行します
 ルール
-通知
 週ごとのまとめ
 自動でクリーンアップした容量を毎週月曜日にお知らせします。
 まだ実行されていません。次回のバックグラウンドのチェック時に実行します
 該当する項目はチェック後に表示されます
+現在該当する項目はありません
+表示
 すべてのクリーンアップ機能
 除外するフォルダ
 どのクリーンアップ機能も、これらの場所にあるものを削除しません。
@@ -732,13 +717,12 @@ Windows版では、自動クリーンアップはまだ利用できません。�
 フォルダを選択するウィンドウを開けませんでした
 追加できるのはフォルダだけです
 重複したパスや不完全なパスをリストから外しました
-高CPU使用率の通知
 CPU使用率が高いときに通知
 プロセスが長時間CPUを多く使っているときに通知します。通知するだけで、プロセスは終了しません。
 プロセッサコア1個を基準に計算します。100%はコア1個分、200%はコア2個分をすべて使っている状態です。
 継続時間
 プロセスがしきい値を超えた状態がこの時間続いたときだけ通知します。
-保存する日数
+履歴を保存する日数
 これより古い履歴は自動的に削除されます。
 履歴を保存する日数を減らしますか？
 記録を削除
@@ -748,13 +732,11 @@ CPU使用率が高いときに通知
 オンに調整しました
 オフに調整しました
 開発バージョン
-ディスクのクリーンアップとシステムのメンテナンスを行うデスクトップツール。
 Webサイト
 リリースノート
 問題を報告
 ブラウザを開けませんでした
 アップデート
-新しいバージョン
 アップデートを確認…
 ダウンロード中
 インストール中
@@ -768,11 +750,9 @@ Webサイト
 自動的にダウンロードし、終了時にインストール
 データフォルダ
 ログ
-プライバシー
 設定と履歴はこのコンピュータにのみ保存され、アップロードされません
 アップデートの確認時にはGitHubに接続します。
 オープンソースライセンス
-ライセンスの全文を表示
 閉じる
 診断情報
 問題を報告するときに添付できます。
@@ -803,12 +783,10 @@ var textsKo = i18n.NewTextLines(`
 알림 영역
 자동 정리
 정리
-상태 모니터
-작업 기록
+알림
 정보
 시스템 설정 따르기
 화면 모드
-라이트 또는 다크 화면 모드를 사용하거나 시스템 설정을 따릅니다.
 라이트
 다크
 언어
@@ -821,13 +799,11 @@ var textsKo = i18n.NewTextLines(`
 Spruce가 백그라운드에서 정기적으로 확인하고 공간이 부족하면 알려 줍니다.
 창을 닫은 후에도 메뉴 막대에서 계속 실행
 Spruce가 백그라운드에서 정기적으로 확인하고 공간이 부족하면 알려 줍니다. 이 설정을 끄면 창을 닫을 때 Spruce가 종료됩니다.
-백그라운드 확인
 백그라운드에서 정기적으로 확인
 확보할 수 있는 공간을 몇 시간마다 확인합니다. 컴퓨터가 전원에 연결되어 있고 바쁘지 않을 때만 실행되며, 읽기만 할 뿐 아무것도 삭제하지 않습니다.
 Spruce가 열려 있는 동안 확보할 수 있는 공간을 몇 시간마다 확인합니다. 컴퓨터가 전원에 연결되어 있고 바쁘지 않을 때만 실행되며, 읽기만 할 뿐 아무것도 삭제하지 않습니다.
-알림
 공간이 부족하면 알리기
-시스템 디스크의 남은 공간이 아래 값보다 적어지면 알림을 보냅니다.
+시스템 디스크의 남은 공간이 이 값보다 적어지면 알림을 보냅니다.
 알림 기준값
 알림이 꺼져 있습니다. 시스템 설정에서 Spruce의 알림을 허용할 수 있습니다
 권한
@@ -841,6 +817,7 @@ Spruce가 열려 있는 동안 확보할 수 있는 공간을 몇 시간마다 �
 시스템 설정을 열 수 없습니다
 확인 중…
 기본 설정 복원
+모든 설정, 폴더 목록, 자동 정리 규칙
 모든 설정이 처음 값으로 돌아가고, 제외할 폴더 목록과 검색 위치 목록이 비워지거나 기본값으로 복원되며, ‘로그인 시 Spruce 열기’와 자동 정리 규칙이 꺼집니다. 작업 기록에는 영향을 주지 않습니다.
 기본 설정 복원…
 기본 설정 복원
@@ -858,7 +835,7 @@ Spruce 아이콘 표시
 공간만
 아이콘 및 값
 값만
-그래프
+추세만
 색상 점
 CPU 표시기 표시
 메뉴 막대에 실시간 CPU 사용량을 표시합니다. 클릭하면 코어와 프로세스를 볼 수 있습니다.
@@ -875,12 +852,14 @@ CPU 표시기 표시
 디스크 표시기 표시
 메뉴 막대에 디스크 읽기 및 쓰기 속도와 남은 공간을 표시합니다.
 자동 정리는 아직 Windows에서 사용할 수 없습니다. 항목을 휴지통에 담을 수 없으면 Windows가 영구 삭제할지 묻기 때문에, 컴퓨터 앞에 아무도 없으면 Spruce는 항목이 휴지통으로만 옮겨진다고 보장할 수 없습니다.
+컴퓨터가 전원에 연결되어 있고 바쁘지 않을 때만 실행됩니다
 규칙
-알림
 주간 요약
 자동으로 정리한 용량을 매주 월요일에 알려 줍니다.
 아직 실행되지 않았습니다. 다음 백그라운드 확인 때 실행됩니다
 확인을 마치면 조건에 맞는 항목이 표시됩니다
+지금 조건에 맞는 항목이 없습니다
+보기
 모든 정리 기능
 제외할 폴더
 어떤 정리 기능도 이 위치에서는 아무것도 삭제하지 않습니다.
@@ -899,13 +878,12 @@ CPU 표시기 표시
 폴더 선택 창을 열 수 없습니다
 폴더만 추가할 수 있습니다
 중복되거나 완전하지 않은 경로를 목록에서 제거했습니다
-높은 CPU 사용량 알림
 CPU 사용량이 높으면 알리기
 프로세스가 오랫동안 CPU를 많이 사용하면 알려 줍니다. 알리기만 하며 프로세스를 종료하지 않습니다.
 프로세서 코어 하나를 기준으로 계산합니다. 100%는 코어 하나, 200%는 코어 두 개를 모두 쓰는 것입니다.
 지속 시간
 프로세스가 이 시간 동안 계속 기준값을 넘을 때만 알려 줍니다.
-보관 일수
+작업 기록 보관 일수
 이보다 오래된 작업 기록은 자동으로 삭제됩니다.
 작업 기록 보관 일수를 줄일까요?
 기록 삭제
@@ -915,13 +893,11 @@ CPU 사용량이 높으면 알리기
 켬으로 조정됨
 끔으로 조정됨
 개발 버전
-디스크를 정리하고 시스템을 관리하는 데스크톱 도구입니다.
 웹사이트
 릴리스 노트
 문제 신고
 브라우저를 열 수 없습니다
 업데이트
-새 버전
 업데이트 확인…
 다운로드 중
 설치 중
@@ -935,11 +911,9 @@ CPU 사용량이 높으면 알리기
 자동으로 다운로드하고 종료할 때 설치
 데이터 폴더
 로그
-개인정보 보호
 설정과 작업 기록은 이 컴퓨터에만 저장되며 업로드되지 않습니다
 업데이트를 확인할 때 GitHub에 연결합니다.
 오픈 소스 라이선스
-라이선스 전문 보기
 닫기
 진단 정보
 문제를 신고할 때 첨부할 수 있습니다.
@@ -970,12 +944,10 @@ var textsZhHans = i18n.NewTextLines(`
 通知区域
 自动清理
 清理
-健康监测
-历史记录
+提醒
 关于
 跟随系统
 外观
-切换浅色、深色或跟随系统外观。
 浅色
 深色
 语言
@@ -988,13 +960,11 @@ var textsZhHans = i18n.NewTextLines(`
 Spruce 会在后台定期检查，并在空间不足时提醒你。
 关闭窗口后继续在菜单栏运行
 Spruce 会在后台定期检查，并在空间不足时提醒你。关闭后，关闭窗口就会退出 Spruce。
-后台检查
 在后台定期检查
 每隔几小时检查一次可以释放的空间。只在接通电源、电脑不忙时进行，只读取，不会删除任何东西。
 Spruce 打开时每隔几小时检查一次可以释放的空间。只在接通电源、电脑不忙时进行，只读取，不会删除任何东西。
-提醒
 空间不足时提醒我
-系统盘可用空间低于下面的值时发一条通知。
+系统盘可用空间低于这个值时发一条通知。
 提醒阈值
 通知没有开启，可以在系统设置里允许 Spruce 发送通知
 权限
@@ -1008,6 +978,7 @@ Spruce 打开时每隔几小时检查一次可以释放的空间。只在接通�
 无法打开系统设置
 正在检查…
 恢复默认设置
+所有设置、文件夹列表和自动清理规则
 所有设置回到初始值，排除的文件夹和查找位置会清空或恢复默认，「登录时启动」和自动清理规则会关闭。操作历史不受影响。
 恢复默认设置…
 恢复默认设置
@@ -1025,7 +996,7 @@ Spruce 图标
 仅空间
 图标和数值
 仅数值
-走势图
+仅走势
 彩色点阵
 显示 CPU 指示器
 在菜单栏显示实时 CPU 使用率，点击查看核心与进程。
@@ -1042,12 +1013,14 @@ Spruce 图标
 显示磁盘指示器
 在菜单栏显示磁盘读写速率与可用空间。
 Windows 版暂不提供自动清理。Windows 在回收站放不下某个项目时会询问是否直接删除，无人值守时无法保证只移到回收站。
+只在接通电源、电脑不忙时运行
 规则
-通知
 每周汇总
 每周一告诉你自动清理了多少。
 还没有运行过，下次后台检查时运行
 检查后会显示符合条件的项目
+现在没有符合条件的项目
+查看
 所有清理
 排除的文件夹
 任何清理功能都不会删除这些位置里的内容。
@@ -1066,29 +1039,26 @@ Windows 版暂不提供自动清理。Windows 在回收站放不下某个项目�
 无法打开选择文件夹的窗口
 只能添加文件夹
 有重复或不完整的路径，已从列表中去掉
-高 CPU 提醒
-启用高 CPU 提醒
+高 CPU 占用时提醒我
 有进程长时间占用大量 CPU 时提醒你。只提醒，不会结束进程。
 按单个处理器核心计算：100% 表示占满一个核心，200% 表示占满两个核心。
 持续时间
 进程连续超过阈值这么久才提醒。
-保留天数
+操作历史保留天数
 更早的操作记录会自动删除。
 缩短保留天数？
 删除记录
-清空历史
+清空操作历史
 删除全部操作记录，无法恢复。
 清空历史…
 已调整为开启
 已调整为关闭
 版本 开发版
-清理磁盘、保养系统的桌面工具。
 官方网站
 更新日志
 报告问题
 无法打开浏览器
 更新
-新版本
 检查更新…
 正在下载
 正在安装
@@ -1102,18 +1072,16 @@ Windows 版暂不提供自动清理。Windows 在回收站放不下某个项目�
 自动下载并在退出时安装
 数据文件夹
 日志
-隐私
 设置和历史只保存在这台电脑上，不会上传
 检查更新时会访问 GitHub。
 开源许可
-查看许可全文
 关闭
 诊断信息
 报告问题时可以附上。
 导出…
 导出诊断信息？
 会保存 Spruce 的版本、系统信息、设置、最近的日志和崩溃报告。其中可能包含文件路径和应用名称。文件只保存到你选择的位置，不会上传。
-趋势 + 值
+走势和数值
 图文字号
 间距
 小
@@ -1137,12 +1105,10 @@ var textsZhHant = i18n.NewTextLines(`
 通知區域
 自動清理
 清理
-健康監測
-操作記錄
+提醒
 關於
 跟隨系統
 外觀
-使用淺色或深色外觀，或跟隨系統。
 淺色
 深色
 語言
@@ -1155,13 +1121,11 @@ var textsZhHant = i18n.NewTextLines(`
 Spruce 會在背景定期檢查，並在空間不足時提醒你。
 關閉視窗後繼續在選單列執行
 Spruce 會在背景定期檢查，並在空間不足時提醒你。關閉這個選項後，關閉視窗就會結束 Spruce。
-背景檢查
 在背景定期檢查
 每隔幾小時檢查一次可以釋放的空間。只在電腦接上電源且不忙碌時進行，只會讀取，不會刪除任何東西。
 Spruce 打開時，每隔幾小時檢查一次可以釋放的空間。只在電腦接上電源且不忙碌時進行，只會讀取，不會刪除任何東西。
-提醒
 空間不足時提醒我
-系統磁碟的可用空間低於下方的值時傳送通知。
+系統磁碟的可用空間低於這個值時傳送通知。
 提醒門檻
 通知已關閉，你可以在系統的設定中允許 Spruce 傳送通知
 權限
@@ -1175,6 +1139,7 @@ Spruce 打開時，每隔幾小時檢查一次可以釋放的空間。只在電�
 無法打開系統設定
 正在檢查…
 還原預設值
+所有設定、資料夾清單和自動清理規則
 所有設定都會回到初始值，排除的資料夾會清空，搜尋位置會還原預設值，「登入時打開 Spruce」和自動清理規則會關閉。操作記錄不受影響。
 還原預設值…
 還原預設值
@@ -1192,7 +1157,7 @@ Spruce 圖示
 僅空間
 圖示和數值
 僅數值
-圖表
+僅趨勢
 彩色圓點
 顯示 CPU 指示器
 在選單列顯示即時 CPU 使用率。按一下可以查看核心和處理程序。
@@ -1209,12 +1174,14 @@ Spruce 圖示
 顯示磁碟指示器
 在選單列顯示磁碟讀寫速度和可用空間。
 Windows 版目前還沒有自動清理。資源回收筒放不下某個項目時，Windows 會詢問是否永久刪除，因此電腦前沒有人時，Spruce 無法保證項目只會移到資源回收筒。
+只在電腦接上電源且不忙碌時執行
 規則
-通知
 每週摘要
 每週一告訴你自動清理了多少。
 還沒有執行過，下次背景檢查時執行
 檢查後會顯示符合條件的項目
+目前沒有符合條件的項目
+查看
 所有清理功能
 排除的資料夾
 任何清理功能都不會刪除這些位置裡的任何東西。
@@ -1233,13 +1200,12 @@ Windows 版目前還沒有自動清理。資源回收筒放不下某個項目時
 無法打開選擇資料夾的視窗
 只能加入資料夾
 已從清單中移除重複或不完整的路徑
-高 CPU 提醒
 CPU 使用率過高時提醒我
 有處理程序長時間佔用大量 CPU 時提醒你。只會提醒，不會結束處理程序。
 以單一處理器核心計算：100% 是用滿一個核心，200% 是用滿兩個核心。
 持續時間
 處理程序持續超過門檻這麼久才會提醒。
-保留天數
+操作記錄保留天數
 更早的操作記錄會自動刪除。
 縮短操作記錄的保留天數？
 刪除記錄
@@ -1249,13 +1215,11 @@ CPU 使用率過高時提醒我
 已調整為開啟
 已調整為關閉
 開發版本
-清理磁碟、維護系統的桌面工具。
 官方網站
 版本說明
 回報問題
 無法打開瀏覽器
 更新
-新版本
 檢查更新…
 正在下載
 正在安裝
@@ -1269,11 +1233,9 @@ CPU 使用率過高時提醒我
 自動下載，並在結束 Spruce 時安裝
 資料目錄
 記錄檔
-隱私權
 設定和操作記錄只儲存在這台電腦上，不會上傳
 檢查更新時會連線到 GitHub。
 開放原始碼授權
-查看授權全文
 關閉
 診斷資訊
 回報問題時可以附上。
@@ -1373,13 +1335,15 @@ func textFor(cx *core.Scope, i int) string {
 func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "fullDiskAccessDescription", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "autoIntro", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "autoOnlyTrash", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "autoPutBack", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ruleAppCachesDescription", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ruleInstallersDescription", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ruleBuildOutputDescription", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ruleIncompleteDownloadsDescription", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ruleLastRun", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ruleMatching", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "ruleShowRunLabel", Params: []i18n.Param{{Name: "rule", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "folderRemove", Params: []i18n.Param{{Name: "path", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "folderListFull", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "folderMaximum", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
@@ -1436,8 +1400,11 @@ func Supply(lang string, t Translation) {
 	if t.FullDiskAccessDescription != nil {
 		s.FullDiskAccessDescription = t.FullDiskAccessDescription
 	}
-	if t.AutoIntro != nil {
-		s.AutoIntro = t.AutoIntro
+	if t.AutoOnlyTrash != nil {
+		s.AutoOnlyTrash = t.AutoOnlyTrash
+	}
+	if t.AutoPutBack != nil {
+		s.AutoPutBack = t.AutoPutBack
 	}
 	if t.RuleAppCachesDescription != nil {
 		s.RuleAppCachesDescription = t.RuleAppCachesDescription
@@ -1456,6 +1423,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RuleMatching != nil {
 		s.RuleMatching = t.RuleMatching
+	}
+	if t.RuleShowRunLabel != nil {
+		s.RuleShowRunLabel = t.RuleShowRunLabel
 	}
 	if t.FolderRemove != nil {
 		s.FolderRemove = t.FolderRemove
@@ -1583,23 +1553,12 @@ func TabCleanup(cx *core.Scope) string { return textFor(cx, textTabCleanup) }
 // TabCleanup is the package's TabCleanup in the language of msgs.
 func (msgs Messages) TabCleanup() string { return msgs.text(textTabCleanup) }
 
-// TabHealth says "Health"
+// TabAlerts says "Alerts"
 // in the language the app shows under cx.
-//
-// The tab of the alerts about processes that use a lot of CPU.
-func TabHealth(cx *core.Scope) string { return textFor(cx, textTabHealth) }
+func TabAlerts(cx *core.Scope) string { return textFor(cx, textTabAlerts) }
 
-// TabHealth is the package's TabHealth in the language of msgs.
-func (msgs Messages) TabHealth() string { return msgs.text(textTabHealth) }
-
-// TabHistory says "History"
-// in the language the app shows under cx.
-//
-// The tab of how long the history is kept.
-func TabHistory(cx *core.Scope) string { return textFor(cx, textTabHistory) }
-
-// TabHistory is the package's TabHistory in the language of msgs.
-func (msgs Messages) TabHistory() string { return msgs.text(textTabHistory) }
+// TabAlerts is the package's TabAlerts in the language of msgs.
+func (msgs Messages) TabAlerts() string { return msgs.text(textTabAlerts) }
 
 // TabAbout says "About"
 // in the language the app shows under cx.
@@ -1623,13 +1582,6 @@ func AppearanceLabel(cx *core.Scope) string { return textFor(cx, textAppearanceL
 
 // AppearanceLabel is the package's AppearanceLabel in the language of msgs.
 func (msgs Messages) AppearanceLabel() string { return msgs.text(textAppearanceLabel) }
-
-// AppearanceDescription says "Use a light or dark appearance, or follow the system."
-// in the language the app shows under cx.
-func AppearanceDescription(cx *core.Scope) string { return textFor(cx, textAppearanceDescription) }
-
-// AppearanceDescription is the package's AppearanceDescription in the language of msgs.
-func (msgs Messages) AppearanceDescription() string { return msgs.text(textAppearanceDescription) }
 
 // AppearanceLight says "Light"
 // in the language the app shows under cx.
@@ -1733,13 +1685,6 @@ func (msgs Messages) KeepInMenuBarDescription() string {
 	return msgs.text(textKeepInMenuBarDescription)
 }
 
-// BackgroundSection says "Background checks"
-// in the language the app shows under cx.
-func BackgroundSection(cx *core.Scope) string { return textFor(cx, textBackgroundSection) }
-
-// BackgroundSection is the package's BackgroundSection in the language of msgs.
-func (msgs Messages) BackgroundSection() string { return msgs.text(textBackgroundSection) }
-
 // BackgroundLabel says "Check regularly in the background"
 // in the language the app shows under cx.
 func BackgroundLabel(cx *core.Scope) string { return textFor(cx, textBackgroundLabel) }
@@ -1765,13 +1710,6 @@ func (msgs Messages) BackgroundDescriptionWhileOpen() string {
 	return msgs.text(textBackgroundDescriptionWhileOpen)
 }
 
-// AlertsSection says "Alerts"
-// in the language the app shows under cx.
-func AlertsSection(cx *core.Scope) string { return textFor(cx, textAlertsSection) }
-
-// AlertsSection is the package's AlertsSection in the language of msgs.
-func (msgs Messages) AlertsSection() string { return msgs.text(textAlertsSection) }
-
 // LowDiskLabel says "Alert me when space is low"
 // in the language the app shows under cx.
 func LowDiskLabel(cx *core.Scope) string { return textFor(cx, textLowDiskLabel) }
@@ -1779,7 +1717,7 @@ func LowDiskLabel(cx *core.Scope) string { return textFor(cx, textLowDiskLabel) 
 // LowDiskLabel is the package's LowDiskLabel in the language of msgs.
 func (msgs Messages) LowDiskLabel() string { return msgs.text(textLowDiskLabel) }
 
-// LowDiskDescription says "Sends a notification when the system disk has less free space than the value below."
+// LowDiskDescription says "Sends a notification when the system disk has less free space than this value."
 // in the language the app shows under cx.
 func LowDiskDescription(cx *core.Scope) string { return textFor(cx, textLowDiskDescription) }
 
@@ -1936,6 +1874,13 @@ func ResetLabel(cx *core.Scope) string { return textFor(cx, textResetLabel) }
 // ResetLabel is the package's ResetLabel in the language of msgs.
 func (msgs Messages) ResetLabel() string { return msgs.text(textResetLabel) }
 
+// ResetSummary says "All settings, folder lists and automatic cleanup rules"
+// in the language the app shows under cx.
+func ResetSummary(cx *core.Scope) string { return textFor(cx, textResetSummary) }
+
+// ResetSummary is the package's ResetSummary in the language of msgs.
+func (msgs Messages) ResetSummary() string { return msgs.text(textResetSummary) }
+
 // ResetDescription says "All settings will go back to their initial values, excluded folders and search locations will be cleared or restored to their defaults, and “Open Spruce at login” and the automatic cleanup rules will be turned off. The history isn't affected."
 // in the language the app shows under cx.
 func ResetDescription(cx *core.Scope) string { return textFor(cx, textResetDescription) }
@@ -2071,7 +2016,7 @@ func TrayValueOnly(cx *core.Scope) string { return textFor(cx, textTrayValueOnly
 // TrayValueOnly is the package's TrayValueOnly in the language of msgs.
 func (msgs Messages) TrayValueOnly() string { return msgs.text(textTrayValueOnly) }
 
-// TrayChart says "Graph"
+// TrayChart says "Trend only"
 // in the language the app shows under cx.
 func TrayChart(cx *core.Scope) string { return textFor(cx, textTrayChart) }
 
@@ -2194,54 +2139,110 @@ func AutoUnsupported(cx *core.Scope) string { return textFor(cx, textAutoUnsuppo
 // AutoUnsupported is the package's AutoUnsupported in the language of msgs.
 func (msgs Messages) AutoUnsupported() string { return msgs.text(textAutoUnsupported) }
 
-// AutoIntro says "Automatic cleanup only moves files to the {trash}. It never runs commands and never deletes anything permanently. Every run is recorded in the history, and items can be put back until the {trash} is emptied. It runs only while the computer is plugged in and not busy. Items you put back aren't cleaned automatically again."
+// AutoOnlyTrash says "Only moves files to the {trash}. It never runs commands and never deletes anything permanently"
 // in the language the app shows under cx.
-func AutoIntro(cx *core.Scope, trash string) string { return For(cx).AutoIntro(trash) }
+func AutoOnlyTrash(cx *core.Scope, trash string) string { return For(cx).AutoOnlyTrash(trash) }
 
-// AutoIntro is the package's AutoIntro in the language of msgs.
-func (msgs Messages) AutoIntro(trash string) string {
+// AutoOnlyTrash is the package's AutoOnlyTrash in the language of msgs.
+func (msgs Messages) AutoOnlyTrash(trash string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AutoIntro(trash))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AutoOnlyTrash(trash))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "autoIntro", trash); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "autoOnlyTrash", trash); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].AutoIntro; f != nil {
+				if f := (*s)[lang].AutoOnlyTrash; f != nil {
 					return f(trash)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "autoIntro", trash); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "autoOnlyTrash", trash); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].AutoIntro; f != nil {
+				if f := (*s)[Source].AutoOnlyTrash; f != nil {
 					return f(trash)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "Automatic cleanup only moves files to the " + msgs.arg(trash) + ". It never runs commands and never deletes anything permanently. Every run is recorded in the history, and items can be put back until the " + msgs.arg(trash) + " is emptied. It runs only while the computer is plugged in and not busy. Items you put back aren't cleaned automatically again."
+			return "Only moves files to the " + msgs.arg(trash) + ". It never runs commands and never deletes anything permanently"
 		case "ja":
-			return "自動クリーンアップは、ファイルを" + trash + "に移動するだけです。コマンドを実行することも、完全に削除することもありません。実行のたびに履歴に記録され、" + trash + "を空にするまでは項目を元に戻せます。電源に接続中で、コンピュータの負荷が高くないときだけ実行します。元に戻した項目が再び自動でクリーンアップされることはありません。"
+			return "ファイルを" + trash + "に移動するだけです。コマンドを実行することも、完全に削除することもありません"
 		case "ko":
-			return "자동 정리는 파일을 " + trash + "으로 옮기기만 합니다. 명령을 실행하지 않으며 아무것도 영구 삭제하지 않습니다. 실행할 때마다 작업 기록에 저장되고, " + trash + "을 비우기 전까지 항목을 원래 위치로 되돌려 놓을 수 있습니다. 컴퓨터가 전원에 연결되어 있고 바쁘지 않을 때만 실행됩니다. 되돌려 놓은 항목은 다시 자동으로 정리하지 않습니다."
+			return "파일을 " + trash + "으로 옮기기만 합니다. 명령을 실행하지 않으며 아무것도 영구 삭제하지 않습니다"
 		case "zh-Hans":
-			return "自动清理只会把文件移到" + trash + "，不会运行命令，也不会直接删除。每次运行都会记在操作历史里，在清空" + trash + "之前可以放回原处。只在接通电源、电脑不忙时运行。你放回原处的项目不会再被自动清理。"
+			return "只把文件移到" + trash + "，不会运行命令，也不会直接删除"
 		case "zh-Hant":
-			return "自動清理只會將檔案移到" + trash + "，絕不會執行指令，也絕不會永久刪除任何東西。每次執行都會寫入操作記錄，在清空" + trash + "之前都可以放回原處。只在電腦接上電源且不忙碌時執行。你放回原處的項目不會再被自動清理。"
+			return "只會將檔案移到" + trash + "，絕不會執行指令，也絕不會永久刪除任何東西"
 		}
 	}
 }
+
+// AutoPutBack says "Every run is recorded in the history. Items can be put back until the {trash} is emptied, and what you put back isn't cleaned automatically again"
+// in the language the app shows under cx.
+func AutoPutBack(cx *core.Scope, trash string) string { return For(cx).AutoPutBack(trash) }
+
+// AutoPutBack is the package's AutoPutBack in the language of msgs.
+func (msgs Messages) AutoPutBack(trash string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AutoPutBack(trash))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "autoPutBack", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AutoPutBack; f != nil {
+					return f(trash)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "autoPutBack", trash); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AutoPutBack; f != nil {
+					return f(trash)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Every run is recorded in the history. Items can be put back until the " + msgs.arg(trash) + " is emptied, and what you put back isn't cleaned automatically again"
+		case "ja":
+			return "実行のたびに履歴に記録され、" + trash + "を空にするまでは項目を元に戻せます。元に戻した項目が再び自動でクリーンアップされることはありません"
+		case "ko":
+			return "실행할 때마다 작업 기록에 저장되고, " + trash + "을 비우기 전까지 항목을 원래 위치로 되돌려 놓을 수 있습니다. 되돌려 놓은 항목은 다시 자동으로 정리하지 않습니다"
+		case "zh-Hans":
+			return "每次运行都会记在操作历史里，清空" + trash + "之前可以放回原处；放回的项目不会再被自动清理"
+		case "zh-Hant":
+			return "每次執行都會寫入操作記錄，清空" + trash + "之前都可以放回原處；放回的項目不會再被自動清理"
+		}
+	}
+}
+
+// AutoWhenIdle says "Runs only while the computer is plugged in and not busy"
+// in the language the app shows under cx.
+func AutoWhenIdle(cx *core.Scope) string { return textFor(cx, textAutoWhenIdle) }
+
+// AutoWhenIdle is the package's AutoWhenIdle in the language of msgs.
+func (msgs Messages) AutoWhenIdle() string { return msgs.text(textAutoWhenIdle) }
 
 // AutoRulesSection says "Rules"
 // in the language the app shows under cx.
@@ -2251,13 +2252,6 @@ func AutoRulesSection(cx *core.Scope) string { return textFor(cx, textAutoRulesS
 
 // AutoRulesSection is the package's AutoRulesSection in the language of msgs.
 func (msgs Messages) AutoRulesSection() string { return msgs.text(textAutoRulesSection) }
-
-// NotificationsSection says "Notifications"
-// in the language the app shows under cx.
-func NotificationsSection(cx *core.Scope) string { return textFor(cx, textNotificationsSection) }
-
-// NotificationsSection is the package's NotificationsSection in the language of msgs.
-func (msgs Messages) NotificationsSection() string { return msgs.text(textNotificationsSection) }
 
 // WeeklySummaryLabel says "Weekly summary"
 // in the language the app shows under cx.
@@ -2614,6 +2608,71 @@ func (msgs Messages) RuleMatching(count int, size string) string {
 	}
 }
 
+// RuleNothing says "Nothing matches now"
+// in the language the app shows under cx.
+func RuleNothing(cx *core.Scope) string { return textFor(cx, textRuleNothing) }
+
+// RuleNothing is the package's RuleNothing in the language of msgs.
+func (msgs Messages) RuleNothing() string { return msgs.text(textRuleNothing) }
+
+// RuleShowRun says "View"
+// in the language the app shows under cx.
+//
+// A link after a rule's last run that opens that run in the history.
+func RuleShowRun(cx *core.Scope) string { return textFor(cx, textRuleShowRun) }
+
+// RuleShowRun is the package's RuleShowRun in the language of msgs.
+func (msgs Messages) RuleShowRun() string { return msgs.text(textRuleShowRun) }
+
+// RuleShowRunLabel says "View the last run of {rule}"
+// in the language the app shows under cx.
+func RuleShowRunLabel(cx *core.Scope, rule string) string { return For(cx).RuleShowRunLabel(rule) }
+
+// RuleShowRunLabel is the package's RuleShowRunLabel in the language of msgs.
+func (msgs Messages) RuleShowRunLabel(rule string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RuleShowRunLabel(rule))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "ruleShowRunLabel", rule); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RuleShowRunLabel; f != nil {
+					return f(rule)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "ruleShowRunLabel", rule); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RuleShowRunLabel; f != nil {
+					return f(rule)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "View the last run of " + msgs.arg(rule)
+		case "ja":
+			return rule + "の前回の実行を表示"
+		case "ko":
+			return rule + "의 마지막 실행 보기"
+		case "zh-Hans":
+			return "查看" + rule + "的上次运行"
+		case "zh-Hant":
+			return "查看" + rule + "的上次執行"
+		}
+	}
+}
+
 // AllCleanupsSection says "All cleaning features"
 // in the language the app shows under cx.
 //
@@ -2915,13 +2974,6 @@ func FolderAdjusted(cx *core.Scope) string { return textFor(cx, textFolderAdjust
 // FolderAdjusted is the package's FolderAdjusted in the language of msgs.
 func (msgs Messages) FolderAdjusted() string { return msgs.text(textFolderAdjusted) }
 
-// CpuAlertSection says "High CPU alerts"
-// in the language the app shows under cx.
-func CpuAlertSection(cx *core.Scope) string { return textFor(cx, textCpuAlertSection) }
-
-// CpuAlertSection is the package's CpuAlertSection in the language of msgs.
-func (msgs Messages) CpuAlertSection() string { return msgs.text(textCpuAlertSection) }
-
 // CpuAlertLabel says "Alert me about high CPU use"
 // in the language the app shows under cx.
 func CpuAlertLabel(cx *core.Scope) string { return textFor(cx, textCpuAlertLabel) }
@@ -3008,7 +3060,7 @@ func (msgs Messages) Minutes(count int) string {
 	}
 }
 
-// RetentionLabel says "Days to keep"
+// RetentionLabel says "Days to keep history"
 // in the language the app shows under cx.
 func RetentionLabel(cx *core.Scope) string { return textFor(cx, textRetentionLabel) }
 
@@ -3495,13 +3547,6 @@ func AboutDevelopmentVersion(cx *core.Scope) string { return textFor(cx, textAbo
 // AboutDevelopmentVersion is the package's AboutDevelopmentVersion in the language of msgs.
 func (msgs Messages) AboutDevelopmentVersion() string { return msgs.text(textAboutDevelopmentVersion) }
 
-// AboutTagline says "A desktop tool for cleaning disks and maintaining your system."
-// in the language the app shows under cx.
-func AboutTagline(cx *core.Scope) string { return textFor(cx, textAboutTagline) }
-
-// AboutTagline is the package's AboutTagline in the language of msgs.
-func (msgs Messages) AboutTagline() string { return msgs.text(textAboutTagline) }
-
 // LinkSite says "Website"
 // in the language the app shows under cx.
 func LinkSite(cx *core.Scope) string { return textFor(cx, textLinkSite) }
@@ -3536,15 +3581,6 @@ func UpdatesSection(cx *core.Scope) string { return textFor(cx, textUpdatesSecti
 
 // UpdatesSection is the package's UpdatesSection in the language of msgs.
 func (msgs Messages) UpdatesSection() string { return msgs.text(textUpdatesSection) }
-
-// NewVersion says "New version"
-// in the language the app shows under cx.
-//
-// The label over what the updater is doing or found.
-func NewVersion(cx *core.Scope) string { return textFor(cx, textNewVersion) }
-
-// NewVersion is the package's NewVersion in the language of msgs.
-func (msgs Messages) NewVersion() string { return msgs.text(textNewVersion) }
 
 // CheckForUpdates says "Check for updates…"
 // in the language the app shows under cx.
@@ -3850,13 +3886,6 @@ func (msgs Messages) ShowInFileManager(fileManager string) string {
 	}
 }
 
-// PrivacySection says "Privacy"
-// in the language the app shows under cx.
-func PrivacySection(cx *core.Scope) string { return textFor(cx, textPrivacySection) }
-
-// PrivacySection is the package's PrivacySection in the language of msgs.
-func (msgs Messages) PrivacySection() string { return msgs.text(textPrivacySection) }
-
 // PrivacyLabel says "Settings and history are saved only on this computer and aren't uploaded"
 // in the language the app shows under cx.
 func PrivacyLabel(cx *core.Scope) string { return textFor(cx, textPrivacyLabel) }
@@ -3877,13 +3906,6 @@ func LicensesTitle(cx *core.Scope) string { return textFor(cx, textLicensesTitle
 
 // LicensesTitle is the package's LicensesTitle in the language of msgs.
 func (msgs Messages) LicensesTitle() string { return msgs.text(textLicensesTitle) }
-
-// LicensesFull says "View full license texts"
-// in the language the app shows under cx.
-func LicensesFull(cx *core.Scope) string { return textFor(cx, textLicensesFull) }
-
-// LicensesFull is the package's LicensesFull in the language of msgs.
-func (msgs Messages) LicensesFull() string { return msgs.text(textLicensesFull) }
 
 // LicensesClose says "Close"
 // in the language the app shows under cx.
@@ -4080,7 +4102,7 @@ func (msgs Messages) DiagnosticsFailed(reason string) string {
 	}
 }
 
-// TrayTrend says "Trend + value"
+// TrayTrend says "Trend and value"
 // in the language the app shows under cx.
 func TrayTrend(cx *core.Scope) string { return textFor(cx, textTrayTrend) }
 

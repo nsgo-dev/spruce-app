@@ -20,8 +20,9 @@ func trayAppOptions() []option {
 	}
 }
 
-func trayIndicatorOptions(prefix string) []option {
-	return []option{
+// trayIndicatorOptions are the looks of the indicator key, each drawn beside its name as the menu bar would show it now.
+func trayIndicatorOptions(key, prefix string) []option {
+	options := []option{
 		{Value: enginesettings.TrayStyleIconText, Label: locales.TrayIconAndValue, TestID: prefix + "-icon-text"},
 		{Value: enginesettings.TrayStyleTrend, Label: locales.TrayTrend, TestID: prefix + "-trend"},
 		{Value: enginesettings.TrayStyleIcon, Label: locales.TrayIconOnly, TestID: prefix + "-icon"},
@@ -29,6 +30,22 @@ func trayIndicatorOptions(prefix string) []option {
 		{Value: enginesettings.TrayStyleChart, Label: locales.TrayChart, TestID: prefix + "-chart"},
 		{Value: enginesettings.TrayStyleLights, Label: locales.TrayLights, TestID: prefix + "-lights"},
 	}
+	for i := range options {
+		style := options[i].Value
+		options[i].Sample = func(cx *core.Scope) core.Node { return menubar.Sample(cx, key, style) }
+	}
+	return options
+}
+
+// trayStyleWidth is the width of the field that chooses an indicator's look.
+const trayStyleWidth core.Points = 170
+
+// trayPreview is the menu bar as the settings make it.
+func trayPreview(st *store.Settings) core.Node {
+	return core.Func(func(cx *core.Scope) core.Node {
+		return core.View{Style: core.Style{Margin: core.Edges{Top: 14, Bottom: 8}}, Children: []core.Node{
+			kit.Card{Clip: true, Children: []core.Node{menubar.Preview(cx, func() enginesettings.TraySettings { return st.Value().Tray })}}}}
+	})
 }
 
 func trayTab(cx *core.Scope, st *store.Settings, windows bool) []core.Node {
@@ -40,6 +57,8 @@ func trayTab(cx *core.Scope, st *store.Settings, windows bool) []core.Node {
 	}
 	return []core.Node{inLanguage(func(cx *core.Scope) core.Node { return trayLayout(cx, st) })}
 }
+
+// trayLayout is the menu bar's tab: Spruce's own icon with the size and the spacing of everything there, then a row per indicator.
 func trayLayout(cx *core.Scope, st *store.Settings) core.Node {
 	p := kit.PaletteOf(cx)
 	m := locales.For(cx)
@@ -59,9 +78,9 @@ func trayLayout(cx *core.Scope, st *store.Settings) core.Node {
 		kit.Segmented[string]{Label: m.TraySpacing(), Value: spacing.value, OnChange: spacing.change, Options: []kit.Option[string]{
 			{Label: m.TrayCompact(), Value: "compact", TestID: "tray-compact"}, {Label: m.TrayStandard(), TestID: "tray-regular"}, {Label: m.TrayWide(), Value: "wide", TestID: "tray-wide"}}},
 	}}
-	preview := menubar.Preview(cx, func() enginesettings.TraySettings { return st.Value().Tray })
-	app := choiceSetting{KeepChoices: true, Glyph: "display", Label: locales.TrayMain, SwitchLabel: locales.TrayAppLabel, Enable: FieldTrayApp, Field: FieldTrayAppStyle, Options: trayAppOptions(), TestID: "tray-app"}
-	head := group(nil, "section-tray-app", preview, app, layout, noteWhile(locales.TrayNoIconDock, func() bool { s := st.Value(); return s.KeepsRunning("darwin") && !s.HasTrayIcon("darwin") }, "tray-app-note"))
+	app := choiceSetting{KeepChoices: true, Icon: kit.Logo(18), Label: locales.TrayMain, SwitchLabel: locales.TrayAppLabel, Enable: FieldTrayApp, Field: FieldTrayAppStyle, Options: trayAppOptions(), TestID: "tray-app",
+		Below: []core.Node{noteWhile(locales.TrayNoIconDock, func() bool { s := st.Value(); return s.KeepsRunning("darwin") && !s.HasTrayIcon("darwin") }, "tray-app-note")}}
+	head := group(nil, "section-tray-app", app, layout)
 	items := map[string]choiceSetting{}
 	for _, item := range []struct {
 		key           string
@@ -79,25 +98,34 @@ func trayLayout(cx *core.Scope, st *store.Settings) core.Node {
 		{"battery", locales.TrayBattery, locales.TrayBatteryLabel, "battery", FieldTrayBattery, FieldTrayBatteryStyle},
 	} {
 		id := "tray-" + item.key
-		items[item.key] = choiceSetting{Glyph: item.glyph, Label: item.label, TestID: id, Enable: item.enable, SwitchLabel: item.toggle, Field: item.style, Options: trayIndicatorOptions(id + "-style")}
+		items[item.key] = choiceSetting{Icon: kit.Glyph{Name: item.glyph, Size: 17, Color: p.TextSecondary}, Label: item.label, TestID: id, Enable: item.enable, SwitchLabel: item.toggle, Field: item.style,
+			Options: trayIndicatorOptions(item.key, id+"-style"), ListWidth: trayStyleWidth}
 	}
-	indicators := core.Dynamic(func(*core.Scope) core.Node {
-		keys := enginesettings.TraySettings{Order: order.value()}.IndicatorOrder()
-		var rows []core.Node
-		for i, key := range keys {
-			item := items[key]
-			move := func(offset int, glyph, name string) core.Node {
-				j := i + offset
-				return kit.IconButton{Glyph: "chevron-" + glyph, Label: name, TestID: item.TestID + "-" + glyph, Disabled: func() bool { return j < 0 || j >= len(keys) }, OnPress: func() {
-					next := slices.Clone(keys)
-					next[i], next[j] = next[j], next[i]
-					order.change(strings.Join(next, " "))
-				}}
+	keys := func() []string { return enginesettings.TraySettings{Order: order.value()}.IndicatorOrder() }
+	// neighbour is where the next indicator shown before (step -1) or after (1) key is, -1 without one: one that is off is not in the menu bar, so moving past it alone would change nothing there.
+	neighbour := func(key string, step int) int {
+		all := keys()
+		for i := slices.Index(all, key) + step; i >= 0 && i < len(all); i += step {
+			if items[all[i]].Enable.Get(st.Value()) {
+				return i
 			}
-			item.BeforeSwitch = core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{move(-1, "up", m.TrayMoveLeft(item.Label(cx))), move(1, "down", m.TrayMoveRight(item.Label(cx)))}}
-			rows = append(rows, item)
 		}
-		return group(locales.TrayIndicators, "section-tray-indicators", rows...)
+		return -1
+	}
+	move := func(cx *core.Scope, key string, step int, glyph, name string) core.Node {
+		return kit.IconButton{Glyph: "chevron-" + glyph, Label: name, TestID: "tray-" + key + "-" + glyph, Disabled: func() bool { return neighbour(key, step) < 0 }, OnPress: func() {
+			cx.Untrack(func() {
+				if to := neighbour(key, step); to >= 0 {
+					order.change(strings.Join(slices.Insert(Without(keys(), key), to, key), " "))
+				}
+			})
+		}}
+	}
+	// A row moves with its key, so the arrow pressed keeps the keyboard's focus.
+	indicators := keyedGroup(locales.TrayIndicators, "section-tray-indicators", keys, func(cx *core.Scope, key string) core.Node {
+		item := items[key]
+		item.BeforeSwitch = core.View{Style: core.Style{Direction: core.Row}, Children: []core.Node{move(cx, key, -1, "up", m.TrayMoveLeft(item.Label(cx))), move(cx, key, 1, "down", m.TrayMoveRight(item.Label(cx)))}}
+		return item
 	})
-	return core.View{Style: core.Style{Gap: 12}, Children: []core.Node{head, errorLine, indicators}}
+	return core.View{Style: core.Style{Gap: 22}, Children: []core.Node{core.View{Style: core.Style{Gap: 8}, Children: []core.Node{head, errorLine}}, indicators}}
 }

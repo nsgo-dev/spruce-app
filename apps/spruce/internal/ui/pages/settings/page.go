@@ -1,4 +1,4 @@
-// Package settings is the 设置 page: a tab per area (通用, 菜单栏 or 通知区域, 自动清理, 清理, 健康监测, 历史记录, 关于), each a column of grouped rows with the label and its description on the left and the control on the right. Every control saves on its own as it changes; there is no Save button.
+// Package settings is the 设置 page: a tab per area (通用, 菜单栏 or 通知区域, 自动清理, 清理, 提醒, 关于), each a column of grouped rows with the label and its description on the left and the control on the right. Every control saves on its own as it changes; there is no Save button.
 package settings
 
 import (
@@ -23,11 +23,24 @@ func tabsOf(m locales.Messages, windows bool) []kit.Option[nav.SettingsTab] {
 		{Value: nav.SettingsTray, Label: tray, Glyph: "display", TestID: "tab-tray"},
 		{Value: nav.SettingsAuto, Label: m.TabAuto(), Glyph: "task/cleanup", TestID: "tab-auto"},
 		{Value: nav.SettingsCleanup, Label: m.TabCleanup(), Glyph: "trash", TestID: "tab-cleanup"},
-		{Value: nav.SettingsHealth, Label: m.TabHealth(), Glyph: "page/health", TestID: "tab-health"},
-		{Value: nav.SettingsHistory, Label: m.TabHistory(), Glyph: "page/history", TestID: "tab-history"},
+		{Value: nav.SettingsAlerts, Label: m.TabAlerts(), Glyph: "bell", TestID: "tab-alerts"},
 		{Value: nav.SettingsAbout, Label: m.TabAbout(), Glyph: "info", TestID: "tab-about"},
 	}
 }
+
+// tabWith is the tab that holds what a link asks for.
+func tabWith(asked nav.SettingsTab) nav.SettingsTab {
+	switch asked {
+	case nav.SettingsHealth:
+		return nav.SettingsAlerts
+	case nav.SettingsHistory:
+		return nav.SettingsGeneral
+	}
+	return asked
+}
+
+// columnWidth is the most the tabs and the rows under them take, so a label stays near its control in a wide window.
+const columnWidth core.Points = 880
 
 // Page is the 设置 page. It opens on the tab a link asked for (nav.Navigator.GoSettings), else on the tab it showed last (Provide keeps it; 通用 at first, and on every visit when the page is mounted without Provide).
 func Page(cx *core.Scope) core.Node {
@@ -43,7 +56,7 @@ func Page(cx *core.Scope) core.Node {
 	if n != nil {
 		asked = core.Untracked(cx, n.SettingsAsked)
 		if t := n.TakeSettingsTab(); t != "" {
-			tab.Set(t)
+			tab.Set(tabWith(t))
 		}
 	}
 	// A link made while 设置 is open (the menu bar's 自动清理 item over a window on 设置) switches the tab in place.
@@ -56,7 +69,7 @@ func Page(cx *core.Scope) core.Node {
 			asked = a
 			cx.Untrack(func() {
 				if t := n.TakeSettingsTab(); t != "" {
-					tab.Set(t)
+					tab.Set(tabWith(t))
 				}
 			})
 		})
@@ -83,20 +96,18 @@ func Page(cx *core.Scope) core.Node {
 				case nav.SettingsTray:
 					groups = trayTab(cx, stores.Settings, windows)
 				case nav.SettingsAuto:
-					groups = autoTab(cx, stores, notify, windows)
+					groups = autoTab(cx, ctx, stores, notify, windows)
 				case nav.SettingsCleanup:
 					groups = cleanupTab(stores.Settings)
-				case nav.SettingsHealth:
-					groups = healthTab(stores.Settings, notify)
-				case nav.SettingsHistory:
-					groups = historyTab(cx, stores.Settings, clearRef, func() { clearing.Set(true) })
+				case nav.SettingsAlerts:
+					groups = alertsTab(stores.Settings, notify, windows)
 				case nav.SettingsAbout:
 					groups = aboutTab(cx, ctx, stores.Settings, deps, notify)
 				default:
-					groups = generalTab(stores, notify, windows, resetRef, func() { resetErr.Set(nil); resetting.Set(true) })
+					groups = generalTab(cx, stores, windows, clearRef, resetRef, func() { clearing.Set(true) }, func() { resetErr.Set(nil); resetting.Set(true) })
 				}
 				// Each tab fades in as it shows.
-				return core.View{TestID: "settings-tab-" + string(t), Style: core.Style{Gap: 22, Animated: kit.Enter(cx, kit.EnterFade, 0)}, Children: groups}
+				return core.View{TestID: "settings-tab-" + string(t), Style: core.Style{Gap: 22, MaxWidth: core.Pt(columnWidth), Animated: kit.Enter(cx, kit.EnterFade, 0)}, Children: groups}
 			})
 		})
 	}}
@@ -124,11 +135,19 @@ func Page(cx *core.Scope) core.Node {
 
 	clear := shared.ClearHistoryDialog{Open: clearing.Get, OnClose: func() { clearing.Set(false) }, ReturnFocus: clearRef}
 
-	return core.Group{
-		kit.Page{TestID: "settings-page", ScrollKey: nav.Settings, Section: func() string { return string(tab.Get()) }, Header: kit.PageHeader{Route: nav.Settings}, Tabs: inLanguage(func(cx *core.Scope) core.Node {
+	tabs := core.View{Style: core.Style{MaxWidth: core.Pt(columnWidth)}, Children: []core.Node{
+		inLanguage(func(cx *core.Scope) core.Node {
 			m := locales.For(cx)
 			return kit.Tabs[nav.SettingsTab]{Label: m.TabsLabel(), Options: tabsOf(m, windows), Value: tab.Get, OnChange: tab.Set}
-		}), Children: []core.Node{content}},
+		}),
+		// The menu bar stays in sight while its rows scroll, since each of them changes it.
+		core.Show{When: func() bool { return !windows && tab.Get() == nav.SettingsTray && stores.Settings.Loaded() }, Then: func(*core.Scope) core.Node {
+			return trayPreview(stores.Settings)
+		}},
+	}}
+
+	return core.Group{
+		kit.Page{TestID: "settings-page", ScrollKey: nav.Settings, Section: func() string { return string(tab.Get()) }, Header: kit.PageHeader{Route: nav.Settings}, Tabs: tabs, Children: []core.Node{content}},
 		reset, clear,
 	}
 }
@@ -141,18 +160,41 @@ func confirmMessage(message, err func() string, testID string) core.Node {
 
 // group is a group of rows: its title, nil for none, over a glass card holding the rows, with a line between each two. A row that is itself several rows (a folder list) draws its own lines.
 func group(title text, testID string, rows ...core.Node) core.Node {
+	return groupOf(title, title != nil, testID, func(p kit.Palette) []core.Node { return withLines(p, rows) })
+}
+
+// keyedGroup is a titled group with a row per key, each of which moves with it.
+func keyedGroup(title text, testID string, keys func() []string, row func(cx *core.Scope, key string) core.Node) core.Node {
+	return groupOf(title, true, testID, func(p kit.Palette) []core.Node {
+		return []core.Node{core.Each(keys, func(k string) string { return k }, func(cx *core.Scope, key func() string, index func() int) core.Node {
+			return core.View{Children: []core.Node{
+				core.Show{When: func() bool { return index() > 0 }, Then: func(*core.Scope) core.Node { return line(p) }},
+				row(cx, core.Untracked(cx, key)),
+			}}
+		})}
+	})
+}
+
+// namedGroup is a group whose name only assistive technology hears, where the rows say it to everyone else.
+func namedGroup(name text, testID string, rows ...core.Node) core.Node {
+	return groupOf(name, false, testID, func(p kit.Palette) []core.Node { return withLines(p, rows) })
+}
+
+func groupOf(title text, shown bool, testID string, rows func(kit.Palette) []core.Node) core.Node {
 	return core.Func(func(cx *core.Scope) core.Node {
 		p := kit.PaletteOf(cx)
 		var head []core.Node
 		var label func() string
 		if title != nil {
 			label = title.in(cx)
+		}
+		if shown {
 			heading := kit.SectionTitleOf(p, "")
 			heading.ContentFunc = label
 			head = []core.Node{core.View{Style: core.Style{Padding: core.Edges{Left: 4}}, Children: []core.Node{heading}}}
 		}
 		return core.View{Role: core.RoleGroup, LabelFunc: label, TestID: testID, Style: core.Style{Gap: 8},
-			Children: append(head, kit.Card{Clip: true, Children: withLines(p, rows)})}
+			Children: append(head, kit.Card{Clip: true, Children: rows(p)})}
 	})
 }
 

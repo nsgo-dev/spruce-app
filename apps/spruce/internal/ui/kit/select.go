@@ -8,16 +8,18 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// Select chooses one of several values from a list it opens, where a Segmented of them would not fit on one line. It is as wide as Width, 180 points when 0, and shows the option's Sample before its label, in the field and in the list.
+// Select chooses one of several values from a list it opens, where a Segmented of them would not fit on one line. It is as wide as Width, 180 points when 0, and shows the option's Sample before its label, in the field and in the list, or with ListSamples after it and in the list alone, for samples wider than the field has room for. Plain fills the field as the buttons are, without the border of a field to type in, for the rows of a page of settings.
 type Select[T comparable] struct {
 	Options  []Option[T]
 	Value    func() T
 	OnChange func(T)
 	Disabled func() bool
 	// Label names the field for assistive technology.
-	Label  string
-	Width  core.Points
-	TestID string
+	Label       string
+	ListSamples bool
+	Plain       bool
+	Width       core.Points
+	TestID      string
 }
 
 // selectWidth is a Select's width unless it says otherwise.
@@ -48,6 +50,12 @@ func (s Select[T]) Render(cx *core.Scope) core.Node {
 	// The field's look is on what the trigger holds, not on the trigger: base.Select places the list against that.
 	field := core.View{StyleFunc: func() core.Style {
 		st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, MinHeight: core.Pt(34), Padding: core.Edges{Left: 12, Right: 10}, CornerRadius: 9, BorderWidth: 1, BorderColor: p.InputBorder, Background: p.InputBackground}
+		if s.Plain {
+			st.Background, st.BorderColor = p.SurfaceButtonGhost, core.Transparent
+			if p.HighContrast {
+				st.BorderColor = p.BorderCard
+			}
+		}
 		if open.Get() {
 			st.BorderColor = p.Accent
 		}
@@ -57,6 +65,9 @@ func (s Select[T]) Render(cx *core.Scope) core.Node {
 			i := chosen.Get()
 			if i < 0 {
 				return core.View{Style: core.Style{FlexGrow: 1}}
+			}
+			if s.ListSamples {
+				return label(s.Options[i])
 			}
 			return core.Group{s.Options[i].Sample, label(s.Options[i])}
 		}),
@@ -100,12 +111,15 @@ func (s Select[T]) Render(cx *core.Scope) core.Node {
 				return nil
 			}
 			o := s.Options[e.Index]
-			return core.View{TestID: o.TestID, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1}, Children: []core.Node{
-				o.Sample, label(o),
+			what := []core.Node{o.Sample, label(o)}
+			if s.ListSamples {
+				slices.Reverse(what)
+			}
+			return core.View{TestID: o.TestID, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexGrow: 1}, Children: append(what,
 				core.View{Style: core.Style{Width: core.Pt(14)}, Children: []core.Node{core.Show{When: func() bool { return chosen.Get() == e.Index }, Then: func(*core.Scope) core.Node {
 					return Glyph{Name: "check", Size: 14, StrokeWidth: 2.4, Color: core.CurrentColor}
 				}}}},
-			}}
+			)}
 		},
 	}
 }
