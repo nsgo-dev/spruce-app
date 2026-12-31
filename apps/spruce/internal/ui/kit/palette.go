@@ -26,12 +26,14 @@ type Palette struct {
 	ShadowAccent     core.Color
 	ShadowAccentSoft core.Color
 
-	SurfaceSidebar     core.Color
-	SurfaceNavActive   core.Color
-	SurfaceCard        core.Color
-	SurfaceCardMuted   core.Color
-	SurfaceBanner      core.Color
-	SurfaceBannerIcon  core.Color
+	SurfaceSidebar    core.Color
+	SurfaceNavActive  core.Color
+	SurfaceCard       core.Color
+	SurfaceCardMuted  core.Color
+	SurfaceBanner     core.Color
+	SurfaceBannerIcon core.Color
+	// SurfaceWarning and BorderWarning are the box, on a card, of what holds an action up until the user acts, with Warning on it.
+	SurfaceWarning     core.Color
 	SurfaceButtonGhost core.Color
 	SurfaceDialog      core.Color
 	SurfaceRowHover    core.Color
@@ -49,6 +51,7 @@ type Palette struct {
 	BorderCard     core.Color
 	BorderDialog   core.Color
 	BorderBanner   core.Color
+	BorderWarning  core.Color
 	BorderCardHint core.Color
 
 	SwitchOn    core.Color
@@ -137,6 +140,7 @@ var DarkPalette = Palette{
 	SurfaceCardMuted:   core.RGB(0x1e232b),
 	SurfaceBanner:      core.RGBA(0x000000, 0.22),
 	SurfaceBannerIcon:  core.RGBA(0xffd278, 0.18),
+	SurfaceWarning:     core.RGBA(0xffd278, 0.12),
 	SurfaceButtonGhost: core.RGB(0x313944),
 	SurfaceDialog:      core.RGBA(0xffffff, 0.1),
 	SurfaceRowHover:    core.RGBA(0xffffff, 0.06),
@@ -153,6 +157,7 @@ var DarkPalette = Palette{
 	BorderCard:     core.RGB(0x363c46),
 	BorderDialog:   core.RGBA(0xffffff, 0.18),
 	BorderBanner:   core.RGBA(0xffd278, 0.35),
+	BorderWarning:  core.RGBA(0xffd278, 0.35),
 	BorderCardHint: core.RGBA(0xffd278, 0.5),
 
 	SwitchOn:    core.RGB(0x3278ef),
@@ -239,6 +244,7 @@ var LightPalette = Palette{
 	SurfaceCardMuted:   core.RGB(0xfafdff),
 	SurfaceBanner:      core.RGBA(0x1a365c, 0.06),
 	SurfaceBannerIcon:  core.RGBA(0x3674df, 0.14),
+	SurfaceWarning:     core.RGBA(0xb45309, 0.08),
 	SurfaceButtonGhost: core.RGB(0xe9eef5),
 	SurfaceDialog:      core.RGBA(0xffffff, 0.94),
 	SurfaceRowHover:    core.RGBA(0x1a365c, 0.05),
@@ -255,6 +261,7 @@ var LightPalette = Palette{
 	BorderCard:     core.RGB(0xe0e6ee),
 	BorderDialog:   core.RGBA(0x1a365c, 0.14),
 	BorderBanner:   core.RGBA(0x3674df, 0.35),
+	BorderWarning:  core.RGBA(0xb45309, 0.3),
 	BorderCardHint: core.RGBA(0x3674df, 0.48),
 
 	SwitchOn:    core.RGB(0x2867db),
@@ -307,7 +314,7 @@ var LightPalette = Palette{
 	CellEdge:          core.RGBA(0xffffff, 0.45),
 	CellTextShadow:    core.RGBA(0x000000, 0.35),
 	BadgeBg:           core.RGBA(0x1a365c, 0.08),
-	BadgeRunning:      core.RGBA(0x3674df, 0.16),
+	BadgeRunning:      core.RGBA(0xb45309, 0.08),
 	IconShadow:        core.RGBA(0x172536, 0.14),
 
 	TileBorder: core.RGBA(0xffffff, 0.42),

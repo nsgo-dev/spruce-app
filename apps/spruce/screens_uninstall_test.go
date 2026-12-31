@@ -50,7 +50,7 @@ func screenIcon(t *testing.T, c color.RGBA) string {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
-// TestScreensUninstall shows the 应用卸载 page with its list, searched, an app picked with its leftovers, a running app, the confirmation, the removal, the done card of an uninstall that left a file, with 撤销, and the toast that ends a whole one, for comparison with the design.
+// TestScreensUninstall shows the 应用卸载 page with its list, searched, an app picked with its leftovers, a running app before and after it was asked to quit, the confirmation, the removal, the done card of an uninstall that left a file, with 撤销, and the toast that ends a whole one, for comparison with the design.
 func TestScreensUninstall(t *testing.T) {
 	now := time.Now()
 	apps := []app.UninstallApp{
@@ -98,6 +98,7 @@ func TestScreensUninstall(t *testing.T) {
 			}
 			return plan, nil
 		},
+		OnQuit: func(context.Context, string) (app.UninstallQuit, error) { return app.UninstallQuitOpen, nil },
 		OnRemove: func(ctx context.Context, req app.UninstallRequest, progress func(cleanup.Progress)) (app.UninstallOutcome, error) {
 			progress(cleanup.Progress{Phase: cleanup.PhaseCleaning, Path: "/Users/me/Library/Application Support/Blender", Done: 2, Total: 5, Bytes: 1_294_200_000})
 			select {
@@ -119,7 +120,7 @@ func TestScreensUninstall(t *testing.T) {
 				}})}, nil
 		}}
 	fakes := storefake.New(t.TempDir())
-	a := screensApp(t, fakes, shell.Deps{Uninstall: uninstall.Deps{Uninstall: svc, Files: &uninstallfake.Files{}, Platform: uninstall.PlatformMac}}, "uninstall")
+	a := screensApp(t, fakes, shell.Deps{Uninstall: uninstall.Deps{Uninstall: svc, Files: &uninstallfake.Files{}, Home: "/Users/me", Platform: uninstall.PlatformMac}}, "uninstall")
 	a.WaitFor("id:app-list", 10*time.Second)
 	// The rows take the order of the sizes once the measure ends.
 	a.WaitUntil(10*time.Second, func() bool {
@@ -140,6 +141,9 @@ func TestScreensUninstall(t *testing.T) {
 	a.Press("id:app-list >> role:option Visual Studio Code")
 	a.WaitFor("id:running", 10*time.Second)
 	a.Screenshot("uninstall-running-app")
+	a.Press("id:quit-app")
+	a.WaitFor("id:show-app", 10*time.Second)
+	a.Screenshot("uninstall-still-open")
 
 	a.Press("id:app-list >> role:option Blender")
 	a.WaitFor("id:leftovers", 10*time.Second)
@@ -151,7 +155,7 @@ func TestScreensUninstall(t *testing.T) {
 
 	a.Press("id:confirm-ok")
 	a.WaitUntil(10*time.Second, func() bool {
-		if a.Exists("id:removing >> text:已处理 2/5 · 已释放 1.3 GB") {
+		if a.Exists("id:removing >> text:已处理 2/5 · 已移走 1.3 GB") {
 			return true
 		}
 		a.Advance(40 * time.Millisecond)
@@ -162,6 +166,9 @@ func TestScreensUninstall(t *testing.T) {
 	// An uninstall that left a file ends in the done card, with 撤销.
 	close(release)
 	a.WaitFor("id:done-undo", 10*time.Second)
+	// The card fades in.
+	a.Advance(time.Second)
+	a.Settle()
 	a.Screenshot("uninstall-done")
 
 	// Closed, the list lands on Blender again; a whole uninstall ends in the toast, with 撤销, and the selection lands on the row now where Blender was.
@@ -196,14 +203,14 @@ func smallestApp(t *testing.T, lang string, fakes *storefake.Services, d shell.D
 	return a
 }
 
-// wantTextsInside checks that no text sticks out of the views around it, up to the scroll view it scrolls in. It leaves out the round button of the action bar, whose size is kit.ActionButton's.
+// wantTextsInside checks that no text sticks out of the views around it, up to the scroll view it scrolls in.
 func wantTextsInside(t *testing.T, a *nsgotest.App, when string) {
 	t.Helper()
 	a.Advance(time.Second)
 	a.Settle()
 	var walk func(n *nsgotest.LayoutNode, around []*nsgotest.LayoutNode)
 	walk = func(n *nsgotest.LayoutNode, around []*nsgotest.LayoutNode) {
-		if n.Hidden || n.View.Props.TestID == "uninstall" {
+		if n.Hidden {
 			return
 		}
 		if n.View.Kind == nsgotest.KindText && n.View.Text != "" {
@@ -247,7 +254,9 @@ func TestUninstallFitsLongerWords(t *testing.T) {
 			for _, removed := range []bool{true, false} {
 				t.Run(fmt.Sprintf("%s platform %d removed %v", lang, platform, removed), func(t *testing.T) {
 					release := make(chan struct{})
+					quit := app.UninstallQuitOpen
 					svc := &uninstallfake.Service{List: apps,
+						OnQuit:  func(context.Context, string) (app.UninstallQuit, error) { return quit, nil },
 						Details: []app.UninstallAppDetails{{ID: "code", Size: uninstallfake.Size(612_400_000), Usage: app.UninstallUsed, LastUsed: time.Now().AddDate(-1, 0, 0)}},
 						OnLeftovers: func(_ context.Context, id string) (app.UninstallPlan, error) {
 							return app.UninstallPlan{AppID: id, Running: id == "arc", Denied: 2, SharedWith: "/Users/me/Applications/Visual Studio Code.app",
@@ -273,6 +282,16 @@ func TestUninstallFitsLongerWords(t *testing.T) {
 						a.Press("id:app-list >> role:option Arc")
 						a.WaitFor("id:running", wait)
 						wantTextsInside(t, a, "a running app")
+						a.Press("id:quit-app")
+						a.WaitFor("id:show-app", wait)
+						wantTextsInside(t, a, "an app that stays open")
+						quit = app.UninstallQuitBackground
+						a.Press("id:app-list >> role:option " + name)
+						a.Press("id:app-list >> role:option Arc")
+						a.WaitFor("id:quit-app", wait)
+						a.Press("id:quit-app")
+						a.WaitFor("id:show-processes", wait)
+						wantTextsInside(t, a, "an app that left a background program")
 					} else if going, end = "id:waiting", "id:not-removed"; removed {
 						end = "id:leftovers-dialog"
 					}

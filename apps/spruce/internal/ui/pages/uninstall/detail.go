@@ -26,20 +26,21 @@ func note(pal kit.Palette, content func() string, warning bool) core.Node {
 	return core.Text{ContentFunc: content, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: color}}
 }
 
-// banner is the amber box of a running app or a failed lookup, with its button.
+// banner is the amber box of a failed lookup, with its button.
 func banner(pal kit.Palette, message func() string, button core.Node, testID string) core.Node {
 	return core.View{Role: core.RoleAlert, TestID: testID,
 		Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, Gap: 12, Padding: core.Symmetric(12, 16), CornerRadius: 16,
-			Background: pal.SurfaceBanner, BorderWidth: 1, BorderColor: pal.BorderBanner},
+			Background: pal.SurfaceWarning, BorderWidth: 1, BorderColor: pal.BorderWarning},
 		Children: []core.Node{
+			kit.Glyph{Name: "alert", Size: 16, Color: pal.Warning},
 			core.Text{ContentFunc: message, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(160), FontFamily: kit.FontSans(), FontSize: kit.FontBody,
 				LineHeightMultiple: 1.5, Color: pal.Warning}},
 			button,
 		}}
 }
 
-// detail is the right column: the picked app's facts and, on macOS, the files it would take along, with their checkboxes; a prompt to pick one while none is.
-func detail(cx *core.Scope, lang string, s *State) core.Node {
+// detail is the right column: the picked app's facts and, on macOS, the files it would take along, with their checkboxes, over the action pinned at its foot; a prompt to pick one while none is.
+func detail(cx *core.Scope, lang string, s *State, actionRef *core.Ref) core.Node {
 	picked := core.NewMemo(cx, func() string {
 		if a, ok := s.App(); ok {
 			return a.ID
@@ -56,7 +57,7 @@ func detail(cx *core.Scope, lang string, s *State) core.Node {
 			// Each app picked fades in.
 			return core.Func(func(cx *core.Scope) core.Node {
 				return kit.Appear{Entrance: kit.EnterFade, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)},
-					Children: []core.Node{appDetail(cx, lang, s)}}
+					Children: []core.Node{appDetail(cx, lang, s), action(cx, lang, s, actionRef)}}
 			})
 		}),
 	}}
@@ -92,7 +93,6 @@ func appDetail(cx *core.Scope, lang string, s *State) core.Node {
 			core.Text{ContentFunc: sub, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, Color: pal.TextMuted}},
 		}},
 		core.Show{When: func() bool { return current().AppStore }, Then: func(*core.Scope) core.Node { return badge(pal, "App Store", false) }},
-		core.Show{When: s.Running, Then: func(*core.Scope) core.Node { return badge(pal, t.Running(), true) }},
 	}}
 
 	fact := func(label string, value func() string) core.Node {
@@ -110,7 +110,7 @@ func appDetail(cx *core.Scope, lang string, s *State) core.Node {
 		fact(t.Size(), func() string { return SizeText(lang, s.DetailsOf(current().ID), s.Measuring.Get(), windows) }),
 		fact(usedLabel, func() string {
 			a := current()
-			if u := UsageText(lang, a, s.DetailsOf(a.ID), windows, time.Now()); u != "" {
+			if u := WhenText(lang, a, s.DetailsOf(a.ID), windows, time.Now()); u != "" {
 				return u
 			}
 			return t.Unknown()
@@ -120,7 +120,7 @@ func appDetail(cx *core.Scope, lang string, s *State) core.Node {
 				text(t.Location(), kit.FontSmall, kit.Regular, pal.TextMuted),
 				core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
 					core.View{Tooltip: kit.TooltipOf(pal, current().Path), Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
-						core.Text{ContentFunc: func() string { return format.TruncateMiddle(current().Path, 56) }, MaxLines: 1,
+						core.Text{ContentFunc: func() string { return format.Tilde(current().Path, s.home) }, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle,
 							Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.TextSecondary}},
 					}},
 					kit.IconButton{Glyph: "reveal", Label: t.ShowItemIn(name, fileManagerName(lang, windows)), TestID: "reveal-app",
@@ -160,7 +160,7 @@ const (
 	planList
 )
 
-// macLeftovers is the files the picked app would take along (macOS): the running app's prompt, the lookup's state, the list and the notes under it.
+// macLeftovers is the files the picked app would take along (macOS): the lookup's state or the list, and the notes under it.
 func macLeftovers(cx *core.Scope, lang string, s *State, current func() app.UninstallApp) core.Node {
 	t := locales.In(lang)
 	type key struct {
@@ -182,23 +182,25 @@ func macLeftovers(cx *core.Scope, lang string, s *State, current func() app.Unin
 		return key{mode: planLoading}
 	})
 	pal := kit.PaletteOf(cx)
+	titled := func(state core.Node) core.Node { return core.Group{kit.SectionTitleOf(pal, t.RelatedFiles()), state} }
 	state := core.Dynamic(func(cx *core.Scope) core.Node {
 		k := mode.Get()
 		return core.Func(func(cx *core.Scope) core.Node {
 			switch k.mode {
 			case planLoading:
-				return core.View{Busy: func() bool { return true }, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12},
+				return titled(core.View{Busy: func() bool { return true }, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12},
 					Children: []core.Node{
 						kit.ProgressRing{Size: 28, Label: t.FindingLabel()},
 						core.Text{Content: t.Finding(), Style: core.Style{FlexShrink: core.Shrink(1), FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: pal.TextSecondary}},
-					}}
+					}})
 			case planFailed:
-				return banner(pal, func() string { return k.err }, kit.Button{Text: t.Retry(), Variant: kit.ButtonGhost, OnPress: s.LoadPlan, TestID: "plan-retry"}, "plan-error")
+				return titled(banner(pal, func() string { return k.err }, kit.Button{Text: t.Retry(), Variant: kit.ButtonGhost, OnPress: s.LoadPlan, TestID: "plan-retry"}, "plan-error"))
 			case planNone:
-				return note(pal, t.NoLeftovers, false)
+				return titled(note(pal, t.NoLeftovers, false))
 			}
 			return LeftoverList{
 				Lang: lang,
+				Home: s.home,
 				Leftovers: func() []app.UninstallLeftover {
 					if p := s.Plan.Get(); p != nil {
 						return p.Leftovers
@@ -220,15 +222,10 @@ func macLeftovers(cx *core.Scope, lang string, s *State, current func() app.Unin
 		return app.UninstallPlan{}
 	}
 	return core.View{Style: core.Style{Gap: 10}, Children: []core.Node{
-		core.Show{When: s.Running, Then: func(*core.Scope) core.Node {
-			return banner(pal, func() string { return t.QuitBefore(current().Name) },
-				kit.Button{Text: t.Recheck(), Variant: kit.ButtonGhost, Disabled: s.PlanLoading.Get, OnPress: s.LoadPlan, TestID: "recheck-running"}, "running")
-		}},
-		kit.SectionTitleOf(pal, t.RelatedFiles()),
 		state,
 		core.Show{When: func() bool { return plan().SharedWith != "" }, Then: func(*core.Scope) core.Node {
 			return note(pal, func() string {
-				return t.SharedWith(current().Name, format.TruncateMiddle(plan().SharedWith, 48))
+				return t.SharedWith(current().Name, format.TruncateMiddle(format.Tilde(plan().SharedWith, s.home), 48))
 			}, true)
 		}},
 		core.Show{When: func() bool { return plan().Denied > 0 }, Then: func(*core.Scope) core.Node {

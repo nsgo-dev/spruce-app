@@ -15,6 +15,8 @@ type Service interface {
 	Apps(ctx context.Context) ([]app.UninstallApp, error)
 	Measure(ctx context.Context, details func(app.UninstallAppDetails)) error
 	Leftovers(ctx context.Context, appID string) (app.UninstallPlan, error)
+	Quit(ctx context.Context, appID string) (app.UninstallQuit, error)
+	Show(ctx context.Context, appID string) error
 	Remove(ctx context.Context, req app.UninstallRequest, progress func(cleanup.Progress)) (app.UninstallOutcome, error)
 	RunUninstaller(ctx context.Context, appID string, status func(app.UninstallerStatus)) (app.UninstallerOutcome, error)
 	CheckRemoved(ctx context.Context, appID string) (app.UninstallerOutcome, error)
@@ -47,6 +49,8 @@ func (p Platform) windows() bool {
 type Deps struct {
 	Uninstall Service
 	Files     Files
+	// Home is the user's home folder, written as ~ in the leftovers' paths; "" keeps them whole.
+	Home string
 	// Platform is the flow to follow; the zero value is the running system's.
 	Platform Platform
 }

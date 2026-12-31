@@ -284,7 +284,7 @@ func wire(e env) (shell.Deps, error) {
 		SystemJunk:  uisystemjunk.Deps{Files: files},
 		DevJunk:     uidevjunk.Deps{Files: files},
 		Installers:  uiinstallers.Deps{Files: files},
-		Uninstall:   uiuninstall.Deps{Uninstall: uninstaller, Files: files},
+		Uninstall:   uiuninstall.Deps{Uninstall: uninstaller, Files: files, Home: e.home},
 		Space:       uispace.Deps{Space: spaceSvc, Files: files},
 		Maintenance: uimaintenance.Deps{Maintenance: maint},
 		Health:      uihealth.Deps{Sysinfo: vitalsSvc, Runner: e.runner, Quit: procaction.Quit, Icon: installedApps.ProcessIcon, Reveal: files.Reveal},

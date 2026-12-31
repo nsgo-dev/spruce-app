@@ -69,6 +69,17 @@ func say(message func(locales.Messages) string) sentence {
 	return func(lang string) string { return message(locales.In(lang)) }
 }
 
+// QuitStep is where asking the picked app to quit is.
+type QuitStep uint8
+
+// The steps: not asked, waiting for it to quit, still open after the wait, and closed with a helper of it going on.
+const (
+	QuitIdle QuitStep = iota
+	QuitAsked
+	QuitOpen
+	QuitBackground
+)
+
 // State is the 应用卸载 page's controller: the installed apps and their streamed details, the search, the order and the picked app, its leftovers (macOS) and the uninstall. Provide makes it once in the app's scope, so the list, the search, the order, the picked app and its checked leftovers stay from one visit of the page to the next, and a measure goes on while the page is away; its methods run on the engine goroutine.
 type State struct {
 	cx      *core.Scope
@@ -76,6 +87,8 @@ type State struct {
 	svc     Service
 	files   Files
 	windows bool
+	// home is the user's home folder (Deps.Home).
+	home string
 	// stores are the app's: the Trash's generation, which every move to the Trash bumps, the toast and 撤销.
 	stores *store.Stores
 
@@ -110,6 +123,12 @@ type State struct {
 	// DropErr is why the last app dragged onto the page was not picked.
 	DropErr *core.Signal[sentence]
 
+	// Quitting is where asking the picked app to quit is; QuitErr is why the last request, or the switch to the app, failed.
+	Quitting *core.Signal[QuitStep]
+	QuitErr  *core.Signal[sentence]
+	// held counts the times an uninstall was asked for while the picked app runs, which goes to the button that quits it.
+	held *core.Signal[int]
+
 	Step *core.Signal[Step]
 	// Target is the app being uninstalled.
 	Target   *core.Signal[app.UninstallApp]
@@ -129,9 +148,9 @@ type State struct {
 	// visible is the apps the list shows.
 	visible *core.Memo[[]app.UninstallApp]
 
-	appsSeq, planSeq, measureSeq int
-	cancelMeasure, cancelPlan    context.CancelFunc
-	cancelRun                    context.CancelFunc
+	appsSeq, planSeq, measureSeq, quitSeq int
+	cancelMeasure, cancelPlan             context.CancelFunc
+	cancelRun, cancelQuit                 context.CancelFunc
 	// listedAt is when the list was last read.
 	listedAt time.Time
 	// touched is the app whose leftovers' checks the user changed, "" for none.
@@ -153,7 +172,7 @@ type State struct {
 
 // NewState makes the controller in cx, the app's scope; Visit reads the apps once the page shows.
 func NewState(cx *core.Scope, d Deps, stores *store.Stores) *State {
-	s := &State{cx: cx, ctx: cx.Context(), svc: d.Uninstall, files: d.Files, windows: d.Platform.windows(), stores: stores, undoable: map[string]bool{},
+	s := &State{cx: cx, ctx: cx.Context(), svc: d.Uninstall, files: d.Files, windows: d.Platform.windows(), home: d.Home, stores: stores, undoable: map[string]bool{},
 		Apps:         core.NewSignalFunc[[]app.UninstallApp](cx, nil, nil),
 		Loaded:       core.NewSignal(cx, false),
 		Fetching:     core.NewSignal(cx, false),
@@ -174,6 +193,9 @@ func NewState(cx *core.Scope, d Deps, stores *store.Stores) *State {
 		Checked:      core.NewSignalFunc(cx, map[string]bool{}, nil),
 		RevealErr:    core.NewSignalFunc[sentence](cx, nil, nil),
 		DropErr:      core.NewSignalFunc[sentence](cx, nil, nil),
+		Quitting:     core.NewSignal(cx, QuitIdle),
+		QuitErr:      core.NewSignalFunc[sentence](cx, nil, nil),
+		held:         core.NewSignal(cx, 0),
 		Step:         core.NewSignal(cx, StepIdle),
 		Target:       core.NewSignalFunc(cx, app.UninstallApp{}, nil),
 		Progress:     core.NewSignalFunc(cx, cleanup.Progress{}, nil),
@@ -454,6 +476,7 @@ func (s *State) Select(id string) {
 	}
 	s.Selected.Set(id)
 	s.DropErr.Set(nil)
+	s.stopQuit()
 	s.touched, s.startOnPlan = "", ""
 	s.Plan.Set(nil)
 	s.PlanErr.Set(nil)
@@ -507,7 +530,7 @@ func (s *State) LoadPlan() {
 			s.setRunning(id, p.Running)
 			if s.startOnPlan == id {
 				s.startOnPlan = ""
-				s.Start()
+				s.startOrHold()
 			}
 		})
 }
@@ -524,12 +547,83 @@ func (s *State) setRunning(id string, running bool) {
 	s.Apps.Set(next)
 }
 
-// Active is called as the app becomes active again: the picked app may have been quit meanwhile, so a running one is looked up again. A lookup still on its way is started over, since it may have found the app before it was quit, and its answer would keep 卸载 off.
+// Active is called as the app becomes active again: the picked app may have been quit meanwhile, so a running one is looked up again, unless the page waits for it to quit. A lookup still on its way is started over, since it may have found the app before it was quit, and its answer would keep 卸载 off.
 func (s *State) Active() {
-	if _, ok := s.picked(); ok && core.Untracked(s.cx, s.Running) {
+	if _, ok := s.picked(); ok && core.Untracked(s.cx, s.Running) && s.Quitting.GetUntracked() != QuitAsked {
+		s.stopQuit()
 		s.LoadPlan()
 	}
 }
+
+// Quit asks the picked app to quit and waits for it, so it can be uninstalled (macOS). Once it is gone its leftovers are looked up again, since an app writes some as it quits; the uninstall itself still takes 卸载.
+func (s *State) Quit() {
+	a, ok := s.picked()
+	if !ok || s.windows || s.Step.GetUntracked() != StepIdle || s.Quitting.GetUntracked() == QuitAsked || !core.Untracked(s.cx, s.Running) {
+		return
+	}
+	s.stopQuit()
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.cancelQuit = cancel
+	seq := s.quitSeq
+	s.Quitting.Set(QuitAsked)
+	async.Do(s.cx, ctx, func(ctx context.Context) (app.UninstallQuit, error) { return s.svc.Quit(ctx, a.ID) },
+		func(out app.UninstallQuit, err error) {
+			if seq != s.quitSeq {
+				return
+			}
+			cancel()
+			s.cancelQuit = nil
+			switch {
+			case err != nil:
+				s.Quitting.Set(QuitIdle)
+				s.QuitErr.Set(errorSentence(err))
+			case out == app.UninstallQuitOpen:
+				s.Quitting.Set(QuitOpen)
+			case out == app.UninstallQuitBackground:
+				s.Quitting.Set(QuitBackground)
+			default:
+				s.cx.Batch(func() {
+					s.Quitting.Set(QuitIdle)
+					if p := s.Plan.GetUntracked(); p != nil {
+						gone := *p
+						gone.Running = false
+						s.Plan.Set(&gone)
+					}
+					s.setRunning(a.ID, false)
+					s.LoadPlan()
+				})
+			}
+		})
+}
+
+// stopQuit stops waiting for an app to quit and forgets what came of it; the app was asked and may still quit.
+func (s *State) stopQuit() {
+	if s.cancelQuit != nil {
+		s.cancelQuit()
+		s.cancelQuit = nil
+	}
+	s.quitSeq++
+	s.Quitting.Set(QuitIdle)
+	s.QuitErr.Set(nil)
+}
+
+// ShowApp brings the picked app to the front, which may be asking about unsaved work; coming back from it looks the app up again (Active).
+func (s *State) ShowApp() {
+	a, ok := s.picked()
+	if !ok {
+		return
+	}
+	s.QuitErr.Set(nil)
+	async.Do(s.cx, s.ctx, func(ctx context.Context) (struct{}, error) { return struct{}{}, s.svc.Show(ctx, a.ID) },
+		func(_ struct{}, err error) {
+			if err != nil {
+				s.QuitErr.Set(errorSentence(err))
+			}
+		})
+}
+
+// Held counts the uninstalls asked for while the picked app runs; reading it subscribes.
+func (s *State) Held() int { return s.held.Get() }
 
 // Toggle checks or unchecks the picked app's leftover with ID id.
 func (s *State) Toggle(id string, on bool) { s.SetChecked(with(s.Checked.GetUntracked(), id, on)) }
@@ -712,6 +806,15 @@ func (s *State) UninstallApp(id string) {
 	s.Select(id)
 	if s.PlanLoading.GetUntracked() {
 		s.startOnPlan = id
+		return
+	}
+	s.startOrHold()
+}
+
+// startOrHold is Start, or for a running app the button that quits it (Held).
+func (s *State) startOrHold() {
+	if !s.windows && core.Untracked(s.cx, s.Running) {
+		s.held.Set(s.held.GetUntracked() + 1)
 		return
 	}
 	s.Start()
@@ -944,6 +1047,9 @@ func (s *State) LiveText(lang string) string {
 		return locales.In(lang).Uninstalling(s.Target.Get().Name)
 	case StepWaiting:
 		return locales.In(lang).WaitingFor(s.Target.Get().Name)
+	}
+	if s.Quitting.Get() == QuitAsked {
+		return locales.In(lang).Quitting()
 	}
 	return ""
 }

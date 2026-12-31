@@ -17,10 +17,10 @@ func TestEnglishPlurals(t *testing.T) {
 		{m.AppCount(3), "3 apps"},
 		{m.AppsFound(1, 1), "Found 1 of 1 app"},
 		{m.AppsFound(2, 1200), "Found 2 of 1,200 apps"},
-		{m.SelectedItems(1), "1 item"},
-		{m.SelectedItems(3), "3 items"},
-		{m.LeftoversSelected(0, 1, "0 B"), "0 of 1 item selected, 0 B in total"},
-		{m.LeftoversSelected(2, 3, "25 MB"), "2 of 3 items selected, 25 MB in total"},
+		{m.LeftoverTotals(2, 1300, "25 MB"), "2 of 1,300 · 25 MB"},
+		{m.TakesApp("Trash"), "The app only · to the Trash"},
+		{m.TakesAppAndFiles(1, "Trash"), "The app and 1 related file · to the Trash"},
+		{m.TakesAppAndFiles(3, "Trash"), "The app and 3 related files · to the Trash"},
 		{m.MoreFailed(1), "1 more item couldn't be processed"},
 		{m.MoreFailed(2), "2 more items couldn't be processed"},
 		{m.Skipped(1), "1 item no longer existed after the search and was skipped"},
@@ -100,7 +100,7 @@ func TestEnglishToastAndProgress(t *testing.T) {
 	if toast, ok := RemoveToast("en", out, true); !ok || toast.Text != "Uninstalled “Foo”. 4.8 MB moved to the Recycle Bin. This action wasn't written to the history." {
 		t.Errorf("toast %+v", toast)
 	}
-	if got := ProgressLine("en", cleanup.Progress{Done: 1, Total: 2, Bytes: 100_000_000}, false); got != "1/2 processed · 100 MB freed" {
+	if got := ProgressLine("en", cleanup.Progress{Done: 1, Total: 2, Bytes: 100_000_000}, false); got != "1/2 processed · 100 MB moved" {
 		t.Errorf("line %q", got)
 	}
 }

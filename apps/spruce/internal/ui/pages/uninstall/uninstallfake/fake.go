@@ -22,13 +22,17 @@ type Service struct {
 	Plan    app.UninstallPlan
 	PlanErr error
 
-	OnApps           func(ctx context.Context) ([]app.UninstallApp, error)
-	OnLeftovers      func(ctx context.Context, appID string) (app.UninstallPlan, error)
+	OnApps      func(ctx context.Context) ([]app.UninstallApp, error)
+	OnLeftovers func(ctx context.Context, appID string) (app.UninstallPlan, error)
+	// OnQuit answers Quit; without it the app is gone at once. ShowErr answers Show.
+	OnQuit           func(ctx context.Context, appID string) (app.UninstallQuit, error)
+	ShowErr          error
 	OnRemove         func(ctx context.Context, req app.UninstallRequest, progress func(cleanup.Progress)) (app.UninstallOutcome, error)
 	OnRunUninstaller func(ctx context.Context, appID string, status func(app.UninstallerStatus)) (app.UninstallerOutcome, error)
 	OnCheckRemoved   func(ctx context.Context, appID string) (app.UninstallerOutcome, error)
 
 	apps, leftovers, uninstallers, checks int
+	quits, shows                          []string
 	removes                               []app.UninstallRequest
 }
 
@@ -68,6 +72,40 @@ func (s *Service) Leftovers(ctx context.Context, appID string) (app.UninstallPla
 		return on(ctx, appID)
 	}
 	return plan, err
+}
+
+// Quit answers OnQuit, else that the app is gone.
+func (s *Service) Quit(ctx context.Context, appID string) (app.UninstallQuit, error) {
+	s.mu.Lock()
+	s.quits = append(s.quits, appID)
+	on := s.OnQuit
+	s.mu.Unlock()
+	if on != nil {
+		return on(ctx, appID)
+	}
+	return app.UninstallQuitGone, nil
+}
+
+// Show answers ShowErr.
+func (s *Service) Show(_ context.Context, appID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.shows = append(s.shows, appID)
+	return s.ShowErr
+}
+
+// Quits and Shows return the apps Quit and Show were asked for.
+func (s *Service) Quits() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.quits...)
+}
+
+// Shows is described with Quits.
+func (s *Service) Shows() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.shows...)
 }
 
 // Remove answers OnRemove, else an outcome with nothing done.

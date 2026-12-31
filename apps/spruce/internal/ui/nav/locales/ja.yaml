@@ -8,7 +8,6 @@ devJunkSubtitle: "開発ツールのキャッシュとビルド成果物。ほ�
 installersTitle: "インストーラ"
 installersSubtitle: "インストール後に使っていないインストーラとディスクイメージを探します"
 uninstallTitle: "アンインストール"
-uninstallSubtitle: "アプリと、アプリが残すキャッシュや設定をまとめて削除します"
 spaceTitle: "スペースレンズ"
 maintenanceTitle: "メンテナンス"
 maintenanceSubtitle: "システムを軽く手入れします。書類や写真には触れません"
