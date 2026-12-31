@@ -39,9 +39,11 @@ func TestSmoke(t *testing.T) {
 	}
 	deps.Background = nil
 	a := testlang.StartApp(t, shell.App(deps), nsgotest.Size(1280, 820), wallNow)
-	a.WaitFor("text:Spruce 会在后台定期检查，估算可释放的空间", 10*time.Second)
-	// Opening 概览 asks the controller for a check, which waits for the loop that is not running: 概览 shows it stopped and offers 开始检查.
-	a.WaitFor("id:overview-page >> id:check-start", 10*time.Second)
+	// The controller loads in the loop that is not running, so 概览 has the disk and claims nothing about a check.
+	a.WaitFor("id:overview-page >> id:disk", 10*time.Second)
+	if a.Exists("id:check-start") {
+		t.Error("概览 says it was never checked before the controller has loaded")
+	}
 	if got, want := len(a.Query("id:sidebar >> role:link")), len(nav.Pages); got != want {
 		t.Errorf("the sidebar has %d entries, want %d", got, want)
 	}

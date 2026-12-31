@@ -27,20 +27,6 @@ import (
 // Sources are the cleaners a check combines, in the order the Go side scans them (internal/engine/smartscan via wire.go). Each one is also a drill-down view.
 var Sources = []app.CleanerID{app.CleanerSystemJunk, app.CleanerDevJunk, app.CleanerInstallers}
 
-// SourceScope is what a source looks at, in a few words, for the progress rows.
-func SourceScope(lang string, id app.CleanerID) string {
-	m := locales.In(lang)
-	switch id {
-	case app.CleanerSystemJunk:
-		return m.ScopeSystemJunk()
-	case app.CleanerDevJunk:
-		return m.ScopeDevJunk()
-	case app.CleanerInstallers:
-		return m.ScopeInstallers()
-	}
-	return ""
-}
-
 // trashCategory is the merged ID of the Trash in a check: the 废纸篓 row, never a card.
 const trashCategory = "system-junk:trash"
 
@@ -129,10 +115,18 @@ func ConclusionLabel(lang string, low bool) string {
 	return locales.In(lang).SafeToFree()
 }
 
-// ConclusionSub is the line under the figure: how many cards, and how much of them goes to the Trash first.
-func ConclusionSub(lang string, recs []advice.Recommendation, now time.Time) string {
-	var recent int64
-	var trashed int64
+// FoundSoFar is what a running check has found in all sources.
+func FoundSoFar(p cleanup.Progress) int64 {
+	var n int64
+	for _, s := range p.Sources {
+		n += s.Bytes
+	}
+	return n
+}
+
+// ConclusionSub is the line under the figure: how many cards, how much of them goes to the Trash first, how much (commands, CleanAll.Commands) the button under it leaves to a card of its own, and how much of the tool caches were used within a day.
+func ConclusionSub(lang string, recs []advice.Recommendation, commands int64, now time.Time) string {
+	var recent, trashed int64
 	for _, r := range recs {
 		if r.Action == advice.ActionTrash {
 			trashed += r.Bytes
@@ -141,14 +135,17 @@ func ConclusionSub(lang string, recs []advice.Recommendation, now time.Time) str
 		}
 	}
 	m := locales.In(lang)
-	summary := m.Suggestions(len(recs))
+	parts := []string{m.Suggestions(len(recs))}
 	if trashed > 0 {
-		summary = m.SuggestionsTrash(len(recs), format.Bytes(trashed), format.In(lang).Trash())
+		parts = append(parts, m.TrashedFirst(format.Bytes(trashed), format.In(lang).Trash()))
+	}
+	if commands > 0 {
+		parts = append(parts, m.CommandApart(format.Bytes(commands)))
 	}
 	if recent > 0 {
-		return m.RecentTools(summary, format.Bytes(recent))
+		parts = append(parts, m.RecentTools(format.Bytes(recent)))
 	}
-	return summary
+	return strings.Join(parts, " · ")
 }
 
 // CheckedAtText is the time line: when the result was checked at, that it may be outdated (stale: Stale, or the last check failed) and that a check is updating it, with how far it is (progress) once it knows. The page's clock moves once a minute, so a result that has just arrived can be later than now; it reads 「刚刚」 rather than a date.
@@ -178,26 +175,6 @@ func ReasonText(lang string, r advice.Recommendation, now time.Time) string {
 		}
 		return f.Relative(t, now)
 	}))
-}
-
-// ActionLabel is a card's button for the action of its selection; partial adds the selection's size.
-func ActionLabel(lang string, a advice.Action, partial bool, bytes int64) string {
-	m := locales.In(lang)
-	var s string
-	switch a {
-	case advice.ActionDelete:
-		s = m.ActDelete()
-	case advice.ActionCommand:
-		s = m.ActCommand()
-	case advice.ActionMixed:
-		s = m.ActMixed()
-	default:
-		s = m.ActTrash(format.In(lang).Trash())
-	}
-	if partial {
-		return m.ActPartial(s, format.Bytes(bytes))
-	}
-	return s
 }
 
 // CleanProgressText is a card's progress line while its clean of total bytes runs: 已处理 {done}/{total} over several items. One item (or a command) reports nothing until it ends, so until then it says what is being handled (正在删除 17.2 GB, 正在运行清理命令) rather than a 0 B freed that reads as stuck, and once bytes come how much is freed (or moved to the Trash, for a move) of total.
@@ -246,30 +223,6 @@ func BusyLabel(lang string, a advice.Action) string {
 		return m.BusyMixed()
 	}
 	return m.BusyTrash(format.In(lang).Trash())
-}
-
-// Badge is the badge of an action.
-type Badge struct {
-	Text, Glyph string
-	Warning     bool
-}
-
-// BadgeFor is a card's badge for the action of its selection; canUndo is whether moves to the Trash can be undone (macOS).
-func BadgeFor(lang string, a advice.Action, canUndo bool) Badge {
-	m := locales.In(lang)
-	switch a {
-	case advice.ActionDelete:
-		// Not every deletion comes back (logs, crash reports, temporary files); what every one shares is that it cannot be undone.
-		return Badge{Text: m.BadgeDelete(), Glyph: "alert"}
-	case advice.ActionCommand:
-		return Badge{Text: m.BadgeCommand(), Glyph: "alert", Warning: true}
-	case advice.ActionMixed:
-		return Badge{Text: m.BadgeMixed(), Glyph: "alert"}
-	}
-	if canUndo {
-		return Badge{Text: m.BadgeUndo(), Glyph: "check"}
-	}
-	return Badge{Text: m.BadgeRecycle(), Glyph: "trash"}
 }
 
 // NeedsConfirm reports whether acting on a selection of action a asks first: everything but a move to the Trash that can be undone.
@@ -481,11 +434,12 @@ func cardCategories(scan cleanup.ScanResult, r advice.Recommendation) []cleanup.
 	return out
 }
 
-// CleanAll is what 全部清理 cleans: the checked items of every card in one selection over the cards' categories, each once, merged in the cards' order. A tool's command is left out: it runs a program, which its own card asks about. Cards are the cards with something in it.
+// CleanAll is what 全部清理 cleans: the checked items of every card in one selection over the cards' categories, each once, merged in the cards' order. A tool's command is left out: it runs a program, which its own card asks about; Commands is how much those checked would free. Cards are the cards with something in it.
 type CleanAll struct {
 	Categories []cleanup.Category
 	Sel        cleanflow.Selection
 	Cards      []string
+	Commands   int64
 }
 
 // AllOf is 全部清理 over the cards recs, with what ch checks among their items in scan.
@@ -497,7 +451,15 @@ func AllOf(recs []advice.Recommendation, ch cleanflow.Choice, scan cleanup.ScanR
 		in := false
 		for _, c := range cardCategories(scan, r) {
 			ids := pick.Sel[c.ID]
-			if c.Command != "" || len(ids) == 0 {
+			if c.Command != "" {
+				for _, it := range c.Items {
+					if _, checked := ids[it.ID]; checked {
+						all.Commands += it.Size
+					}
+				}
+				continue
+			}
+			if len(ids) == 0 {
 				continue
 			}
 			in = true
@@ -541,43 +503,6 @@ func FailedByCard(recs []advice.Recommendation, cards []string, failed []cleanup
 	return out
 }
 
-// Review is what starts unchecked in a check (the Trash aside): how many items, their size, and the sources they come from, in Sources order.
-type Review struct {
-	Count   int
-	Bytes   int64
-	Sources []string
-}
-
-// ReviewOf sums up the items a check leaves unchecked or holds, for 需要你判断.
-func ReviewOf(scan cleanup.ScanResult) Review {
-	var r Review
-	seen := map[string]bool{}
-	for _, c := range scan.Categories {
-		if c.Kind == cleanup.KindTrash || c.ID == trashCategory {
-			continue
-		}
-		for _, it := range c.Items {
-			if (c.Selected || it.Selected) && it.Hold.IsZero() {
-				continue
-			}
-			r.Count++
-			r.Bytes += it.Size
-			seen[sourceOf(c)] = true
-		}
-	}
-	for _, id := range Sources {
-		if seen[string(id)] {
-			r.Sources = append(r.Sources, string(id))
-		}
-	}
-	return r
-}
-
-// ReviewText is 需要你判断's sentence.
-func ReviewText(lang string, r Review) string {
-	return locales.In(lang).Review(r.Count, format.Bytes(r.Bytes))
-}
-
 // sourceOf is the source of a merged category: Category.Source, else the prefix of its ID.
 func sourceOf(c cleanup.Category) string {
 	if c.Source != "" {
@@ -587,7 +512,7 @@ func sourceOf(c cleanup.Category) string {
 	return src
 }
 
-// Browse is one source's card of 按类别查看.
+// Browse is one source's card of 按类别查看. The Trash counts in none of it: it has its own row under the disk.
 type Browse struct {
 	Source string
 	// Bytes and Items are everything the source found.
@@ -596,6 +521,9 @@ type Browse struct {
 	// RecItems and RecBytes are the source's share of the cards.
 	RecItems int
 	RecBytes int64
+	// HeldItems and HeldBytes are what the check found but left unchecked or holds, for the user to judge.
+	HeldItems int
+	HeldBytes int64
 	// Failed is set when the source's check failed, and Error is why, zero when it gave no reason.
 	Failed bool
 	Error  msg.Msg
@@ -603,53 +531,68 @@ type Browse struct {
 
 // BrowseOf splits a result by source, in Sources order.
 func BrowseOf(r app.OverviewResult) []Browse {
-	sourceOfCat := map[string]string{}
 	out := make([]Browse, len(Sources))
+	at := map[string]*Browse{}
 	for i, id := range Sources {
-		b := Browse{Source: string(id)}
-		for _, c := range r.Scan.Categories {
-			src := sourceOf(c)
-			sourceOfCat[c.ID] = src
-			if src == b.Source {
-				b.Bytes += c.Size
-				b.Items += len(c.Items)
-			}
-		}
-		for _, s := range r.Scan.Sources {
-			if s.ID == b.Source && s.Status == cleanup.SourceFailed {
-				b.Failed, b.Error = true, s.Error
-			}
-		}
-		out[i] = b
+		out[i].Source = string(id)
+		at[string(id)] = &out[i]
 	}
-	byRef := map[advice.ItemRef]int64{}
+	type found struct {
+		source string
+		size   int64
+	}
+	byRef := map[advice.ItemRef]found{}
 	for _, c := range r.Scan.Categories {
+		b := at[sourceOf(c)]
+		if b == nil || c.Kind == cleanup.KindTrash || c.ID == trashCategory {
+			continue
+		}
+		b.Bytes += c.Size
+		b.Items += len(c.Items)
 		for _, it := range c.Items {
-			byRef[advice.ItemRef{CategoryID: c.ID, ItemID: it.ID}] = it.Size
+			byRef[advice.ItemRef{CategoryID: c.ID, ItemID: it.ID}] = found{b.Source, it.Size}
+			if (!c.Selected && !it.Selected) || !it.Hold.IsZero() {
+				b.HeldItems++
+				b.HeldBytes += it.Size
+			}
+		}
+	}
+	for _, s := range r.Scan.Sources {
+		if b := at[s.ID]; b != nil && s.Status == cleanup.SourceFailed {
+			b.Failed, b.Error = true, s.Error
 		}
 	}
 	for _, rec := range r.Recommendations {
 		for _, ref := range rec.Items {
-			for i := range out {
-				if out[i].Source == sourceOfCat[ref.CategoryID] {
-					out[i].RecItems++
-					out[i].RecBytes += byRef[ref]
-				}
+			if f, ok := byRef[ref]; ok {
+				at[f.source].RecItems++
+				at[f.source].RecBytes += f.size
 			}
 		}
 	}
 	return out
 }
 
-// BrowseNote is a browse card's line under its size.
-func BrowseNote(lang string, b Browse) string {
+// BrowseNotes are the lines under a browse card's size: what the cards take of it and what is left to the user, or how many items there are when neither says anything, or why it could not be checked.
+func BrowseNotes(lang string, b Browse) []string {
+	m := locales.In(lang)
 	if b.Failed {
-		return failureText(lang, b.Error)
+		return []string{failureText(lang, b.Error)}
 	}
 	if b.Items == 0 {
-		return locales.In(lang).BrowseNothing()
+		return []string{m.BrowseNothing()}
 	}
-	return locales.In(lang).BrowseNote(b.Items, b.RecItems, format.Bytes(b.RecBytes))
+	var out []string
+	if b.RecItems > 0 {
+		out = append(out, m.BrowseSuggested(b.RecItems, format.Bytes(b.RecBytes)))
+	}
+	if b.HeldItems > 0 {
+		out = append(out, m.BrowseReview(b.HeldItems, format.Bytes(b.HeldBytes)))
+	}
+	if len(out) == 0 {
+		return []string{m.Items(b.Items)}
+	}
+	return out
 }
 
 // SkippedNames names the prompting folders a background check did not read, in order and once each: 下载, 桌面, 文稿, iCloud 云盘, a cloud storage provider by its name, 外接磁盘.
@@ -701,33 +644,49 @@ func UsedFraction(d app.DiskState) float64 {
 	return min(1, max(0, 1-float64(d.Free)/float64(d.Total)))
 }
 
-// DiskText is the disk row: 「Macintosh HD · 可用 120 GB，共 1 TB」.
-func DiskText(lang string, d app.DiskState) string {
-	return locales.In(lang).Disk(engmsg.Named(lang, d.VolumeLabel, d.Volume), fmt.Sprintf("%.0f%%", UsedFraction(d)*100), format.Bytes(d.Free), format.Bytes(d.Total))
+// PartOf is the share of d's volume that bytes are.
+func PartOf(d app.DiskState, bytes int64) float64 {
+	if d.Total <= 0 {
+		return 0
+	}
+	return float64(bytes) / float64(d.Total)
 }
 
-// GrowthSentence is a growth row's sentence, 「从周二到现在涨了 6 GB」: the growth's start is so many hours ago within a day, the weekday within a week, else the date.
-func GrowthSentence(lang string, g growth.Growth, now time.Time) string {
-	m, size, age := locales.In(lang), format.Bytes(g.After-g.Before), now.Sub(g.Since)
+// usedPercent is how much of d's volume is in use, as the disk row writes it.
+func usedPercent(d app.DiskState) string { return fmt.Sprintf("%.0f%%", UsedFraction(d)*100) }
+
+// DiskMeterText is what the disk's meter is read out as: how much is used and, when the cards would free something, about how much of it.
+func DiskMeterText(lang string, d app.DiskState, freeable int64) string {
+	if freeable <= 0 {
+		return usedPercent(d)
+	}
+	return locales.In(lang).DiskFreeable(usedPercent(d), format.Bytes(freeable))
+}
+
+// DiskText is the disk row: 「Macintosh HD · 可用 120 GB，共 1 TB」.
+func DiskText(lang string, d app.DiskState) string {
+	return locales.In(lang).Disk(engmsg.Named(lang, d.VolumeLabel, d.Volume), usedPercent(d), format.Bytes(d.Free), format.Bytes(d.Total))
+}
+
+// GrowthPeriod is since when a location grew: so many hours within a day, the weekday within a week, else the date.
+func GrowthPeriod(lang string, g growth.Growth, now time.Time) string {
+	m, age := locales.In(lang), now.Sub(g.Since)
 	switch {
 	case age < 24*time.Hour:
-		hours := max(1, int(age/time.Hour))
-		if g.AtLeast {
-			return m.GrowthHoursAtLeast(size, hours)
-		}
-		return m.GrowthHours(size, hours)
+		return m.GrowthHours(max(1, int(age/time.Hour)))
 	case age < 7*24*time.Hour:
-		day := g.Since.In(now.Location())
-		if g.AtLeast {
-			return m.GrowthWeekdayAtLeast(size, day)
-		}
-		return m.GrowthWeekday(size, day)
+		return m.GrowthWeekday(g.Since.In(now.Location()))
 	}
-	date := format.In(lang).MonthDay(g.Since, now)
+	return m.GrowthDate(format.In(lang).MonthDay(g.Since, now))
+}
+
+// GrowthFigure is by how much a location grew, at least when part of it could not be measured.
+func GrowthFigure(lang string, g growth.Growth) string {
+	size := "+" + format.Bytes(g.After-g.Before)
 	if g.AtLeast {
-		return m.GrowthDateAtLeast(size, date)
+		return locales.In(lang).GrowthAtLeast(size)
 	}
-	return m.GrowthDate(size, date)
+	return size
 }
 
 // GrowthName is a growth row's name in lang: its label, else its path with the home folder written ~, shortened in the middle.
@@ -836,7 +795,7 @@ func MaintenanceDue(run *history.Run, now time.Time) bool {
 	return now.Sub(run.EndedAt) > MaintenanceDueDays*24*time.Hour
 }
 
-// MaintenanceValue is the 维护 card's state: when it last ran, or that it never did.
+// MaintenanceValue is the 维护 row's state: when it last ran, or that it never did.
 func MaintenanceValue(lang string, run *history.Run, now time.Time) string {
 	m, f := locales.In(lang), format.In(lang)
 	if run == nil {
@@ -845,16 +804,12 @@ func MaintenanceValue(lang string, run *history.Run, now time.Time) string {
 	return m.MaintenanceLast(cmp.Or(f.Relative(run.EndedAt, now), f.Relative(run.StartedAt, now)))
 }
 
-// MaintenanceNote is the 维护 card's line under its state.
-func MaintenanceNote(lang string, run *history.Run, due bool) string {
-	m := locales.In(lang)
-	switch {
-	case run == nil:
-		return m.MaintenanceNeverNote()
-	case due:
-		return m.MaintenanceDueNote(MaintenanceDueDays)
+// MaintenanceNote says why 维护 is offered.
+func MaintenanceNote(lang string, run *history.Run) string {
+	if run == nil {
+		return locales.In(lang).MaintenanceNeverNote()
 	}
-	return m.MaintenanceRecentNote()
+	return locales.In(lang).MaintenanceDueNote(MaintenanceDueDays)
 }
 
 // FullDiskAccessNote is what Full Disk Access unlocks in Spruce, as the engines use it (systemjunk's Trash and Safari caches, the 维护 database task, 空间透视's protected folders).

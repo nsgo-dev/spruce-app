@@ -15,7 +15,6 @@ import (
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/advice"
 	"spruce/apps/spruce/internal/engine/cleanup"
-	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/engine/scancache"
 	"spruce/apps/spruce/internal/engmsg"
@@ -49,6 +48,8 @@ const (
 	viewFailed
 	// viewStopped is no result and no check (state G).
 	viewStopped
+	// viewLoading is before the controller has answered.
+	viewLoading
 )
 
 // viewOf is the body for st.
@@ -501,32 +502,35 @@ func Page(cx *core.Scope) core.Node {
 		}
 	})
 
-	mode := core.NewMemo(cx, func() view { return viewOf(p.state()) })
-	header := kit.PageHeader{Route: nav.Overview, Actions: []core.Node{
-		core.Show{When: func() bool { return p.result() != nil }, Then: func(cx *core.Scope) core.Node {
-			return core.View{Style: core.Style{MaxWidth: core.Pt(285)}, Children: []core.Node{checkedAt(cx, p)}}
-		}}}, Reread: recheckButton(cx, p)}
+	mode := core.NewMemo(cx, func() view {
+		if st := p.state(); unanswered(st) && p.ov.Connected() {
+			return viewLoading
+		}
+		return viewOf(p.state())
+	})
+	// Without a result, or with one that may no longer be acted on, the conclusion's own button checks, so the header has none.
+	header := kit.PageHeader{Route: nav.Overview, SubtitleNode: statusLine(cx, p),
+		Reread: core.Show{When: func() bool { m := mode.Get(); return (m == viewResult && !p.outdated()) || m == viewProgress }, Then: func(cx *core.Scope) core.Node { return recheckButton(cx, p) }}}
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		// Many of the parts take a text once, as they are made, so another language makes them again.
 		p.lang()
-		switch mode.Get() {
-		case viewProgress:
-			return core.Func(func(*core.Scope) core.Node {
-				return core.Group{
-					checkProgress(p),
-					checkRefused(p), diskRow(cx, p), statusCards{},
-				}
-			})
-		case viewFailed:
-			return core.Func(func(*core.Scope) core.Node {
-				return core.Group{failedBlock(cx, p), checkRefused(p), diskRow(cx, p), statusCards{}}
-			})
-		case viewStopped:
-			return core.Func(func(*core.Scope) core.Node {
-				return core.Group{stoppedBlock(p), diskRow(cx, p), statusCards{}}
-			})
-		}
-		return core.Func(func(cx *core.Scope) core.Node { return resultBody(cx, p) })
+		return core.Func(func(cx *core.Scope) core.Node {
+			displayed := core.NewMemoFunc(cx, p.displayed, nil)
+			hasCards := core.NewMemo(cx, func() bool { return len(displayed.Get()) > 0 })
+			return core.Group{
+				storageCard(cx, p, mode.Get, hasCards.Get),
+				core.Show{When: func() bool { return mode.Get() == viewProgress }, Then: func(*core.Scope) core.Node { return sources(p) }},
+				core.Show{When: func() bool { return mode.Get() == viewResult }, Then: func(cx *core.Scope) core.Node {
+					return core.Group{
+						notices(cx, p),
+						core.Show{When: hasCards.Get, Then: func(cx *core.Scope) core.Node { return cards(cx, p, displayed.Get) }},
+						browse(cx, p),
+						growthSection(cx, p),
+					}
+				}},
+				status(cx, p),
+			}
+		})
 	})
 
 	live := kit.LiveStatus{Text: func() string {
@@ -562,10 +566,10 @@ func Page(cx *core.Scope) core.Node {
 	}
 }
 
-// recheckButton is the header's 重新检查: 正在检查… while the first check runs, 停止检查 while one runs over a result (which stays), disabled while a clean runs. It stays one button throughout, so the keyboard focus stays on it, and as 停止检查 it takes presses only stopArmed after it shows.
+// recheckButton is the header's 重新检查, 停止检查 while a check runs, disabled while a clean runs. It stays one button throughout, so the keyboard focus stays on it, and as 停止检查 it takes presses only stopArmed after it shows.
 func recheckButton(cx *core.Scope, p *page) core.Node {
 	cleaning := core.NewMemo(cx, p.cleaning)
-	over := core.NewMemo(cx, func() bool { return p.checking() && p.result() != nil })
+	over := core.NewMemo(cx, p.checking)
 	armed := core.NewSignal(cx, false)
 	cx.Effect(func() {
 		armed.Set(false)
@@ -583,13 +587,9 @@ func recheckButton(cx *core.Scope, p *page) core.Node {
 	}
 	return core.Dynamic(func(*core.Scope) core.Node {
 		b := kit.Reread{TestID: "recheck", OnPress: press, Disabled: cleaning.Get,
-			Busy: func() bool { return p.checking() && !over.Get() },
 			TextFunc: func() string {
-				switch {
-				case over.Get():
+				if over.Get() {
 					return p.msgs().RecheckStop()
-				case p.checking():
-					return p.msgs().Checking()
 				}
 				return p.msgs().Recheck()
 			}}
@@ -598,254 +598,6 @@ func recheckButton(cx *core.Scope, p *page) core.Node {
 		}
 		return core.Func(func(*core.Scope) core.Node { return b })
 	})
-}
-
-// checkRefused is why 重新检查 was refused, while it holds.
-func checkRefused(p *page) core.Node {
-	return core.View{Style: core.Style{AlignItems: core.AlignCenter}, Children: []core.Node{kit.ErrorLine{Text: p.refusal, TestID: "recheck-error"}}}
-}
-
-// failedBlock is the conclusion of a failed check with no result to keep (state F).
-func failedBlock(cx *core.Scope, p *page) core.Node {
-	return core.View{Role: core.RoleRegion, Label: p.msgs().ResultLabel(), TestID: "conclusion",
-		Style:    core.Style{AlignItems: core.AlignCenter, Gap: 12, Padding: core.Edges{Top: 24, Bottom: 8}, TextAlign: core.TextAlignCenter},
-		Children: []core.Node{checkFailed(cx, p)}}
-}
-
-// checkFailed is 「这次检查没有完成：…」 and 重试.
-func checkFailed(cx *core.Scope, p *page) core.Node {
-	return core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 10}, Children: []core.Node{
-		kit.ErrorLine{TestID: "check-error", Text: func() string {
-			if e := p.state().Error; !e.IsZero() {
-				return p.msgs().CheckFailed(engmsg.For(cx, e))
-			}
-			return ""
-		}},
-		kit.Button{Text: p.msgs().Retry(), Variant: kit.ButtonGhost, TestID: "check-retry", OnPress: p.checkNow, Disabled: p.cleaning},
-	}}
-}
-
-// stoppedBlock is no result and no check (state G): the one button that starts a check.
-func stoppedBlock(p *page) core.Node {
-	return core.View{Style: core.Style{FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
-		kit.EmptyState{Glyph: "page/overview", Tone: kit.ToneViolet, Title: p.msgs().StoppedTitle(), Description: p.msgs().StoppedText(),
-			Action: kit.Button{Text: p.msgs().Start(), Variant: kit.ButtonLight, Large: true, TestID: "check-start", OnPress: p.checkNow, Disabled: p.cleaning}},
-		kit.ErrorLine{Text: p.refusal, TestID: "check-error"},
-	}}
-}
-
-// resultBody is the page with a result (states B to F): the conclusion, the disk, the notices, the cards, what needs judgement, the Trash, the sources, what grew and the other checks.
-func resultBody(cx *core.Scope, p *page) core.Node {
-	displayed := core.NewMemoFunc(cx, p.displayed, nil)
-	hasCards := core.NewMemo(cx, func() bool { return len(displayed.Get()) > 0 })
-	conclusion := core.Dynamic(func(*core.Scope) core.Node {
-		if hasCards.Get() {
-			return core.Func(func(cx *core.Scope) core.Node {
-				return kit.Appear{Entrance: kit.EnterRise, Style: core.Style{AlignItems: core.AlignStart, Gap: 5}, Children: []core.Node{figure(cx, p)}}
-			})
-		}
-		return core.Func(func(*core.Scope) core.Node {
-			return kit.EmptyState{Glyph: "check", Tone: kit.ToneGreen, TestID: "overview-empty", Title: p.msgs().EmptyTitle(),
-				Description: p.msgs().EmptyText()}
-		})
-	})
-	failed := func() bool { return !p.state().Error.IsZero() && !p.checking() }
-	head := core.View{Role: core.RoleRegion, Label: p.msgs().ResultLabel(), TestID: "conclusion",
-		Style: core.Style{FlexShrink: core.NoShrink, Gap: 10, Padding: core.Symmetric(22, 26), Position: core.Relative, Overflow: core.Hidden},
-		Children: []core.Node{
-			kit.Landscape(kit.PaletteOf(cx)), conclusion,
-			core.Show{When: failed, Then: func(*core.Scope) core.Node { return checkFailed(cx, p) }},
-			kit.ErrorLine{Text: p.refusal, TestID: "recheck-error"},
-		}}
-	return core.Group{
-		kit.Card{Clip: true, TestID: "storage-summary", Children: []core.Node{head, core.Show{When: func() bool { return p.state().Disk != nil }, Then: func(cx *core.Scope) core.Node {
-			return core.View{Style: core.Style{Padding: core.Symmetric(15, 26)}, Children: []core.Node{diskRow(cx, p)}}
-		}}}},
-		notices(cx, p),
-		core.Show{When: hasCards.Get, Then: func(cx *core.Scope) core.Node { return cards(cx, p, displayed.Get) }},
-		review(cx, p),
-		trashRow(cx, p),
-		browse(cx, p),
-		growthCard(cx, p),
-		statusCards{},
-	}
-}
-
-// figure is the conclusion of a result with cards: 「预计可释放」, the figure and how many cards.
-func figure(cx *core.Scope, p *page) core.Node {
-	pal := kit.PaletteOf(cx)
-	low := func() bool { d := p.state().Disk; return d != nil && d.Low }
-	auto := func() *app.AutoRun {
-		a := p.state().LastAuto
-		if !p.canUndo() || a == nil || a.Trashed <= 0 || p.now.Get().Sub(a.At) > autoRecent || a.At.Equal(p.autoSeen.Get()) {
-			return nil
-		}
-		// Told now, so not again by a page opened later.
-		seenAuto.Store(p.ov, a.At)
-		return a
-	}
-	return core.Group{
-		core.Text{ContentFunc: func() string { return ConclusionLabel(p.lang(), low()) }, TestID: "conclusion-label",
-			Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontCardTitle, Color: pal.TextSecondary}},
-		gradientFigure(pal, func() string {
-			if r := p.result(); r != nil {
-				return format.Bytes(r.Headline)
-			}
-			return ""
-		}, "conclusion-value"),
-		core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, MaxWidth: core.Pt(460)},
-			Children: []core.Node{
-				bodyText(func() string { return ConclusionSub(p.lang(), p.recs(), p.now.Get()) }, pal.TextMuted, "conclusion-sub"),
-				core.Show{When: func() bool { return auto() != nil }, Then: func(*core.Scope) core.Node {
-					return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter}, Children: []core.Node{
-						bodyText(func() string {
-							if a := auto(); a != nil {
-								return AutoJustRanText(p.lang(), a.Trashed)
-							}
-							return ""
-						}, pal.TextMuted, ""),
-						kit.Link{Text: p.text(locales.Messages.View), TestID: "auto-just-ran", OnPress: func() {
-							if a := auto(); a != nil {
-								p.autoSeen.Set(a.At)
-							}
-							p.nav.GoHistory(history.KindAuto, "")
-						}},
-					}}
-				}},
-			}},
-		core.Func(func(cx *core.Scope) core.Node { return cleanAllRow(cx, p) }),
-	}
-}
-
-// cleanAllRow is 全部清理 under the figure, while it does more than one card's button on a result that may be cleaned: one question with the plan, then one clean of every card's checked items but a command's (AllOf); while it runs, its progress and 停止 take its place.
-func cleanAllRow(cx *core.Scope, p *page) core.Node {
-	all := core.NewMemoFunc(cx, func() CleanAll { return AllOf(p.recs(), p.choice.Choice.Get(), p.scan()) }, nil)
-	bytes := core.NewMemo(cx, func() int64 { a := all.Get(); return cleanflow.SelectedTotals(a.Categories, a.Sel).Bytes })
-	action := core.NewMemo(cx, func() advice.Action {
-		a := all.Get()
-		return advice.ActionOf(p.scan(), cleanflow.Refs(a.Categories, a.Sel))
-	})
-	running := core.NewMemo(cx, func() bool { o, ok := p.ov.Running(); return ok && o.All })
-	offered := core.NewMemo(cx, func() bool { return len(all.Get().Cards) > 1 && p.actionable() && !p.checking() })
-	cleaning := core.NewMemo(cx, p.cleaning)
-	ask := p.asker(cx)
-	press := func() {
-		a := all.GetUntracked()
-		if len(a.Cards) == 0 {
-			return
-		}
-		d := cleanflow.CleanPlanDialog(p.lang(), a.Categories, a.Sel)
-		d.TestID = "all-confirm"
-		act := action.GetUntracked()
-		ask(d, func() { p.cleanAll(a, act) })
-	}
-	box := core.Style{Width: core.Pct(100), MaxWidth: core.Pt(420), AlignItems: core.AlignStart, Margin: core.Edges{Top: 8}}
-	return core.Dynamic(func(*core.Scope) core.Node {
-		switch {
-		case running.Get():
-			return core.Func(func(cx *core.Scope) core.Node {
-				return core.View{Style: box, Children: []core.Node{core.View{Style: core.Style{AlignSelf: core.AlignStretch}, Children: []core.Node{
-					progressRow(p, kit.PaletteOf(cx), "clean-all", action.Get, bytes.Get, p.ov.CleanProgress, p.ov.StopClean)}}}}
-			})
-		case offered.Get():
-			b := kit.Button{Variant: kit.ButtonLight, TestID: "clean-all", OnPress: press, Disabled: cleaning.Get,
-				TextFunc: func() string { return p.msgs().CleanAll(format.Bytes(bytes.Get())) }}
-			if cleaning.Get() {
-				b.Label = p.msgs().OtherCleaning()
-				b.Tooltip = b.Label
-			}
-			return core.Func(func(*core.Scope) core.Node { return core.View{Style: box, Children: []core.Node{b}} })
-		}
-		return core.Func(func(*core.Scope) core.Node { return core.Group{} })
-	})
-}
-
-// checkedAt accompanies the refresh button and reports when it was checked, that a check updates it, why a scheduled check waits, and that automatic rules are on.
-func checkedAt(cx *core.Scope, p *page) core.Node {
-	stale := func() bool {
-		r := p.result()
-		return r != nil && (r.Stale || !p.state().Error.IsZero())
-	}
-	pal := kit.PaletteOf(cx)
-	warn := func() bool { return stale() && !p.checking() }
-	style := func() core.Style {
-		c := pal.TextMuted
-		if warn() {
-			c = pal.Warning
-		}
-		return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: c}
-	}
-	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, ColumnGap: 6},
-		Children: []core.Node{
-			core.Show{When: p.checking, Then: func(*core.Scope) core.Node { return kit.Spinner{Size: 14, Label: p.msgs().CheckingLabel()} }},
-			core.Text{TestID: "checked-at", StyleFunc: style, ContentFunc: func() string {
-				r := p.result()
-				if r == nil {
-					return ""
-				}
-				return CheckedAtText(p.lang(), r.CheckedAt, stale(), p.checking(), p.progress(), p.now.Get())
-			}},
-			core.Show{When: func() bool { return !p.state().Waiting.IsZero() && !p.checking() }, Then: func(*core.Scope) core.Node {
-				return core.Text{TestID: "check-waiting", StyleFunc: style, ContentFunc: func() string { return "· " + engmsg.For(cx, p.state().Waiting) }}
-			}},
-			core.Show{When: func() bool { return p.canUndo() && AnyRuleOn(p.stores.Settings.Value().Automation) }, Then: func(*core.Scope) core.Node {
-				return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter}, Children: []core.Node{
-					core.Text{Content: "·", StyleFunc: style},
-					kit.Link{Text: p.text(locales.Messages.AutoOn), TestID: "auto-summary", OnPress: func() { p.nav.GoSettings(nav.SettingsAuto) }},
-				}}
-			}},
-		}}
-}
-
-// diskRow is the system volume's free space under a meter; when it runs low, the way to 空间透视 and, while the alert is off, 开启提醒.
-func diskRow(cx *core.Scope, p *page) core.Node {
-	disk := func() app.DiskState {
-		if d := p.state().Disk; d != nil {
-			return *d
-		}
-		return app.DiskState{}
-	}
-	has := func() bool { return p.state().Disk != nil }
-	low := func() bool { return has() && disk().Low }
-	offer := func() bool {
-		return low() && p.stores.Settings.Loaded() && !p.stores.Settings.Value().General.LowDiskAlert
-	}
-	return core.Show{When: has, Then: func(cx *core.Scope) core.Node {
-		pal := kit.PaletteOf(cx)
-		return core.View{Role: core.RoleRegion, Label: p.msgs().DiskLabel(), TestID: "disk", Style: core.Style{Gap: 8, FlexShrink: core.NoShrink}, Children: []core.Node{
-			core.Text{TestID: "disk-text", ContentFunc: func() string { return DiskText(p.lang(), disk()) }, StyleFunc: func() core.Style {
-				c := pal.TextSecondary
-				if low() {
-					c = pal.Warning
-				}
-				return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, LineHeightMultiple: 1.5, Color: c, FontVariant: core.FontTabularNums}
-			}},
-			kit.Meter{Value: func() float64 { return UsedFraction(disk()) }, Height: 6, Label: p.msgs().DiskUsedLabel(), TestID: "disk-meter",
-				Level: func() kit.Level {
-					if low() {
-						return kit.LevelCritical
-					}
-					return kit.LevelNormal
-				}},
-			core.Show{When: low, Then: func(*core.Scope) core.Node {
-				v := row(8, bodyText(p.text(locales.Messages.DiskLow), pal.Warning, ""), kit.Link{Text: p.text(locales.Messages.DiskLowLink), To: to(nav.Space), TestID: "space-link"})
-				v.TestID = "disk-low"
-				return v
-			}},
-			core.Show{When: offer, Then: func(cx *core.Scope) core.Node {
-				v := row(12, bodyText(p.text(locales.Messages.DiskAlertOffer), pal.TextMuted, ""),
-					kit.Button{Text: p.msgs().DiskAlertOn(), Variant: kit.ButtonAccent, TestID: "enable-alert", OnPress: func() {
-						next := p.stores.Settings.Value()
-						next.General.LowDiskAlert = true
-						p.stores.Settings.Save(next, nil)
-						p.askToNotify(lowDiskOffer)
-					}})
-				v.TestID = "low-disk-offer"
-				return v
-			}},
-			p.mutedLine(lowDiskOffer, p.msgs().DiskAlertMuted()),
-		}}
-	}}
 }
 
 // notices are what the result leaves out: sources that failed, locations Spruce may not read (macOS) and the folders a background check skipped.
@@ -873,34 +625,39 @@ func notices(cx *core.Scope, p *page) core.Node {
 		}
 		return core.Func(func(*core.Scope) core.Node { return core.Group(nodes) })
 	})
-	perm := p.stores.Permission
-	denied := func() bool {
-		return runtime.GOOS != "windows" && p.scan().Denied > 0 && shared.NeedsFullDiskAccess(perm.FullDiskAccess())
-	}
+	denied := func() bool { return p.denied() }
 	skipped := core.NewMemoFunc(cx, func() []string {
 		if r := p.result(); r != nil {
 			return r.Skipped
 		}
 		return nil
 	}, slices.Equal)
-	return core.View{Style: core.Style{Gap: 8, FlexShrink: core.NoShrink}, Children: []core.Node{
-		failed,
-		core.Show{When: denied, Then: func(*core.Scope) core.Node {
-			n := core.Untracked(cx, func() int64 { return p.scan().Denied })
-			return shared.PermissionAction{Text: p.msgs().Denied(int(n)), Start: true, TestID: "denied-notice",
-				OnGuided: func(st maintenance.PermissionState) {
-					if st == maintenance.PermissionGranted {
-						p.checkNow()
-					}
-				}}
-		}},
-		core.Show{When: func() bool { return len(skipped.Get()) > 0 }, Then: func(*core.Scope) core.Node {
-			return row(12,
-				core.View{Style: core.Style{FlexShrink: core.Shrink(1)}, Children: []core.Node{
-					kit.Notice{TestID: "skipped-notice", Text: func() string { return SkippedText(p.lang(), SkippedNames(p.lang(), p.deps.Home, skipped.Get())) }}}},
-				kit.Button{Text: p.msgs().SkippedCheck(), Variant: kit.ButtonGhost, TestID: "check-skipped", OnPress: p.checkNow, Disabled: func() bool { return p.checking() || p.cleaning() }})
-		}},
+	any := core.NewMemo(cx, func() bool { return len(failedSources.Get()) > 0 || denied() || len(skipped.Get()) > 0 })
+	return core.Show{When: any.Get, Then: func(cx *core.Scope) core.Node {
+		return kit.Card{Children: []core.Node{core.View{Style: core.Style{Gap: 10, Padding: core.Symmetric(12, 18)}, Children: []core.Node{
+			failed,
+			core.Show{When: denied, Then: func(*core.Scope) core.Node {
+				n := core.Untracked(cx, func() int64 { return p.scan().Denied })
+				return shared.PermissionAction{Text: p.msgs().Denied(int(n)), Start: true, Row: true, TestID: "denied-notice",
+					OnGuided: func(st maintenance.PermissionState) {
+						if st == maintenance.PermissionGranted {
+							p.checkNow()
+						}
+					}}
+			}},
+			core.Show{When: func() bool { return len(skipped.Get()) > 0 }, Then: func(*core.Scope) core.Node {
+				return row(12,
+					core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)}, Children: []core.Node{
+						kit.Notice{TestID: "skipped-notice", Text: func() string { return SkippedText(p.lang(), SkippedNames(p.lang(), p.deps.Home, skipped.Get())) }}}},
+					kit.Button{Text: p.msgs().SkippedCheck(), Variant: kit.ButtonGhost, TestID: "check-skipped", OnPress: p.checkNow, Disabled: func() bool { return p.checking() || p.cleaning() }})
+			}},
+		}}}}
 	}}
+}
+
+// denied reports whether the result leaves out locations Full Disk Access would open (macOS).
+func (p *page) denied() bool {
+	return runtime.GOOS != "windows" && p.scan().Denied > 0 && shared.NeedsFullDiskAccess(p.stores.Permission.FullDiskAccess())
 }
 
 // cards are the recommendation cards, the first shownCards and then 再显示 {n} 条建议.
@@ -924,7 +681,7 @@ func cards(cx *core.Scope, p *page, displayed func() []advice.Recommendation) co
 			return recCard(cx, p, r, i)
 		}),
 		core.Show{When: func() bool { return hidden() > 0 }, Then: func(*core.Scope) core.Node {
-			return core.View{Style: core.Style{AlignItems: core.AlignStart}, Children: []core.Node{
+			return core.View{Style: core.Style{AlignItems: core.AlignStart, Margin: core.Edges{Left: -4}}, Children: []core.Node{
 				kit.Button{Variant: kit.ButtonLink, TestID: "recs-more", OnPress: func() { p.more.Set(true) },
 					TextFunc: func() string { return p.msgs().SuggestionsMore(hidden()) }},
 			}}

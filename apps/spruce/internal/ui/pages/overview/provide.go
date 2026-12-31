@@ -6,16 +6,19 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 
+	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
-// kept is what 概览 keeps in the app's scope from one visit to the next, besides what is checked (cleanflow.Kept): the cards open, what each card's last clean could not handle, whether every card shows, and the cards a running 全部清理 cleans.
+// kept is what 概览 keeps in the app's scope from one visit to the next, besides what is checked (cleanflow.Kept): the cards open, what each card's last clean could not handle, whether every card shows, the cards a running 全部清理 cleans, and what the Trash holds.
 type kept struct {
 	open   *core.Signal[map[string]bool]
 	failed *core.Signal[map[string]failure]
 	more   *core.Signal[bool]
 	all    *core.Signal[[]string]
+	// trash is the Trash as measured since the result's check, nil while nothing has changed it.
+	trash *core.Signal[*app.TrashInfo]
 }
 
 // failure is what a card's last clean could not handle: how many items, and the history run that tells why.
@@ -31,10 +34,12 @@ var keptKey = core.NewKey[*kept]("spruce.overview.kept", nil)
 func Provide(cx *core.Scope, d Deps) {
 	DepsKey.Provide(cx, d)
 	k := &kept{open: core.NewSignalFunc(cx, map[string]bool{}, nil), failed: core.NewSignalFunc(cx, map[string]failure{}, nil),
-		more: core.NewSignal(cx, false), all: core.NewSignalFunc[[]string](cx, nil, nil)}
+		more: core.NewSignal(cx, false), all: core.NewSignalFunc[[]string](cx, nil, nil), trash: core.NewSignal[*app.TrashInfo](cx, nil)}
 	// What a card's last clean could not handle is told of the check it cleaned: a newer check lists those items again or finds them gone, so the counts go with it.
 	stores := store.Use(cx)
 	ov := stores.Overview
+	// measured counts the readings of the Trash, so an earlier one that ends late is dropped.
+	measured := 0
 	checked := core.NewMemoFunc(cx, func() time.Time {
 		if r := ov.State().Result; r != nil {
 			return r.CheckedAt
@@ -47,18 +52,33 @@ func Provide(cx *core.Scope, d Deps) {
 			if len(k.failed.GetUntracked()) > 0 {
 				k.failed.Set(map[string]failure{})
 			}
+			measured++
+			k.trash.Set(nil)
 		})
 	})
 	// Free space is read again as the window comes back and after anything changed the Trash (a clean, a move in 空间透视, an uninstall, 撤销), whichever page shows: 概览 and the menu bar show it as it is, not as the controller's 15-minute reading left it.
-	n := nav.Use(cx)
+	n, ctx := nav.Use(cx), cx.Context()
 	shown, trash := core.Untracked(cx, n.Shown), core.Untracked(cx, stores.Trash.Generation)
 	cx.Effect(func() {
 		s, g := n.Shown(), stores.Trash.Generation()
 		if s == shown && g == trash {
 			return
 		}
+		moved := g != trash
 		shown, trash = s, g
 		cx.Untrack(ov.ReadDisk)
+		if !moved {
+			return
+		}
+		measured++
+		mine := measured
+		cx.Untrack(func() {
+			ov.TrashInfo(cx, ctx, func(info app.TrashInfo, err error) {
+				if err == nil && mine == measured {
+					k.trash.Set(&info)
+				}
+			})
+		})
 	})
 	keptKey.Provide(cx, k)
 }

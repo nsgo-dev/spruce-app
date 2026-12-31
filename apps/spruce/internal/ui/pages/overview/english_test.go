@@ -10,6 +10,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/engine/msg"
+	"spruce/apps/spruce/internal/ui/cleanflow"
 	"spruce/apps/spruce/internal/ui/pages/overview/locales"
 )
 
@@ -110,41 +111,39 @@ func TestTextsInEnglish(t *testing.T) {
 	recs := []advice.Recommendation{{Action: advice.ActionTrash, Bytes: 3_100_000_000}, {Action: advice.ActionDelete, Bytes: 17e9}}
 	m := locales.In(en)
 	check(t, []said{
-		{"scanning", RowStatusText(en, SourceRow{Status: "scanning", Bytes: 2e9}), "Checking… Found 2 GB so far"},
+		{"scanning", RowStatusText(en, SourceRow{Status: "scanning", Bytes: 2e9}), "Found 2 GB so far"},
 		{"found one", RowStatusText(en, SourceRow{Status: "done", Items: 1, Bytes: 2e6}), "Done. Found 1 item, 2 MB"},
 		{"found several", RowStatusText(en, SourceRow{Status: "done", Items: 4, Bytes: 2e6}), "Done. Found 4 items, 2 MB"},
 		{"nothing found", RowStatusText(en, SourceRow{Status: "done"}), "Done. Nothing to clean up"},
-		{"one suggestion", ConclusionSub(en, recs[1:], time.Time{}), "1 suggestion"},
-		{"several suggestions", ConclusionSub(en, recs, time.Time{}), "2 suggestions. 3.1 GB of this goes to the Trash first"},
+		{"one suggestion", ConclusionSub(en, recs[1:], 0, time.Time{}), "1 suggestion"},
+		{"several suggestions", ConclusionSub(en, recs, 1e9, time.Time{}), "2 suggestions · 3.1 GB to the Trash first · 1 GB separately"},
 		{"checked", CheckedAtText(en, at, false, true, cleanup.Progress{Done: 47, Total: 100}, now), "Last checked: 3 hours ago · Updating… 47%"},
 		{"checked long ago", CheckedAtText(en, at, true, false, cleanup.Progress{}, now), "Last checked: 3 hours ago. The results may have changed"},
-		{"button", ActionLabel(en, advice.ActionTrash, true, 1e9), "Move to Trash · 1 GB"},
-		{"delete badge", BadgeFor(en, advice.ActionDelete, true).Text, "Can't be undone"},
-		{"mixed badge", BadgeFor(en, advice.ActionMixed, true).Text, "Partly can't be undone"},
-		{"trash badge", BadgeFor(en, advice.ActionTrash, true).Text, "Can be undone"},
-		{"recycle badge", BadgeFor(en, advice.ActionTrash, false).Text, "Moves to Recycle Bin"},
+		{"button", cleanflow.ActionLabel(en, advice.ActionTrash, true, true, 1e9), "Move to Trash · 1 GB"},
+		{"delete badge", cleanflow.BadgeFor(en, advice.ActionDelete, true).Text, "Can't be undone"},
+		{"mixed badge", cleanflow.BadgeFor(en, advice.ActionMixed, true).Text, "Partly can't be undone"},
+		{"trash badge", cleanflow.BadgeFor(en, advice.ActionTrash, true).Text, "Can be undone"},
+		{"recycle badge", cleanflow.BadgeFor(en, advice.ActionTrash, false).Text, "Moves to Recycle Bin"},
 		{"progress", CleanProgressText(en, advice.ActionTrash, cleanup.Progress{Total: 1, Bytes: 5e8}, 1e9), "Moved 500 MB of 1 GB to the Trash"},
-		{"one unchecked", ReviewText(en, Review{Count: 1, Bytes: 3e9}),
-			"1 more item isn't selected by default (3 GB), such as caches of running apps, recently downloaded installers and projects with uncommitted changes. You may still need it"},
-		{"several unchecked", ReviewText(en, Review{Count: 2, Bytes: 3e9}),
-			"2 more items aren't selected by default (3 GB), such as caches of running apps, recently downloaded installers and projects with uncommitted changes. You may still need them"},
-		{"browse one", BrowseNote(en, Browse{Items: 1, RecItems: 1, RecBytes: 200}), "1 item, 1 suggested for cleanup (200 B)"},
-		{"browse several", BrowseNote(en, Browse{Items: 12, RecItems: 3, RecBytes: 200}), "12 items, 3 suggested for cleanup (200 B)"},
-		{"browse failed", BrowseNote(en, Browse{Failed: true}), "The check couldn't finish"},
+		{"browse one", strings.Join(BrowseNotes(en, Browse{Items: 2, RecItems: 1, RecBytes: 200, HeldItems: 1, HeldBytes: 300}), "; "), "1 item suggested · 200 B; 1 item to review · 300 B"},
+		{"browse several", strings.Join(BrowseNotes(en, Browse{Items: 12, RecItems: 3, RecBytes: 200}), "; "), "3 items suggested · 200 B"},
+		{"browse failed", strings.Join(BrowseNotes(en, Browse{Failed: true}), "; "), "The check couldn't finish"},
 		{"skipped", SkippedText(en, []string{"Downloads", "Desktop", "Documents"}),
 			"The background check didn't read Downloads, Desktop, and Documents. These locations can only be checked while you are using Spruce."},
 		{"disk", DiskText(en, app.DiskState{Volume: "Macintosh HD", Free: 120e9, Total: 1000e9}), "Macintosh HD · 88% used · 120 GB available of 1 TB"},
-		{"an hour", GrowthSentence(en, since(10*time.Minute), now), "Grew by 6 GB in the last hour"},
-		{"hours", GrowthSentence(en, since(3*time.Hour), now), "Grew by 6 GB in the last 3 hours"},
-		{"at least", GrowthSentence(en, atLeast, now), "Grew by at least 6 GB in the last 3 hours"},
-		{"a weekday", GrowthSentence(en, since(4*24*time.Hour), now), "Grew by 6 GB since Tuesday"},
-		{"a date", GrowthSentence(en, since(20*24*time.Hour), now), "Grew by 6 GB since Oct 25"},
+		{"disk read out", DiskMeterText(en, app.DiskState{Free: 120e9, Total: 1000e9}, 27e9), "88% used, about 27 GB of it can be freed"},
+		{"an hour", GrowthPeriod(en, since(10*time.Minute), now), "In the last hour"},
+		{"hours", GrowthPeriod(en, since(3*time.Hour), now), "In the last 3 hours"},
+		{"a weekday", GrowthPeriod(en, since(4*24*time.Hour), now), "Since Tuesday"},
+		{"a date", GrowthPeriod(en, since(20*24*time.Hour), now), "Since Oct 25"},
+		{"grew", GrowthFigure(en, since(3*time.Hour)), "+6 GB"},
+		{"grew at least", GrowthFigure(en, atLeast), "At least +6 GB"},
 		{"one unreadable", m.Denied(1), "1 location can't be read because Spruce doesn't have permission. The results may be incomplete"},
 		{"several unreadable", m.Denied(4), "4 locations can't be read because Spruce doesn't have permission. The results may be incomplete"},
 		{"one added", m.Added(1), "1 item added since the check, not selected"},
 		{"one left", m.FailedItems(1), "Couldn't process 1 item"},
 		{"several left", m.FailedItems(3), "Couldn't process 3 items"},
-		{"maintenance never", MaintenanceValue(en, nil, now), "Maintenance hasn't been run yet"},
+		{"maintenance never", MaintenanceValue(en, nil, now), "Never run"},
 	})
 }
 
@@ -172,7 +171,7 @@ func TestRulesInEnglish(t *testing.T) {
 func TestChineseCountsAreUngrouped(t *testing.T) {
 	skipOnWindows(t)
 	m := locales.In(zh)
-	for _, got := range []string{DeleteConfirm(zh, advice.Recommendation{}, 1234, 1e9).Message, m.EmptyTrash(1234, "废纸篓", "1 GB"), m.Items(1234), ReviewText(zh, Review{Count: 1234}),
+	for _, got := range []string{DeleteConfirm(zh, advice.Recommendation{}, 1234, 1e9).Message, m.EmptyTrash(1234, "废纸篓", "1 GB"), m.Items(1234), m.BrowseReview(1234, "1 GB"),
 		CleanProgressText(zh, advice.ActionDelete, cleanup.Progress{Done: 1234, Total: 5678}, 1e9)} {
 		if !strings.Contains(got, "1234") {
 			t.Errorf("grouped: %q", got)

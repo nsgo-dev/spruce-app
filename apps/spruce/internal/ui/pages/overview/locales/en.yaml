@@ -1,14 +1,5 @@
-scopeSystemJunk:
-  message: "App and browser caches, logs, crash reports and unfinished downloads"
-  description: "What the system junk source of a check looks at, under its name while the check runs."
-scopeDevJunk:
-  message: "Caches of developer tools and build output in projects"
-  description: "As scopeSystemJunk, for the developer source."
-scopeInstallers:
-  message: "Downloaded installers and disk images"
-  description: "As scopeSystemJunk, for the installers source."
 rowWaiting: "Waiting to start…"
-rowScanning: "Checking… Found {size} so far"
+rowScanning: "Found {size} so far"
 rowFound: "Done. Found {count, plural, one {# item} other {# items}}, {size}"
 rowNothing: "Done. Nothing to clean up"
 checkIncomplete:
@@ -17,14 +8,24 @@ checkIncomplete:
 checking:
   message: "Checking…"
   description: "The state of the check, on a button, on a card and read out."
+checkingFirst:
+  message: "Checking. This usually takes less than a minute"
+  description: "Under the page's title while the first check runs."
+noResult:
+  message: "No check result yet"
+  description: "Under the page's title before a check has finished."
 checkingLabel:
   message: "Checking"
   description: "Names the spinner and the progress of a check for a screen reader."
 progressLabel:
   message: "Check progress"
   description: "Names the progress ring and the list of sources for a screen reader."
-progressTitle: "Estimating space savings…"
-progressText: "This only reads and doesn't delete anything. It usually takes less than a minute."
+foundSoFar:
+  message: "Found so far"
+  description: "The line over the size the first check has found so far, before there is any estimate."
+readOnly:
+  message: "This only reads and doesn't delete anything"
+  description: "Under the size the first check has found so far."
 sourceProgress:
   message: "{source}: check progress"
   description: "Names a source's progress bar for a screen reader; source is a page's name, such as System junk."
@@ -40,30 +41,18 @@ safeToFreeLow:
 suggestions:
   message: "{count, plural, one {# suggestion} other {# suggestions}}"
   description: "How many cards there are, under the size."
-suggestionsTrash:
-  message: "{count, plural, one {# suggestion} other {# suggestions}}. {size} of this goes to the {trash} first"
-  description: "As suggestions, with how much of the size is only moved to the Trash or Recycle Bin."
+trashedFirst:
+  message: "{size} to the {trash} first"
+  description: "Follows suggestions after a dot: how much of the size is only moved to the Trash or Recycle Bin."
+commandApart:
+  message: "{size} separately"
+  description: "Follows suggestions after a dot: how much of the size the button leaves out, because a tool's own command frees it and its card asks about it."
 checkedAt:
   message: "Last checked: {when}"
   description: "when is a relative time or a date, such as 5 minutes ago."
 checkedAtStale: "Last checked: {when}. The results may have changed"
 checkedAtUpdating: "Last checked: {when} · Updating…"
 checkedAtUpdatingPercent: "Last checked: {when} · Updating… {percent, number}%"
-actDelete:
-  message: "Delete…"
-  description: "A card's button. It asks before deleting for good."
-actCommand:
-  message: "Run cleanup…"
-  description: "A card's button. It asks before running a tool's own cleanup command."
-actMixed:
-  message: "Clean up…"
-  description: "A card's button, for items that are partly deleted for good and partly moved to the Trash. It asks first."
-actTrash:
-  message: "Move to {trash}"
-  description: "A card's button."
-actPartial:
-  message: "{action} · {size}"
-  description: "A card's button when only some of its items are selected; action is one of the texts above."
 busyDelete: "Deleting…"
 busyCommand: "Running…"
 busyMixed: "Cleaning up…"
@@ -81,21 +70,6 @@ cleanedFreed:
 cleanedTrash:
   message: "Moved {done} of {total} to the {trash}"
   description: "A cleanup's progress in sizes."
-badgeDelete:
-  message: "Can't be undone"
-  description: "Badge of a card whose items are deleted for good."
-badgeCommand:
-  message: "Runs a command"
-  description: "Badge of a card that runs a tool's own cleanup command."
-badgeMixed:
-  message: "Partly can't be undone"
-  description: "Badge of a card some of whose items are deleted for good."
-badgeUndo:
-  message: "Can be undone"
-  description: "Badge of a card whose items go to the Trash and can be put back."
-badgeRecycle:
-  message: "Moves to Recycle Bin"
-  description: "Badge of a card on Windows whose items go to the Recycle Bin."
 confirmDeleteTitle:
   message: "Delete “{title}”?"
   description: "title is what a card is about, such as App caches."
@@ -148,19 +122,20 @@ toastInUse:
 toastNotRecorded:
   message: "{done}. This action wasn't written to the history."
   description: "done is what the cleanup did, with toastFailed and toastInUse when they apply."
-review: "{count, plural, one {# more item isn't} other {# more items aren't}} selected by default ({size}), such as caches of running apps, recently downloaded installers and projects with uncommitted changes. You may still need {count, plural, one {it} other {them}}"
-reviewTitle:
-  message: "For you to decide"
-  description: "Heads the items a check found but did not select."
-reviewLink:
-  message: "View in {page}"
-  description: "A link; page is a page's name, such as System junk."
 viewAllIn:
   message: "View all in {page}"
   description: "A link; page is a page's name, such as System junk."
+viewIn:
+  message: "View {name} in {page}"
+  description: "Read out for a row that opens a page; page is a page's name, such as Space Lens."
 browseTitle: "Browse by category"
 browseNothing: "Nothing to clean up"
-browseNote: "{items, plural, one {# item} other {# items}}, {suggested, number} suggested for cleanup ({size})"
+browseSuggested:
+  message: "{count, plural, one {# item} other {# items}} suggested · {size}"
+  description: "On a category's card: what the suggestions take of it."
+browseReview:
+  message: "{count, plural, one {# item} other {# items}} to review · {size}"
+  description: "On a category's card: the items a check found but did not select, such as caches of running apps, for the user to judge."
 items:
   message: "{count, plural, one {# item} other {# items}}"
   description: "How many items a card holds."
@@ -190,27 +165,28 @@ diskLabel:
 diskUsedLabel:
   message: "Used space"
   description: "Names the disk's meter for a screen reader."
-diskLow: "Space is running low"
+diskFreeable:
+  message: "{used} used, about {size} of it can be freed"
+  description: "Read out for the disk's meter, whose lighter part is what the suggestions would free."
 diskLowLink:
-  message: "See what's taking up space"
+  message: "Open Space Lens"
   description: "A link to the page that shows it."
-diskAlertOffer: "Have Spruce alert you when space runs low"
-diskAlertOn: "Turn on alerts"
+diskAlertOn:
+  message: "Alert me when low"
+  description: "A quiet button that turns on the alert."
 diskAlertMuted: "Alerts are on, but the system doesn't allow Spruce to send notifications"
-growthHours: "Grew by {size} in the last {hours, plural, one {hour} other {# hours}}"
-growthHoursAtLeast: "Grew by at least {size} in the last {hours, plural, one {hour} other {# hours}}"
+growthHours:
+  message: "In the last {hours, plural, one {hour} other {# hours}}"
+  description: "Under the name of a location that grew."
 growthWeekday:
-  message: "Grew by {size} since {day, date, ::EEEE}"
-  description: "Within the last week."
-growthWeekdayAtLeast:
-  message: "Grew by at least {size} since {day, date, ::EEEE}"
+  message: "Since {day, date, ::EEEE}"
   description: "Within the last week."
 growthDate:
-  message: "Grew by {size} since {date}"
+  message: "Since {date}"
   description: "More than a week ago."
-growthDateAtLeast:
-  message: "Grew by at least {size} since {date}"
-  description: "More than a week ago."
+growthAtLeast:
+  message: "At least {size}"
+  description: "size is how much a location grew, with a plus sign."
 growthTitle: "Space changes"
 growthPeriod:
   message: "Last 7 days"
@@ -256,6 +232,9 @@ recheckStop: "Stop checking"
 recheckCleaning:
   message: "Cleaning up. Check again when it's done"
   description: "Why the button is off."
+recheckFirst:
+  message: "Check again before cleaning up"
+  description: "Why the button is off: the result is too old to act on."
 otherCleaning:
   message: "Another item is being cleaned up. Try again when it's done"
   description: "Why the button is off."
@@ -272,14 +251,19 @@ liveDone:
   message: "Check complete. Estimated savings of {size}"
   description: "Read out."
 checkFailed: "This check didn't finish: {reason}"
+checkFailedTitle:
+  message: "The check didn't finish"
+  description: "Heads the reason a check that has no earlier result failed."
 retry: "Try again"
 stoppedTitle: "Check stopped"
 stoppedText: "You can start again at any time. A check only reads and doesn't delete anything."
 start: "Start check"
 emptyTitle: "Nothing to clean up"
-emptyText: "System junk, developer junk and installers are all clean. Spruce will look again from time to time."
+emptyText:
+  message: "Spruce checks again from time to time"
+  description: "Under emptyTitle, while the checks in the background are on."
 cleanAll:
-  message: "Clean up all {size}…"
+  message: "Clean up {size}…"
   description: "A button. It asks first."
 cleanProgressLabel:
   message: "Cleanup progress"
@@ -309,7 +293,9 @@ added: "{count, plural, one {# item} other {# items}} added since the check, not
 itemsLabel:
   message: "Items of {title}"
   description: "Names a card's list for a screen reader; title is what the card is about."
-trashHolds: "The {trash} holds {size}. Files moved to the {trash} only free up space once you empty it."
+trashHolds:
+  message: "The {trash} holds {size}, which is only freed once you empty it"
+  description: "The row under the disk's meter."
 trashEmpty:
   message: "Empty {trash}…"
   description: "A button. It asks first."
@@ -319,6 +305,9 @@ trashReading:
 trashUndoFirst:
   message: "Wait until the undo message is gone before emptying it"
   description: "Why the button that empties the Trash is off."
+trashRecheckFirst:
+  message: "Check again before emptying it"
+  description: "Why the button that empties the Trash is off: the result is too old to act on."
 emptyTrashTitle: "Empty the {trash}?"
 emptyTrashAction:
   message: "Empty"
@@ -330,12 +319,14 @@ emptyTrash: "{count, plural, one {# item} other {# items}} in the {trash} ({size
 emptyTrashRestorable: "{count, plural, one {# item} other {# items}} in the {trash} ({size}) will be permanently deleted and can't be recovered. Spruce moved {restorable, number} of them to the {trash}; once it is emptied, {restorable, plural, one {that item} other {those items}} can't be put back."
 statusTitle: "Other checks"
 cpuTitle: "CPU usage"
-cpuOff: "High CPU alerts are off"
-cpuNone: "No process has kept the CPU busy for long"
-cpuOffNote: "You can turn them back on in Settings"
+cpuOff:
+  message: "Alerts are off"
+  description: "The state of the high CPU alerts, beside cpuTitle."
+cpuNone:
+  message: "Nothing unusual"
+  description: "The state of cpuTitle, beside it."
 cpuOthers: "{count, plural, one {# other process is} other {# other processes are}} also using a lot of CPU"
 cpuOne: "If you aren't using it yourself, see what is running"
-cpuNoneNote: "High CPU alerts never end a process on their own"
 cpuSettings: "Go to Settings"
 accessTitle:
   message: "Full Disk Access"
@@ -349,7 +340,6 @@ accessOff:
 accessUnknown:
   message: "Can't be determined"
   description: "The state of Full Disk Access."
-accessOnNote: "The Trash, Safari caches and protected folders can all be read"
 accessOffNote:
   message: "Turn this on to read and empty the {trash}, clear Safari caches and optimize the Safari and Mail databases. {space} can then count protected folders too"
   description: "space is the name of the page that shows what takes up space."
@@ -358,16 +348,19 @@ accessWaiting:
   description: "The button while System Settings is open."
 accessGrant: "Grant access"
 accessError: "Couldn't open System Settings"
-maintenanceNever: "Maintenance hasn't been run yet"
+maintenanceNever:
+  message: "Never run"
+  description: "The state of Maintenance, beside its name."
 maintenanceLast:
-  message: "Last maintenance: {when}"
-  description: "when is a relative time or a date."
+  message: "Last run: {when}"
+  description: "The state of Maintenance, beside its name; when is a relative time or a date."
 maintenanceNeverNote: "Give the system some light upkeep. Your documents and photos aren't touched"
 maintenanceDueNote: "It has been more than {days, plural, one {# day} other {# days}} since the last maintenance. You can run it again"
-maintenanceRecentNote: "Maintenance was run recently"
 maintenanceError: "Couldn't read the history"
 maintenanceReading:
   message: "Reading…"
   description: "Until the history says when maintenance last ran."
 maintenanceLink: "Go to Maintenance"
-recentTools: "{summary} · Includes {size} of tool caches used in the last 24 hours"
+recentTools:
+  message: "includes {size} of tool caches used in the last 24 hours"
+  description: "Follows suggestions after a dot."

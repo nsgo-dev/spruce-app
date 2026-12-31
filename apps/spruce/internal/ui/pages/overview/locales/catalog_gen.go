@@ -60,13 +60,12 @@ var Parameters = map[string][]string{
 	"RowFound":                 {"count", "size"},
 	"SourceProgress":           {"source"},
 	"Suggestions":              {"count"},
-	"SuggestionsTrash":         {"count", "size", "trash"},
+	"TrashedFirst":             {"size", "trash"},
+	"CommandApart":             {"size"},
 	"CheckedAt":                {"when"},
 	"CheckedAtStale":           {"when"},
 	"CheckedAtUpdating":        {"when"},
 	"CheckedAtUpdatingPercent": {"when", "percent"},
-	"ActTrash":                 {"trash"},
-	"ActPartial":               {"action", "size"},
 	"BusyTrash":                {"trash"},
 	"CleanedItems":             {"done", "total"},
 	"CleaningDelete":           {"size"},
@@ -91,19 +90,18 @@ var Parameters = map[string][]string{
 	"ToastFailed":              {"done", "count"},
 	"ToastInUse":               {"done", "count"},
 	"ToastNotRecorded":         {"done"},
-	"Review":                   {"count", "size"},
-	"ReviewLink":               {"page"},
 	"ViewAllIn":                {"page"},
-	"BrowseNote":               {"items", "suggested", "size"},
+	"ViewIn":                   {"name", "page"},
+	"BrowseSuggested":          {"count", "size"},
+	"BrowseReview":             {"count", "size"},
 	"Items":                    {"count"},
 	"Skipped":                  {"places"},
 	"Disk":                     {"volume", "used", "free", "total"},
-	"GrowthHours":              {"size", "hours"},
-	"GrowthHoursAtLeast":       {"size", "hours"},
-	"GrowthWeekday":            {"size", "day"},
-	"GrowthWeekdayAtLeast":     {"size", "day"},
-	"GrowthDate":               {"size", "date"},
-	"GrowthDateAtLeast":        {"size", "date"},
+	"DiskFreeable":             {"used", "size"},
+	"GrowthHours":              {"hours"},
+	"GrowthWeekday":            {"day"},
+	"GrowthDate":               {"date"},
+	"GrowthAtLeast":            {"size"},
 	"Reveal":                   {"name", "fileManager"},
 	"RuleTitle":                {"rule"},
 	"AutoRan":                  {"size"},
@@ -130,7 +128,7 @@ var Parameters = map[string][]string{
 	"AccessOffNote":            {"trash", "space"},
 	"MaintenanceLast":          {"when"},
 	"MaintenanceDueNote":       {"days"},
-	"RecentTools":              {"summary", "size"},
+	"RecentTools":              {"size"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -143,13 +141,12 @@ type Translation struct {
 	RowFound                 func(count int, size string) string
 	SourceProgress           func(source string) string
 	Suggestions              func(count int) string
-	SuggestionsTrash         func(count int, size string, trash string) string
+	TrashedFirst             func(size string, trash string) string
+	CommandApart             func(size string) string
 	CheckedAt                func(when string) string
 	CheckedAtStale           func(when string) string
 	CheckedAtUpdating        func(when string) string
 	CheckedAtUpdatingPercent func(when string, percent int) string
-	ActTrash                 func(trash string) string
-	ActPartial               func(action string, size string) string
 	BusyTrash                func(trash string) string
 	CleanedItems             func(done int, total int) string
 	CleaningDelete           func(size string) string
@@ -174,19 +171,18 @@ type Translation struct {
 	ToastFailed              func(done string, count int) string
 	ToastInUse               func(done string, count int) string
 	ToastNotRecorded         func(done string) string
-	Review                   func(count int, size string) string
-	ReviewLink               func(page string) string
 	ViewAllIn                func(page string) string
-	BrowseNote               func(items int, suggested int, size string) string
+	ViewIn                   func(name string, page string) string
+	BrowseSuggested          func(count int, size string) string
+	BrowseReview             func(count int, size string) string
 	Items                    func(count int) string
 	Skipped                  func(places string) string
 	Disk                     func(volume string, used string, free string, total string) string
-	GrowthHours              func(size string, hours int) string
-	GrowthHoursAtLeast       func(size string, hours int) string
-	GrowthWeekday            func(hc string, size string, day time.Time) string
-	GrowthWeekdayAtLeast     func(hc string, size string, day time.Time) string
-	GrowthDate               func(size string, date string) string
-	GrowthDateAtLeast        func(size string, date string) string
+	DiskFreeable             func(used string, size string) string
+	GrowthHours              func(hours int) string
+	GrowthWeekday            func(hc string, day time.Time) string
+	GrowthDate               func(date string) string
+	GrowthAtLeast            func(size string) string
 	Reveal                   func(name string, fileManager string) string
 	RuleTitle                func(rule string) string
 	AutoRan                  func(size string) string
@@ -213,7 +209,7 @@ type Translation struct {
 	AccessOffNote            func(trash string, space string) string
 	MaintenanceLast          func(when string) string
 	MaintenanceDueNote       func(days int) string
-	RecentTools              func(summary string, size string) string
+	RecentTools              func(size string) string
 }
 
 var supplyMu sync.Mutex
@@ -222,36 +218,26 @@ var supplied atomic.Pointer[map[string]Translation]
 
 // The indexes of the messages without arguments in the tables.
 const (
-	textScopeSystemJunk = iota
-	textScopeDevJunk
-	textScopeInstallers
-	textRowWaiting
+	textRowWaiting = iota
 	textRowNothing
 	textCheckIncomplete
 	textChecking
+	textCheckingFirst
+	textNoResult
 	textCheckingLabel
 	textProgressLabel
-	textProgressTitle
-	textProgressText
+	textFoundSoFar
+	textReadOnly
 	textStop
 	textSafeToFree
 	textSafeToFreeLow
-	textActDelete
-	textActCommand
-	textActMixed
 	textBusyDelete
 	textBusyCommand
 	textBusyMixed
 	textCleaningCommand
-	textBadgeDelete
-	textBadgeCommand
-	textBadgeMixed
-	textBadgeUndo
-	textBadgeRecycle
 	textConfirmDeleteAction
 	textConfirmCommandAction
 	textConfirmRecycleAction
-	textReviewTitle
 	textBrowseTitle
 	textBrowseNothing
 	textPlaceDownloads
@@ -262,9 +248,7 @@ const (
 	textSkippedCheck
 	textDiskLabel
 	textDiskUsedLabel
-	textDiskLow
 	textDiskLowLink
-	textDiskAlertOffer
 	textDiskAlertOn
 	textDiskAlertMuted
 	textGrowthTitle
@@ -287,10 +271,12 @@ const (
 	textRecheck
 	textRecheckStop
 	textRecheckCleaning
+	textRecheckFirst
 	textOtherCleaning
 	textVerifying
 	textResultLabel
 	textLiveUnfinished
+	textCheckFailedTitle
 	textRetry
 	textStoppedTitle
 	textStoppedText
@@ -303,26 +289,23 @@ const (
 	textSelectNone
 	textTrashReading
 	textTrashUndoFirst
+	textTrashRecheckFirst
 	textEmptyTrashAction
 	textStatusTitle
 	textCpuTitle
 	textCpuOff
 	textCpuNone
-	textCpuOffNote
 	textCpuOne
-	textCpuNoneNote
 	textCpuSettings
 	textAccessTitle
 	textAccessOn
 	textAccessOff
 	textAccessUnknown
-	textAccessOnNote
 	textAccessWaiting
 	textAccessGrant
 	textAccessError
 	textMaintenanceNever
 	textMaintenanceNeverNote
-	textMaintenanceRecentNote
 	textMaintenanceError
 	textMaintenanceReading
 	textMaintenanceLink
@@ -332,36 +315,26 @@ const (
 // keyOfText is the key of the message without arguments at each
 // index, by which Supply reads a Translation's Texts.
 var keyOfText = [numTexts]string{
-	"scopeSystemJunk",
-	"scopeDevJunk",
-	"scopeInstallers",
 	"rowWaiting",
 	"rowNothing",
 	"checkIncomplete",
 	"checking",
+	"checkingFirst",
+	"noResult",
 	"checkingLabel",
 	"progressLabel",
-	"progressTitle",
-	"progressText",
+	"foundSoFar",
+	"readOnly",
 	"stop",
 	"safeToFree",
 	"safeToFreeLow",
-	"actDelete",
-	"actCommand",
-	"actMixed",
 	"busyDelete",
 	"busyCommand",
 	"busyMixed",
 	"cleaningCommand",
-	"badgeDelete",
-	"badgeCommand",
-	"badgeMixed",
-	"badgeUndo",
-	"badgeRecycle",
 	"confirmDeleteAction",
 	"confirmCommandAction",
 	"confirmRecycleAction",
-	"reviewTitle",
 	"browseTitle",
 	"browseNothing",
 	"placeDownloads",
@@ -372,9 +345,7 @@ var keyOfText = [numTexts]string{
 	"skippedCheck",
 	"diskLabel",
 	"diskUsedLabel",
-	"diskLow",
 	"diskLowLink",
-	"diskAlertOffer",
 	"diskAlertOn",
 	"diskAlertMuted",
 	"growthTitle",
@@ -397,10 +368,12 @@ var keyOfText = [numTexts]string{
 	"recheck",
 	"recheckStop",
 	"recheckCleaning",
+	"recheckFirst",
 	"otherCleaning",
 	"verifying",
 	"resultLabel",
 	"liveUnfinished",
+	"checkFailedTitle",
 	"retry",
 	"stoppedTitle",
 	"stoppedText",
@@ -413,26 +386,23 @@ var keyOfText = [numTexts]string{
 	"selectNone",
 	"trashReading",
 	"trashUndoFirst",
+	"trashRecheckFirst",
 	"emptyTrashAction",
 	"statusTitle",
 	"cpuTitle",
 	"cpuOff",
 	"cpuNone",
-	"cpuOffNote",
 	"cpuOne",
-	"cpuNoneNote",
 	"cpuSettings",
 	"accessTitle",
 	"accessOn",
 	"accessOff",
 	"accessUnknown",
-	"accessOnNote",
 	"accessWaiting",
 	"accessGrant",
 	"accessError",
 	"maintenanceNever",
 	"maintenanceNeverNote",
-	"maintenanceRecentNote",
 	"maintenanceError",
 	"maintenanceReading",
 	"maintenanceLink",
@@ -440,36 +410,26 @@ var keyOfText = [numTexts]string{
 
 // textsEn are the messages without arguments in en, one a line.
 var textsEn = i18n.NewTextLines(`
-App and browser caches, logs, crash reports and unfinished downloads
-Caches of developer tools and build output in projects
-Downloaded installers and disk images
 Waiting to start…
 Done. Nothing to clean up
 The check couldn't finish
 Checking…
+Checking. This usually takes less than a minute
+No check result yet
 Checking
 Check progress
-Estimating space savings…
-This only reads and doesn't delete anything. It usually takes less than a minute.
+Found so far
+This only reads and doesn't delete anything
 Stop
 Estimated savings
 Low disk space. Estimated savings
-Delete…
-Run cleanup…
-Clean up…
 Deleting…
 Running…
 Cleaning up…
 Running the cleanup command
-Can't be undone
-Runs a command
-Partly can't be undone
-Can be undone
-Moves to Recycle Bin
 Delete
 Run
 Move to Recycle Bin
-For you to decide
 Browse by category
 Nothing to clean up
 Downloads
@@ -480,10 +440,8 @@ external disks
 Check these locations
 Disk space
 Used space
-Space is running low
-See what's taking up space
-Have Spruce alert you when space runs low
-Turn on alerts
+Open Space Lens
+Alert me when low
 Alerts are on, but the system doesn't allow Spruce to send notifications
 Space changes
 Last 7 days
@@ -505,42 +463,41 @@ View
 Check again
 Stop checking
 Cleaning up. Check again when it's done
+Check again before cleaning up
 Another item is being cleaned up. Try again when it's done
 Verifying…
 Check result
+The check didn't finish
 The check didn't finish
 Try again
 Check stopped
 You can start again at any time. A check only reads and doesn't delete anything.
 Start check
 Nothing to clean up
-System junk, developer junk and installers are all clean. Spruce will look again from time to time.
+Spruce checks again from time to time
 Cleanup progress
 Cleanup suggestions
 Select all
 Deselect all
 Reading…
 Wait until the undo message is gone before emptying it
+Check again before emptying it
 Empty
 Other checks
 CPU usage
-High CPU alerts are off
-No process has kept the CPU busy for long
-You can turn them back on in Settings
+Alerts are off
+Nothing unusual
 If you aren't using it yourself, see what is running
-High CPU alerts never end a process on their own
 Go to Settings
 Full Disk Access
 On
 Off
 Can't be determined
-The Trash, Safari caches and protected folders can all be read
 Waiting for access…
 Grant access
 Couldn't open System Settings
-Maintenance hasn't been run yet
+Never run
 Give the system some light upkeep. Your documents and photos aren't touched
-Maintenance was run recently
 Couldn't read the history
 Reading…
 Go to Maintenance
@@ -548,36 +505,26 @@ Go to Maintenance
 
 // textsJa are the messages without arguments in ja, one a line.
 var textsJa = i18n.NewTextLines(`
-アプリとブラウザのキャッシュ、ログ、クラッシュレポート、完了していないダウンロード
-開発ツールのキャッシュとプロジェクトのビルド成果物
-ダウンロードしたインストーラとディスクイメージ
 開始待ち…
 完了。クリーンアップするものはありません
 チェックを完了できませんでした
 チェック中…
+チェック中。通常は1分もかかりません
+チェック結果はまだありません
 チェック中
 チェックの進行状況
-解放できる容量を見積もり中…
-読み取るだけで、何も削除しません。通常は1分もかかりません。
+これまでに検出
+読み取るだけで、何も削除しません
 停止
 解放できる容量の見積もり
 空き容量が少なくなっています。解放できる容量の見積もり
-削除…
-クリーンアップを実行…
-クリーンアップ…
 削除中…
 実行中…
 クリーンアップ中…
 クリーンアップコマンドを実行中
-取り消し不可
-コマンドを実行
-一部取り消し不可
-取り消し可能
-ごみ箱に移動
 削除
 実行
 ごみ箱に移動
-判断が必要な項目
 カテゴリ別に見る
 クリーンアップするものはありません
 ダウンロード
@@ -588,10 +535,8 @@ iCloud Drive
 これらの場所をチェック
 ディスク容量
 使用済みの容量
-空き容量が少なくなっています
-何が容量を使っているかを見る
-空き容量が少なくなったらSpruceから通知
-通知をオンにする
+容量の内訳を見る
+残りわずかで通知
 通知はオンですが、Spruceからの通知がシステムで許可されていません
 容量の変化
 過去7日間
@@ -613,42 +558,41 @@ Spruceは主な場所のサイズを定期的に記録しています。1〜2日
 再チェック
 チェックを停止
 クリーンアップ中です。完了してから再チェックしてください
+再チェックするとクリーンアップできます
 ほかの項目をクリーンアップ中です。完了してからもう一度お試しください
 確認中…
 チェック結果
+チェックは完了しませんでした
 チェックは完了しませんでした
 再試行
 チェックを停止しました
 いつでもやり直せます。チェックは読み取るだけで、何も削除しません。
 チェックを開始
 クリーンアップするものはありません
-システムジャンク、開発者ジャンク、インストーラのどれにも、クリーンアップするものはありません。Spruceは今後も定期的に確認します。
+Spruceが定期的に再チェックします
 クリーンアップの進行状況
 クリーンアップの提案
 すべて選択
 すべて選択解除
 読み取り中…
 「取り消す」のメッセージが消えるまで待ってから空にしてください
+再チェックすると空にできます
 空にする
 そのほかの確認
 CPU使用率
-高CPU使用率の通知はオフです
-CPUを長時間使い続けているプロセスはありません
-「設定」でオンに戻せます
+通知はオフ
+異常なし
 ご自分で使っていない場合は、何が動いているかを確認してください
-高CPU使用率の通知がプロセスを自動的に終了することはありません
 設定を開く
 フルディスクアクセス
 オン
 オフ
 判定できません
-ゴミ箱、Safariのキャッシュ、保護されたフォルダをすべて読み取れます
 許可を待っています…
 アクセスを許可
 システム設定を開けませんでした
-メンテナンスはまだ実行されていません
+未実行
 システムを軽く手入れしましょう。書類や写真には触れません
-最近メンテナンスを実行しました
 履歴を読み取れませんでした
 読み取り中…
 メンテナンスを開く
@@ -656,36 +600,26 @@ CPUを長時間使い続けているプロセスはありません
 
 // textsKo are the messages without arguments in ko, one a line.
 var textsKo = i18n.NewTextLines(`
-앱 및 브라우저 캐시, 로그, 충돌 보고서, 완료되지 않은 다운로드
-개발 도구의 캐시와 프로젝트의 빌드 산출물
-다운로드한 설치 파일과 디스크 이미지
 시작 대기 중…
 완료. 정리할 항목 없음
 확인을 완료할 수 없습니다
 확인 중…
+확인 중이며 보통 1분도 걸리지 않습니다
+아직 확인 결과가 없습니다
 확인 중
 확인 진행 상황
-확보할 수 있는 공간 추정 중…
-읽기만 하며 아무것도 삭제하지 않습니다. 보통 1분도 걸리지 않습니다.
+지금까지 찾은 크기
+읽기만 하며 아무것도 삭제하지 않습니다
 중지
 확보할 수 있는 예상 공간
 공간이 부족해지고 있습니다. 확보할 수 있는 예상 공간
-삭제…
-정리 실행…
-정리…
 삭제 중…
 실행 중…
 정리 중…
 정리 명령 실행 중
-되돌릴 수 없음
-명령 실행
-일부는 되돌릴 수 없음
-실행 취소 가능
-휴지통으로 옮기기
 삭제
 실행
 휴지통으로 옮기기
-직접 판단할 항목
 카테고리별로 보기
 정리할 항목 없음
 다운로드
@@ -696,10 +630,8 @@ iCloud Drive
 이 위치 확인
 디스크 공간
 사용 중인 공간
-공간이 부족해지고 있습니다
-무엇이 공간을 차지하는지 보기
-공간이 부족해지면 Spruce가 알려 드립니다
-알림 켜기
+공간 사용 내역 보기
+부족하면 알림 받기
 알림이 켜져 있지만 시스템에서 Spruce의 알림 전송을 허용하지 않습니다
 공간 변화
 최근 7일
@@ -721,42 +653,41 @@ Spruce는 주요 위치의 크기를 정기적으로 기록합니다. 하루 이
 다시 확인
 확인 중지
 정리 중입니다. 끝나면 다시 확인하세요
+다시 확인한 후에 정리할 수 있습니다
 다른 항목을 정리하는 중입니다. 끝나면 다시 시도하세요
 검증 중…
 확인 결과
+확인을 완료하지 못했습니다
 확인을 완료하지 못했습니다
 다시 시도
 확인 중지됨
 언제든지 다시 시작할 수 있습니다. 확인은 읽기만 하며 아무것도 삭제하지 않습니다.
 확인 시작
 정리할 항목이 없습니다
-시스템 정크, 개발자 정크, 설치 파일이 모두 깨끗합니다. Spruce가 정기적으로 다시 확인합니다.
+Spruce가 정기적으로 다시 확인합니다
 정리 진행 상황
 정리 추천
 모두 선택
 모두 선택 해제
 읽는 중…
 비우기 전에 실행 취소 메시지가 사라질 때까지 기다리세요
+다시 확인한 후에 비울 수 있습니다
 비우기
 기타 확인
 CPU 사용량
-높은 CPU 사용량 알림이 꺼져 있습니다
-오랫동안 CPU를 많이 사용한 프로세스가 없습니다
-설정에서 다시 켤 수 있습니다
+알림 꺼짐
+이상 없음
 직접 사용하고 있는 것이 아니라면 무엇이 실행 중인지 살펴보세요
-높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다
 설정으로 이동
 전체 디스크 접근 권한
 켜짐
 꺼짐
 확인할 수 없음
-휴지통, Safari 캐시, 보호된 폴더를 모두 읽을 수 있습니다
 허용 대기 중…
 접근 허용
 시스템 설정을 열 수 없습니다
-아직 유지 관리를 실행하지 않았습니다
+실행한 적 없음
 시스템을 가볍게 관리해 보세요. 문서와 사진은 건드리지 않습니다
-최근에 유지 관리를 실행했습니다
 작업 기록을 읽을 수 없습니다
 읽는 중…
 유지 관리로 이동
@@ -764,36 +695,26 @@ CPU 사용량
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
-应用和浏览器缓存、日志、崩溃报告、未完成的下载
-开发工具的缓存和项目里的构建产物
-下载过的安装包和磁盘映像
 等待开始…
 完成，没有找到可以清理的内容
 没能检查完成
 正在检查…
+正在检查，通常不到一分钟
+还没有检查结果
 正在检查
 检查进度
-正在估算可释放的空间…
-只读取，不会删除任何东西，通常不到一分钟。
+目前已找到
+只读取，不会删除任何东西
 停止
 预计可释放
 空间不多了，预计可释放
-删除…
-运行清理…
-清理…
 正在删除…
 正在运行…
 正在清理…
 正在运行清理命令
-无法撤销
-运行命令
-部分无法撤销
-可撤销
-移到回收站
 删除
 运行
 移到回收站
-需要你判断
 按类别查看
 没有找到可以清理的内容
 下载
@@ -804,10 +725,8 @@ iCloud 云盘
 检查这些位置
 磁盘空间
 已用空间
-空间不多了
 看看是什么占用了空间
-空间不足时让 Spruce 提醒你
-开启提醒
+空间不足时提醒我
 提醒已开启，但系统没有允许 Spruce 发送通知
 空间变化
 最近 7 天
@@ -829,42 +748,41 @@ Spruce 会定期记下主要位置的大小，过一两天这里就会显示哪�
 重新检查
 停止检查
 正在清理，完成后再检查
+重新检查后才能清理
 正在清理另一项，完成后再试
 正在核对…
 检查结果
 检查没有完成
+这次检查没有完成
 重试
 检查已停止
 随时可以重新开始，检查只读取，不会删除任何东西。
 开始检查
 没有需要清理的内容
-系统垃圾、开发者垃圾和安装包都很干净。Spruce 会定期再看看。
+Spruce 会定期再检查
 清理进度
 清理建议
 全选
 全不选
 正在读取…
 请等撤销提示消失后再清空
+重新检查后才能清空
 清空
 其他检查
 CPU 占用
-高 CPU 提醒已关闭
-没有长时间高占用的进程
-可以在「设置」里重新打开
+提醒已关闭
+无异常
 如果不是你正在用它，可以看看是什么在运行
-高占用提醒不会自动结束进程
 去设置
 完全磁盘访问权限
 已开启
 未开启
 无法确定
-废纸篓、Safari 缓存和受保护的文件夹都能读取
 等待授权…
 去授权
 无法打开系统设置
-还没有做过维护
+还没有做过
 做一次轻量保养，不会动你的文档和照片
-最近做过维护
 无法读取操作历史
 正在读取…
 去维护
@@ -872,36 +790,26 @@ CPU 占用
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
 var textsZhHant = i18n.NewTextLines(`
-App 和瀏覽器快取、記錄檔、當機報告和未完成的下載項目
-開發工具的快取和專案裡的建置產物
-下載的安裝檔和磁碟映像檔
 等待開始…
 完成，沒有找到可以清理的項目
 檢查無法完成
 正在檢查…
+正在檢查，通常不到一分鐘
+還沒有檢查結果
 正在檢查
 檢查進度
-正在估算可以釋放的空間…
-只會讀取，不會刪除任何東西，通常不到一分鐘。
+目前已找到
+只會讀取，不會刪除任何東西
 停止
 預計可釋放
 空間快不夠了，預計可釋放
-刪除…
-執行清理…
-清理…
 正在刪除…
 正在執行…
 正在清理…
 正在執行清理指令
-無法復原
-執行指令
-部分無法復原
-可以復原
-移到資源回收筒
 刪除
 執行
 移到資源回收筒
-由你決定
 依類別瀏覽
 沒有可以清理的項目
 下載項目
@@ -912,10 +820,8 @@ iCloud 雲碟
 檢查這些位置
 磁碟空間
 已用空間
-空間快不夠了
 看看是什麼佔用了空間
-空間不足時讓 Spruce 提醒你
-開啟提醒
+空間不足時提醒我
 提醒已開啟，但系統沒有允許 Spruce 傳送通知
 空間變化
 最近 7 天
@@ -937,42 +843,41 @@ Spruce 會定期記錄主要位置的大小。過一兩天，這裡就會顯示�
 重新檢查
 停止檢查
 正在清理，完成後再重新檢查
+重新檢查後才能清理
 正在清理其他項目，完成後再試
 正在確認…
 檢查結果
 檢查沒有完成
+這次檢查沒有完成
 重試
 檢查已停止
 你可以隨時重新開始。檢查只會讀取，不會刪除任何東西。
 開始檢查
 沒有需要清理的項目
-系統垃圾、開發者垃圾和安裝檔目前都不需要清理。Spruce 會定期再檢查。
+Spruce 會定期再檢查
 清理進度
 清理建議
 全選
 全不選
 正在讀取…
 請等「復原」訊息消失後再清空
+重新檢查後才能清空
 清空
 其他檢查
 CPU 使用率
-高 CPU 提醒已關閉
-沒有長時間佔用大量 CPU 的處理程序
-你可以在「設定」中重新開啟
+提醒已關閉
+沒有異常
 如果你沒有在使用它，可以看看是什麼正在執行
-高 CPU 提醒不會自動結束處理程序
 前往設定
 完全取用磁碟
 已開啟
 未開啟
 無法確定
-垃圾桶、Safari 快取和受保護的資料夾都能讀取
 正在等待授權…
 授予權限
 無法打開系統設定
-還沒有做過維護
+還沒有做過
 為系統做簡單的保養，不會動到你的文件和照片
-最近做過維護
 無法讀取操作記錄
 正在讀取…
 前往維護
@@ -1058,13 +963,12 @@ func init() {
 		i18n.MessageSpec{Key: "rowFound", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "sourceProgress", Params: []i18n.Param{{Name: "source", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "suggestions", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "suggestionsTrash", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "trashedFirst", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "trash", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "commandApart", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "checkedAt", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "checkedAtStale", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "checkedAtUpdating", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "checkedAtUpdatingPercent", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}, {Name: "percent", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "actTrash", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "actPartial", Params: []i18n.Param{{Name: "action", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "busyTrash", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "cleanedItems", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamInt}, {Name: "total", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "cleaningDelete", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
@@ -1089,19 +993,18 @@ func init() {
 		i18n.MessageSpec{Key: "toastFailed", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamString}, {Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "toastInUse", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamString}, {Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "toastNotRecorded", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "review", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "reviewLink", Params: []i18n.Param{{Name: "page", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "viewAllIn", Params: []i18n.Param{{Name: "page", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "browseNote", Params: []i18n.Param{{Name: "items", Kind: i18n.ParamInt}, {Name: "suggested", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "viewIn", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "page", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "browseSuggested", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "browseReview", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "items", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "skipped", Params: []i18n.Param{{Name: "places", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "disk", Params: []i18n.Param{{Name: "volume", Kind: i18n.ParamString}, {Name: "used", Kind: i18n.ParamString}, {Name: "free", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "growthHours", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "hours", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "growthHoursAtLeast", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "hours", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "growthWeekday", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "day", Kind: i18n.ParamTime}}},
-		i18n.MessageSpec{Key: "growthWeekdayAtLeast", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "day", Kind: i18n.ParamTime}}},
-		i18n.MessageSpec{Key: "growthDate", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "date", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "growthDateAtLeast", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}, {Name: "date", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "diskFreeable", Params: []i18n.Param{{Name: "used", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "growthHours", Params: []i18n.Param{{Name: "hours", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "growthWeekday", Params: []i18n.Param{{Name: "day", Kind: i18n.ParamTime}}},
+		i18n.MessageSpec{Key: "growthDate", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "growthAtLeast", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "reveal", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "fileManager", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ruleTitle", Params: []i18n.Param{{Name: "rule", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "autoRan", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
@@ -1128,7 +1031,7 @@ func init() {
 		i18n.MessageSpec{Key: "accessOffNote", Params: []i18n.Param{{Name: "trash", Kind: i18n.ParamString}, {Name: "space", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "maintenanceLast", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "maintenanceDueNote", Params: []i18n.Param{{Name: "days", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "recentTools", Params: []i18n.Param{{Name: "summary", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "recentTools", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1174,8 +1077,11 @@ func Supply(lang string, t Translation) {
 	if t.Suggestions != nil {
 		s.Suggestions = t.Suggestions
 	}
-	if t.SuggestionsTrash != nil {
-		s.SuggestionsTrash = t.SuggestionsTrash
+	if t.TrashedFirst != nil {
+		s.TrashedFirst = t.TrashedFirst
+	}
+	if t.CommandApart != nil {
+		s.CommandApart = t.CommandApart
 	}
 	if t.CheckedAt != nil {
 		s.CheckedAt = t.CheckedAt
@@ -1188,12 +1094,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.CheckedAtUpdatingPercent != nil {
 		s.CheckedAtUpdatingPercent = t.CheckedAtUpdatingPercent
-	}
-	if t.ActTrash != nil {
-		s.ActTrash = t.ActTrash
-	}
-	if t.ActPartial != nil {
-		s.ActPartial = t.ActPartial
 	}
 	if t.BusyTrash != nil {
 		s.BusyTrash = t.BusyTrash
@@ -1267,17 +1167,17 @@ func Supply(lang string, t Translation) {
 	if t.ToastNotRecorded != nil {
 		s.ToastNotRecorded = t.ToastNotRecorded
 	}
-	if t.Review != nil {
-		s.Review = t.Review
-	}
-	if t.ReviewLink != nil {
-		s.ReviewLink = t.ReviewLink
-	}
 	if t.ViewAllIn != nil {
 		s.ViewAllIn = t.ViewAllIn
 	}
-	if t.BrowseNote != nil {
-		s.BrowseNote = t.BrowseNote
+	if t.ViewIn != nil {
+		s.ViewIn = t.ViewIn
+	}
+	if t.BrowseSuggested != nil {
+		s.BrowseSuggested = t.BrowseSuggested
+	}
+	if t.BrowseReview != nil {
+		s.BrowseReview = t.BrowseReview
 	}
 	if t.Items != nil {
 		s.Items = t.Items
@@ -1288,23 +1188,20 @@ func Supply(lang string, t Translation) {
 	if t.Disk != nil {
 		s.Disk = t.Disk
 	}
+	if t.DiskFreeable != nil {
+		s.DiskFreeable = t.DiskFreeable
+	}
 	if t.GrowthHours != nil {
 		s.GrowthHours = t.GrowthHours
-	}
-	if t.GrowthHoursAtLeast != nil {
-		s.GrowthHoursAtLeast = t.GrowthHoursAtLeast
 	}
 	if t.GrowthWeekday != nil {
 		s.GrowthWeekday = t.GrowthWeekday
 	}
-	if t.GrowthWeekdayAtLeast != nil {
-		s.GrowthWeekdayAtLeast = t.GrowthWeekdayAtLeast
-	}
 	if t.GrowthDate != nil {
 		s.GrowthDate = t.GrowthDate
 	}
-	if t.GrowthDateAtLeast != nil {
-		s.GrowthDateAtLeast = t.GrowthDateAtLeast
+	if t.GrowthAtLeast != nil {
+		s.GrowthAtLeast = t.GrowthAtLeast
 	}
 	if t.Reveal != nil {
 		s.Reveal = t.Reveal
@@ -1401,33 +1298,6 @@ func (msgs Messages) arg(s string) string {
 	return s
 }
 
-// ScopeSystemJunk says "App and browser caches, logs, crash reports and unfinished downloads"
-// in the language the app shows under cx.
-//
-// What the system junk source of a check looks at, under its name while the check runs.
-func ScopeSystemJunk(cx *core.Scope) string { return textFor(cx, textScopeSystemJunk) }
-
-// ScopeSystemJunk is the package's ScopeSystemJunk in the language of msgs.
-func (msgs Messages) ScopeSystemJunk() string { return msgs.text(textScopeSystemJunk) }
-
-// ScopeDevJunk says "Caches of developer tools and build output in projects"
-// in the language the app shows under cx.
-//
-// As scopeSystemJunk, for the developer source.
-func ScopeDevJunk(cx *core.Scope) string { return textFor(cx, textScopeDevJunk) }
-
-// ScopeDevJunk is the package's ScopeDevJunk in the language of msgs.
-func (msgs Messages) ScopeDevJunk() string { return msgs.text(textScopeDevJunk) }
-
-// ScopeInstallers says "Downloaded installers and disk images"
-// in the language the app shows under cx.
-//
-// As scopeSystemJunk, for the installers source.
-func ScopeInstallers(cx *core.Scope) string { return textFor(cx, textScopeInstallers) }
-
-// ScopeInstallers is the package's ScopeInstallers in the language of msgs.
-func (msgs Messages) ScopeInstallers() string { return msgs.text(textScopeInstallers) }
-
 // RowWaiting says "Waiting to start…"
 // in the language the app shows under cx.
 func RowWaiting(cx *core.Scope) string { return textFor(cx, textRowWaiting) }
@@ -1435,7 +1305,7 @@ func RowWaiting(cx *core.Scope) string { return textFor(cx, textRowWaiting) }
 // RowWaiting is the package's RowWaiting in the language of msgs.
 func (msgs Messages) RowWaiting() string { return msgs.text(textRowWaiting) }
 
-// RowScanning says "Checking… Found {size} so far"
+// RowScanning says "Found {size} so far"
 // in the language the app shows under cx.
 func RowScanning(cx *core.Scope, size string) string { return For(cx).RowScanning(size) }
 
@@ -1471,15 +1341,15 @@ func (msgs Messages) RowScanning(size string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Checking… Found " + msgs.arg(size) + " so far"
+			return "Found " + msgs.arg(size) + " so far"
 		case "ja":
-			return "チェック中… これまでに" + size + "を検出"
+			return size + "を検出"
 		case "ko":
-			return "확인 중… 지금까지 " + size + " 찾음"
+			return size + " 찾음"
 		case "zh-Hans":
-			return "正在检查… 已找到 " + size
+			return "已找到 " + size
 		case "zh-Hant":
-			return "正在檢查… 已找到 " + size
+			return "已找到 " + size
 		}
 	}
 }
@@ -1570,6 +1440,24 @@ func Checking(cx *core.Scope) string { return textFor(cx, textChecking) }
 // Checking is the package's Checking in the language of msgs.
 func (msgs Messages) Checking() string { return msgs.text(textChecking) }
 
+// CheckingFirst says "Checking. This usually takes less than a minute"
+// in the language the app shows under cx.
+//
+// Under the page's title while the first check runs.
+func CheckingFirst(cx *core.Scope) string { return textFor(cx, textCheckingFirst) }
+
+// CheckingFirst is the package's CheckingFirst in the language of msgs.
+func (msgs Messages) CheckingFirst() string { return msgs.text(textCheckingFirst) }
+
+// NoResult says "No check result yet"
+// in the language the app shows under cx.
+//
+// Under the page's title before a check has finished.
+func NoResult(cx *core.Scope) string { return textFor(cx, textNoResult) }
+
+// NoResult is the package's NoResult in the language of msgs.
+func (msgs Messages) NoResult() string { return msgs.text(textNoResult) }
+
 // CheckingLabel says "Checking"
 // in the language the app shows under cx.
 //
@@ -1588,19 +1476,23 @@ func ProgressLabel(cx *core.Scope) string { return textFor(cx, textProgressLabel
 // ProgressLabel is the package's ProgressLabel in the language of msgs.
 func (msgs Messages) ProgressLabel() string { return msgs.text(textProgressLabel) }
 
-// ProgressTitle says "Estimating space savings…"
+// FoundSoFar says "Found so far"
 // in the language the app shows under cx.
-func ProgressTitle(cx *core.Scope) string { return textFor(cx, textProgressTitle) }
+//
+// The line over the size the first check has found so far, before there is any estimate.
+func FoundSoFar(cx *core.Scope) string { return textFor(cx, textFoundSoFar) }
 
-// ProgressTitle is the package's ProgressTitle in the language of msgs.
-func (msgs Messages) ProgressTitle() string { return msgs.text(textProgressTitle) }
+// FoundSoFar is the package's FoundSoFar in the language of msgs.
+func (msgs Messages) FoundSoFar() string { return msgs.text(textFoundSoFar) }
 
-// ProgressText says "This only reads and doesn't delete anything. It usually takes less than a minute."
+// ReadOnly says "This only reads and doesn't delete anything"
 // in the language the app shows under cx.
-func ProgressText(cx *core.Scope) string { return textFor(cx, textProgressText) }
+//
+// Under the size the first check has found so far.
+func ReadOnly(cx *core.Scope) string { return textFor(cx, textReadOnly) }
 
-// ProgressText is the package's ProgressText in the language of msgs.
-func (msgs Messages) ProgressText() string { return msgs.text(textProgressText) }
+// ReadOnly is the package's ReadOnly in the language of msgs.
+func (msgs Messages) ReadOnly() string { return msgs.text(textReadOnly) }
 
 // SourceProgress says "{source}: check progress"
 // in the language the app shows under cx.
@@ -1740,69 +1632,106 @@ func (msgs Messages) Suggestions(count int) string {
 	}
 }
 
-// SuggestionsTrash says "{count, plural, one {# suggestion} other {# suggestions}}. {size} of this goes to the {trash} first"
+// TrashedFirst says "{size} to the {trash} first"
 // in the language the app shows under cx.
 //
-// As suggestions, with how much of the size is only moved to the Trash or Recycle Bin.
-func SuggestionsTrash(cx *core.Scope, count int, size string, trash string) string {
-	return For(cx).SuggestionsTrash(count, size, trash)
+// Follows suggestions after a dot: how much of the size is only moved to the Trash or Recycle Bin.
+func TrashedFirst(cx *core.Scope, size string, trash string) string {
+	return For(cx).TrashedFirst(size, trash)
 }
 
-// SuggestionsTrash is the package's SuggestionsTrash in the language of msgs.
-func (msgs Messages) SuggestionsTrash(count int, size string, trash string) string {
+// TrashedFirst is the package's TrashedFirst in the language of msgs.
+func (msgs Messages) TrashedFirst(size string, trash string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SuggestionsTrash(count, size, trash))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TrashedFirst(size, trash))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "suggestionsTrash", count, size, trash); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "trashedFirst", size, trash); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].SuggestionsTrash; f != nil {
-					return f(count, size, trash)
+				if f := (*s)[lang].TrashedFirst; f != nil {
+					return f(size, trash)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "suggestionsTrash", count, size, trash); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "trashedFirst", size, trash); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].SuggestionsTrash; f != nil {
-					return f(count, size, trash)
+				if f := (*s)[Source].TrashedFirst; f != nil {
+					return f(size, trash)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			var b strings.Builder
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" suggestion")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" suggestions")
-			}
-			b.WriteString(". ")
-			b.WriteString(msgs.arg(size))
-			b.WriteString(" of this goes to the ")
-			b.WriteString(msgs.arg(trash))
-			b.WriteString(" first")
-			return b.String()
+			return msgs.arg(size) + " to the " + msgs.arg(trash) + " first"
 		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "件の提案。このうち" + size + "はまず" + trash + "に移動します"
+			return size + "はまず" + trash + "に移動"
 		case "ko":
-			return "추천 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개. 이 중 " + size + "는 먼저 " + trash + "으로 옮겨집니다"
+			return size + "는 먼저 " + trash + "으로 이동"
 		case "zh-Hans":
-			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 条建议，其中 " + size + " 会先移到" + trash
+			return size + " 先移到" + trash
 		case "zh-Hant":
-			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項建議，其中 " + size + " 會先移到" + trash
+			return size + " 會先移到" + trash
+		}
+	}
+}
+
+// CommandApart says "{size} separately"
+// in the language the app shows under cx.
+//
+// Follows suggestions after a dot: how much of the size the button leaves out, because a tool's own command frees it and its card asks about it.
+func CommandApart(cx *core.Scope, size string) string { return For(cx).CommandApart(size) }
+
+// CommandApart is the package's CommandApart in the language of msgs.
+func (msgs Messages) CommandApart(size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CommandApart(size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "commandApart", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].CommandApart; f != nil {
+					return f(size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "commandApart", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].CommandApart; f != nil {
+					return f(size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(size) + " separately"
+		case "ja":
+			return size + "は個別のコマンドで解放"
+		case "ko":
+			return size + "는 별도 명령으로 확보"
+		case "zh-Hans":
+			return size + " 需单独运行命令"
+		case "zh-Hant":
+			return size + " 需另外執行指令"
 		}
 	}
 }
@@ -2003,137 +1932,6 @@ func (msgs Messages) CheckedAtUpdatingPercent(when string, percent int) string {
 			return "上次检查：" + when + " · 正在更新… " + i18n.FormatNumber("zh-Hans", float64(percent)) + "%"
 		case "zh-Hant":
 			return "上次檢查：" + when + " · 正在更新… " + i18n.FormatNumber("zh-Hant", float64(percent)) + "%"
-		}
-	}
-}
-
-// ActDelete says "Delete…"
-// in the language the app shows under cx.
-//
-// A card's button. It asks before deleting for good.
-func ActDelete(cx *core.Scope) string { return textFor(cx, textActDelete) }
-
-// ActDelete is the package's ActDelete in the language of msgs.
-func (msgs Messages) ActDelete() string { return msgs.text(textActDelete) }
-
-// ActCommand says "Run cleanup…"
-// in the language the app shows under cx.
-//
-// A card's button. It asks before running a tool's own cleanup command.
-func ActCommand(cx *core.Scope) string { return textFor(cx, textActCommand) }
-
-// ActCommand is the package's ActCommand in the language of msgs.
-func (msgs Messages) ActCommand() string { return msgs.text(textActCommand) }
-
-// ActMixed says "Clean up…"
-// in the language the app shows under cx.
-//
-// A card's button, for items that are partly deleted for good and partly moved to the Trash. It asks first.
-func ActMixed(cx *core.Scope) string { return textFor(cx, textActMixed) }
-
-// ActMixed is the package's ActMixed in the language of msgs.
-func (msgs Messages) ActMixed() string { return msgs.text(textActMixed) }
-
-// ActTrash says "Move to {trash}"
-// in the language the app shows under cx.
-//
-// A card's button.
-func ActTrash(cx *core.Scope, trash string) string { return For(cx).ActTrash(trash) }
-
-// ActTrash is the package's ActTrash in the language of msgs.
-func (msgs Messages) ActTrash(trash string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ActTrash(trash))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "actTrash", trash); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ActTrash; f != nil {
-					return f(trash)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "actTrash", trash); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ActTrash; f != nil {
-					return f(trash)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Move to " + msgs.arg(trash)
-		case "ja":
-			return trash + "に移動"
-		case "ko":
-			return trash + "으로 옮기기"
-		case "zh-Hans":
-			return "移到" + trash
-		case "zh-Hant":
-			return "移到" + trash
-		}
-	}
-}
-
-// ActPartial says "{action} · {size}"
-// in the language the app shows under cx.
-//
-// A card's button when only some of its items are selected; action is one of the texts above.
-func ActPartial(cx *core.Scope, action string, size string) string {
-	return For(cx).ActPartial(action, size)
-}
-
-// ActPartial is the package's ActPartial in the language of msgs.
-func (msgs Messages) ActPartial(action string, size string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ActPartial(action, size))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "actPartial", action, size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ActPartial; f != nil {
-					return f(action, size)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "actPartial", action, size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ActPartial; f != nil {
-					return f(action, size)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(action) + " · " + msgs.arg(size)
-		case "ja":
-			return action + " · " + size
-		case "ko":
-			return action + " · " + size
-		case "zh-Hans":
-			return action + " · " + size
-		case "zh-Hant":
-			return action + " · " + size
 		}
 	}
 }
@@ -2523,51 +2321,6 @@ func (msgs Messages) CleanedTrash(done string, total string, trash string) strin
 	}
 }
 
-// BadgeDelete says "Can't be undone"
-// in the language the app shows under cx.
-//
-// Badge of a card whose items are deleted for good.
-func BadgeDelete(cx *core.Scope) string { return textFor(cx, textBadgeDelete) }
-
-// BadgeDelete is the package's BadgeDelete in the language of msgs.
-func (msgs Messages) BadgeDelete() string { return msgs.text(textBadgeDelete) }
-
-// BadgeCommand says "Runs a command"
-// in the language the app shows under cx.
-//
-// Badge of a card that runs a tool's own cleanup command.
-func BadgeCommand(cx *core.Scope) string { return textFor(cx, textBadgeCommand) }
-
-// BadgeCommand is the package's BadgeCommand in the language of msgs.
-func (msgs Messages) BadgeCommand() string { return msgs.text(textBadgeCommand) }
-
-// BadgeMixed says "Partly can't be undone"
-// in the language the app shows under cx.
-//
-// Badge of a card some of whose items are deleted for good.
-func BadgeMixed(cx *core.Scope) string { return textFor(cx, textBadgeMixed) }
-
-// BadgeMixed is the package's BadgeMixed in the language of msgs.
-func (msgs Messages) BadgeMixed() string { return msgs.text(textBadgeMixed) }
-
-// BadgeUndo says "Can be undone"
-// in the language the app shows under cx.
-//
-// Badge of a card whose items go to the Trash and can be put back.
-func BadgeUndo(cx *core.Scope) string { return textFor(cx, textBadgeUndo) }
-
-// BadgeUndo is the package's BadgeUndo in the language of msgs.
-func (msgs Messages) BadgeUndo() string { return msgs.text(textBadgeUndo) }
-
-// BadgeRecycle says "Moves to Recycle Bin"
-// in the language the app shows under cx.
-//
-// Badge of a card on Windows whose items go to the Recycle Bin.
-func BadgeRecycle(cx *core.Scope) string { return textFor(cx, textBadgeRecycle) }
-
-// BadgeRecycle is the package's BadgeRecycle in the language of msgs.
-func (msgs Messages) BadgeRecycle() string { return msgs.text(textBadgeRecycle) }
-
 // ConfirmDeleteTitle says "Delete “{title}”?"
 // in the language the app shows under cx.
 //
@@ -2614,7 +2367,7 @@ func (msgs Messages) ConfirmDeleteTitle(title string) string {
 		case "ko":
 			return "‘" + title + "’ 항목을 삭제할까요?"
 		case "zh-Hans":
-			return "删除" + title + "？"
+			return "删除「" + title + "」？"
 		case "zh-Hant":
 			return "刪除「" + title + "」？"
 		}
@@ -2993,7 +2746,7 @@ func (msgs Messages) ConfirmRecycleTitle(title string) string {
 		case "ko":
 			return "‘" + title + "’ 항목을 휴지통으로 옮길까요?"
 		case "zh-Hans":
-			return "把" + title + "移到回收站？"
+			return "把「" + title + "」移到回收站？"
 		case "zh-Hant":
 			return "將「" + title + "」移到資源回收筒？"
 		}
@@ -3597,133 +3350,6 @@ func (msgs Messages) ToastNotRecorded(done string) string {
 	}
 }
 
-// Review says "{count, plural, one {# more item isn't} other {# more items aren't}} selected by default ({size}), such as caches of running apps, recently downloaded installers and projects with uncommitted changes. You may still need {count, plural, one {it} other {them}}"
-// in the language the app shows under cx.
-func Review(cx *core.Scope, count int, size string) string { return For(cx).Review(count, size) }
-
-// Review is the package's Review in the language of msgs.
-func (msgs Messages) Review(count int, size string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Review(count, size))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "review", count, size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].Review; f != nil {
-					return f(count, size)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "review", count, size); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].Review; f != nil {
-					return f(count, size)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" more item isn't")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" more items aren't")
-			}
-			b.WriteString(" selected by default (")
-			b.WriteString(msgs.arg(size))
-			b.WriteString("), such as caches of running apps, recently downloaded installers and projects with uncommitted changes. You may still need ")
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString("it")
-			default:
-				b.WriteString("them")
-			}
-			return b.String()
-		case "ja":
-			return "ほかに" + i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目（" + size + "）があり、デフォルトでは選択されていません。起動中のアプリのキャッシュ、最近ダウンロードしたインストーラ、未コミットの変更があるプロジェクトなど、まだ必要かもしれない項目です"
-		case "ko":
-			return "실행 중인 앱의 캐시, 최근에 다운로드한 설치 파일, 커밋하지 않은 변경이 있는 프로젝트 등 항목 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개(" + size + ")는 기본적으로 선택되지 않습니다. 아직 필요할 수 있습니다"
-		case "zh-Hans":
-			return "还有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项默认不选（" + size + "），比如正在运行的应用的缓存、最近下载的安装包、有未提交改动的项目，可能还要用"
-		case "zh-Hant":
-			return "還有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項預設不選取（" + size + "），例如執行中 App 的快取、最近下載的安裝檔和有未提交變更的專案，你可能還需要"
-		}
-	}
-}
-
-// ReviewTitle says "For you to decide"
-// in the language the app shows under cx.
-//
-// Heads the items a check found but did not select.
-func ReviewTitle(cx *core.Scope) string { return textFor(cx, textReviewTitle) }
-
-// ReviewTitle is the package's ReviewTitle in the language of msgs.
-func (msgs Messages) ReviewTitle() string { return msgs.text(textReviewTitle) }
-
-// ReviewLink says "View in {page}"
-// in the language the app shows under cx.
-//
-// A link; page is a page's name, such as System junk.
-func ReviewLink(cx *core.Scope, page string) string { return For(cx).ReviewLink(page) }
-
-// ReviewLink is the package's ReviewLink in the language of msgs.
-func (msgs Messages) ReviewLink(page string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ReviewLink(page))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "reviewLink", page); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ReviewLink; f != nil {
-					return f(page)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "reviewLink", page); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ReviewLink; f != nil {
-					return f(page)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "View in " + msgs.arg(page)
-		case "ja":
-			return "「" + page + "」で表示"
-		case "ko":
-			return page + "에서 보기"
-		case "zh-Hans":
-			return "在" + page + "中查看"
-		case "zh-Hant":
-			return "在「" + page + "」中查看"
-		}
-	}
-}
-
 // ViewAllIn says "View all in {page}"
 // in the language the app shows under cx.
 //
@@ -3775,6 +3401,57 @@ func (msgs Messages) ViewAllIn(page string) string {
 	}
 }
 
+// ViewIn says "View {name} in {page}"
+// in the language the app shows under cx.
+//
+// Read out for a row that opens a page; page is a page's name, such as Space Lens.
+func ViewIn(cx *core.Scope, name string, page string) string { return For(cx).ViewIn(name, page) }
+
+// ViewIn is the package's ViewIn in the language of msgs.
+func (msgs Messages) ViewIn(name string, page string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ViewIn(name, page))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "viewIn", name, page); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ViewIn; f != nil {
+					return f(name, page)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "viewIn", name, page); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ViewIn; f != nil {
+					return f(name, page)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "View " + msgs.arg(name) + " in " + msgs.arg(page)
+		case "ja":
+			return "「" + page + "」で" + name + "を表示"
+		case "ko":
+			return page + "에서 " + name + " 보기"
+		case "zh-Hans":
+			return "在" + page + "中查看 " + name
+		case "zh-Hant":
+			return "在「" + page + "」中查看 " + name
+		}
+	}
+}
+
 // BrowseTitle says "Browse by category"
 // in the language the app shows under cx.
 func BrowseTitle(cx *core.Scope) string { return textFor(cx, textBrowseTitle) }
@@ -3789,67 +3466,130 @@ func BrowseNothing(cx *core.Scope) string { return textFor(cx, textBrowseNothing
 // BrowseNothing is the package's BrowseNothing in the language of msgs.
 func (msgs Messages) BrowseNothing() string { return msgs.text(textBrowseNothing) }
 
-// BrowseNote says "{items, plural, one {# item} other {# items}}, {suggested, number} suggested for cleanup ({size})"
+// BrowseSuggested says "{count, plural, one {# item} other {# items}} suggested · {size}"
 // in the language the app shows under cx.
-func BrowseNote(cx *core.Scope, items int, suggested int, size string) string {
-	return For(cx).BrowseNote(items, suggested, size)
+//
+// On a category's card: what the suggestions take of it.
+func BrowseSuggested(cx *core.Scope, count int, size string) string {
+	return For(cx).BrowseSuggested(count, size)
 }
 
-// BrowseNote is the package's BrowseNote in the language of msgs.
-func (msgs Messages) BrowseNote(items int, suggested int, size string) string {
+// BrowseSuggested is the package's BrowseSuggested in the language of msgs.
+func (msgs Messages) BrowseSuggested(count int, size string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BrowseNote(items, suggested, size))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BrowseSuggested(count, size))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "browseNote", items, suggested, size); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "browseSuggested", count, size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].BrowseNote; f != nil {
-					return f(items, suggested, size)
+				if f := (*s)[lang].BrowseSuggested; f != nil {
+					return f(count, size)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "browseNote", items, suggested, size); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "browseSuggested", count, size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].BrowseNote; f != nil {
-					return f(items, suggested, size)
+				if f := (*s)[Source].BrowseSuggested; f != nil {
+					return f(count, size)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
 			var b strings.Builder
-			switch i18n.Cardinal("en", float64(items)) {
+			switch i18n.Cardinal("en", float64(count)) {
 			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(items))))
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
 				b.WriteString(" item")
 			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(items))))
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
 				b.WriteString(" items")
 			}
-			b.WriteString(", ")
-			b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(suggested))))
-			b.WriteString(" suggested for cleanup (")
+			b.WriteString(" suggested · ")
 			b.WriteString(msgs.arg(size))
-			b.WriteString(")")
 			return b.String()
 		case "ja":
-			return i18n.FormatNumberSkeleton("ja", float64(items), "group-off") + "項目、うち" + i18n.FormatNumberSkeleton("ja", float64(suggested), "group-off") + "項目（" + size + "）のクリーンアップを提案"
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目を提案 · " + size
 		case "ko":
-			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(items), "group-off") + "개, " + i18n.FormatNumberSkeleton("ko", float64(suggested), "group-off") + "개 정리 추천(" + size + ")"
+			return i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개 정리 추천 · " + size
 		case "zh-Hans":
-			return i18n.FormatNumberSkeleton("zh-Hans", float64(items), "group-off") + " 项，建议清理 " + i18n.FormatNumberSkeleton("zh-Hans", float64(suggested), "group-off") + " 项（" + size + "）"
+			return "建议清理 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项 · " + size
 		case "zh-Hant":
-			return i18n.FormatNumberSkeleton("zh-Hant", float64(items), "group-off") + " 項，建議清理 " + i18n.FormatNumberSkeleton("zh-Hant", float64(suggested), "group-off") + " 項（" + size + "）"
+			return "建議清理 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項 · " + size
+		}
+	}
+}
+
+// BrowseReview says "{count, plural, one {# item} other {# items}} to review · {size}"
+// in the language the app shows under cx.
+//
+// On a category's card: the items a check found but did not select, such as caches of running apps, for the user to judge.
+func BrowseReview(cx *core.Scope, count int, size string) string {
+	return For(cx).BrowseReview(count, size)
+}
+
+// BrowseReview is the package's BrowseReview in the language of msgs.
+func (msgs Messages) BrowseReview(count int, size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BrowseReview(count, size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "browseReview", count, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BrowseReview; f != nil {
+					return f(count, size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "browseReview", count, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BrowseReview; f != nil {
+					return f(count, size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" item")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" items")
+			}
+			b.WriteString(" to review · ")
+			b.WriteString(msgs.arg(size))
+			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "項目は判断が必要 · " + size
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개는 직접 판단 · " + size
+		case "zh-Hans":
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 项待你判断 · " + size
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 項由你決定 · " + size
 		}
 	}
 }
@@ -4086,14 +3826,60 @@ func DiskUsedLabel(cx *core.Scope) string { return textFor(cx, textDiskUsedLabel
 // DiskUsedLabel is the package's DiskUsedLabel in the language of msgs.
 func (msgs Messages) DiskUsedLabel() string { return msgs.text(textDiskUsedLabel) }
 
-// DiskLow says "Space is running low"
+// DiskFreeable says "{used} used, about {size} of it can be freed"
 // in the language the app shows under cx.
-func DiskLow(cx *core.Scope) string { return textFor(cx, textDiskLow) }
+//
+// Read out for the disk's meter, whose lighter part is what the suggestions would free.
+func DiskFreeable(cx *core.Scope, used string, size string) string {
+	return For(cx).DiskFreeable(used, size)
+}
 
-// DiskLow is the package's DiskLow in the language of msgs.
-func (msgs Messages) DiskLow() string { return msgs.text(textDiskLow) }
+// DiskFreeable is the package's DiskFreeable in the language of msgs.
+func (msgs Messages) DiskFreeable(used string, size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DiskFreeable(used, size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "diskFreeable", used, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DiskFreeable; f != nil {
+					return f(used, size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "diskFreeable", used, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DiskFreeable; f != nil {
+					return f(used, size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(used) + " used, about " + msgs.arg(size) + " of it can be freed"
+		case "ja":
+			return used + "使用中、うち約" + size + "を解放できます"
+		case "ko":
+			return used + " 사용 중, 그중 약 " + size + " 확보 가능"
+		case "zh-Hans":
+			return "已用 " + used + "，其中约 " + size + " 可释放"
+		case "zh-Hant":
+			return "已使用 " + used + "，其中約 " + size + " 可以釋放"
+		}
+	}
+}
 
-// DiskLowLink says "See what's taking up space"
+// DiskLowLink says "Open Space Lens"
 // in the language the app shows under cx.
 //
 // A link to the page that shows it.
@@ -4102,15 +3888,10 @@ func DiskLowLink(cx *core.Scope) string { return textFor(cx, textDiskLowLink) }
 // DiskLowLink is the package's DiskLowLink in the language of msgs.
 func (msgs Messages) DiskLowLink() string { return msgs.text(textDiskLowLink) }
 
-// DiskAlertOffer says "Have Spruce alert you when space runs low"
+// DiskAlertOn says "Alert me when low"
 // in the language the app shows under cx.
-func DiskAlertOffer(cx *core.Scope) string { return textFor(cx, textDiskAlertOffer) }
-
-// DiskAlertOffer is the package's DiskAlertOffer in the language of msgs.
-func (msgs Messages) DiskAlertOffer() string { return msgs.text(textDiskAlertOffer) }
-
-// DiskAlertOn says "Turn on alerts"
-// in the language the app shows under cx.
+//
+// A quiet button that turns on the alert.
 func DiskAlertOn(cx *core.Scope) string { return textFor(cx, textDiskAlertOn) }
 
 // DiskAlertOn is the package's DiskAlertOn in the language of msgs.
@@ -4123,48 +3904,46 @@ func DiskAlertMuted(cx *core.Scope) string { return textFor(cx, textDiskAlertMut
 // DiskAlertMuted is the package's DiskAlertMuted in the language of msgs.
 func (msgs Messages) DiskAlertMuted() string { return msgs.text(textDiskAlertMuted) }
 
-// GrowthHours says "Grew by {size} in the last {hours, plural, one {hour} other {# hours}}"
+// GrowthHours says "In the last {hours, plural, one {hour} other {# hours}}"
 // in the language the app shows under cx.
-func GrowthHours(cx *core.Scope, size string, hours int) string {
-	return For(cx).GrowthHours(size, hours)
-}
+//
+// Under the name of a location that grew.
+func GrowthHours(cx *core.Scope, hours int) string { return For(cx).GrowthHours(hours) }
 
 // GrowthHours is the package's GrowthHours in the language of msgs.
-func (msgs Messages) GrowthHours(size string, hours int) string {
+func (msgs Messages) GrowthHours(hours int) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthHours(size, hours))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthHours(hours))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthHours", size, hours); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthHours", hours); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].GrowthHours; f != nil {
-					return f(size, hours)
+					return f(hours)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthHours", size, hours); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthHours", hours); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].GrowthHours; f != nil {
-					return f(size, hours)
+					return f(hours)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
 			var b strings.Builder
-			b.WriteString("Grew by ")
-			b.WriteString(msgs.arg(size))
-			b.WriteString(" in the last ")
+			b.WriteString("In the last ")
 			switch i18n.Cardinal("en", float64(hours)) {
 			case i18n.One:
 				b.WriteString("hour")
@@ -4174,287 +3953,166 @@ func (msgs Messages) GrowthHours(size string, hours int) string {
 			}
 			return b.String()
 		case "ja":
-			return i18n.FormatNumber("ja", float64(hours)) + "時間前から" + size + "増加"
+			return "過去" + i18n.FormatNumber("ja", float64(hours)) + "時間"
 		case "ko":
-			return "지난 " + i18n.FormatNumber("ko", float64(hours)) + "시간 동안 " + size + " 늘었음"
+			return "지난 " + i18n.FormatNumber("ko", float64(hours)) + "시간"
 		case "zh-Hans":
-			return "从" + i18n.FormatNumber("zh-Hans", float64(hours)) + " 小时前到现在涨了 " + size
+			return "最近 " + i18n.FormatNumber("zh-Hans", float64(hours)) + " 小时"
 		case "zh-Hant":
-			return "最近 " + i18n.FormatNumber("zh-Hant", float64(hours)) + " 小時增加了 " + size
+			return "最近 " + i18n.FormatNumber("zh-Hant", float64(hours)) + " 小時"
 		}
 	}
 }
 
-// GrowthHoursAtLeast says "Grew by at least {size} in the last {hours, plural, one {hour} other {# hours}}"
-// in the language the app shows under cx.
-func GrowthHoursAtLeast(cx *core.Scope, size string, hours int) string {
-	return For(cx).GrowthHoursAtLeast(size, hours)
-}
-
-// GrowthHoursAtLeast is the package's GrowthHoursAtLeast in the language of msgs.
-func (msgs Messages) GrowthHoursAtLeast(size string, hours int) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthHoursAtLeast(size, hours))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthHoursAtLeast", size, hours); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].GrowthHoursAtLeast; f != nil {
-					return f(size, hours)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthHoursAtLeast", size, hours); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].GrowthHoursAtLeast; f != nil {
-					return f(size, hours)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			b.WriteString("Grew by at least ")
-			b.WriteString(msgs.arg(size))
-			b.WriteString(" in the last ")
-			switch i18n.Cardinal("en", float64(hours)) {
-			case i18n.One:
-				b.WriteString("hour")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(hours))))
-				b.WriteString(" hours")
-			}
-			return b.String()
-		case "ja":
-			return i18n.FormatNumber("ja", float64(hours)) + "時間前から少なくとも" + size + "増加"
-		case "ko":
-			return "지난 " + i18n.FormatNumber("ko", float64(hours)) + "시간 동안 " + size + " 이상 늘었음"
-		case "zh-Hans":
-			return "从" + i18n.FormatNumber("zh-Hans", float64(hours)) + " 小时前到现在至少涨了 " + size
-		case "zh-Hant":
-			return "最近 " + i18n.FormatNumber("zh-Hant", float64(hours)) + " 小時至少增加了 " + size
-		}
-	}
-}
-
-// GrowthWeekday says "Grew by {size} since {day, date, ::EEEE}"
+// GrowthWeekday says "Since {day, date, ::EEEE}"
 // in the language the app shows under cx.
 //
 // Within the last week.
-func GrowthWeekday(cx *core.Scope, size string, day time.Time) string {
-	return For(cx).GrowthWeekday(size, day)
-}
+func GrowthWeekday(cx *core.Scope, day time.Time) string { return For(cx).GrowthWeekday(day) }
 
 // GrowthWeekday is the package's GrowthWeekday in the language of msgs.
-func (msgs Messages) GrowthWeekday(size string, day time.Time) string {
+func (msgs Messages) GrowthWeekday(day time.Time) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthWeekday(size, day))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthWeekday(day))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthWeekday", size, day); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthWeekday", day); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].GrowthWeekday; f != nil {
-					return f(msgs.hc, size, day)
+					return f(msgs.hc, day)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthWeekday", size, day); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthWeekday", day); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].GrowthWeekday; f != nil {
-					return f(msgs.hc, size, day)
+					return f(msgs.hc, day)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "Grew by " + msgs.arg(size) + " since " + msgs.arg(i18n.FormatDate(msgs.dated("en"), day, i18n.DateOptions{Skeleton: "EEEE"}))
+			return "Since " + msgs.arg(i18n.FormatDate(msgs.dated("en"), day, i18n.DateOptions{Skeleton: "EEEE"}))
 		case "ja":
-			return i18n.FormatDate(msgs.dated("ja"), day, i18n.DateOptions{Skeleton: "EEEE"}) + "から" + size + "増加"
+			return i18n.FormatDate(msgs.dated("ja"), day, i18n.DateOptions{Skeleton: "EEEE"}) + "以降"
 		case "ko":
-			return i18n.FormatDate(msgs.dated("ko"), day, i18n.DateOptions{Skeleton: "EEEE"}) + "부터 " + size + " 늘었음"
+			return i18n.FormatDate(msgs.dated("ko"), day, i18n.DateOptions{Skeleton: "EEEE"}) + " 이후"
 		case "zh-Hans":
-			return "从" + i18n.FormatDate(msgs.dated("zh-Hans"), day, i18n.DateOptions{Skeleton: "E"}) + "到现在涨了 " + size
+			return i18n.FormatDate(msgs.dated("zh-Hans"), day, i18n.DateOptions{Skeleton: "E"}) + "以来"
 		case "zh-Hant":
-			return i18n.FormatDate(msgs.dated("zh-Hant"), day, i18n.DateOptions{Skeleton: "E"}) + "到現在增加了 " + size
+			return i18n.FormatDate(msgs.dated("zh-Hant"), day, i18n.DateOptions{Skeleton: "E"}) + "以來"
 		}
 	}
 }
 
-// GrowthWeekdayAtLeast says "Grew by at least {size} since {day, date, ::EEEE}"
-// in the language the app shows under cx.
-//
-// Within the last week.
-func GrowthWeekdayAtLeast(cx *core.Scope, size string, day time.Time) string {
-	return For(cx).GrowthWeekdayAtLeast(size, day)
-}
-
-// GrowthWeekdayAtLeast is the package's GrowthWeekdayAtLeast in the language of msgs.
-func (msgs Messages) GrowthWeekdayAtLeast(size string, day time.Time) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthWeekdayAtLeast(size, day))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthWeekdayAtLeast", size, day); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].GrowthWeekdayAtLeast; f != nil {
-					return f(msgs.hc, size, day)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthWeekdayAtLeast", size, day); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].GrowthWeekdayAtLeast; f != nil {
-					return f(msgs.hc, size, day)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Grew by at least " + msgs.arg(size) + " since " + msgs.arg(i18n.FormatDate(msgs.dated("en"), day, i18n.DateOptions{Skeleton: "EEEE"}))
-		case "ja":
-			return i18n.FormatDate(msgs.dated("ja"), day, i18n.DateOptions{Skeleton: "EEEE"}) + "から少なくとも" + size + "増加"
-		case "ko":
-			return i18n.FormatDate(msgs.dated("ko"), day, i18n.DateOptions{Skeleton: "EEEE"}) + "부터 " + size + " 이상 늘었음"
-		case "zh-Hans":
-			return "从" + i18n.FormatDate(msgs.dated("zh-Hans"), day, i18n.DateOptions{Skeleton: "E"}) + "到现在至少涨了 " + size
-		case "zh-Hant":
-			return i18n.FormatDate(msgs.dated("zh-Hant"), day, i18n.DateOptions{Skeleton: "E"}) + "到現在至少增加了 " + size
-		}
-	}
-}
-
-// GrowthDate says "Grew by {size} since {date}"
+// GrowthDate says "Since {date}"
 // in the language the app shows under cx.
 //
 // More than a week ago.
-func GrowthDate(cx *core.Scope, size string, date string) string {
-	return For(cx).GrowthDate(size, date)
-}
+func GrowthDate(cx *core.Scope, date string) string { return For(cx).GrowthDate(date) }
 
 // GrowthDate is the package's GrowthDate in the language of msgs.
-func (msgs Messages) GrowthDate(size string, date string) string {
+func (msgs Messages) GrowthDate(date string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthDate(size, date))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthDate(date))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthDate", size, date); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthDate", date); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].GrowthDate; f != nil {
-					return f(size, date)
+					return f(date)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthDate", size, date); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthDate", date); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].GrowthDate; f != nil {
-					return f(size, date)
+					return f(date)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "Grew by " + msgs.arg(size) + " since " + msgs.arg(date)
+			return "Since " + msgs.arg(date)
 		case "ja":
-			return date + "から" + size + "増加"
+			return date + "以降"
 		case "ko":
-			return date + "부터 " + size + " 늘었음"
+			return date + " 이후"
 		case "zh-Hans":
-			return "从" + date + "到现在涨了 " + size
+			return date + "以来"
 		case "zh-Hant":
-			return date + "到現在增加了 " + size
+			return date + "以來"
 		}
 	}
 }
 
-// GrowthDateAtLeast says "Grew by at least {size} since {date}"
+// GrowthAtLeast says "At least {size}"
 // in the language the app shows under cx.
 //
-// More than a week ago.
-func GrowthDateAtLeast(cx *core.Scope, size string, date string) string {
-	return For(cx).GrowthDateAtLeast(size, date)
-}
+// size is how much a location grew, with a plus sign.
+func GrowthAtLeast(cx *core.Scope, size string) string { return For(cx).GrowthAtLeast(size) }
 
-// GrowthDateAtLeast is the package's GrowthDateAtLeast in the language of msgs.
-func (msgs Messages) GrowthDateAtLeast(size string, date string) string {
+// GrowthAtLeast is the package's GrowthAtLeast in the language of msgs.
+func (msgs Messages) GrowthAtLeast(size string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthDateAtLeast(size, date))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GrowthAtLeast(size))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthDateAtLeast", size, date); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "growthAtLeast", size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].GrowthDateAtLeast; f != nil {
-					return f(size, date)
+				if f := (*s)[lang].GrowthAtLeast; f != nil {
+					return f(size)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthDateAtLeast", size, date); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "growthAtLeast", size); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].GrowthDateAtLeast; f != nil {
-					return f(size, date)
+				if f := (*s)[Source].GrowthAtLeast; f != nil {
+					return f(size)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "Grew by at least " + msgs.arg(size) + " since " + msgs.arg(date)
+			return "At least " + msgs.arg(size)
 		case "ja":
-			return date + "から少なくとも" + size + "増加"
+			return size + "以上"
 		case "ko":
-			return date + "부터 " + size + " 이상 늘었음"
+			return size + " 이상"
 		case "zh-Hans":
-			return "从" + date + "到现在至少涨了 " + size
+			return "至少 " + size
 		case "zh-Hant":
-			return date + "到現在至少增加了 " + size
+			return "至少 " + size
 		}
 	}
 }
@@ -4782,6 +4440,15 @@ func RecheckCleaning(cx *core.Scope) string { return textFor(cx, textRecheckClea
 // RecheckCleaning is the package's RecheckCleaning in the language of msgs.
 func (msgs Messages) RecheckCleaning() string { return msgs.text(textRecheckCleaning) }
 
+// RecheckFirst says "Check again before cleaning up"
+// in the language the app shows under cx.
+//
+// Why the button is off: the result is too old to act on.
+func RecheckFirst(cx *core.Scope) string { return textFor(cx, textRecheckFirst) }
+
+// RecheckFirst is the package's RecheckFirst in the language of msgs.
+func (msgs Messages) RecheckFirst() string { return msgs.text(textRecheckFirst) }
+
 // OtherCleaning says "Another item is being cleaned up. Try again when it's done"
 // in the language the app shows under cx.
 //
@@ -4918,6 +4585,15 @@ func (msgs Messages) CheckFailed(reason string) string {
 	}
 }
 
+// CheckFailedTitle says "The check didn't finish"
+// in the language the app shows under cx.
+//
+// Heads the reason a check that has no earlier result failed.
+func CheckFailedTitle(cx *core.Scope) string { return textFor(cx, textCheckFailedTitle) }
+
+// CheckFailedTitle is the package's CheckFailedTitle in the language of msgs.
+func (msgs Messages) CheckFailedTitle() string { return msgs.text(textCheckFailedTitle) }
+
 // Retry says "Try again"
 // in the language the app shows under cx.
 func Retry(cx *core.Scope) string { return textFor(cx, textRetry) }
@@ -4953,14 +4629,16 @@ func EmptyTitle(cx *core.Scope) string { return textFor(cx, textEmptyTitle) }
 // EmptyTitle is the package's EmptyTitle in the language of msgs.
 func (msgs Messages) EmptyTitle() string { return msgs.text(textEmptyTitle) }
 
-// EmptyText says "System junk, developer junk and installers are all clean. Spruce will look again from time to time."
+// EmptyText says "Spruce checks again from time to time"
 // in the language the app shows under cx.
+//
+// Under emptyTitle, while the checks in the background are on.
 func EmptyText(cx *core.Scope) string { return textFor(cx, textEmptyText) }
 
 // EmptyText is the package's EmptyText in the language of msgs.
 func (msgs Messages) EmptyText() string { return msgs.text(textEmptyText) }
 
-// CleanAll says "Clean up all {size}…"
+// CleanAll says "Clean up {size}…"
 // in the language the app shows under cx.
 //
 // A button. It asks first.
@@ -4998,15 +4676,15 @@ func (msgs Messages) CleanAll(size string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Clean up all " + msgs.arg(size) + "…"
+			return "Clean up " + msgs.arg(size) + "…"
 		case "ja":
-			return size + "をすべてクリーンアップ…"
+			return size + "をクリーンアップ…"
 		case "ko":
-			return size + " 모두 정리…"
+			return size + " 정리…"
 		case "zh-Hans":
-			return "全部清理 " + size + "…"
+			return "清理 " + size + "…"
 		case "zh-Hant":
-			return "全部清理 " + size + "…"
+			return "清理 " + size + "…"
 		}
 	}
 }
@@ -5602,8 +5280,10 @@ func (msgs Messages) ItemsLabel(title string) string {
 	}
 }
 
-// TrashHolds says "The {trash} holds {size}. Files moved to the {trash} only free up space once you empty it."
+// TrashHolds says "The {trash} holds {size}, which is only freed once you empty it"
 // in the language the app shows under cx.
+//
+// The row under the disk's meter.
 func TrashHolds(cx *core.Scope, trash string, size string) string {
 	return For(cx).TrashHolds(trash, size)
 }
@@ -5640,15 +5320,15 @@ func (msgs Messages) TrashHolds(trash string, size string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "The " + msgs.arg(trash) + " holds " + msgs.arg(size) + ". Files moved to the " + msgs.arg(trash) + " only free up space once you empty it."
+			return "The " + msgs.arg(trash) + " holds " + msgs.arg(size) + ", which is only freed once you empty it"
 		case "ja":
-			return trash + "に" + size + "入っています。" + trash + "に移動したファイルの容量は、" + trash + "を空にするまで解放されません。"
+			return trash + "に" + size + "あります。空にするまで容量は解放されません"
 		case "ko":
-			return trash + "에 " + size + "가 있습니다. " + trash + "으로 옮긴 파일은 " + trash + "을 비워야 공간이 확보됩니다."
+			return trash + "에 " + size + "가 있으며, 비워야 공간이 확보됩니다"
 		case "zh-Hans":
-			return trash + "里有 " + size + "。移到" + trash + "的文件，清空" + trash + "后才真正腾出空间。"
+			return trash + "里有 " + size + "，清空后才会腾出空间"
 		case "zh-Hant":
-			return trash + "裡有 " + size + "。移到" + trash + "的檔案，要清空" + trash + "後才會釋放空間。"
+			return trash + "裡有 " + size + "，清空後才會釋放空間"
 		}
 	}
 }
@@ -5721,6 +5401,15 @@ func TrashUndoFirst(cx *core.Scope) string { return textFor(cx, textTrashUndoFir
 
 // TrashUndoFirst is the package's TrashUndoFirst in the language of msgs.
 func (msgs Messages) TrashUndoFirst() string { return msgs.text(textTrashUndoFirst) }
+
+// TrashRecheckFirst says "Check again before emptying it"
+// in the language the app shows under cx.
+//
+// Why the button that empties the Trash is off: the result is too old to act on.
+func TrashRecheckFirst(cx *core.Scope) string { return textFor(cx, textTrashRecheckFirst) }
+
+// TrashRecheckFirst is the package's TrashRecheckFirst in the language of msgs.
+func (msgs Messages) TrashRecheckFirst() string { return msgs.text(textTrashRecheckFirst) }
 
 // EmptyTrashTitle says "Empty the {trash}?"
 // in the language the app shows under cx.
@@ -5986,26 +5675,23 @@ func CpuTitle(cx *core.Scope) string { return textFor(cx, textCpuTitle) }
 // CpuTitle is the package's CpuTitle in the language of msgs.
 func (msgs Messages) CpuTitle() string { return msgs.text(textCpuTitle) }
 
-// CpuOff says "High CPU alerts are off"
+// CpuOff says "Alerts are off"
 // in the language the app shows under cx.
+//
+// The state of the high CPU alerts, beside cpuTitle.
 func CpuOff(cx *core.Scope) string { return textFor(cx, textCpuOff) }
 
 // CpuOff is the package's CpuOff in the language of msgs.
 func (msgs Messages) CpuOff() string { return msgs.text(textCpuOff) }
 
-// CpuNone says "No process has kept the CPU busy for long"
+// CpuNone says "Nothing unusual"
 // in the language the app shows under cx.
+//
+// The state of cpuTitle, beside it.
 func CpuNone(cx *core.Scope) string { return textFor(cx, textCpuNone) }
 
 // CpuNone is the package's CpuNone in the language of msgs.
 func (msgs Messages) CpuNone() string { return msgs.text(textCpuNone) }
-
-// CpuOffNote says "You can turn them back on in Settings"
-// in the language the app shows under cx.
-func CpuOffNote(cx *core.Scope) string { return textFor(cx, textCpuOffNote) }
-
-// CpuOffNote is the package's CpuOffNote in the language of msgs.
-func (msgs Messages) CpuOffNote() string { return msgs.text(textCpuOffNote) }
 
 // CpuOthers says "{count, plural, one {# other process is} other {# other processes are}} also using a lot of CPU"
 // in the language the app shows under cx.
@@ -6073,13 +5759,6 @@ func CpuOne(cx *core.Scope) string { return textFor(cx, textCpuOne) }
 // CpuOne is the package's CpuOne in the language of msgs.
 func (msgs Messages) CpuOne() string { return msgs.text(textCpuOne) }
 
-// CpuNoneNote says "High CPU alerts never end a process on their own"
-// in the language the app shows under cx.
-func CpuNoneNote(cx *core.Scope) string { return textFor(cx, textCpuNoneNote) }
-
-// CpuNoneNote is the package's CpuNoneNote in the language of msgs.
-func (msgs Messages) CpuNoneNote() string { return msgs.text(textCpuNoneNote) }
-
 // CpuSettings says "Go to Settings"
 // in the language the app shows under cx.
 func CpuSettings(cx *core.Scope) string { return textFor(cx, textCpuSettings) }
@@ -6122,13 +5801,6 @@ func AccessUnknown(cx *core.Scope) string { return textFor(cx, textAccessUnknown
 
 // AccessUnknown is the package's AccessUnknown in the language of msgs.
 func (msgs Messages) AccessUnknown() string { return msgs.text(textAccessUnknown) }
-
-// AccessOnNote says "The Trash, Safari caches and protected folders can all be read"
-// in the language the app shows under cx.
-func AccessOnNote(cx *core.Scope) string { return textFor(cx, textAccessOnNote) }
-
-// AccessOnNote is the package's AccessOnNote in the language of msgs.
-func (msgs Messages) AccessOnNote() string { return msgs.text(textAccessOnNote) }
 
 // AccessOffNote says "Turn this on to read and empty the {trash}, clear Safari caches and optimize the Safari and Mail databases. {space} can then count protected folders too"
 // in the language the app shows under cx.
@@ -6206,17 +5878,19 @@ func AccessError(cx *core.Scope) string { return textFor(cx, textAccessError) }
 // AccessError is the package's AccessError in the language of msgs.
 func (msgs Messages) AccessError() string { return msgs.text(textAccessError) }
 
-// MaintenanceNever says "Maintenance hasn't been run yet"
+// MaintenanceNever says "Never run"
 // in the language the app shows under cx.
+//
+// The state of Maintenance, beside its name.
 func MaintenanceNever(cx *core.Scope) string { return textFor(cx, textMaintenanceNever) }
 
 // MaintenanceNever is the package's MaintenanceNever in the language of msgs.
 func (msgs Messages) MaintenanceNever() string { return msgs.text(textMaintenanceNever) }
 
-// MaintenanceLast says "Last maintenance: {when}"
+// MaintenanceLast says "Last run: {when}"
 // in the language the app shows under cx.
 //
-// when is a relative time or a date.
+// The state of Maintenance, beside its name; when is a relative time or a date.
 func MaintenanceLast(cx *core.Scope, when string) string { return For(cx).MaintenanceLast(when) }
 
 // MaintenanceLast is the package's MaintenanceLast in the language of msgs.
@@ -6251,15 +5925,15 @@ func (msgs Messages) MaintenanceLast(when string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Last maintenance: " + msgs.arg(when)
+			return "Last run: " + msgs.arg(when)
 		case "ja":
-			return "前回のメンテナンス：" + when
+			return "前回：" + when
 		case "ko":
-			return "마지막 유지 관리: " + when
+			return "마지막: " + when
 		case "zh-Hans":
-			return "上次维护：" + when
+			return "上次：" + when
 		case "zh-Hant":
-			return "上次維護：" + when
+			return "上次：" + when
 		}
 	}
 }
@@ -6331,13 +6005,6 @@ func (msgs Messages) MaintenanceDueNote(days int) string {
 	}
 }
 
-// MaintenanceRecentNote says "Maintenance was run recently"
-// in the language the app shows under cx.
-func MaintenanceRecentNote(cx *core.Scope) string { return textFor(cx, textMaintenanceRecentNote) }
-
-// MaintenanceRecentNote is the package's MaintenanceRecentNote in the language of msgs.
-func (msgs Messages) MaintenanceRecentNote() string { return msgs.text(textMaintenanceRecentNote) }
-
 // MaintenanceError says "Couldn't read the history"
 // in the language the app shows under cx.
 func MaintenanceError(cx *core.Scope) string { return textFor(cx, textMaintenanceError) }
@@ -6361,53 +6028,53 @@ func MaintenanceLink(cx *core.Scope) string { return textFor(cx, textMaintenance
 // MaintenanceLink is the package's MaintenanceLink in the language of msgs.
 func (msgs Messages) MaintenanceLink() string { return msgs.text(textMaintenanceLink) }
 
-// RecentTools says "{summary} · Includes {size} of tool caches used in the last 24 hours"
+// RecentTools says "includes {size} of tool caches used in the last 24 hours"
 // in the language the app shows under cx.
-func RecentTools(cx *core.Scope, summary string, size string) string {
-	return For(cx).RecentTools(summary, size)
-}
+//
+// Follows suggestions after a dot.
+func RecentTools(cx *core.Scope, size string) string { return For(cx).RecentTools(size) }
 
 // RecentTools is the package's RecentTools in the language of msgs.
-func (msgs Messages) RecentTools(summary string, size string) string {
+func (msgs Messages) RecentTools(size string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RecentTools(summary, size))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RecentTools(size))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "recentTools", summary, size); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "recentTools", size); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[lang].RecentTools; f != nil {
-					return f(summary, size)
+					return f(size)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "recentTools", summary, size); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "recentTools", size); ok {
 					return t
 				}
 			}
 			if s != nil {
 				if f := (*s)[Source].RecentTools; f != nil {
-					return f(summary, size)
+					return f(size)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return msgs.arg(summary) + " · Includes " + msgs.arg(size) + " of tool caches used in the last 24 hours"
+			return "includes " + msgs.arg(size) + " of tool caches used in the last 24 hours"
 		case "ja":
-			return summary + " · 過去24時間以内に使ったツールのキャッシュ" + size + "を含む"
+			return "過去24時間以内に使ったツールのキャッシュ" + size + "を含む"
 		case "ko":
-			return summary + " · 최근 24시간 이내에 사용한 도구 캐시 " + size + " 포함"
+			return "최근 24시간 이내에 사용한 도구 캐시 " + size + " 포함"
 		case "zh-Hans":
-			return summary + " · 含 " + size + " 近 24 小时用过的工具缓存"
+			return "含 " + size + " 近 24 小时用过的工具缓存"
 		case "zh-Hant":
-			return summary + " · 含 " + size + " 最近 24 小時內使用過的工具快取"
+			return "含 " + size + " 最近 24 小時內使用過的工具快取"
 		}
 	}
 }
