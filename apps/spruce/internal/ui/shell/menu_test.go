@@ -319,3 +319,32 @@ func TestMenuShowsAHiddenWindowFirst(t *testing.T) {
 		t.Errorf("ran %q on a page out of sight, shown %d times", ran, len(shown))
 	}
 }
+
+// 编辑 > 撤销 is the toast's 撤销 while it is offered and nothing holds the page; otherwise the role only serves the text it acts on, and stays enabled for it.
+func TestMenuUndoIsTheToasts(t *testing.T) {
+	root := core.NewRoot(core.RootOptions{Post: func(fn func()) { fn() }, Report: func(err error) { t.Errorf("graph failed: %v", err) }})
+	t.Cleanup(root.Dispose)
+	undos := 0
+	m := menuState{nav: nav.NewNavigator(root, nav.Overview), away: inSight, mac: true}
+	undo := func() desktop.MenuItem {
+		items := item(t, applicationMenu("zh-Hans", m), "编辑").Items
+		return items[slices.IndexFunc(items, func(it desktop.MenuItem) bool { return it.Role == desktop.MenuUndo })]
+	}
+	if it := undo(); it.OnSelect != nil || it.Disabled {
+		t.Errorf("nothing to undo: %+v", it)
+	}
+	m.undo = func() { undos++ }
+	undo().OnSelect()
+	if undos != 1 {
+		t.Errorf("%d undos", undos)
+	}
+	m.blocked = true
+	if it := undo(); it.OnSelect != nil || it.Disabled {
+		t.Errorf("blocked: %+v", it)
+	}
+	m.blocked, m.away = false, func() bool { return true }
+	undo().OnSelect()
+	if undos != 1 {
+		t.Error("undid with the window out of sight")
+	}
+}

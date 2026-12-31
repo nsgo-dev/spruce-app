@@ -23,6 +23,8 @@ type menuState struct {
 	nav *nav.Navigator
 	// blocked is set while an overlay holds the sidebar: nothing in the menu then changes the page or acts on it.
 	blocked bool
+	// undo is the toast's 撤销, nil while none is offered.
+	undo func()
 	// mac adds what only the Mac's menu bar has.
 	mac bool
 	// updating is set while 检查更新… would do nothing (updates.Busy).
@@ -38,7 +40,7 @@ type menuState struct {
 	away func() bool
 }
 
-// applicationMenu is the application menu in lang, a BCP 47 tag, but for the items with a role, which NSGo labels: the app menu; 编辑, whose 拷贝 and 全选 act on the page's items when no text takes them; 操作 with the commands on the page's selection; 显示 with 重新检查 and 查找; 前往 with the sidebar's pages and 返回 from a drill-down view; and on a Mac 窗口 and 帮助. The page shown registers its commands with nav.UseCommands; reading the menu subscribes to the page and its commands. Windows draws no menu bar but chooses the items by their shortcuts, the roles' own too, so 窗口 is left out there: its Ctrl+W would close the window, which ends Spruce.
+// applicationMenu is the application menu in lang, a BCP 47 tag, but for the items with a role, which NSGo labels: the app menu; 编辑, whose 撤销 is the toast's and whose 拷贝 and 全选 act on the page's items when no text takes them; 操作 with the commands on the page's selection; 显示 with 重新检查 and 查找; 前往 with the sidebar's pages and 返回 from a drill-down view; and on a Mac 窗口 and 帮助. The page shown registers its commands with nav.UseCommands; reading the menu subscribes to the page and its commands. Windows draws no menu bar but chooses the items by their shortcuts, the roles' own too, so 窗口 is left out there: its Ctrl+W would close the window, which ends Spruce.
 func applicationMenu(lang string, m menuState) []desktop.MenuItem {
 	msgs := locales.In(lang)
 	sep := desktop.MenuItem{Separator: true}
@@ -63,8 +65,8 @@ func applicationMenu(lang string, m menuState) []desktop.MenuItem {
 		return desktop.MenuItem{Label: label, Shortcut: shortcut, When: core.MenuNotEditing, Disabled: !able(c, fn), OnSelect: seen(fn)}
 	}
 	// The items with an editing role stay enabled for the text they act on, so an unavailable command only takes the callback away.
-	edit := func(role desktop.MenuRole, c nav.Command, fn func()) desktop.MenuItem {
-		if !able(c, fn) {
+	role := func(role desktop.MenuRole, able bool, fn func()) desktop.MenuItem {
+		if !able {
 			return desktop.MenuItem{Role: role}
 		}
 		return desktop.MenuItem{Role: role, OnSelect: func() {
@@ -94,9 +96,9 @@ func applicationMenu(lang string, m menuState) []desktop.MenuItem {
 			desktop.MenuItem{Role: desktop.MenuHide}, desktop.MenuItem{Role: desktop.MenuHideOthers}, desktop.MenuItem{Role: desktop.MenuShowAll}, sep,
 			desktop.MenuItem{Label: msgs.MenuQuit(), Shortcut: "mod+q", OnSelect: m.quit})},
 		{Label: msgs.MenuEdit(), Items: []desktop.MenuItem{
-			{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, sep,
-			{Role: desktop.MenuCut}, edit(desktop.MenuCopy, nav.CommandCopy, cmds.Copy), {Role: desktop.MenuPaste},
-			edit(desktop.MenuSelectAll, nav.CommandSelectAll, cmds.SelectAll),
+			role(desktop.MenuUndo, !m.blocked && m.undo != nil, m.undo), {Role: desktop.MenuRedo}, sep,
+			{Role: desktop.MenuCut}, role(desktop.MenuCopy, able(nav.CommandCopy, cmds.Copy), cmds.Copy), {Role: desktop.MenuPaste},
+			role(desktop.MenuSelectAll, able(nav.CommandSelectAll, cmds.SelectAll), cmds.SelectAll),
 		}},
 		{Label: msgs.MenuActions(), Items: []desktop.MenuItem{
 			action(nav.CommandOpen, msgs.MenuOpen(), "", cmds.Open),
@@ -140,6 +142,10 @@ func mountMenu(app *core.Scope, stores *store.Stores, w *windows) {
 		open: opener(app, stores.Toasts)}
 	app.Effect(func() {
 		m.blocked, m.updating = stores.Block.Blocked(), updates.Busy(app)
+		m.undo = nil
+		if stores.Undo.Offered() {
+			m.undo = stores.Undo.Start
+		}
 		desktop.SetApplicationMenu(app, applicationMenu(i18n.Language(app), m))
 	})
 }
