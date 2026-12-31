@@ -197,6 +197,7 @@ func init() {
 		"app.sourceInstallers":                 func(lang string, _ args) string { return app.In(lang).SourceInstallers() },
 		"app.sourceSystemJunk":                 func(lang string, _ args) string { return app.In(lang).SourceSystemJunk() },
 		"app.trashNeedsAccess":                 func(lang string, a args) string { return app.In(lang).TrashNeedsAccess(a.str("trash")) },
+		"app.trashNotOpened":                   func(lang string, a args) string { return app.In(lang).TrashNotOpened(a.str("trash")) },
 		"app.trashUnreadable":                  func(lang string, a args) string { return app.In(lang).TrashUnreadable(a.str("trash")) },
 		"app.trashUnreadableLogged":            func(lang string, a args) string { return app.In(lang).TrashUnreadableLogged(a.str("trash")) },
 		"app.uninstallBusy":                    func(lang string, _ args) string { return app.In(lang).UninstallBusy() },
