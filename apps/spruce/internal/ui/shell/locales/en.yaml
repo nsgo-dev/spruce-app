@@ -134,3 +134,7 @@ crashReportTitle: "Crash report"
 crashReportBack: "Back"
 crashReportUnreadable: "The report couldn't be read"
 summaryFree: "Free up {size}"
+updateDownloading:
+  message: "Downloading update"
+  description: "In the narrow sidebar while an update downloads, beside the percentage."
+updateInstalling: "Installing update"

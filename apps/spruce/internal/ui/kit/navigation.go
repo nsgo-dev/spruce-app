@@ -12,10 +12,12 @@ import (
 // titleStrip is the height of the sidebar's top strip, where the traffic lights sit on macOS; it drags the window. The design's is max(the window controls' bottom, 30): the controls of the platform's title bar end above 30 points on macOS (about 23) and are on the right on Windows, so it is 30, while desktop.TitleBar reports the whole bar's height (32 on macOS), which would push the sidebar down.
 const titleStrip core.Points = 30
 
+// Navigation is the sidebar's list of pages. Notice, when set, stays in sight above the footer's entries whatever the list is scrolled to.
 type Navigation struct {
 	Nav         *nav.Navigator
 	Blocked     func() bool
 	MonitorOnly bool
+	Notice      core.Node
 }
 
 // blockedOpacity is how far the sidebar fades while an overlay or a dialog blocks it.
@@ -81,9 +83,12 @@ func (s Navigation) Render(cx *core.Scope) core.Node {
 			Text("Spruce", 18, Bold, p.Text),
 		}},
 		scrollBody,
-		core.View{Style: core.Style{FlexShrink: core.NoShrink, Gap: 2, Padding: core.Edges{Top: 10},
-			Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: footer},
 	}
+	if s.Notice != nil {
+		children = append(children, s.Notice)
+	}
+	children = append(children, core.View{Style: core.Style{FlexShrink: core.NoShrink, Gap: 2, Padding: core.Edges{Top: 10},
+		Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: footer})
 	return core.View{Role: core.RoleNavigation, Label: "Spruce", TestID: "sidebar",
 		AccessibilityElementsHidden: s.Blocked,
 		OnLayout:                    func(b core.Bounds) { compact.Set(!s.MonitorOnly && b.Size.Height < 760) },

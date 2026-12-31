@@ -237,6 +237,14 @@ func TestScreensAbout(t *testing.T) {
 					a.WaitFor("id:notices-text", wait)
 					shot("licences-" + appearance)
 				})
+				t.Run("downloading-"+appearance, func(t *testing.T) {
+					if nsgotest.Target() != "" {
+						t.Skip("the platform's updater answers on a target")
+					}
+					a, shot := about(t, core.UpdaterState{Managed: core.UpdaterSelf, ReadsManifest: true, Phase: core.UpdateDownloading, Loaded: 5_810_000, Total: 13_830_869}, appearance)
+					a.WaitFor("id:update-progress >> text:42%", wait)
+					shot("download-" + appearance)
+				})
 			}
 			t.Run("install", func(t *testing.T) {
 				if nsgotest.Target() != "" {
@@ -255,6 +263,7 @@ func TestScreensAbout(t *testing.T) {
 				a.Press("id:check-updates")
 				a.Answer(0)
 				a.WaitFor("text:正在下载 42%", wait)
+				a.WaitFor("id:update-progress >> text:42%", wait)
 				shot("downloading")
 				finish <- nil
 				a.WaitFor("id:install-update", wait)

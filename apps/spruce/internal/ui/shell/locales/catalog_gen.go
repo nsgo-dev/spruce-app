@@ -175,6 +175,8 @@ const (
 	textCrashReportTitle
 	textCrashReportBack
 	textCrashReportUnreadable
+	textUpdateDownloading
+	textUpdateInstalling
 	numTexts
 )
 
@@ -241,6 +243,8 @@ var keyOfText = [numTexts]string{
 	"crashReportTitle",
 	"crashReportBack",
 	"crashReportUnreadable",
+	"updateDownloading",
+	"updateInstalling",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -305,6 +309,8 @@ Report a problem
 Crash report
 Back
 The report couldn't be read
+Downloading update
+Installing update
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
@@ -369,6 +375,8 @@ OK
 クラッシュレポート
 戻る
 レポートを読み取れませんでした
+アップデートを取得中
+アップデートを適用中
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
@@ -433,6 +441,8 @@ Spruce를 시작할 수 없습니다
 충돌 보고서
 뒤로
 보고서를 읽을 수 없습니다
+업데이트 다운로드 중
+업데이트 설치 중
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -497,6 +507,8 @@ Spruce 上次意外退出
 崩溃报告
 返回
 无法读取报告
+正在下载更新
+正在安装更新
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
@@ -561,6 +573,8 @@ Spruce 上次意外結束
 當機報告
 返回
 無法讀取報告
+正在下載更新
+正在安裝更新
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2362,3 +2376,19 @@ func (msgs Messages) SummaryFree(size string) string {
 		}
 	}
 }
+
+// UpdateDownloading says "Downloading update"
+// in the language the app shows under cx.
+//
+// In the narrow sidebar while an update downloads, beside the percentage.
+func UpdateDownloading(cx *core.Scope) string { return textFor(cx, textUpdateDownloading) }
+
+// UpdateDownloading is the package's UpdateDownloading in the language of msgs.
+func (msgs Messages) UpdateDownloading() string { return msgs.text(textUpdateDownloading) }
+
+// UpdateInstalling says "Installing update"
+// in the language the app shows under cx.
+func UpdateInstalling(cx *core.Scope) string { return textFor(cx, textUpdateInstalling) }
+
+// UpdateInstalling is the package's UpdateInstalling in the language of msgs.
+func (msgs Messages) UpdateInstalling() string { return msgs.text(textUpdateInstalling) }
