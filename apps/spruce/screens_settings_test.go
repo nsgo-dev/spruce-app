@@ -20,7 +20,7 @@ import (
 	"spruce/apps/spruce/internal/ui/testlang"
 )
 
-// TestScreensSettings shows each tab of the 设置 page (自动清理 with its rules off and two of them on), the line under 空间不足时提醒我 when notifications are refused, 登录时启动 waiting for approval in Login Items, a number out of range on 清理, the CPU thresholds off with their alert, the question before fewer days of history delete records and the reset dialog, for comparison with the design.
+// TestScreensSettings shows each tab of the 设置 page (自动清理 with its rules off and two of them on), the line over the alerts when notifications are refused, 登录时启动 waiting for approval in Login Items, a number out of range on 清理, the CPU thresholds off with their alert, the looks of an indicator, the question before fewer days of history delete records and the reset dialog, for comparison with the design.
 func TestScreensSettings(t *testing.T) {
 	const wait = 10 * time.Second
 	fakes := storefake.New(t.TempDir())
@@ -37,6 +37,7 @@ func TestScreensSettings(t *testing.T) {
 	fakes.Runs = []history.Run{
 		{ID: "r1", Kind: history.KindSmartScan, StartedAt: time.Now().Add(-3 * 24 * time.Hour)},
 		{ID: "r2", Kind: history.KindSmartScan, StartedAt: time.Now().Add(-45 * 24 * time.Hour)},
+		{ID: "r4", Kind: history.KindAuto, Rule: "app-caches", StartedAt: time.Now().Add(-26 * time.Hour)},
 		{ID: "r3", Kind: history.KindMaintenance, StartedAt: time.Now().Add(-90 * 24 * time.Hour)},
 	}
 	svc := settingsfake.New("/Users/me/Library/Application Support/Spruce")
@@ -55,13 +56,6 @@ func TestScreensSettings(t *testing.T) {
 	a.WaitFor("id:section-permissions >> text:未授权", wait)
 	a.Screenshot("settings-general")
 
-	// 空间不足时提醒我 asks for notifications as it is turned on; refused, the switch stays on and says how to allow them.
-	a.Press("role:switch 空间不足时提醒我")
-	a.WaitFor("id:notify-denied", wait)
-	a.Screenshot("settings-notify-denied")
-	a.Press("role:switch 空间不足时提醒我")
-	a.WaitForGone("id:notify-denied", wait)
-
 	// macOS registered Spruce to open at login but waits for the user to allow it.
 	svc.SetUpdateErr(app.ErrLoginNeedsApproval)
 	a.Press("role:switch 登录时启动 Spruce")
@@ -69,9 +63,22 @@ func TestScreensSettings(t *testing.T) {
 	a.Screenshot("settings-login-approval")
 	svc.SetUpdateErr(nil)
 
+	a.Press("id:language-list")
+	a.WaitFor("id:language-ko", wait)
+	a.Advance(time.Second)
+	a.Screenshot("settings-language")
+	a.Key("Escape")
+	a.WaitForGone("id:language-ko", wait)
+
 	a.Press("id:tab-tray")
 	a.WaitFor("id:section-tray-app", wait)
 	a.Screenshot("settings-tray")
+	a.Press("id:tray-cpu-list")
+	a.WaitFor("id:tray-cpu-style-lights", wait)
+	a.Advance(time.Second)
+	a.Screenshot("settings-tray-looks")
+	a.Key("Escape")
+	a.WaitForGone("id:tray-cpu-style-lights", wait)
 
 	a.Press("id:tab-auto")
 	a.WaitFor("id:rule-app-caches-status", wait)
@@ -95,19 +102,21 @@ func TestScreensSettings(t *testing.T) {
 	a.WaitFor("id:large-file-min-error", wait)
 	a.Screenshot("settings-cleanup-invalid")
 
-	a.Press("id:tab-health")
+	a.Press("id:tab-alerts")
 	a.WaitFor("id:section-health", wait)
-	a.Screenshot("settings-health")
-	a.Press("role:switch 启用高 CPU 提醒")
+	a.Screenshot("settings-alerts")
+	// 空间不足时提醒我 asks for notifications as it is turned on; refused, the switch stays on and a line over all the alerts says how to allow them.
+	a.Press("role:switch 空间不足时提醒我")
+	a.WaitFor("id:notify-denied", wait)
+	a.Press("role:switch 高 CPU 占用时提醒我")
 	a.WaitUntil(wait, func() bool { return !a.Enabled("role:adjustable 持续时间") })
 	a.Advance(time.Second)
-	a.Screenshot("settings-health-off")
-	a.Press("role:switch 启用高 CPU 提醒")
+	a.Screenshot("settings-notify-denied")
+	a.Press("role:switch 高 CPU 占用时提醒我")
 	a.WaitUntil(wait, func() bool { return a.Enabled("role:adjustable 持续时间") })
 
-	a.Press("id:tab-history")
+	a.Press("id:tab-general")
 	a.WaitFor("id:section-history", wait)
-	a.Screenshot("settings-history")
 	a.Clear("id:retention-days-field")
 	a.Type("id:retention-days-field", "30")
 	a.Submit("id:retention-days-field")
@@ -117,7 +126,7 @@ func TestScreensSettings(t *testing.T) {
 	a.WaitForGone("id:retention-dialog", wait)
 
 	a.Press("id:tab-about")
-	a.WaitFor("id:license-list", wait)
+	a.WaitFor("id:show-notices", wait)
 	a.Screenshot("settings-about")
 
 	a.Press("id:tab-general")
@@ -130,9 +139,12 @@ func TestScreensSettings(t *testing.T) {
 
 	// At the window's smallest size the rows keep their controls on the right and wrap their descriptions.
 	a.Resize(960, 680)
-	a.Press("id:tab-health")
+	a.Press("id:tab-general")
+	a.WaitFor("id:section-general", wait)
+	a.Screenshot("settings-general-narrow")
+	a.Press("id:tab-alerts")
 	a.WaitFor("id:section-health", wait)
-	a.Screenshot("settings-health-narrow")
+	a.Screenshot("settings-alerts-narrow")
 	a.Press("id:tab-cleanup")
 	a.WaitFor("id:exclusions-list", wait)
 	a.Screenshot("settings-cleanup-narrow")
@@ -161,6 +173,25 @@ func TestScreensSettings(t *testing.T) {
 	a.Press("id:tray-wide")
 	a.Settle()
 	a.Screenshot("settings-tray-all")
+
+	// The same in the dark.
+	a.Press("id:tab-general")
+	a.WaitFor("id:appearance-dark", wait)
+	a.Press("id:appearance-dark")
+	for _, tab := range []string{"general", "tray", "auto", "alerts"} {
+		a.Press("id:tab-" + tab)
+		a.WaitFor("id:settings-tab-"+tab, wait)
+		if tab == "tray" {
+			a.Press("id:tray-cpu-list")
+			a.WaitFor("id:tray-cpu-style-lights", wait)
+		}
+		a.Advance(time.Second)
+		a.Screenshot("settings-dark-" + tab)
+		if tab == "tray" {
+			a.Key("Escape")
+			a.WaitForGone("id:tray-cpu-style-lights", wait)
+		}
+	}
 }
 
 // TestScreensAbout shows 关于 laid out for macOS and for Windows: in a copy without an updater, with the update switches off in both appearances, a new version found with the checks on, the licences' full texts, and headless, as the platform's own updater answers on a target, an update while it downloads, ready, and after its install failed.
@@ -287,6 +318,8 @@ func TestScreensSettingsInEnglish(t *testing.T) {
 	a.WaitFor("id:sidebar", wait)
 	a.Press("id:nav-settings")
 	a.WaitFor("id:language >> text:语言", wait)
+	a.Press("id:language-list")
+	a.WaitFor("id:language-en", wait)
 	a.Press("id:language-en")
 	a.WaitFor("id:language >> text:Language", wait)
 	a.Find("role:tab General")
@@ -296,7 +329,7 @@ func TestScreensSettingsInEnglish(t *testing.T) {
 	a.Resize(960, 680)
 	for _, tab := range []struct{ id, shows string }{
 		{"general", "Check regularly in the background"}, {"tray", "Indicators"}, {"auto", "Old app caches"}, {"cleanup", "Excluded folders"},
-		{"health", "Alert me about high CPU use"}, {"history", "Days to keep"}, {"about", "Check for updates…"},
+		{"alerts", "Alert me about high CPU use"}, {"about", "Check for updates…"},
 	} {
 		a.Press("id:tab-" + tab.id)
 		a.WaitFor("id:settings-tab-"+tab.id+" >> text:"+tab.shows, wait)
@@ -307,6 +340,8 @@ func TestScreensSettingsInEnglish(t *testing.T) {
 		a.Screenshot("settings-en-" + tab.id)
 	}
 	a.Press("id:tab-general")
+	a.Press("id:language-list")
+	a.WaitFor("id:language-zh-Hans", wait)
 	a.Press("id:language-zh-Hans")
 	a.WaitFor("role:switch 登录时启动 Spruce", wait)
 }

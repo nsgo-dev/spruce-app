@@ -208,17 +208,36 @@ func RuleDescription(m locales.Messages, f format.Format, id rules.ID) string {
 	return ""
 }
 
-// RuleStatusText is the grey line under an automatic rule: when it is on, its last run (which does not depend on a check result) or that it has not run yet; when it is off, what it would take from the current result, or that a check will tell while there is no result (hasResult false) or the controller does not report the rule (st nil).
-func RuleStatusText(m locales.Messages, f format.Format, on bool, st *app.RuleStatus, hasResult bool, now time.Time) string {
+// RuleStatusText is the line under an automatic rule's title, and the size in it: when it is on, its last run (which does not depend on a check result) or that it has not run yet; when it is off, what it would take from the current result, or that a check will tell while there is no result (hasResult false) or the controller does not report the rule (st nil).
+func RuleStatusText(m locales.Messages, f format.Format, on bool, st *app.RuleStatus, hasResult bool, now time.Time) (line, size string) {
 	switch {
 	case on && st != nil && !st.LastRun.IsZero():
-		return m.RuleLastRun(f.Relative(st.LastRun, now), format.Bytes(st.LastTrashed), f.Trash())
+		size = format.Bytes(st.LastTrashed)
+		return m.RuleLastRun(f.Relative(st.LastRun, now), size, f.Trash()), size
 	case on:
-		return m.RuleNotRunYet()
+		return m.RuleNotRunYet(), ""
 	case st == nil || !hasResult:
-		return m.RuleAwaitsCheck()
+		return m.RuleAwaitsCheck(), ""
+	case st.Matching == 0:
+		return m.RuleNothing(), ""
 	}
-	return m.RuleMatching(st.Matching, format.Bytes(st.MatchingBytes))
+	size = format.Bytes(st.MatchingBytes)
+	return m.RuleMatching(st.Matching, size), size
+}
+
+// LastRuleRuns is the ID of the last run of each automatic rule in runs, by the rule's.
+func LastRuleRuns(runs []history.Run) map[string]string {
+	last := map[string]history.Run{}
+	for _, r := range runs {
+		if r.Kind == history.KindAuto && r.Rule != "" && r.StartedAt.After(last[r.Rule].StartedAt) {
+			last[r.Rule] = r
+		}
+	}
+	ids := make(map[string]string, len(last))
+	for rule, r := range last {
+		ids[rule] = r.ID
+	}
+	return ids
 }
 
 // RuleStatusOf returns the status of rule id in st, nil when the controller does not report the rule. It does not depend on st.Result: the last run of a rule is known without a check result.
@@ -318,7 +337,7 @@ func Version(m locales.Messages, v string) string {
 	return m.AboutVersion(v)
 }
 
-// UpdateStatusText is the line under 新版本: what the updater is doing (checking says a check is under way), the version it found, else when it last checked.
+// UpdateStatusText is the line under the version: what the updater is doing (checking says a check is under way), the version it found, else when it last checked.
 func UpdateStatusText(m locales.Messages, f format.Format, st updater.State, checking bool, now time.Time) string {
 	switch {
 	case st.Phase == updater.PhaseDownloading && st.Total > 0:

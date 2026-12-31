@@ -40,6 +40,8 @@ func TestTheChosenLanguageApplies(t *testing.T) {
 		if got := language(); got != want {
 			t.Errorf("stored %q shows %q, want %q", stored, got, want)
 		}
+		a.WaitFor("id:language-list", wait)
+		a.Press("id:language-list")
 		a.WaitFor("id:language-en", wait)
 		a.Press("id:language-en")
 		a.WaitUntil(wait, func() bool { return language() == "en" })
@@ -68,6 +70,8 @@ func TestChangingTheLanguageWhileRunning(t *testing.T) {
 		t.Errorf("the toast says %q", got)
 	}
 
+	a.WaitFor("id:language-list", wait)
+	a.Press("id:language-list")
 	a.WaitFor("id:language-en", wait)
 	a.Press("id:language-en")
 	header("Settings")
@@ -105,6 +109,8 @@ func TestChangingTheLanguageWhileRunning(t *testing.T) {
 
 	// And back.
 	a.ChooseMenu("Spruce", "Settings…")
+	a.WaitFor("id:language-list", wait)
+	a.Press("id:language-list")
 	a.WaitFor("id:language-zh-Hans", wait)
 	a.Press("id:language-zh-Hans")
 	header("设置")

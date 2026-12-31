@@ -11,15 +11,13 @@ import (
 	"spruce/apps/spruce/internal/ui/store"
 )
 
-func historyTab(cx *core.Scope, st *store.Settings, clearRef *core.Ref, onClear func()) []core.Node {
-	limits := st.Limits()
-	return []core.Node{
-		group(nil, "section-history",
-			retentionSetting{Range: limits.RetentionDays},
-			row{Label: locales.ClearHistoryLabel, Description: locales.ClearHistoryDescription, TestID: "clear-history",
-				Control: []core.Node{kit.Button{TextFunc: text(locales.ClearHistoryButton).in(cx), Variant: kit.ButtonGhost, Ref: clearRef, OnPress: onClear, TestID: "clear-history-button"}}},
-		),
-	}
+// historyGroup is how long 操作历史 keeps its records, and the button (clearRef) that deletes them all, which asks first through onClear.
+func historyGroup(cx *core.Scope, st *store.Settings, clearRef *core.Ref, onClear func()) core.Node {
+	return group(nil, "section-history",
+		retentionSetting{Range: st.Limits().RetentionDays},
+		row{Label: locales.ClearHistoryLabel, Description: locales.ClearHistoryDescription, TestID: "clear-history",
+			Control: []core.Node{kit.Button{TextFunc: text(locales.ClearHistoryButton).in(cx), Variant: kit.ButtonGhost, Ref: clearRef, OnPress: onClear, TestID: "clear-history-button"}}},
+	)
 }
 
 // retentionSetting is 保留天数. Fewer days delete the records older than that at once, which cannot be undone, so the number is saved only on Return or as the field loses the focus, and only after a question when it would delete records the history holds; more days left typed in the field are also saved as it goes.

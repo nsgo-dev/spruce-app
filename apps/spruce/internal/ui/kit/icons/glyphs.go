@@ -66,6 +66,12 @@ var glyphs = map[string]glyph{
 	"dash": {paths: `<path d="M6 12h12"/>`},
 	// CPU alert banner.
 	"alert": {paths: `<path d="M10.8 4.4L3.4 17.6A1.4 1.4 0 0 0 4.6 19.7h14.8a1.4 1.4 0 0 0 1.2-2.1L13.2 4.4a1.4 1.4 0 0 0-2.4 0z" fill="currentColor" fill-opacity="0.22"/><path d="M12 9.5v4.2M12 16.6h.01"/>`},
+	// Notifications.
+	"bell": {paths: `<path d="M6.2 10.3a5.8 5.8 0 0 1 11.6 0c0 4.4 1.9 5.9 1.9 5.9H4.3s1.9-1.5 1.9-5.9z" fill="currentColor" fill-opacity="0.2"/><path d="M10.1 19.6a2.2 2.2 0 0 0 3.8 0"/>`},
+	// Power from the wall.
+	"plug": {paths: `<path d="M9 3.4v4M15 3.4v4M12 16.8v3.8"/><path d="M6.4 7.4h11.2v3.8a5.6 5.6 0 0 1-11.2 0z" fill="currentColor" fill-opacity="0.2"/>`},
+	// Opens in the browser.
+	"external": {paths: `<path d="M7.5 16.5l9-9M9 7.5h7.5V15"/>`},
 	// Error empty state.
 	"error": {paths: `<circle cx="12" cy="12" r="8.8" fill="currentColor" fill-opacity="0.2"/><path d="M12 8v4.8M12 16.2h.01"/>`},
 	// Remove from a list.

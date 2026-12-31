@@ -181,9 +181,12 @@ const (
 	SettingsTray    SettingsTab = "tray"
 	SettingsAuto    SettingsTab = "auto"
 	SettingsCleanup SettingsTab = "cleanup"
+	SettingsAlerts  SettingsTab = "alerts"
+	SettingsAbout   SettingsTab = "about"
+
+	// SettingsHealth and SettingsHistory are what a link to the CPU alert or to the kept history asks for: GoSettings opens the tab that holds it.
 	SettingsHealth  SettingsTab = "health"
 	SettingsHistory SettingsTab = "history"
-	SettingsAbout   SettingsTab = "about"
 )
 
 // DevTab is a tab of the 开发者 view.

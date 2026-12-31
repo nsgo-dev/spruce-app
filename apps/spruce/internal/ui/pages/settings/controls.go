@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"math"
 	"strconv"
 	"time"
@@ -19,7 +20,8 @@ var rowPadding = core.Symmetric(12, 18)
 
 // row is one setting in a group: the label and its description on the left, the control on the right, and the lines saying a save failed (Error, in the warning color, announced at once) or was adjusted (Note, announced politely).
 type row struct {
-	Glyph              string
+	// Icon, before the label, is for the rows of a compact list, one line each.
+	Icon               core.Node
 	Label, Description text
 	// Below are lines under the description, such as a rule's status.
 	Below       []core.Node
@@ -32,16 +34,15 @@ type row struct {
 	TestID string
 }
 
-// wideRowText is the least a Wide row's text keeps beside its control: a label of a word or two.
-const wideRowText core.Points = 96
+// wideRowText is the least a Wide row's text keeps beside its control: a label of a word or two. textWidth is the most a line of a row's description takes, so it stays easy to read in a wide window.
+const (
+	wideRowText core.Points = 96
+	textWidth   core.Points = 600
+)
 
 // Render implements core.Node.
 func (r row) Render(cx *core.Scope) core.Node {
 	p := kit.PaletteOf(cx)
-	var icon core.Node
-	if r.Glyph != "" {
-		icon = kit.Glyph{Name: r.Glyph, Size: 17, Color: p.TextSecondary}
-	}
 	words := rowText(cx, p, r.Label, r.Description, r.Below, r.Error, r.Note, r.TestID)
 	control := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink}
 	if r.Wide {
@@ -52,9 +53,9 @@ func (r row) Render(cx *core.Scope) core.Node {
 		StyleFunc: func() core.Style {
 			st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 24, MinHeight: core.Pt(56), Padding: rowPadding, Transition: rowFade}
 			if r.Wide {
-				st.Wrap, st.RowGap, st.JustifyContent = core.Wrap, 8, core.JustifyEnd
+				st.Wrap, st.RowGap, st.JustifyContent, st.AlignContent = core.Wrap, 8, core.JustifyEnd, core.AlignCenter
 			}
-			if r.Glyph != "" {
+			if r.Icon != nil {
 				st.Gap, st.MinHeight, st.Padding = 10, core.Pt(44), core.Symmetric(4, 18)
 			}
 			if r.Disabled != nil && r.Disabled() {
@@ -62,7 +63,7 @@ func (r row) Render(cx *core.Scope) core.Node {
 			}
 			return st
 		},
-		Children: []core.Node{icon, words, core.View{Style: control, Children: r.Control}}}
+		Children: []core.Node{r.Icon, words, core.View{Style: control, Children: r.Control}}}
 }
 
 // rowFade is how a row dims as its control turns off and back.
@@ -81,7 +82,7 @@ func rowText(cx *core.Scope, p kit.Palette, label, description text, below []cor
 
 // lineStyle is a description or note line under a row's label.
 func lineStyle(c core.Color) core.Style {
-	return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, LineHeightMultiple: 1.4, Color: c}
+	return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontSmall, LineHeightMultiple: 1.4, MaxWidth: core.Pt(textWidth), Color: c}
 }
 
 // noteLine is a row's line in the secondary color that is there only while Text returns something, announced politely as it appears (.setting-note, role=status).
@@ -104,21 +105,28 @@ func equalString(a, b string) bool { return a == b }
 
 // option is one choice of a choiceSetting.
 type option struct {
-	Value  string
-	Label  text
+	Value string
+	Label text
+	// Sample shows what the option looks like, in the list of a choice with a Field.
+	Sample func(cx *core.Scope) core.Node
 	TestID string
 }
 
-// choiceSetting is a segmented choice saved as soon as the user picks an option.
+// choiceSetting is a choice saved as soon as the user picks an option: side by side, or, with ListWidth, from the list a field that wide opens.
 type choiceSetting struct {
-	BeforeSwitch       core.Node
-	KeepChoices        bool
-	Glyph              string
-	Enable             Field[bool]
-	SwitchLabel        text
+	Icon core.Node
+	// Enable, when set, is the switch at the end of the row that turns on what the choice is about, named SwitchLabel; the choice and BeforeSwitch are there only while it is on, and with KeepChoices stay, disabled, while it is off.
+	Enable       Field[bool]
+	SwitchLabel  text
+	BeforeSwitch core.Node
+	KeepChoices  bool
+
 	Field              Field[string]
 	Label, Description text
-	Options            []option
+	// Below are lines under the description.
+	Below     []core.Node
+	Options   []option
+	ListWidth core.Points
 	// Disabled, when set, turns the choice off and dims its row while it reports true.
 	Disabled func() bool
 	TestID   string
@@ -128,7 +136,7 @@ type choiceSetting struct {
 func (c choiceSetting) Render(cx *core.Scope) core.Node {
 	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalString, locales.AdjustedTo)
 	disabled := func() bool { return c.Disabled != nil && c.Disabled() }
-	r := row{Glyph: c.Glyph, Label: c.Label, Description: c.Description, Error: s.errorText, Note: s.noteText, Disabled: c.Disabled, Wide: true, TestID: c.TestID}
+	r := row{Icon: c.Icon, Label: c.Label, Description: c.Description, Below: c.Below, Error: s.errorText, Note: s.noteText, Disabled: c.Disabled, Wide: true, TestID: c.TestID}
 	if c.Enable.Get != nil {
 		enabled := newSetting(cx, store.Use(cx).Settings, c.Enable, 0, equalBool, func(cx *core.Scope, v bool) string { return AdjustedSwitch(locales.For(cx), v) })
 		disabled = func() bool { return !enabled.value() }
@@ -143,7 +151,7 @@ func (c choiceSetting) Render(cx *core.Scope) core.Node {
 		})}
 	}
 	control := core.View{StyleFunc: func() core.Style {
-		st := core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}
+		st := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}
 		if c.Enable.Get != nil && !c.KeepChoices && disabled() {
 			st.Display = core.DisplayNone
 		}
@@ -152,10 +160,16 @@ func (c choiceSetting) Render(cx *core.Scope) core.Node {
 		options := make([]kit.Option[string], len(c.Options))
 		for i, o := range c.Options {
 			options[i] = kit.Option[string]{Value: o.Value, Label: o.Label(cx), TestID: o.TestID}
+			if o.Sample != nil {
+				options[i].Sample = o.Sample(cx)
+			}
+		}
+		if c.ListWidth > 0 {
+			return kit.Select[string]{Label: c.Label(cx), Options: options, Value: s.value, OnChange: s.change, Disabled: disabled, Width: c.ListWidth, ListSamples: true, Plain: true, TestID: c.TestID + "-list"}
 		}
 		return kit.Segmented[string]{Label: c.Label(cx), Options: options, Value: s.value, OnChange: s.change, Disabled: disabled}
-	})}}
-	r.Control = append([]core.Node{control, c.BeforeSwitch}, r.Control...)
+	}), c.BeforeSwitch}}
+	r.Control = append([]core.Node{control}, r.Control...)
 	return r
 }
 
@@ -173,7 +187,9 @@ type switchSetting struct {
 }
 
 // Render implements core.Node.
-func (c switchSetting) Render(cx *core.Scope) core.Node {
+func (c switchSetting) Render(cx *core.Scope) core.Node { return c.row(cx) }
+
+func (c switchSetting) row(cx *core.Scope) row {
 	s := newSetting(cx, store.Use(cx).Settings, c.Field, 0, equalBool, func(cx *core.Scope, v bool) string { return AdjustedSwitch(locales.For(cx), v) })
 	change := func(v bool) {
 		s.change(v)
@@ -190,6 +206,29 @@ func (c switchSetting) Render(cx *core.Scope) core.Node {
 	}))
 	return row{Label: c.Label, Description: c.Description, Below: c.Below, Error: s.errorText, Note: s.noteText, TestID: c.TestID,
 		Control: control}
+}
+
+// alertAt is a switch for an alert with, left of it, the number the alert watches for, which is off while the alert is.
+type alertAt struct {
+	Alert switchSetting
+	At    numberSetting
+}
+
+// Render implements core.Node.
+func (c alertAt) Render(cx *core.Scope) core.Node {
+	r, at := c.Alert.row(cx), c.At.row(cx)
+	failed, noted := r.Error, r.Note
+	r.Error = func() string { return cmp.Or(failed(), at.Error()) }
+	r.Note = func() string { return cmp.Or(noted(), at.Note()) }
+	field := core.View{StyleFunc: func() core.Style {
+		st := core.Style{Transition: rowFade}
+		if c.At.Disabled != nil && c.At.Disabled() {
+			st.Opacity = core.Alpha(0.45)
+		}
+		return st
+	}, Children: at.Control}
+	r.Control = append([]core.Node{field}, r.Control...)
+	return r
 }
 
 // statusLine is a grey line under a row's description that follows text.
@@ -262,7 +301,9 @@ type numberSetting struct {
 }
 
 // Render implements core.Node.
-func (c numberSetting) Render(cx *core.Scope) core.Node {
+func (c numberSetting) Render(cx *core.Scope) core.Node { return c.row(cx) }
+
+func (c numberSetting) row(cx *core.Scope) row {
 	debounce := saveDebounce
 	if c.Confirm != nil {
 		debounce = 0

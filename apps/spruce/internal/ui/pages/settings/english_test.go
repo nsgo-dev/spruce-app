@@ -27,7 +27,8 @@ func TestSafetyTextsInEnglish(t *testing.T) {
 		{en.ClearHistoryDescription(), "Deletes all history records, which can't be recovered."},
 		{en.RetentionDescription(), "Older history records are deleted automatically."},
 		{en.ResetDescription(), "All settings will go back to their initial values, excluded folders and search locations will be cleared or restored to their defaults, and “Open Spruce at login” and the automatic cleanup rules will be turned off. The history isn't affected."},
-		{en.AutoIntro(trash), "Automatic cleanup only moves files to the " + trash + ". It never runs commands and never deletes anything permanently. Every run is recorded in the history, and items can be put back until the " + trash + " is emptied. It runs only while the computer is plugged in and not busy. Items you put back aren't cleaned automatically again."},
+		{en.AutoOnlyTrash(trash), "Only moves files to the " + trash + ". It never runs commands and never deletes anything permanently"},
+		{en.AutoPutBack(trash), "Every run is recorded in the history. Items can be put back until the " + trash + " is emptied, and what you put back isn't cleaned automatically again"},
 		{RuleDescription(en, enFormat, rules.AppCaches), "Every week, moves app caches that haven't changed for 30 days to the " + trash + ". Caches of running apps are left alone."},
 		{RuleDescription(en, enFormat, rules.Installers), "Every day, moves installers and disk images (.dmg, .pkg) in Downloads that are more than 7 days old and whose app is already installed to the " + trash + ". Archives, system images and files in other folders are left alone, as are those that are mounted or for which Spruce can't tell whether they are mounted."},
 		{RuleDescription(en, enFormat, rules.BuildOutput), "Every week, moves build output such as node_modules and target in projects that haven't changed for 90 days to the " + trash + ". Projects with uncommitted changes, with a Git status that can't be determined, or with files under version control in the build output folder are left alone. Projects that aren't Git repositories are judged by the time of their last change."},
@@ -44,8 +45,12 @@ func TestSafetyTextsInEnglish(t *testing.T) {
 func TestTextsInEnglish(t *testing.T) {
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
 	trash := enFormat.Trash()
+	status := func(on bool, st *app.RuleStatus, hasResult bool) string {
+		line, _ := RuleStatusText(en, enFormat, on, st, hasResult, now)
+		return line
+	}
 	matching := func(n int) string {
-		return RuleStatusText(en, enFormat, false, &app.RuleStatus{Matching: n, MatchingBytes: 3 << 30}, true, now)
+		return status(false, &app.RuleStatus{Matching: n, MatchingBytes: 3 << 30}, true)
 	}
 	found := updater.Release{Version: "0.5.0"}
 	update := func(st updater.State, checking bool) string {
@@ -53,10 +58,11 @@ func TestTextsInEnglish(t *testing.T) {
 	}
 	for _, c := range []struct{ got, want string }{
 		{matching(1), "Matching now: 1 item, " + format.Bytes(3<<30)},
+		{matching(0), "Nothing matches now"},
 		{matching(12), "Matching now: 12 items, " + format.Bytes(3<<30)},
-		{RuleStatusText(en, enFormat, true, &app.RuleStatus{LastRun: now.Add(-2 * time.Hour), LastTrashed: 1 << 30}, false, now), "Last run: 2 hours ago, moved " + format.Bytes(1<<30) + " to the " + trash},
-		{RuleStatusText(en, enFormat, true, nil, true, now), "Hasn't run yet. Runs at the next background check"},
-		{RuleStatusText(en, enFormat, false, nil, true, now), "Matching items show after a check"},
+		{status(true, &app.RuleStatus{LastRun: now.Add(-2 * time.Hour), LastTrashed: 1 << 30}, false), "Last run: 2 hours ago, moved " + format.Bytes(1<<30) + " to the " + trash},
+		{status(true, nil, true), "Hasn't run yet. Runs at the next background check"},
+		{status(false, nil, true), "Matching items show after a check"},
 		{RangeText(en, app.SettingRange{Min: 7, Max: 3650}), "Enter a whole number from 7 to 3650"},
 		{en.DaysValue(1), "1 day"},
 		{en.DaysValue(30), "30 days"},

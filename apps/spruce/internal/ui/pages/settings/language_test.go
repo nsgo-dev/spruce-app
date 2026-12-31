@@ -29,15 +29,14 @@ func (p *page) speak(lang string) {
 // A change of language writes the page again at once and keeps what the user is in the middle of: a number that is not saved, and why a save failed.
 func TestTheLanguageChangesInPlace(t *testing.T) {
 	svc := settingsfake.New(dataDir)
-	svc.Stored.General.LowDiskAlert = true
 	p := start(t, options{svc: svc})
 	svc.SetUpdateErr(&app.Error{Msg: msg.New("app.unknownMessage", nil)})
 	p.Press("role:switch 登录时启动 Spruce")
 	if got := p.WaitFor("id:launch-at-login-error", wait).Text; got != "没有更多信息" {
 		t.Errorf("error %q", got)
 	}
-	p.Clear("id:low-disk-threshold-field")
-	p.Type("id:low-disk-threshold-field", "9999")
+	p.Clear("id:retention-days-field")
+	p.Type("id:retention-days-field", "9999")
 
 	p.speak("en")
 	p.Find("role:tab General")
@@ -48,14 +47,11 @@ func TestTheLanguageChangesInPlace(t *testing.T) {
 	if got := p.text("launch-at-login-error"); got != "No details available" {
 		t.Errorf("error %q in English", got)
 	}
-	if got := p.field("low-disk-threshold"); got != "9999" {
+	if got := p.field("retention-days"); got != "9999" {
 		t.Errorf("the number typed is %q after the change", got)
 	}
-	if got := p.text("low-disk-threshold-error"); got != "Enter a whole number from 1 to 500" {
+	if got := p.text("retention-days-error"); got != "Enter a whole number from 7 to 3650" {
 		t.Errorf("range %q", got)
-	}
-	if got := p.Find("id:section-background").Props.Label; got != "Background checks" {
-		t.Errorf("the group is %q", got)
 	}
 
 	p.speak("zh-Hans")
@@ -71,7 +67,7 @@ func TestEveryTabInEnglish(t *testing.T) {
 	for _, goos := range []string{"darwin", "windows"} {
 		p := start(t, options{goos: goos, updater: selfManaged, logs: dataDir + "/logs", diagnostics: &exporter{}})
 		p.speak("en")
-		for _, tab := range []string{"general", "tray", "auto", "cleanup", "health", "history", "about"} {
+		for _, tab := range []string{"general", "tray", "auto", "cleanup", "alerts", "about"} {
 			p.tab(tab)
 			var check func(v *nsgotest.View)
 			check = func(v *nsgotest.View) {
@@ -98,7 +94,6 @@ func TestQuestionsInEnglish(t *testing.T) {
 	p := start(t, options{fakes: fakes, svc: svc, diagnostics: &exporter{err: errors.New("disk full")}})
 	p.speak("en")
 
-	p.tab("history")
 	p.Clear("id:retention-days-field")
 	p.Type("id:retention-days-field", "30")
 	p.Submit("id:retention-days-field")
@@ -133,7 +128,7 @@ func TestLongerTextsFitTheSmallestWindow(t *testing.T) {
 		p := start(t, options{goos: goos, updater: selfManaged, logs: dataDir + "/logs", diagnostics: &exporter{}})
 		p.Resize(width, height)
 		p.speak("en-XA")
-		for _, tab := range []string{"general", "tray", "auto", "cleanup", "health", "history", "about"} {
+		for _, tab := range []string{"general", "tray", "auto", "cleanup", "alerts", "about"} {
 			p.tab(tab)
 			var check func(n *nsgotest.LayoutNode, inPage bool)
 			check = func(n *nsgotest.LayoutNode, inPage bool) {
@@ -177,7 +172,7 @@ func TestALanguageThatIsNotStoredSaysWhy(t *testing.T) {
 		})
 	})
 	p.Settle()
-	p.Press("id:language-en")
+	p.choose("language", "language-en")
 	p.Find("id:language >> text:Language")
 	close(release)
 	if got := p.WaitFor("id:language-error", wait).Text; got != "没有更多信息" {

@@ -46,7 +46,7 @@ func permissionsGroup(perm *store.Permission, windows bool) core.Node {
 						perm.Guide(func(_ maintenance.PermissionState, err error) { failed.Set(err != nil) })
 					}}
 			}}
-			return group(locales.PermissionsSection, "section-permissions",
+			return namedGroup(locales.PermissionsSection, "section-permissions",
 				row{Label: locales.FullDiskAccess, TestID: "full-disk-access",
 					Description: func(cx *core.Scope) string { return locales.FullDiskAccessDescription(cx, format.For(cx).Trash()) },
 					Error: func() string {

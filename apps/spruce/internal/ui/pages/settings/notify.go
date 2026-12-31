@@ -14,10 +14,10 @@ type notifyPermission struct {
 	state  *core.Signal[core.NotificationPermission]
 }
 
-// line says under a setting that sends notifications that the system lets none through, with the way to its settings, while on reports the setting on.
+// line says that the system lets no notification of Spruce through, with the way to its settings, while on reports that something would send one.
 func (n *notifyPermission) line(on func() bool) core.Node {
 	return inLanguage(func(cx *core.Scope) core.Node {
-		return shared.NotifyBlocked{Text: locales.NotifyDenied(cx), When: func() bool { return on() && n.denied() }, TestID: "notify-denied"}
+		return shared.NotifyBlocked{Text: locales.NotifyDenied(cx), When: func() bool { return on() && n.denied() }, Banner: true, TestID: "notify-denied"}
 	})
 }
 

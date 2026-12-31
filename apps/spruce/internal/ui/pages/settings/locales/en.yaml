@@ -14,19 +14,13 @@ tabAuto:
 tabCleanup:
   message: "Cleanup"
   description: "The tab of what the cleaning features look for and leave alone."
-tabHealth:
-  message: "Health"
-  description: "The tab of the alerts about processes that use a lot of CPU."
-tabHistory:
-  message: "History"
-  description: "The tab of how long the history is kept."
+tabAlerts: "Alerts"
 tabAbout: "About"
 
 followSystem:
   message: "Follow system"
   description: "The choice of an appearance or a language that is the system's own."
 appearanceLabel: "Appearance"
-appearanceDescription: "Use a light or dark appearance, or follow the system."
 appearanceLight: "Light"
 appearanceDark: "Dark"
 languageLabel: "Language"
@@ -42,14 +36,12 @@ keepInNotificationAreaDescription: "Spruce checks regularly in the background an
 keepInMenuBarLabel: "Keep running in the menu bar after the window closes"
 keepInMenuBarDescription: "Spruce checks regularly in the background and alerts you when space is low. When this is off, closing the window quits Spruce."
 
-backgroundSection: "Background checks"
 backgroundLabel: "Check regularly in the background"
 backgroundDescription: "Checks every few hours for space you can free. Runs only while the computer is plugged in and not busy, only reads, and never deletes anything."
 backgroundDescriptionWhileOpen: "While Spruce is open, checks every few hours for space you can free. Runs only while the computer is plugged in and not busy, only reads, and never deletes anything."
 
-alertsSection: "Alerts"
 lowDiskLabel: "Alert me when space is low"
-lowDiskDescription: "Sends a notification when the system disk has less free space than the value below."
+lowDiskDescription: "Sends a notification when the system disk has less free space than this value."
 alertThreshold:
   message: "Alert threshold"
   description: "The label of a value beyond which an alert is sent: gigabytes of free space, or a share of a processor core."
@@ -74,6 +66,7 @@ systemSettingsNotOpened: "Couldn’t open System Settings"
 checking: "Checking…"
 
 resetLabel: "Restore default settings"
+resetSummary: "All settings, folder lists and automatic cleanup rules"
 resetDescription: "All settings will go back to their initial values, excluded folders and search locations will be cleared or restored to their defaults, and “Open Spruce at login” and the automatic cleanup rules will be turned off. The history isn't affected."
 resetButton: "Restore defaults…"
 resetButtonLabel:
@@ -100,7 +93,7 @@ traySpaceOnly:
   description: "The free space of the disk without the Spruce icon."
 trayIconAndValue: "Icon and value"
 trayValueOnly: "Value only"
-trayChart: "Graph"
+trayChart: "Trend only"
 trayLights: "Colored dots"
 trayCPULabel: "Show CPU indicator"
 trayCPUDescription: "Shows live CPU use in the menu bar. Click it to see cores and processes."
@@ -118,11 +111,12 @@ trayDiskLabel: "Show disk indicator"
 trayDiskDescription: "Shows disk read and write speeds and free space in the menu bar."
 
 autoUnsupported: "Automatic cleanup isn't available on Windows yet. When an item doesn't fit in the Recycle Bin, Windows asks whether to delete it permanently, so with no one at the computer Spruce can't guarantee that items only move to the Recycle Bin."
-autoIntro: "Automatic cleanup only moves files to the {trash}. It never runs commands and never deletes anything permanently. Every run is recorded in the history, and items can be put back until the {trash} is emptied. It runs only while the computer is plugged in and not busy. Items you put back aren't cleaned automatically again."
+autoOnlyTrash: "Only moves files to the {trash}. It never runs commands and never deletes anything permanently"
+autoPutBack: "Every run is recorded in the history. Items can be put back until the {trash} is emptied, and what you put back isn't cleaned automatically again"
+autoWhenIdle: "Runs only while the computer is plugged in and not busy"
 autoRulesSection:
   message: "Rules"
   description: "The title over the automatic cleanup rules."
-notificationsSection: "Notifications"
 weeklySummaryLabel: "Weekly summary"
 weeklySummaryDescription: "Tells you every Monday how much was cleaned automatically."
 ruleAppCachesDescription: "Every week, moves app caches that haven't changed for 30 days to the {trash}. Caches of running apps are left alone."
@@ -138,6 +132,11 @@ ruleMatching:
   message: "{count, plural, one {Matching now: # item, {size}} other {Matching now: # items, {size}}}"
   description: "What a rule that is off would take now; size is their total, such as 1.2 GB."
 
+ruleNothing: "Nothing matches now"
+ruleShowRun:
+  message: "View"
+  description: "A link after a rule's last run that opens that run in the history."
+ruleShowRunLabel: "View the last run of {rule}"
 allCleanupsSection:
   message: "All cleaning features"
   description: "The title over settings that apply to every cleaning feature."
@@ -164,7 +163,6 @@ folderOnly: "Only folders can be added"
 folderMaximum: "{count, plural, one {# folder at most} other {# folders at most}}"
 folderAdjusted: "Duplicate or incomplete paths were removed from the list"
 
-cpuAlertSection: "High CPU alerts"
 cpuAlertLabel: "Alert me about high CPU use"
 cpuAlertDescription: "Alerts you when a process uses a lot of CPU for a long time. It only alerts you and doesn't end the process."
 cpuThresholdDescription: "Measured against a single processor core: 100% is one full core, 200% is two full cores."
@@ -174,7 +172,7 @@ minutes:
   message: "{count, number} min"
   description: "The value of a slider, from 1 to 120 minutes."
 
-retentionLabel: "Days to keep"
+retentionLabel: "Days to keep history"
 retentionDescription: "Older history records are deleted automatically."
 retentionTitle: "Keep fewer days of history?"
 retentionConfirm: "Delete records"
@@ -209,15 +207,11 @@ aboutVersion: "Version {version}"
 aboutDevelopmentVersion:
   message: "Development version"
   description: "Shown in place of aboutVersion by a build that has no version."
-aboutTagline: "A desktop tool for cleaning disks and maintaining your system."
 linkSite: "Website"
 linkReleaseNotes: "Release notes"
 linkReport: "Report a problem"
 browserNotOpened: "Couldn’t open the browser"
 updatesSection: "Updates"
-newVersion:
-  message: "New version"
-  description: "The label over what the updater is doing or found."
 checkForUpdates: "Check for updates…"
 updateDownloading: "Downloading"
 updateDownloadingPercent: "Downloading {percent, number}%"
@@ -239,11 +233,9 @@ logsFolder: "Logs"
 showInFileManager:
   message: "Show in {fileManager}"
   description: "fileManager is the system's name for it: Finder or File Explorer."
-privacySection: "Privacy"
 privacyLabel: "Settings and history are saved only on this computer and aren't uploaded"
 privacyDescription: "Checking for updates contacts GitHub."
 licensesTitle: "Open source licenses"
-licensesFull: "View full license texts"
 licensesClose: "Close"
 fontName:
   message: "{name} font"
@@ -258,7 +250,7 @@ diagnosticsMessage: "This saves the Spruce version, system information, your set
 diagnosticsFailed:
   message: "Couldn’t save the diagnostics: {reason}"
   description: "reason is a sentence without a full stop, or the system's own error."
-trayTrend: "Trend + value"
+trayTrend: "Trend and value"
 traySize: "Size"
 traySpacing: "Spacing"
 traySmall: "Small"

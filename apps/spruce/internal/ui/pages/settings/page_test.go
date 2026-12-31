@@ -106,11 +106,20 @@ func start(t *testing.T, o options) *page {
 	return p
 }
 
-// tab shows the page's tab (general, cleanup, health, history or about).
+// tab shows the page's tab (general, tray, auto, cleanup, alerts or about).
 func (p *page) tab(name string) {
 	p.t.Helper()
 	p.Press("id:tab-" + name)
 	p.WaitFor("id:settings-tab-"+name, wait)
+}
+
+// choose opens the list of the field of row and picks the option with the ID option.
+func (p *page) choose(row, option string) {
+	p.t.Helper()
+	p.Press("id:" + row + "-list")
+	p.WaitFor("id:"+option, wait)
+	p.Press("id:" + option)
+	p.WaitForGone("id:"+option, wait)
 }
 
 // updates waits until Update has been called n times and returns the last settings it received.
@@ -172,13 +181,13 @@ func TestSwitchesSaveTheirOwnFieldAtOnce(t *testing.T) {
 		t.Fatalf("general %+v", got)
 	}
 
-	p.tab("health")
-	p.Press("role:switch 启用高 CPU 提醒")
+	p.tab("alerts")
+	p.Press("role:switch 高 CPU 占用时提醒我")
 	if got := p.updates(4).Health; got != (enginesettings.HealthSettings{CPUThreshold: 40, SustainMinutes: 10, Enabled: false}) {
 		t.Fatalf("health %+v", got)
 	}
-	if p.checked("启用高 CPU 提醒") {
-		t.Error("启用高 CPU 提醒 is still on")
+	if p.checked("高 CPU 占用时提醒我") {
+		t.Error("高 CPU 占用时提醒我 is still on")
 	}
 }
 
@@ -194,7 +203,7 @@ func TestFollowsChangesFromElsewhereAndShowsWhatGoStored(t *testing.T) {
 	if svc.Gets() != gets+1 {
 		t.Errorf("read the settings %d times for one change", svc.Gets()-gets)
 	}
-	p.tab("health")
+	p.tab("alerts")
 	if got := p.valueText("提醒阈值"); got != "75%" {
 		t.Fatalf("threshold reads %q", got)
 	}
@@ -220,7 +229,7 @@ func TestRefusedSaveShowsTheReasonAndTheStoredValue(t *testing.T) {
 	svc.UpdateErr = errors.New("无法更改「登录时启动」")
 	p := start(t, options{svc: svc})
 	p.Press("role:switch 登录时启动 Spruce")
-	got := p.WaitFor("id:section-general >> id:launch-at-login-error", wait)
+	got := p.WaitFor("id:section-background >> id:launch-at-login-error", wait)
 	if got.Text != "无法更改「登录时启动」" {
 		t.Errorf("error %q", got.Text)
 	}
@@ -330,7 +339,7 @@ func TestOnlyTheLatestSaveCounts(t *testing.T) {
 
 func TestSlidersSaveOnceTheUserStops(t *testing.T) {
 	p := start(t, options{})
-	p.tab("health")
+	p.tab("alerts")
 	v := p.Find(p.slider("提醒阈值")).Props.Value
 	if v.Min != 20 || v.Max != 400 || v.Text != "40%" {
 		t.Fatalf("threshold %+v", v)
@@ -367,22 +376,22 @@ func TestSlidersSaveOnceTheUserStops(t *testing.T) {
 	}
 }
 
-// A threshold is off while its alert is: 提醒阈值 under 空间不足时提醒我, and the CPU sliders under 启用高 CPU 提醒.
+// A threshold is off while its alert is: 提醒阈值 under 空间不足时提醒我, and the CPU sliders under 高 CPU 占用时提醒我.
 func TestThresholdsFollowTheirAlert(t *testing.T) {
 	p := start(t, options{})
+	p.tab("alerts")
 	if p.Enabled("id:low-disk-threshold-field") {
 		t.Error("提醒阈值 is on while 空间不足时提醒我 is off")
 	}
 	p.Press("role:switch 空间不足时提醒我")
 	p.WaitUntil(wait, func() bool { return p.Enabled("id:low-disk-threshold-field") })
 
-	p.tab("health")
 	for _, name := range []string{"提醒阈值", "持续时间"} {
 		if !p.Enabled(p.slider(name)) {
 			t.Errorf("%s is off while the alert is on", name)
 		}
 	}
-	p.Press("role:switch 启用高 CPU 提醒")
+	p.Press("role:switch 高 CPU 占用时提醒我")
 	p.WaitUntil(wait, func() bool { return !p.Enabled(p.slider("提醒阈值")) && !p.Enabled(p.slider("持续时间")) })
 }
 
@@ -393,7 +402,7 @@ func TestClampedValueSaysSo(t *testing.T) {
 		return next
 	}
 	p := start(t, options{svc: svc})
-	p.tab("health")
+	p.tab("alerts")
 	p.AccessibilityAction(p.slider("提醒阈值"), core.ActionIncrement)
 	p.Advance(debounce)
 	note := p.WaitFor("id:section-health >> id:cpu-threshold-note", wait)
@@ -407,7 +416,6 @@ func TestClampedValueSaysSo(t *testing.T) {
 
 func TestNumbersAreValidatedBeforeTheyAreSaved(t *testing.T) {
 	p := start(t, options{})
-	p.tab("history")
 	if got := p.field("retention-days"); got != "180" {
 		t.Fatalf("retention shows %q", got)
 	}
@@ -487,7 +495,6 @@ func TestASlipOnTheWayIsNotSaved(t *testing.T) {
 
 func TestInvalidTextIsNotSavedOnBlur(t *testing.T) {
 	p := start(t, options{})
-	p.tab("history")
 	p.Clear("id:retention-days-field")
 	p.Type("id:retention-days-field", "5")
 	p.Key("Tab")
@@ -529,7 +536,6 @@ func TestSwitchingTabsSendsThePendingSave(t *testing.T) {
 // More days are saved on Return without a question.
 func TestLongerRetentionSavesOnReturn(t *testing.T) {
 	p := start(t, options{})
-	p.tab("history")
 	p.Clear("id:retention-days-field")
 	p.Type("id:retention-days-field", "365")
 	p.Advance(debounce)
@@ -549,7 +555,6 @@ func TestLongerRetentionSavesOnReturn(t *testing.T) {
 // A click on another tab or page does not take the focus, so nothing submits 保留天数: more days still typed are saved as the field goes, since they delete nothing; fewer are dropped rather than deleting records without asking.
 func TestRetentionLeftTypedIsSavedOnlyWhenItKeepsMore(t *testing.T) {
 	p := start(t, options{})
-	p.tab("history")
 	p.Clear("id:retention-days-field")
 	p.Type("id:retention-days-field", "365")
 	p.tab("about")
@@ -557,7 +562,7 @@ func TestRetentionLeftTypedIsSavedOnlyWhenItKeepsMore(t *testing.T) {
 		t.Fatalf("retention %d", got)
 	}
 
-	p.tab("history")
+	p.tab("general")
 	p.Clear("id:retention-days-field")
 	p.Type("id:retention-days-field", "30")
 	p.Post(func() { p.shown.Set(false) })
@@ -578,7 +583,7 @@ func TestShorterRetentionAsksFirst(t *testing.T) {
 		{ID: "c", Kind: history.KindMaintenance, StartedAt: wallClock.Add(-100 * day)},
 	}
 	p := start(t, options{fakes: fakes, mac: true})
-	p.tab("history")
+	p.tab("general")
 	p.Clear("id:retention-days-field")
 	p.Type("id:retention-days-field", "30")
 	p.Submit("id:retention-days-field")
@@ -682,7 +687,7 @@ func TestClearHistoryAfterConfirming(t *testing.T) {
 	fakes := storefake.New(t.TempDir())
 	fakes.Runs = []history.Run{{ID: "1", Kind: history.KindMaintenance}}
 	p := start(t, options{fakes: fakes})
-	p.tab("history")
+	p.tab("general")
 	gen := p.stores.History.Generation()
 	p.Press("id:clear-history-button")
 	p.WaitFor("id:clear-dialog", wait)
@@ -701,7 +706,7 @@ func TestClearHistoryCancel(t *testing.T) {
 	fakes := storefake.New(t.TempDir())
 	fakes.Runs = []history.Run{{ID: "1", Kind: history.KindMaintenance}}
 	p := start(t, options{fakes: fakes})
-	p.tab("history")
+	p.tab("general")
 	p.Press("id:clear-history-button")
 	p.WaitFor("id:clear-dialog", wait)
 	p.Press("id:confirm-cancel")
@@ -719,7 +724,7 @@ func TestEscapeWhileClearingKeepsTheDialog(t *testing.T) {
 	release := make(chan struct{})
 	fakes.ClearRelease = release
 	p := start(t, options{fakes: fakes})
-	p.tab("history")
+	p.tab("general")
 	p.Press("id:clear-history-button")
 	p.WaitFor("id:clear-dialog", wait)
 	p.Press("id:confirm-ok")
@@ -806,9 +811,6 @@ func TestAboutShowsTheVersionAndRevealsTheDataFolder(t *testing.T) {
 	p.tab("about")
 	p.Find("id:section-about >> text:版本 0.1.0")
 	p.Find("id:section-about >> text:\"" + dataDir + "\"")
-	for _, l := range settings.Licenses {
-		p.Find("id:license-list >> text:" + l.Name)
-	}
 	p.Press("id:reveal-data-dir")
 	p.WaitUntil(wait, func() bool { return len(p.files.Revealed()) == 1 })
 	if got := p.files.Revealed(); got[0] != dataDir {
@@ -845,7 +847,7 @@ func newerRelease(bool) core.UpdateCheck {
 		Releases: []core.UpdateRelease{{Version: "0.5.0", Page: links.Release("0.5.0"), Notes: []core.UpdateNotes{{Text: "- Faster"}}}}}
 }
 
-// status is the line under 新版本.
+// status is the line under the version.
 func (p *page) status(want string) {
 	p.t.Helper()
 	p.WaitFor("id:updates >> text:"+want, wait)
@@ -1066,12 +1068,20 @@ func TestLogsRow(t *testing.T) {
 	p.WaitUntil(wait, func() bool { return slices.Equal(p.files.Revealed(), []string{dataDir + "/logs"}) })
 }
 
-// 查看许可全文 shows what nsgo build collected, and is not there in a build without it.
+// 开源许可 opens the libraries with their licences in every build, over the full texts nsgo build collected.
 func TestLicenceTexts(t *testing.T) {
 	p := start(t, options{})
 	p.tab("about")
-	if p.Exists("id:show-notices") {
-		t.Error("查看许可全文 shows without the texts")
+	if p.Exists("id:license-list") {
+		t.Error("the libraries show before 开源许可 is pressed")
+	}
+	p.Press("id:show-notices")
+	p.WaitFor("id:license-list", wait)
+	for _, l := range settings.Licenses {
+		p.Find("id:license-list >> text:" + l.Name)
+		if len(p.Query("id:license-list >> text:"+l.License)) == 0 {
+			t.Errorf("%s has no licence", l.Name)
+		}
 	}
 	core.SetBundledThirdPartyNotices("Third-party notices\n\nNSGo\nApache License\n")
 	defer core.SetBundledThirdPartyNotices("")
@@ -1124,7 +1134,7 @@ func TestResetRestoresTheDefaultsAfterConfirming(t *testing.T) {
 	svc.Stored.History.RetentionDays = 30
 	svc.Stored.Health.CPUThreshold = 90
 	p := start(t, options{svc: svc})
-	p.tab("history")
+	p.tab("general")
 	if got := p.field("retention-days"); got != "30" {
 		t.Fatalf("retention shows %q", got)
 	}
@@ -1151,9 +1161,9 @@ func TestResetRestoresTheDefaultsAfterConfirming(t *testing.T) {
 	if svc.Resets() != 1 {
 		t.Fatalf("resets %d", svc.Resets())
 	}
-	p.tab("history")
+	p.tab("general")
 	p.WaitUntil(wait, func() bool { return p.field("retention-days") == "180" })
-	p.tab("health")
+	p.tab("alerts")
 	if got := p.valueText("提醒阈值"); got != "40%" {
 		t.Errorf("threshold reads %q", got)
 	}
@@ -1246,6 +1256,12 @@ func TestOpensOnTheTabALinkAskedFor(t *testing.T) {
 	p.Post(func() { n.Go(nav.Settings) })
 	p.WaitFor("id:settings-tab-general", wait)
 
+	// The CPU alert is on 提醒 and the kept history on 通用.
+	p.Post(func() { n.GoSettings(nav.SettingsHealth) })
+	p.WaitFor("id:settings-tab-alerts", wait)
+	p.Post(func() { n.GoSettings(nav.SettingsHistory) })
+	p.WaitFor("id:settings-tab-general >> id:retention-days", wait)
+
 	// A link made while 设置 is open switches the tab in place.
 	p.Post(func() { n.GoSettings(nav.SettingsAuto) })
 	p.WaitFor("id:settings-tab-auto", wait)
@@ -1270,16 +1286,16 @@ func TestComesBackOnTheTabItShowed(t *testing.T) {
 			return core.Func(settings.Page)
 		})
 	}, nsgotest.Size(1052, 2600))
-	p.tab("health")
+	p.tab("alerts")
 	p.Post(func() { n.Go(nav.History) })
 	p.WaitFor("text:elsewhere", wait)
 	p.Post(func() { n.Go(nav.Settings) })
-	p.WaitFor("id:settings-tab-health", wait)
+	p.WaitFor("id:settings-tab-alerts", wait)
 
 	p.Post(func() { n.Go(nav.History) })
 	p.WaitFor("text:elsewhere", wait)
 	p.Post(func() { n.GoSettings("") })
-	p.WaitFor("id:settings-tab-health", wait)
+	p.WaitFor("id:settings-tab-alerts", wait)
 
 	p.Post(func() { n.GoSettings(nav.SettingsCleanup) })
 	p.WaitFor("id:settings-tab-cleanup", wait)
@@ -1298,15 +1314,11 @@ func TestGeneralTabOnMacOS(t *testing.T) {
 		t.Error("登录时启动 does not say it stays in the menu bar")
 	}
 	p.Find("id:close-to-tray >> text:Spruce 会在后台定期检查，并在空间不足时提醒你。关闭后，关闭窗口就会退出 Spruce。")
-	if !p.checked("关闭窗口后继续在菜单栏运行") || !p.checked("在后台定期检查") || p.checked("空间不足时提醒我") {
+	if !p.checked("关闭窗口后继续在菜单栏运行") || !p.checked("在后台定期检查") {
 		t.Error("the new switches do not start at their defaults")
 	}
 	p.Find("id:section-background >> text:每隔几小时检查一次可以释放的空间。只在接通电源、电脑不忙时进行，只读取，不会删除任何东西。")
-	p.Find("id:section-alerts >> text:系统盘可用空间低于下面的值时发一条通知。")
-	if got := p.field("low-disk-threshold"); got != "20" {
-		t.Errorf("threshold shows %q", got)
-	}
-	p.Find("id:reset-row >> text:所有设置回到初始值，排除的文件夹和查找位置会清空或恢复默认，「登录时启动」和自动清理规则会关闭。操作历史不受影响。")
+	p.Find("id:reset-row >> text:所有设置、文件夹列表和自动清理规则")
 
 	// Without the menu bar, logging in opens the window.
 	p.Press("role:switch 关闭窗口后继续在菜单栏运行")
@@ -1331,7 +1343,11 @@ func TestGeneralTabOnWindows(t *testing.T) {
 	}
 	p.Find("id:launch-at-login >> text:登录系统后自动打开 Spruce。")
 	p.Find("id:section-background >> text:Spruce 打开时每隔几小时检查一次可以释放的空间。只在接通电源、电脑不忙时进行，只读取，不会删除任何东西。")
+	p.tab("alerts")
 	p.Find("id:low-disk-alert")
+	if p.Exists("id:auto-summary-notify") {
+		t.Error("Windows, which has no automatic rules, offers their weekly summary")
+	}
 }
 
 func TestLowDiskAlertAsksForNotificationsAndSaysWhenDenied(t *testing.T) {
@@ -1341,9 +1357,17 @@ func TestLowDiskAlertAsksForNotificationsAndSaysWhenDenied(t *testing.T) {
 	if p.NotificationPermission != core.NotificationsNotAsked {
 		t.Fatalf("permission %v as the page opened", p.NotificationPermission)
 	}
+	p.tab("alerts")
+	p.Press("role:switch 高 CPU 占用时提醒我")
+	p.Press("role:switch 每周汇总")
+	p.updates(2)
+	if got := p.field("low-disk-threshold"); got != "20" || p.checked("空间不足时提醒我") {
+		t.Errorf("threshold shows %q, the alert is on: %v", got, p.checked("空间不足时提醒我"))
+	}
+	p.Find("id:low-disk-alert >> text:系统盘可用空间低于这个值时发一条通知。")
 	p.NotificationAnswer = core.NotificationsDenied
 	p.Press("role:switch 空间不足时提醒我")
-	if got := p.updates(1).General; !got.LowDiskAlert || got.LowDiskGB != 20 {
+	if got := p.updates(3).General; !got.LowDiskAlert || got.LowDiskGB != 20 {
 		t.Fatalf("general %+v", got)
 	}
 	if got := p.WaitFor("id:notify-denied", wait).Text; got != "通知没有开启，可以在系统设置里允许 Spruce 发送通知" {
@@ -1352,32 +1376,33 @@ func TestLowDiskAlertAsksForNotificationsAndSaysWhenDenied(t *testing.T) {
 	if p.NotificationPermission != core.NotificationsDenied {
 		t.Errorf("permission %v: turning the alert on did not ask", p.NotificationPermission)
 	}
-	// The switch stays on; turning it off takes the line away.
+	// The switch stays on; with every alert off the line goes away.
 	if !p.checked("空间不足时提醒我") {
 		t.Error("the alert turned itself off")
 	}
 	p.Press("role:switch 空间不足时提醒我")
-	p.updates(2)
+	p.updates(4)
 	p.WaitForGone("id:notify-denied", wait)
 
 	// The threshold takes a number again once the alert is back on.
 	p.Press("role:switch 空间不足时提醒我")
-	p.updates(3)
+	p.updates(5)
 	p.Clear("id:low-disk-threshold-field")
 	p.Type("id:low-disk-threshold-field", "0")
-	if got := p.text("low-disk-threshold-error"); got != "请输入 1 到 500 之间的整数" {
+	if got := p.text("low-disk-alert-error"); got != "请输入 1 到 500 之间的整数" {
 		t.Errorf("error %q", got)
 	}
 	p.Clear("id:low-disk-threshold-field")
 	p.Type("id:low-disk-threshold-field", "50")
 	p.Advance(debounce)
-	if got := p.updates(4).General.LowDiskGB; got != 50 {
+	if got := p.updates(6).General.LowDiskGB; got != 50 {
 		t.Errorf("threshold saved as %d", got)
 	}
 }
 
 func TestLowDiskAlertGranted(t *testing.T) {
 	p := start(t, options{})
+	p.tab("alerts")
 	p.Press("role:switch 空间不足时提醒我")
 	p.updates(1)
 	p.WaitUntil(wait, func() bool { return p.NotificationPermission == core.NotificationsGranted })
@@ -1387,20 +1412,16 @@ func TestLowDiskAlertGranted(t *testing.T) {
 	}
 }
 
-// 打开通知设置 stands by every setting that notifies, and coming back with the notifications allowed takes the lines away.
+// One line over all the alerts says that the system lets none through, with 打开通知设置, and coming back with the notifications allowed takes it away.
 func TestDeniedNotificationsLeadToTheSystemsSettings(t *testing.T) {
 	p := start(t, options{})
+	p.tab("alerts")
 	p.NotificationAnswer = core.NotificationsDenied
 	p.Press("role:switch 空间不足时提醒我")
 	p.WaitFor("id:notify-denied", wait)
 	p.Press("id:notify-denied-settings")
 	if !slices.Equal(p.PermissionSettings, []core.Permission{core.PermissionNotifications}) {
 		t.Errorf("opened %v", p.PermissionSettings)
-	}
-	for _, tab := range []string{"auto", "health"} {
-		p.tab(tab)
-		p.WaitFor("id:notify-denied", wait)
-		p.Find("id:notify-denied-settings")
 	}
 	p.SetEnvironment(core.Environment{Locale: "zh-Hans", Lifecycle: core.LifecycleInactive})
 	p.NotificationPermission = core.NotificationsGranted
@@ -1410,15 +1431,15 @@ func TestDeniedNotificationsLeadToTheSystemsSettings(t *testing.T) {
 
 func TestHighCPUAlertAsksForNotifications(t *testing.T) {
 	p := start(t, options{})
-	p.tab("health")
-	if p.checked("启用高 CPU 提醒") {
-		p.Press("role:switch 启用高 CPU 提醒")
+	p.tab("alerts")
+	if p.checked("高 CPU 占用时提醒我") {
+		p.Press("role:switch 高 CPU 占用时提醒我")
 		p.updates(1)
 	}
 	if p.NotificationPermission != core.NotificationsNotAsked {
 		t.Fatal("turning the alert off asked")
 	}
-	p.Press("role:switch 启用高 CPU 提醒")
+	p.Press("role:switch 高 CPU 占用时提醒我")
 	p.WaitUntil(wait, func() bool { return p.NotificationPermission == core.NotificationsGranted })
 }
 
@@ -1430,7 +1451,9 @@ func TestAutoTabRulesAndTheirStatus(t *testing.T) {
 	p.tab("auto")
 	// The rules move to the system's Trash, by the name the app gives it on the system the test runs on.
 	trash := format.In("zh-Hans").Trash()
-	p.Find("id:settings-tab-auto >> text:自动清理只会把文件移到" + trash + "，不会运行命令，也不会直接删除。每次运行都会记在操作历史里，在清空" + trash + "之前可以放回原处。只在接通电源、电脑不忙时运行。你放回原处的项目不会再被自动清理。")
+	for _, promise := range []string{"只把文件移到" + trash + "，不会运行命令，也不会直接删除", "每次运行都会记在操作历史里，清空" + trash + "之前可以放回原处；放回的项目不会再被自动清理", "只在接通电源、电脑不忙时运行"} {
+		p.Find("id:auto-intro >> text:" + promise)
+	}
 	for _, r := range []struct{ id, title string }{
 		{"app-caches", "旧的应用缓存"}, {"installers", "旧安装包"}, {"build-output", "闲置项目的构建产物"}, {"incomplete-downloads", "未完成的下载"},
 	} {
@@ -1443,11 +1466,6 @@ func TestAutoTabRulesAndTheirStatus(t *testing.T) {
 		}
 	}
 	p.Find("id:rule-installers >> text:每天把「下载」里超过 7 天、对应的应用已经装好的安装包和磁盘映像（.dmg、.pkg）移到" + trash + "。压缩包、系统映像和其他文件夹里的不会处理，正在挂载或无法确认是否挂载的也不会处理。")
-	if !p.checked("每周汇总") {
-		t.Error("每周汇总 is off by default")
-	}
-	p.Find("id:auto-summary-notify >> text:每周一告诉你自动清理了多少。")
-
 	ov.Set(app.OverviewState{Phase: app.OverviewIdle, Result: &app.OverviewResult{},
 		Rules: []app.RuleStatus{{ID: "app-caches", Matching: 12, MatchingBytes: 3 << 30}, {ID: "installers", LastRun: wallClock.Add(-3 * time.Hour), LastTrashed: 1 << 30}}})
 	p.WaitUntil(wait, func() bool {
@@ -1485,24 +1503,53 @@ func TestAutoTabRulesAndTheirStatus(t *testing.T) {
 	}
 }
 
+// A rule that has run leads to that run in 操作历史, as long as the history holds it.
+func TestARulesLastRunOpensInTheHistory(t *testing.T) {
+	fakes := storefake.New(t.TempDir())
+	ran := wallClock.Add(-3 * time.Hour)
+	fakes.Overview = storefake.NewOverview(app.OverviewState{Phase: app.OverviewIdle, Rules: []app.RuleStatus{{ID: "app-caches", LastRun: ran, LastTrashed: 1 << 30}, {ID: "installers", LastRun: ran, LastTrashed: 1 << 20}}})
+	fakes.Runs = []history.Run{{ID: "last", Kind: history.KindAuto, Rule: "app-caches", StartedAt: ran}, {ID: "before", Kind: history.KindAuto, Rule: "app-caches", StartedAt: ran.Add(-time.Hour)}}
+	svc := settingsfake.New(dataDir)
+	svc.Stored.Automation.AppCaches, svc.Stored.Automation.Installers = true, true
+	var n *nav.Navigator
+	p := &page{t: t, svc: svc, files: &settingsfake.Files{}, fakes: fakes}
+	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
+		p.stores = storefake.Provide(cx, svc.Use(fakes.Deps()))
+		settings.DepsKey.Provide(cx, settings.Deps{Files: p.files, GOOS: "darwin"})
+		n = nav.NewNavigator(cx, nav.Settings)
+		nav.Key.Provide(cx, n)
+		return core.Func(settings.Page)
+	}, nsgotest.Size(1052, 2600), func(a *nsgotest.App) { a.Clock.SetWallTime(wallClock) })
+	p.tab("auto")
+	p.WaitFor("id:rule-app-caches-run", wait)
+	if p.Exists("id:rule-installers-run") {
+		t.Error("a run the history no longer holds has a link")
+	}
+	p.Press("id:rule-app-caches-run")
+	if kind, id := n.TakeHistoryFilter(); n.Current() != nav.History || kind != history.KindAuto || id != "last" {
+		t.Errorf("went to %v with %q %q", n.Current(), kind, id)
+	}
+}
+
 func TestWeeklySummarySaysWhenNotificationsAreOff(t *testing.T) {
 	svc := settingsfake.New(dataDir)
-	svc.Stored.Automation.WeeklySummary = false
+	svc.Stored.Automation.WeeklySummary, svc.Stored.Health.Enabled = false, false
 	p := start(t, options{svc: svc})
-	p.tab("auto")
+	p.tab("alerts")
+	p.Find("id:auto-summary-notify >> text:每周一告诉你自动清理了多少。")
 	p.NotificationAnswer = core.NotificationsDenied
 	p.Press("role:switch 每周汇总")
 	if got := p.updates(1).Automation; !got.WeeklySummary {
 		t.Fatalf("automation %+v", got)
 	}
-	p.WaitFor("id:auto-summary-notify >> id:notify-denied", wait)
+	p.WaitFor("id:notify-denied", wait)
 }
 
 func TestAutoTabOnWindows(t *testing.T) {
 	p := start(t, options{goos: "windows"})
 	p.tab("auto")
 	p.Find("id:auto-unsupported >> text:Windows 版暂不提供自动清理。Windows 在回收站放不下某个项目时会询问是否直接删除，无人值守时无法保证只移到回收站。")
-	if p.Exists("id:section-auto-rules") || p.Exists("id:auto-summary-notify") || len(p.Query("id:settings-tab-auto >> role:switch")) != 0 {
+	if p.Exists("id:section-auto-rules") || len(p.Query("id:settings-tab-auto >> role:switch")) != 0 {
 		t.Error("Windows shows the rules")
 	}
 }
@@ -1516,10 +1563,10 @@ func TestTrayTabSwitchesAndStyles(t *testing.T) {
 		p.checked("显示网络指示器") || p.checked("显示磁盘指示器") {
 		t.Fatalf("unexpected default tray switches")
 	}
-	if !p.Enabled("id:tray-app-style-icon-space") || !p.Enabled("id:tray-cpu-style-chart") {
+	if !p.Enabled("id:tray-app-style-icon-space") || !p.Enabled("id:tray-cpu-list") {
 		t.Error("enabled tray item style choice is disabled")
 	}
-	if p.Exists("id:tray-network-style-text") || p.Exists("id:tray-disk-style-chart") {
+	if p.Exists("id:tray-network-list") || p.Exists("id:tray-disk-list") || p.Exists("id:tray-disk-up") {
 		t.Error("disabled tray item still shows style choices")
 	}
 
@@ -1530,7 +1577,7 @@ func TestTrayTabSwitchesAndStyles(t *testing.T) {
 	}
 
 	// Change CPU indicator style to chart.
-	p.Press("id:tray-cpu-style-chart")
+	p.choose("tray-cpu", "tray-cpu-style-chart")
 	if got := p.updates(2).Tray.CPU; !got.Enabled || got.Style != enginesettings.TrayStyleChart {
 		t.Fatalf("tray cpu = %+v", got)
 	}
@@ -1540,8 +1587,8 @@ func TestTrayTabSwitchesAndStyles(t *testing.T) {
 	if got := p.updates(3).Tray.Network; !got.Enabled {
 		t.Fatalf("tray network = %+v", got)
 	}
-	p.WaitUntil(wait, func() bool { return p.Enabled("id:tray-network-style-text") })
-	p.Press("id:tray-network-style-text")
+	p.WaitUntil(wait, func() bool { return p.Exists("id:tray-network-list") })
+	p.choose("tray-network", "tray-network-style-text")
 	if got := p.updates(4).Tray.Network; !got.Enabled || got.Style != enginesettings.TrayStyleText {
 		t.Fatalf("tray network style = %+v", got)
 	}
@@ -1556,8 +1603,8 @@ func TestTrayTabSwitchesAndStyles(t *testing.T) {
 	if !p.updates(6).Tray.GPU.Enabled {
 		t.Fatal("GPU disabled")
 	}
-	p.WaitUntil(wait, func() bool { return p.Enabled("id:tray-gpu-style-trend") })
-	p.Press("id:tray-gpu-style-trend")
+	p.WaitUntil(wait, func() bool { return p.Exists("id:tray-gpu-list") })
+	p.choose("tray-gpu", "tray-gpu-style-trend")
 	if got := p.updates(7).Tray.GPU; !got.Enabled || got.Style != enginesettings.TrayStyleTrend {
 		t.Fatalf("tray gpu = %+v", got)
 	}
@@ -1620,7 +1667,7 @@ func TestTabsAndDeveloperGroup(t *testing.T) {
 	for _, tab := range p.Query("role:tab") {
 		ids = append(ids, tab.Props.TestID)
 	}
-	if want := []string{"tab-general", "tab-tray", "tab-auto", "tab-cleanup", "tab-health", "tab-history", "tab-about"}; !slices.Equal(ids, want) {
+	if want := []string{"tab-general", "tab-tray", "tab-auto", "tab-cleanup", "tab-alerts", "tab-about"}; !slices.Equal(ids, want) {
 		t.Errorf("tabs %v, want %v", ids, want)
 	}
 	p.tab("cleanup")
@@ -1700,18 +1747,20 @@ func TestDroppedFoldersJoinTheirList(t *testing.T) {
 // The language applies as it is chosen, offers every one this build ships under its own name, and an unknown one follows the system.
 func TestLanguageIsStored(t *testing.T) {
 	p := start(t, options{})
+	p.Press("id:language-list")
+	p.WaitFor("id:language-system", wait)
 	for id, label := range map[string]string{"language-system": "跟随系统", "language-en": "English", "language-zh-Hans": "简体中文",
 		"language-zh-Hant": "繁體中文", "language-ja": "日本語", "language-ko": "한국어"} {
 		p.Find("id:" + id + " >> text:" + label)
 	}
 	p.Press("id:language-en")
 	p.WaitUntil(wait, func() bool { return p.svc.Get().General.Language == "en" })
-	p.Press("id:language-system")
+	p.choose("language", "language-system")
 	p.WaitUntil(wait, func() bool { return p.svc.Get().General.Language == "" })
 }
 
 func TestMenuBarLayout(t *testing.T) {
-	p := start(t, options{})
+	p := start(t, options{mac: true})
 	p.tab("tray")
 	if !p.Exists("id:tray-preview") || p.Enabled("id:tray-cpu-up") {
 		t.Fatal("invalid first indicator")
@@ -1720,10 +1769,28 @@ func TestMenuBarLayout(t *testing.T) {
 	if got := p.updates(1).Tray.IndicatorOrder(); got[0] != "memory" || got[1] != "cpu" {
 		t.Fatal(got)
 	}
-	p.Press("id:tray-compact")
+	// The arrow pressed goes with its row, and one that is off is passed over: battery, the last, lands right after cpu, before the ones that are off.
+	p.Press("role:switch 显示电池指示器")
 	p.updates(2)
+	p.Focus("id:tray-battery-up")
+	p.Key("Space")
+	if got := p.updates(3).Tray.IndicatorOrder(); got[0] != "memory" || got[1] != "battery" || got[2] != "cpu" {
+		t.Fatal(got)
+	}
+	if !p.Find("id:tray-battery-up").Focused {
+		t.Error("the arrow lost the keyboard's focus as its row moved")
+	}
+	p.Press("id:tray-battery-down")
+	if got := p.updates(4).Tray.IndicatorOrder(); got[1] != "cpu" || got[2] != "battery" {
+		t.Fatal(got)
+	}
+	if p.Enabled("id:tray-battery-down") {
+		t.Error("battery can move past the indicators that are off")
+	}
+	p.Press("id:tray-compact")
+	p.updates(5)
 	p.Press("id:tray-size-small")
-	if got := p.updates(3).Tray; got.Spacing != "compact" || got.Size != "small" || got.IndicatorOrder()[0] != "memory" {
+	if got := p.updates(6).Tray; got.Spacing != "compact" || got.Size != "small" || got.IndicatorOrder()[0] != "memory" {
 		t.Fatal(got)
 	}
 }
