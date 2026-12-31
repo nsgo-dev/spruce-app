@@ -1,47 +1,47 @@
 {
   "og": {
-    "en": "7a45d30ced5c2c9567a4f2e8dacdd351b447a674ad5bf6f86cb35b07b2ae4934",
-    "zh-CN": "fcaaa8090672b2d1a83e74da718ed6eedf0ac3343fbbf4fdf800860495402bd4",
-    "zh-TW": "ea3452abc6c961396e1e6a89722eadf83129f4ab274cec6082428d140ab577f6",
-    "ja": "5d51e8269e36f5ee128a6572d91d1723b37614542ec0d33f9bc47c3428dc1ff9",
-    "ko": "96f6a795492fe67f75c6c7cc3bf2bbbaa3c3eca8e98ce260a4e04ad190514b58"
+    "en": "59026414572e53519a5848c9921fa8b1b218f26769cf5ed7ca9b2f137ab73eec",
+    "zh-CN": "5a9d1c343c91d1054ae97fe94727be38bb5eb047af717d89a18ba8014dee6fcb",
+    "zh-TW": "f1a7a7f090258933f9b3ae3b41665a007494f21106897530cd526932f40874a5",
+    "ja": "3963c2180c94c608bee63fcca6136f942afb90eb5bfcba542166ce0cdb85055d",
+    "ko": "c19ac5f010abbe75b90b40199a9443204d3dad83b4e6e5dd8479b262f8cb6287"
   },
   "shots": {
     "overview-ready": {
-      "avif": "ea59385488376e690873311192135b4767553c468af7e0f0424840ceb89f0115",
-      "webp": "3208fd9f2813051e4c6aac433bcf64dff68251afaecccb4dc079969ce4a08498"
+      "avif": "67eaad0694fa27f2b49c15204e9813998b951c0c6a91da64e069a75fb301ba54",
+      "webp": "3fdc41cadc99c68fb80dd40cff278f845835fabdf7257ab4f6771f4f529729cf"
     },
     "overview-toast-undo": {
-      "avif": "3807c15d35a44c157fcd6f152ee65fd80f2cef27488e6bb348c9c16476544238",
-      "webp": "10be88de5cf5ff7f41e8aeceee861b2127fe59948c8502183507c19e5982f0fd"
+      "avif": "c878613130b8c02e867173cde453c57fd2807c1811c74e48de18a7a06d153456",
+      "webp": "c99e066e1c647b2b1a34fefd094187c1a7f3ea50db219ee181396f7130a36b3d"
     },
     "history-restore": {
-      "avif": "383fd18b26d9e84b988a4c5a718048b99be440ce15e3b31c7ff07040dd572d70",
-      "webp": "7962e18096aa11143d9d6fc6070ebcf246c028f7b3b937f289a3c6b1aa0d0941"
+      "avif": "7c8111ad931a82790efdad7d12ad02e65c7133bb1b7060dc81e7f3a13e55e4b4",
+      "webp": "fd30c8938cd37ea45417767a4e2ab9554acc2cffee03f5f4a910dd7c5c691cd7"
     },
     "space-results": {
-      "avif": "17a97ec42155dce837b91cb4e8ea19059166d44a62571847b87dc6cb867c2267",
-      "webp": "9097302d4b7d5f8427045d3ef453d94e7aedf2c61e92b658ddb7cd5c162b0c5b"
+      "avif": "fdf67c8b6fc3e74dc736203304dfd4498037abf306d17c8b934e3ef3ae1a6ae6",
+      "webp": "399a46dbf16efaca2fce138b9591ba28db5f2ebb7b132126306424b3cf4a67ce"
     },
     "space-growth-7d": {
-      "avif": "61febc9130f96d0e49d0c775d31a03a8c2ac4459b64217865f157062ba1c1ac2",
-      "webp": "097230db5d3edc2264b9018feb10fc1fb1cc836510f292a91f212441cc7d016d"
+      "avif": "39a0ba8ac15d3ad57676eeeba7f865f283180253c1de72e4b3af2b7a655ca6d3",
+      "webp": "f6ac8b9cf9e1864fa3cc38e0cdb7fe180891fd2f60742734e14bdc02393463d5"
     },
     "uninstall-detail": {
-      "avif": "9a7352126e98280cfd4e0bc4d2bd7ad15651eaceac9fe0f70a0d6e1ed54298d5",
-      "webp": "96b4cbc11d65dcde09e0a2308b17297f0baeb0cde90f4fa11de1638d0aaf2df1"
+      "avif": "9183ffb8102a2989dbec191bd20195ea383357f8883166cea74887e75bda123b",
+      "webp": "d8b260b781b330216ca7c5b8b22916d28967ff9054cee26022665ea8fe7ce23e"
     },
     "settings-auto-on": {
-      "avif": "a02089328251457f636b8f13c897e7816e79abdc58d0ca1c3e185611d7f96c1e",
-      "webp": "ab9d98756389d7c1ec230c06f37b650b08e79ab6aa99b4073df164725b0f3aa0"
+      "avif": "26877b537859cc2be1e02bb8e7fc32f3d59bdd1b52b619b1f3bb3b26209a44ec",
+      "webp": "15b80668c82f0983edf09a43c78d48f5d3fa0433cc91da40fa5134dcbe2f694e"
     },
     "dev-projects": {
-      "avif": "fa2cdaa05a4807aa5e0803481f6b97ab33c15f425edd12c9a5b01955fc46e392",
-      "webp": "0a84781069c410d4d16763f5643123e834aca6677759168fda0d1318493fc073"
+      "avif": "da25e2daf9161e830d81f12fd2c5d5b1fa65e104924b14881b4ba0dc6482e8bb",
+      "webp": "b2c95d034e040d79de2d8377c7548adaa3cb2b7bfb10f0b23ef0aa6c9f4832e0"
     },
     "health-idle": {
-      "avif": "d9da7076e34cc10486cdc4ea2c494428cf436d74263a76c57e552198bbbd0e7f",
-      "webp": "bc236a0e4e4781db9cb1d1427e80a14d2f32dcd7a09c045d96e6f41b39ffebd5"
+      "avif": "cd353ba956e9ae289da904a442d5f818d28058a3c45f330ef5542766e702167f",
+      "webp": "58cf931cff30567c132040629451b69704b2898cc8dd5f9ff250f33bf8237f37"
     }
   }
 }
