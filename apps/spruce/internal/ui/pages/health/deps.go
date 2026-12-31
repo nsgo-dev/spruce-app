@@ -22,6 +22,10 @@ type Deps struct {
 	Runner  execx.Runner
 	Quit    func(context.Context, sysinfo.ProcessUsage, bool) error
 	Icon    func(context.Context, string) string
+	// Reveal shows a file in Finder or Explorer; nil where the app has no way to.
+	Reveal func(ctx context.Context, path string) error
+	// Volumes lists what is mounted; nil for sysinfo.Volumes.
+	Volumes func(context.Context) []sysinfo.Volume
 }
 
 // DepsKey provides the page's Deps.
@@ -37,4 +41,5 @@ var Pages = map[nav.Route]func(*core.Scope) core.Node{
 	nav.Disk:        DiskPage,
 	nav.Network:     NetworkPage,
 	nav.Energy:      EnergyPage,
+	nav.About:       AboutPage,
 }

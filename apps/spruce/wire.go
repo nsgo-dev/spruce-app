@@ -287,7 +287,7 @@ func wire(e env) (shell.Deps, error) {
 		Uninstall:   uiuninstall.Deps{Uninstall: uninstaller, Files: files},
 		Space:       uispace.Deps{Space: spaceSvc, Files: files},
 		Maintenance: uimaintenance.Deps{Maintenance: maint},
-		Health:      uihealth.Deps{Sysinfo: vitalsSvc, Runner: e.runner, Quit: procaction.Quit, Icon: installedApps.ProcessIcon},
+		Health:      uihealth.Deps{Sysinfo: vitalsSvc, Runner: e.runner, Quit: procaction.Quit, Icon: installedApps.ProcessIcon, Reveal: files.Reveal},
 		History:     uihistory.Deps{Catalog: maint, Files: files, Home: e.home},
 		Settings:    uisettings.Deps{Files: files, Icon: appIcon, Diagnostics: diagnostics},
 		Background: []func(ctx context.Context){

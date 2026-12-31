@@ -279,7 +279,7 @@ func (s *state) detail() sysinfo.Detail {
 		level |= sysinfo.WithProcesses
 	}
 	if s.gpu.Load() || s.gpuPanels.Load() > 0 {
-		level |= sysinfo.WithGPU
+		level |= sysinfo.WithGPU | sysinfo.WithSensors
 	}
 	return level
 }

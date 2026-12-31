@@ -106,6 +106,8 @@ const (
 	textHistorySubtitle
 	textSettingsTitle
 	textSettingsSubtitle
+	textAboutTitle
+	textAboutSubtitle
 	numTexts
 )
 
@@ -151,6 +153,8 @@ var keyOfText = [numTexts]string{
 	"historySubtitle",
 	"settingsTitle",
 	"settingsSubtitle",
+	"aboutTitle",
+	"aboutSubtitle",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -194,6 +198,8 @@ History
 Every maintenance run, cleanup and uninstall Spruce has done
 Settings
 Adjust reminders, what is cleaned, excluded folders and the history
+About this computer
+The hardware and the system of this computer
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -237,6 +243,8 @@ GPU
 Spruce 做过的每一次维护、清理和卸载
 设置
 调整提醒、清理范围、排除的文件夹和历史记录
+关于本机
+这台电脑的硬件和系统
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -624,3 +632,19 @@ func SettingsSubtitle(cx *core.Scope) string { return textFor(cx, textSettingsSu
 
 // SettingsSubtitle is the package's SettingsSubtitle in the language of msgs.
 func (msgs Messages) SettingsSubtitle() string { return msgs.text(textSettingsSubtitle) }
+
+// AboutTitle says "About this computer"
+// in the language the app shows under cx.
+//
+// The page of the computer's name, processor, memory and system.
+func AboutTitle(cx *core.Scope) string { return textFor(cx, textAboutTitle) }
+
+// AboutTitle is the package's AboutTitle in the language of msgs.
+func (msgs Messages) AboutTitle() string { return msgs.text(textAboutTitle) }
+
+// AboutSubtitle says "The hardware and the system of this computer"
+// in the language the app shows under cx.
+func AboutSubtitle(cx *core.Scope) string { return textFor(cx, textAboutSubtitle) }
+
+// AboutSubtitle is the package's AboutSubtitle in the language of msgs.
+func (msgs Messages) AboutSubtitle() string { return msgs.text(textAboutSubtitle) }

@@ -208,5 +208,5 @@ func (s Navigation) hardware(cx *core.Scope, p Palette, compact func() bool) cor
 	pair := func(a, b nav.Route) core.Node {
 		return core.View{Style: core.Style{Direction: core.Row, Gap: 6}, Children: []core.Node{tile(a), tile(b)}}
 	}
-	return core.View{TestID: "hardware-nav", Style: core.Style{Gap: 6}, Children: []core.Node{pair(nav.CPU, nav.Memory), pair(nav.GPU, nav.Disk), pair(nav.Network, nav.Energy), s.item(cx, p, nav.Connections, compact, false)}}
+	return core.View{TestID: "hardware-nav", Style: core.Style{Gap: 6}, Children: []core.Node{pair(nav.CPU, nav.Memory), pair(nav.GPU, nav.Disk), pair(nav.Network, nav.Energy), s.item(cx, p, nav.Connections, compact, false), s.item(cx, p, nav.About, compact, false)}}
 }

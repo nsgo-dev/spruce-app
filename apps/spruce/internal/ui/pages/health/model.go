@@ -36,6 +36,24 @@ func FormatBytes(v float64) string {
 	return format.Bytes(int64(math.Round(v)))
 }
 
+// FormatMemory renders a size of the memory, which every system counts in 1024s: a Mac with 48 GB is one with 48 GB here too, where FormatBytes would say 51.5.
+func FormatMemory(v uint64) string {
+	return format.BytesIn(int64(min(v, math.MaxInt64)), true)
+}
+
+// FormatWatts renders a power, e.g. "71.8 W", "2.97 W", "637 mW".
+func FormatWatts(w float64) string {
+	switch w = max(w, 0); {
+	case w == 0:
+		return "0 W"
+	case w < 0.9995:
+		return strconv.Itoa(int(math.Round(w*1000))) + " mW"
+	case w < 9.995:
+		return strconv.FormatFloat(w, 'f', 2, 64) + " W"
+	}
+	return strconv.FormatFloat(w, 'f', 1, 64) + " W"
+}
+
 // FormatRate renders a throughput in bytes per second, e.g. "1.2 MB/s".
 func FormatRate(bytesPerSecond float64) string { return FormatBytes(bytesPerSecond) + "/s" }
 
@@ -199,18 +217,18 @@ func CoresLabel(m locales.Messages, perCore []float64) string {
 	return m.CoresUse(strings.Join(parts, m.ListSeparator()))
 }
 
-// startedText is when a process started, to the second in local time and without the year, and its program, as its inspector shows them; only the program where the time is unknown.
+// startedText is when a process started, to the second in local time and without the year, as its inspector shows it; "" where that is unknown.
 func startedText(cx *core.Scope, m locales.Messages, p sysinfo.ProcessUsage) string {
 	if p.Created <= 0 {
-		return p.Executable
+		return ""
 	}
 	t := time.UnixMilli(p.Created).Local()
 	lang := i18n.Language(cx)
 	// Chinese keeps the figures alone, month and day first, which no pattern of the language writes.
 	if strings.HasPrefix(lang, "zh") {
-		return m.InspectorStarted(t.Format("01-02 15:04:05"), p.Executable)
+		return m.InspectorStarted(t.Format("01-02 15:04:05"))
 	}
-	return m.InspectorStarted(i18n.FormatDate(i18n.WithHourCycle(cx, lang), t, i18n.DateOptions{Skeleton: "MMMdjms"}), p.Executable)
+	return m.InspectorStarted(i18n.FormatDate(i18n.WithHourCycle(cx, lang), t, i18n.DateOptions{Skeleton: "MMMdjms"}))
 }
 
 // Level is how full a meter is, which colours its fill.
@@ -290,7 +308,7 @@ func ProcessMemory(p sysinfo.ProcessUsage) string {
 	if p.Memory == nil {
 		return "—"
 	}
-	return format.Bytes(int64(*p.Memory))
+	return FormatMemory(*p.Memory)
 }
 
 // MaxSampleGap is the longest gap between two samples a chart draws a line across; a longer one (sampling stopped while the page was away) leaves the line broken.
@@ -307,15 +325,24 @@ type Picker func(v sysinfo.Vitals) (value float64, ok bool)
 
 // ChartData turns samples (oldest first) into a Chart with one column per picker. A NaN row is inserted into a gap longer than MaxSampleGap so the line breaks there.
 func ChartData(samples []sysinfo.Vitals, pickers ...Picker) Chart {
+	return chartOf(samples, func(v sysinfo.Vitals) time.Time { return v.At }, pickers)
+}
+
+// PointChart is ChartData for the figures kept of the last hour.
+func PointChart(points []sysinfo.Point, pickers ...func(sysinfo.Point) (float64, bool)) Chart {
+	return chartOf(points, func(p sysinfo.Point) time.Time { return p.At }, pickers)
+}
+
+func chartOf[S any, P ~func(S) (float64, bool)](samples []S, at func(S) time.Time, pickers []P) Chart {
 	c := Chart{Y: make([][]float64, len(pickers))}
 	gap := MaxSampleGap.Seconds()
 	var prev float64
 	has := false
 	for _, v := range samples {
-		if v.At.IsZero() {
+		if at(v).IsZero() {
 			continue
 		}
-		x := float64(v.At.UnixNano()) / 1e9
+		x := float64(at(v).UnixNano()) / 1e9
 		if has && x-prev > gap {
 			c.X = append(c.X, (prev+x)/2)
 			for i := range c.Y {
@@ -390,4 +417,12 @@ func AppendSample(samples []sysinfo.Vitals, next sysinfo.Vitals) []sysinfo.Vital
 	out := make([]sysinfo.Vitals, 0, len(keep)+1)
 	out = append(out, keep...)
 	return append(out, next)
+}
+
+// count writes a number with the separators of the language, "" for none.
+func count(cx *core.Scope, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return i18n.FormatInteger(i18n.Language(cx), float64(n))
 }

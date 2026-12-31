@@ -35,12 +35,13 @@ const (
 	Disk        Route = "disk"
 	Network     Route = "network"
 	Energy      Route = "energy"
+	About       Route = "about"
 	History     Route = "history"
 	Settings    Route = "settings"
 )
 
 // Pages lists the sidebar's pages in its order; the drill-down views (SystemJunk, DevJunk, Installers) are not among them.
-var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, Processes, CPU, Memory, GPU, Disk, Network, Energy, Connections, History, Settings}
+var Pages = []Route{Overview, Uninstall, Space, Maintenance, Health, Processes, CPU, Memory, GPU, Disk, Network, Energy, Connections, About, History, Settings}
 
 // Start is the page the app opens on.
 const Start = Overview
@@ -98,6 +99,7 @@ var metas = map[Route]Meta{
 	Disk:        {Tone: tone.Cyan, Glyph: "disk", Section: SectionHardware},
 	Network:     {Tone: tone.Blue, Glyph: "network", Section: SectionHardware},
 	Energy:      {Tone: tone.Green, Glyph: "battery", Section: SectionHardware},
+	About:       {Tone: tone.Slate, Glyph: "display", Section: SectionHardware},
 	History:     {Tone: tone.Slate, Footer: true},
 	Settings:    {Tone: tone.Graphite, Footer: true},
 }
@@ -120,6 +122,7 @@ var texts = map[Route]struct{ title, subtitle func(locales.Messages) string }{
 	Disk:        {locales.Messages.DiskTitle, locales.Messages.DiskSubtitle},
 	Network:     {locales.Messages.NetworkTitle, locales.Messages.NetworkSubtitle},
 	Energy:      {locales.Messages.EnergyTitle, locales.Messages.EnergySubtitle},
+	About:       {locales.Messages.AboutTitle, locales.Messages.AboutSubtitle},
 	History:     {locales.Messages.HistoryTitle, locales.Messages.HistorySubtitle},
 	Settings:    {locales.Messages.SettingsTitle, locales.Messages.SettingsSubtitle},
 }
@@ -157,7 +160,7 @@ func (r Route) title(msgs locales.Messages) string {
 // IsLiveHardware reports whether r runs a live sysinfo monitor while shown.
 func (r Route) IsLiveHardware() bool {
 	switch r {
-	case Health, Processes, CPU, Memory, GPU, Disk, Network, Connections, Energy:
+	case Health, Processes, CPU, Memory, GPU, Disk, Network, Connections, Energy, About:
 		return true
 	}
 	return false

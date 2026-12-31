@@ -51,3 +51,7 @@ historyTitle:
 historySubtitle: "Every maintenance run, cleanup and uninstall Spruce has done"
 settingsTitle: "Settings"
 settingsSubtitle: "Adjust reminders, what is cleaned, excluded folders and the history"
+aboutTitle:
+  message: "About this computer"
+  description: "The page of the computer's name, processor, memory and system."
+aboutSubtitle: "The hardware and the system of this computer"

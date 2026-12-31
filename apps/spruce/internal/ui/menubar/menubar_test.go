@@ -286,7 +286,7 @@ func TestPopoverDemand(t *testing.T) {
 	st := &state{prime: func() { primes++ }}
 	for _, k := range []Kind{KindDashboard, KindGPU, KindTemperature, KindBattery} {
 		end := st.request(k)
-		want := sysinfo.WithGPU
+		want := sysinfo.WithGPU | sysinfo.WithSensors
 		if k == KindBattery {
 			want = sysinfo.Indicators
 		}
@@ -314,7 +314,7 @@ func TestPopoverDemand(t *testing.T) {
 		t.Fatal("no fresh baseline on reopen")
 	}
 	endNetwork()
-	if st.detail() != sysinfo.WithGPU {
+	if st.detail() != sysinfo.WithGPU|sysinfo.WithSensors {
 		t.Fatal("pinned indicator lost its GPU feed")
 	}
 }

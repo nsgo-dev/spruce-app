@@ -15,9 +15,11 @@ import (
 
 var gpuBusy atomic.Bool
 
-// WMI exposes one instance per process and hardware engine. Sum clients on
-// each engine, then use the busiest engine for overall utilization.
-func readGPU(ctx context.Context, _ execx.Runner, _ *Readings) (*GPUStats, error) {
+// WMI exposes one instance per process and hardware engine. Sum clients on each engine, then use the busiest engine for overall utilization. The query wakes the WMI host, so it runs only when asked for.
+func readGPU(ctx context.Context, _ execx.Runner, raw *Readings) (*GPUStats, error) {
+	if raw.Skipped&WithGPU != 0 {
+		return nil, nil
+	}
 	if !gpuBusy.CompareAndSwap(false, true) {
 		return nil, nil
 	}

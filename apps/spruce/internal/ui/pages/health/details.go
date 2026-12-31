@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"net"
 	"runtime"
 	"slices"
 	"spruce/apps/spruce/internal/ui/pages/health/locales"
@@ -16,7 +15,6 @@ import (
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/kit"
-	"spruce/apps/spruce/internal/ui/nav"
 )
 
 // pollStatus is how the last query of a poll went.
@@ -76,6 +74,21 @@ func poll[T any](cx *core.Scope, every time.Duration, read func(context.Context)
 	return func() (T, string) { return value.Get(), status.Get().text(locales.For(cx)) }
 }
 
+const lineGap core.Points = 10
+
+func line(nodes ...core.Node) core.View {
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: lineGap, MinWidth: core.Pt(0)}, Children: nodes}
+}
+func flexible(n core.Node) core.View {
+	return core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, Children: []core.Node{n}}
+}
+func clipped(text string, color core.Color) core.Text {
+	return clippedFunc(func() string { return text }, color)
+}
+func clippedFunc(text func() string, color core.Color) core.Text {
+	return core.Text{ContentFunc: text, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: color, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}}
+}
+
 func section(p kit.Palette, title string, body func() []core.Node) core.Node {
 	return kit.Card{Padding: core.Symmetric(16, 20), Gap: 10, Children: []core.Node{
 		kit.Text(title, kit.FontCardTitle, kit.Semibold, p.Text),
@@ -95,16 +108,38 @@ func metricLine(p kit.Palette, name, value string) core.Node {
 	return row
 }
 
+// userVolumes are the volumes the user knows of list: neither those the system keeps for itself nor disk images, each a file on a volume that is listed already.
+func userVolumes(list []sysinfo.Volume, goos string) []sysinfo.Volume {
+	var out []sysinfo.Volume
+	for _, v := range list {
+		own := false
+		switch goos {
+		case "darwin":
+			own = v.Mount == "/dev" || strings.HasPrefix(v.Mount, "/System/") || strings.HasPrefix(v.Mount, "/private/")
+		case "linux":
+			own = strings.HasPrefix(v.Mount, "/snap/")
+		}
+		if !own && !v.Image {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 func volumes(cx *core.Scope) core.Node {
 	p := kit.PaletteOf(cx)
-	get := poll(cx, 10*time.Second, func(ctx context.Context) ([]sysinfo.Volume, error) { return sysinfo.Volumes(ctx), nil })
+	read := DepsKey.Use(cx).Volumes
+	if read == nil {
+		read = sysinfo.Volumes
+	}
+	get := poll(cx, 10*time.Second, func(ctx context.Context) ([]sysinfo.Volume, error) { return read(ctx), nil })
 	return section(p, locales.For(cx).Volumes(), func() []core.Node {
 		list, status := get()
 		if status != "" {
 			return []core.Node{kit.Text(status, kit.FontBody, kit.Regular, p.TextMuted)}
 		}
 		var nodes []core.Node
-		for _, v := range list {
+		for _, v := range userVolumes(list, runtime.GOOS) {
 			used := DiskUsedPercent(v.DiskUsage)
 			nodes = append(nodes, metricLine(p, v.Mount+"  ·  "+v.Type, locales.For(cx).VolumeSpace(FormatBytes(float64(v.Free)), FormatBytes(float64(v.Total)))), meter(v.Mount, func() float64 { return used }, func() Level { return UsageLevel(used) }, "volume-"+v.Mount))
 		}
@@ -146,7 +181,7 @@ func topApps(cx *core.Scope, s *State, col column) core.Node {
 		peak := 0.
 		blue, _ := kit.ActivityColors(p)
 		var nodes []core.Node
-		for _, r := range processRows(allProcesses(s.Latest()), "", true, order{column: col}) {
+		for _, r := range byApp(allProcesses(s.Latest()), nil, nil, processOrder{by: col, descending: true}) {
 			v := rowValue(r, col)
 			if v < 0 || len(nodes) >= 8 {
 				break
@@ -225,7 +260,7 @@ func energyDetails(cx *core.Scope, s *State) core.Node {
 					rows = append(rows, metricLine(p, locales.For(cx).PowerBattery(), fmt.Sprintf("%.2f W", *b.PowerWatts)))
 				}
 			}
-			for _, t := range v.Temperatures() {
+			for _, t := range heats(locales.For(cx), v) {
 				rows = append(rows, metricLine(p, t.Name, fmt.Sprintf("%.1f °C", t.Celsius)))
 			}
 		}
@@ -243,8 +278,15 @@ func energyDetails(cx *core.Scope, s *State) core.Node {
 			return []core.Node{kit.Text(locales.For(cx).AwakeNone(), kit.FontBody, kit.Regular, p.TextMuted)}
 		}
 		var nodes []core.Node
-		for _, msg := range list {
-			nodes = append(nodes, kit.Text(msg, kit.FontBody, kit.Regular, p.TextSecondary))
+		for _, r := range sleepRequests(locales.For(cx), list) {
+			row := kit.Text(r.who, kit.FontBody, kit.Regular, p.TextSecondary)
+			if r.what == "" {
+				nodes = append(nodes, row)
+				continue
+			}
+			line := metricLine(p, r.who, r.what).(core.View)
+			line.Tooltip = kit.TooltipOf(p, r.raw)
+			nodes = append(nodes, line)
 		}
 		return nodes
 	})
@@ -253,6 +295,78 @@ func energyDetails(cx *core.Scope, s *State) core.Node {
 		processes = tablePair(topApps(cx, s, colEnergy), processes)
 	}
 	return core.View{Style: core.Style{Gap: 14}, Children: []core.Node{tablePair(power, awake), processes}}
+}
+
+// heats are the temperatures known, the CPU's and the battery's first. A Mac has dozens of sensors, many of one kind: those whose names differ only by a number are one, as hot as its hottest.
+func heats(m locales.Messages, v *sysinfo.Vitals) []sysinfo.Sensor {
+	if v == nil {
+		return nil
+	}
+	var list []sysinfo.Sensor
+	if t, ok := v.CPUHeat(); ok {
+		list = append(list, sysinfo.Sensor{Name: "CPU", Celsius: t})
+	}
+	if b := v.Battery; b != nil && b.Celsius != nil {
+		list = append(list, sysinfo.Sensor{Name: m.CardBattery(), Celsius: *b.Celsius})
+	}
+	first := len(list)
+	for _, s := range v.Temperatures() {
+		// What the chip compares its other sensors with never changes.
+		if strings.Contains(s.Name, "tcal") {
+			continue
+		}
+		name := sensorName(m, s.Name)
+		i := slices.IndexFunc(list, func(h sysinfo.Sensor) bool { return h.Name == name })
+		switch {
+		case s.Celsius <= 0 || i >= 0 && i < first:
+		case i >= 0:
+			list[i].Celsius = max(list[i].Celsius, s.Celsius)
+		default:
+			list = append(list, sysinfo.Sensor{Name: name, Celsius: s.Celsius})
+		}
+	}
+	slices.SortStableFunc(list[first:], func(a, b sysinfo.Sensor) int { return cmp.Compare(a.Name, b.Name) })
+	return list
+}
+
+// sensorName is what a sensor measures, as far as its name tells, without the number that tells it from others of its kind.
+func sensorName(m locales.Messages, raw string) string {
+	switch key := strings.ToLower(raw); {
+	case strings.Contains(key, "battery"):
+		return m.CardBattery()
+	case strings.Contains(key, "nand"), strings.Contains(key, "nvme"), strings.Contains(key, "ssd"):
+		return m.CardDisk()
+	case strings.Contains(key, "gpu"):
+		return "GPU"
+	case strings.Contains(key, "cpu"), strings.Contains(key, "k10temp"), strings.Contains(key, "package id"), strings.HasPrefix(key, "core "), strings.HasPrefix(key, "pacc "), strings.HasPrefix(key, "eacc "), strings.HasPrefix(key, "pmu tdie"):
+		return "CPU"
+	case strings.HasPrefix(key, "pmu"):
+		return m.SensorPower()
+	}
+	return cmp.Or(strings.TrimRight(raw, "0123456789 _-"), raw)
+}
+
+// sleepRequest is a program that keeps the computer or its display awake, as far as the system's line about it tells: what is "" where it is in another form.
+type sleepRequest struct{ who, what, raw string }
+
+// sleepRequests reads what macOS says, such as "pid 803(Music) · PreventUserIdleSystemSleep". A program often asks the same twice, which counts once.
+func sleepRequests(m locales.Messages, list []string) []sleepRequest {
+	var out []sleepRequest
+	for _, raw := range list {
+		r := sleepRequest{who: raw, raw: raw}
+		if who, what, ok := strings.Cut(raw, " · "); ok && strings.HasPrefix(who, "pid ") {
+			if _, name, ok := strings.Cut(strings.TrimSuffix(who, ")"), "("); ok && name != "" {
+				r.who, r.what = name, m.AwakeSystem()
+				if strings.Contains(what, "Display") {
+					r.what = m.AwakeDisplay()
+				}
+			}
+		}
+		if !slices.ContainsFunc(out, func(o sleepRequest) bool { return o.who == r.who && o.what == r.what }) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 func appTraffic(cx *core.Scope, s *State) core.Node {
@@ -299,125 +413,6 @@ func appTraffic(cx *core.Scope, s *State) core.Node {
 		}
 		return section(p, locales.For(cx).AppTraffic(), func() []core.Node { return nodes })
 	})
-}
-
-func ConnectionsPage(cx *core.Scope) core.Node {
-	deps := DepsKey.Use(cx)
-	s := NewState(cx, deps.Sysinfo)
-	q := core.NewSignal(cx, "")
-	page := core.NewSignal(cx, 0)
-	feed := watchTraffic(cx, deps.Runner)
-	return translated(func(cx *core.Scope) core.Node { return connectionsPage(cx, s, q, page, feed) })
-}
-func connectionsPage(cx *core.Scope, s *State, q *core.Signal[string], page *core.Signal[int], feed *trafficFeed) core.Node {
-	p := kit.PaletteOf(cx)
-	hosts := core.NewSignalFunc(cx, map[string]string{}, nil)
-	rows := core.NewMemoFunc(cx, func() []sysinfo.Connection {
-		snap := feed.snapshot.Get()
-		names := map[int32]string{}
-		for _, proc := range allProcesses(s.Latest()) {
-			names[proc.PID] = proc.Name
-		}
-		var out []sysinfo.Connection
-		query := strings.ToLower(strings.TrimSpace(q.Get()))
-		for _, c := range snap.Rows {
-			c.App = cmp.Or(names[c.PID], c.App, locales.For(cx).ConnectionUnknownApp())
-			host, _, _ := net.SplitHostPort(c.Remote)
-			search := fmt.Sprint(c.App, " ", c.PID, " ", c.Local, " ", c.Remote, " ", c.State, " ", c.Service, " ", c.Protocol, " ", hosts.Get()[host])
-			if query == "" || strings.Contains(strings.ToLower(search), query) {
-				out = append(out, c)
-			}
-		}
-		slices.SortStableFunc(out, func(a, b sysinfo.Connection) int {
-			return cmp.Or(cmp.Compare(a.App, b.App), cmp.Compare(a.PID, b.PID), cmp.Compare(a.Remote, b.Remote), cmp.Compare(a.Local, b.Local))
-		})
-		return out
-	}, nil)
-	lookup := func(host string) {
-		set := func(name string) {
-			m := hosts.GetUntracked()
-			if len(m) >= 512 {
-				m = map[string]string{}
-			}
-			m[host] = name
-			hosts.Set(m)
-		}
-		set(locales.For(cx).ConnectionLookingUp())
-		async.Do(cx, cx.Context(), func(ctx context.Context) ([]string, error) {
-			ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-			defer cancel()
-			return net.DefaultResolver.LookupAddr(ctx, host)
-		}, func(names []string, err error) {
-			if err != nil || len(names) == 0 {
-				set(locales.For(cx).ConnectionNoHost())
-				return
-			}
-			set(strings.TrimSuffix(names[0], "."))
-		})
-	}
-	shown := func() []sysinfo.Connection {
-		items := rows.Get()
-		a, b := pageBounds(len(items), page.Get())
-		return items[a:b]
-	}
-	list := core.Show{When: func() bool { return feed.status.Get() != pollDone }, Then: func(*core.Scope) core.Node {
-		return kit.TextFunc(func() string { return feed.status.Get().text(locales.For(cx)) }, kit.FontBody, kit.Regular, p.TextSecondary)
-	}, Else: func(*core.Scope) core.Node {
-		return connectionList(p, locales.For(cx), shown, func(host string) string { return hosts.Get()[host] }, lookup)
-	}}
-	toolbar := line(kit.Field{Value: q.Get, Glyph: "task/search", Label: locales.For(cx).ConnectionSearch(), Placeholder: locales.For(cx).ConnectionSearchHint(), TestID: "connection-search", OnChange: func(v string) { q.Set(v); page.Set(0) }})
-	toolbar.Style.Padding.Bottom = 10
-	return kit.Page{TestID: "connections-page", Header: hardwareHeader(cx, nav.Connections, nil, nil), Toolbar: toolbar,
-		Section: func() string { return fmt.Sprintf("%d/%s", page.Get(), q.Get()) }, Children: []core.Node{
-			kit.Card{Padding: core.Symmetric(14, 20), Gap: 10, Children: []core.Node{
-				pager(p, locales.For(cx), page, func() int { return len(rows.Get()) }), list,
-				foot(p, func() string {
-					return locales.For(cx).ConnectionNote()
-				}),
-			}},
-		}}
-}
-
-// connectionList is a row for each connection, with the name found for its address or the button that looks it up. A row stays with its connection: in a list built anew, a press on that button would go to the connection that took its place.
-func connectionList(p kit.Palette, m locales.Messages, shown func() []sysinfo.Connection, nameOf func(host string) string, lookup func(host string)) core.Node {
-	key := func(c sysinfo.Connection) string {
-		return fmt.Sprintf("%s %d %s %s %s", c.App, c.PID, c.Protocol, c.Local, c.Remote)
-	}
-	return core.View{Children: []core.Node{core.Each(shown, key, func(cx *core.Scope, row func() sysinfo.Connection, _ func() int) core.Node {
-		// What the key names stays as it is.
-		c := core.Untracked(cx, row)
-		remote := cmp.Or(c.Remote, "*")
-		host, _, _ := net.SplitHostPort(remote)
-		app := fmt.Sprintf("%s · PID %d", c.App, c.PID)
-		metadata := func() string {
-			c := row()
-			return strings.Join(strings.Fields(c.Protocol+" "+c.State+" "+c.Interface+" "+c.Service+" "+c.Latency), "  ")
-		}
-		usage := func() string {
-			c := row()
-			if c.Traffic != nil {
-				return "↓ " + capacity(c.Traffic.Received) + "    ↑ " + capacity(c.Traffic.Sent)
-			}
-			return ""
-		}
-		identity := kit.Text(c.App, 14, kit.Semibold, p.Text)
-		identity.MaxLines = 1
-		statusText := kit.TextFunc(metadata, 12, kit.Medium, p.TextSecondary)
-		statusText.Style.FlexShrink = core.Shrink(1)
-		statusText.MaxLines = 1
-		appName := flexible(identity)
-		appName.Style.FlexBasis = core.Pt(120)
-		title := line(appName, statusText)
-		address := line(flexible(clipped(c.Local+"   →   "+remote, p.TextSecondary)), kit.TextFunc(usage, 12, kit.Medium, p.TextSecondary))
-		pid := kit.Text(fmt.Sprintf("PID %d", c.PID), 11, kit.Medium, p.TextMuted)
-		end := line(pid, flexible(clippedFunc(func() string { return nameOf(host) }, p.TextSecondary)))
-		if ip := net.ParseIP(host); ip != nil && !ip.IsUnspecified() {
-			end.Children = append(end.Children, core.Show{When: func() bool { return nameOf(host) == "" }, Then: func(*core.Scope) core.Node {
-				return kit.Button{Text: m.ConnectionLookup(), Variant: kit.ButtonLink, Tooltip: m.ConnectionLookupHint(), OnPress: func() { lookup(host) }}
-			}})
-		}
-		return core.View{Tooltip: kit.TooltipFunc(p, func() string { return app + "\n" + c.Local + " → " + remote + "\n" + metadata() + " " + usage() }), Style: core.Style{Gap: 4, Padding: core.Symmetric(10, 0), Borders: core.Edges{Bottom: 1}, BorderColor: p.BorderSubtle}, Children: []core.Node{title, address, end}}
-	})}}
 }
 
 func coreDetails(cx *core.Scope, c cards) core.Node {

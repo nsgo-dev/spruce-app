@@ -175,3 +175,42 @@ func TestTopProcesses(t *testing.T) {
 		t.Errorf("first reading: %d by CPU, %d by memory", len(first.TopCPU), len(first.TopMemory))
 	}
 }
+
+func TestDeriveTotalsAndPaging(t *testing.T) {
+	mem := &MemoryStats{Total: 16}
+	prev := Readings{At: t0, Paging: &PageCount{In: 100, Out: 10}}
+	cur := Readings{At: t0.Add(2 * time.Second), Skipped: WithSensors, Counts: &Counts{Processes: 3, Threads: 9}, Memory: mem, Paging: &PageCount{In: 300, Out: 14},
+		DiskIO:  map[string]DiskCount{"disk0": {Read: 5, Written: 7}, "disk4": {Read: 1, Written: 1}},
+		Network: map[string]NetCount{"en0": {Received: 20, Sent: 3}, "en1": {Received: 2, Sent: 1}}}
+	v := derive(&prev, cur, 8)
+	if v.Skipped != WithSensors || v.Counts == nil || *v.Counts != (Counts{3, 9}) {
+		t.Errorf("skipped %v, counts %+v", v.Skipped, v.Counts)
+	}
+	// Totals need no previous counters, rates do.
+	if v.DiskTotals == nil || *v.DiskTotals != (DiskCount{6, 8}) || v.NetworkTotals == nil || *v.NetworkTotals != (NetCount{22, 4}) || v.DiskIO != nil {
+		t.Errorf("totals %+v %+v", v.DiskTotals, v.NetworkTotals)
+	}
+	if v.Memory.PageInsPerSec == nil || *v.Memory.PageInsPerSec != 100 || *v.Memory.PageOutsPerSec != 2 {
+		t.Errorf("paging %+v", v.Memory)
+	}
+	if mem.PageInsPerSec != nil {
+		t.Error("the reading itself changed")
+	}
+	cur.Paging = &PageCount{In: 1, Out: 14}
+	if v := derive(&prev, cur, 8); v.Memory.PageInsPerSec != nil || v.Memory.PageOutsPerSec != nil {
+		t.Errorf("restarted counters gave %+v", v.Memory)
+	}
+	if v := derive(nil, Readings{At: t0}, 8); v.DiskTotals != nil || v.NetworkTotals != nil || v.Counts != nil {
+		t.Errorf("totals without counters: %+v", v)
+	}
+}
+
+func TestProcessOwnerThreadsAndCPUTime(t *testing.T) {
+	got := topProcesses(nil, []ProcessSample{{PID: 1, Created: 1, Threads: 4, User: "someone", Mine: true, CPU: time.Minute, HasCPU: true}, {PID: 2, Created: 1, User: "root"}}, 0, 8).All
+	if p := got[0]; p.Threads != 4 || p.User != "someone" || !p.Mine || p.CPUTime == nil || *p.CPUTime != time.Minute {
+		t.Errorf("own process %+v", p)
+	}
+	if p := got[1]; p.Threads != 0 || p.User != "root" || p.Mine || p.CPUTime != nil {
+		t.Errorf("protected process %+v", p)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"howett.net/plist"
@@ -64,6 +65,10 @@ func parseSmartBattery(out []byte) (BatteryStats, error) {
 			w := float64(mw) / 1000
 			b.SystemWatts = &w
 		}
+		if mw, ok := integer(power["SystemLoad"]); ok && mw > 0 && mw < 1e6 {
+			w := float64(mw) / 1000
+			b.LoadWatts = &w
+		}
 	}
 	if ma, ok := lookup("Amperage"); ok && ma != 0 && ma > -100000 && ma < 100000 {
 		if mv, ok := lookup("Voltage"); ok && mv > 0 && mv < 100000 {
@@ -75,7 +80,21 @@ func parseSmartBattery(out []byte) (BatteryStats, error) {
 		}
 	}
 
+	// In hundredths of a degree. Recent macOS leaves it out; the sampler then takes the battery's own sensor.
+	if t, ok := lookup("Temperature"); ok && t > 0 && t < 10000 {
+		c := float64(t) / 100
+		b.Celsius = &c
+	}
+
 	external, charging, full := truthy(props["ExternalConnected"]), truthy(props["IsCharging"]), truthy(props["FullyCharged"])
+	if adapter, ok := props["AdapterDetails"].(map[string]any); ok && external {
+		if w, ok := integer(adapter["Watts"]); ok && w > 0 && w < 1000 {
+			watts := float64(w)
+			b.AdapterWatts = &watts
+		}
+		name, _ := adapter["Name"].(string)
+		b.AdapterName = strings.TrimSpace(name)
+	}
 	var minutes int64
 	switch {
 	case !external:
@@ -110,6 +129,8 @@ func parseSmartBattery(out []byte) (BatteryStats, error) {
 		// A battery can hold slightly more than its design capacity when new; anything far off is a misread.
 		if h <= 150 {
 			b.HealthPercent = &h
+			full, whenNew := int(fullCharge), int(design)
+			b.FullChargeMAh, b.DesignMAh = &full, &whenNew
 		}
 	}
 	return b, nil

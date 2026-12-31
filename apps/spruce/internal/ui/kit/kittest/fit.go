@@ -31,7 +31,8 @@ func Fits(t testing.TB, a *nsgotest.App, selector string, width core.Points) {
 }
 
 func walk(v *nsgotest.View, visit func(*nsgotest.View)) {
-	if v.Kind == nsgotest.KindText && v.Text != "" {
+	// A text without a size is laid out nowhere, as in a column of a table that is left out.
+	if v.Kind == nsgotest.KindText && v.Text != "" && v.Frame.Size != (core.Size{}) {
 		visit(v)
 	}
 	for _, c := range v.Children {
@@ -51,6 +52,11 @@ func cut(text *nsgotest.View, width core.Points) string {
 	for p := text.Parent; p != nil; p = p.Parent {
 		scrolled = scrolled || p.Kind == nsgotest.KindScroll
 		around := p.WindowFrame()
+		if around.Size.Width == 0 && around.Size.Height == 0 {
+			// It only places what is in it, as a table does its rows, which scroll.
+			scrolled = true
+			continue
+		}
 		if left < around.Origin.X-slack || right > around.Origin.X+around.Size.Width+slack {
 			return fmt.Sprintf("runs out sideways of the view around it (%q): %.0f to %.0f in %.0f to %.0f", p.Props.TestID, left, right, around.Origin.X, around.Origin.X+around.Size.Width)
 		}

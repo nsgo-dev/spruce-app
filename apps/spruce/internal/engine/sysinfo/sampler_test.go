@@ -18,6 +18,8 @@ import (
 type fakeSource struct {
 	mu        sync.Mutex
 	reads     int
+	lights    int // the reads that left something out
+	primes    int // the baselines of the process rates
 	batteries int
 	infos     int
 	// at is the time of the next reading; it advances by step per read.
@@ -34,26 +36,41 @@ func newFakeSource() *fakeSource {
 	return &fakeSource{at: time.Now(), step: 2 * time.Second}
 }
 
-func (f *fakeSource) Read(ctx context.Context) Readings {
+func (f *fakeSource) Read(ctx context.Context, detail Detail) Readings {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reads++
 	f.ctxs = append(f.ctxs, ctx)
 	n := uint64(f.reads)
 	r := Readings{
-		At:      f.at,
-		CPU:     []CPUTime{{Busy: float64(n), Total: float64(4 * n)}},
-		Memory:  &MemoryStats{Total: 100, Used: 50, Percent: 50},
-		DiskIO:  map[string]DiskCount{"disk0": {Read: 1000 * n, Written: 0}},
-		Network: map[string]NetCount{"en0": {Received: 2000 * n, Sent: 0}},
-		Errors:  map[string]error{},
+		At:        f.at,
+		CPU:       []CPUTime{{Busy: float64(n), Total: float64(4 * n)}},
+		Memory:    &MemoryStats{Total: 100, Used: 50, Percent: 50},
+		DiskIO:    map[string]DiskCount{"disk0": {Read: 1000 * n, Written: 0}},
+		Network:   map[string]NetCount{"en0": {Received: 2000 * n, Sent: 0}},
+		Processes: []ProcessSample{{PID: 7, Created: 1, Name: "busy", CPU: time.Duration(n) * time.Second, HasCPU: true}},
+		Errors:    map[string]error{},
 	}
 	if f.failNetwork {
 		r.Network = nil
 		r.Errors[MetricNetwork] = errors.New("netstat failed")
 	}
 	f.at = f.at.Add(f.step)
+	r.Skipped = Full &^ detail
+	if detail&WithProcesses == 0 {
+		r.Processes = nil
+	}
+	if detail != Full {
+		f.lights++
+	}
 	return r
+}
+
+func (f *fakeSource) Processes(context.Context) ([]ProcessSample, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.primes++
+	return []ProcessSample{{PID: 7, Created: 1, Name: "busy", CPU: time.Duration(f.reads) * time.Second, HasCPU: true}}, nil
 }
 
 func (f *fakeSource) Battery(context.Context) (BatteryStats, error) {
@@ -401,17 +418,211 @@ func TestNewValidates(t *testing.T) {
 	}
 }
 
+// waitFor polls cond, which a sampling goroutine makes true.
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for ", what)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func (f *fakeSource) fullReads() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.reads - f.lights
+}
+
+func TestSamplerPageJoinsIndicators(t *testing.T) {
+	src := newFakeSource()
+	s := testSampler(t, src, nil)
+	_, other, leave := s.subscribe(func() Detail { return Indicators })
+	for range 3 {
+		if v := receive(t, other); v.Skipped != Full || v.Processes != nil || v.CPU == nil || v.Network == nil || v.Battery == nil {
+			t.Fatalf("sample without details %+v", v)
+		}
+	}
+	if n := src.fullReads(); n != 0 {
+		t.Fatalf("%d full reads for a subscriber that needs none", n)
+	}
+
+	// A page joins: neither its history nor its samples leave anything out. Only the first can come too soon for the CPU figure of each process.
+	history, full, unsubscribe := s.Subscribe()
+	if len(history) != 0 {
+		t.Fatalf("samples without processes in the history: %+v", history)
+	}
+	for i := range 3 {
+		v := receive(t, full)
+		if i == 0 && v.MeasuringRates {
+			continue
+		}
+		if v.Skipped != 0 || v.Processes == nil || len(v.Processes.TopCPU) != 1 || *v.Processes.TopCPU[0].CPUPercent != 50 {
+			t.Fatalf("full sample %+v", v)
+		}
+	}
+	// The other subscriber stays on its channel and gets the full samples now.
+	waitFor(t, "a full sample for the other subscriber", func() bool { return receive(t, other).Skipped == 0 })
+
+	unsubscribe()
+	waitFor(t, "samples without details again", func() bool { return receive(t, other).Skipped == Full })
+	leave()
+	waitStopped(t, s)
+
+	// The points hold every sample; a page gets only the ones that left nothing out.
+	points := s.Points()
+	if len(points) < 7 {
+		t.Errorf("%d points", len(points))
+	}
+	for i, p := range points {
+		if !p.HasCPU || !p.HasNetwork || p.CPUPercent != 25 || i > 0 && !p.At.After(points[i-1].At) {
+			t.Fatalf("point %d: %+v", i, p)
+		}
+	}
+	history, _, unsubscribe = s.Subscribe()
+	defer unsubscribe()
+	if len(history) == 0 {
+		t.Error("the full samples are gone")
+	}
+	for _, v := range history {
+		if v.Skipped != 0 {
+			t.Fatalf("history holds %+v", v)
+		}
+	}
+}
+
+func TestSamplerKeepsTheRunBetweenPages(t *testing.T) {
+	src := newFakeSource()
+	cfg := DefaultConfig()
+	cfg.Interval = time.Hour // only the baseline is read
+	s, err := New(cfg, src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, leave := s.subscribe(func() Detail { return Indicators })
+	defer leave()
+	s.mu.Lock()
+	gen := s.gen
+	s.mu.Unlock()
+	// A page that joins before the first reading is served by that reading, without a baseline of its own.
+	waitFor(t, "the first reading", func() bool { reads, _ := src.counts(); return reads == 1 })
+	primes := func(want int) func() bool {
+		return func() bool { src.mu.Lock(); defer src.mu.Unlock(); return src.primes == want }
+	}
+	_, _, unsubscribe := s.Subscribe()
+	waitFor(t, "the baseline of the process rates", primes(1))
+	// Going from one page to the next leaves the other subscriber alone for a moment; the run goes on with the baseline it has.
+	unsubscribe()
+	_, _, unsubscribe = s.Subscribe()
+	defer unsubscribe()
+	waitFor(t, "the request of the second page", func() bool { return len(s.prime) == 0 })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.gen != gen || !primes(1)() {
+		t.Errorf("run %d, was %d; or the baseline was read again", s.gen, gen)
+	}
+}
+
+func TestSamplerBatteryHeatFromSensor(t *testing.T) {
+	sensors := []Sensor{{"PMU tdie1", 80}, {"gas gauge battery", 31}}
+	read := &BatteryStats{Present: true}
+	if got := withSensorHeat(read, sensors); deref64(got.Celsius) != 31 || read.Celsius != nil {
+		t.Errorf("got %+v from %+v", got, read)
+	}
+	own := 25.0
+	if got := withSensorHeat(&BatteryStats{Present: true, Celsius: &own}, sensors); *got.Celsius != 25 {
+		t.Errorf("the battery's own figure was replaced: %v", *got.Celsius)
+	}
+	if got := withSensorHeat(&BatteryStats{}, sensors); got.Celsius != nil {
+		t.Error("a temperature without a battery")
+	}
+	if withSensorHeat(nil, sensors) != nil {
+		t.Error("an unread battery became one")
+	}
+}
+
+func deref64(p *float64) float64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// hangingBattery answers its first battery read only when that read is cancelled, as a helper process does.
+type hangingBattery struct {
+	*fakeSource
+	once    sync.Once
+	reading chan struct{}
+}
+
+func (h *hangingBattery) Battery(ctx context.Context) (BatteryStats, error) {
+	first := false
+	h.once.Do(func() { first = true })
+	if first {
+		close(h.reading)
+		<-ctx.Done()
+		return BatteryStats{}, ctx.Err()
+	}
+	return h.fakeSource.Battery(ctx)
+}
+
+func TestSamplerStoppedBatteryReadIsNoFailure(t *testing.T) {
+	var (
+		buf bytes.Buffer
+		mu  sync.Mutex
+	)
+	src := &hangingBattery{fakeSource: newFakeSource(), reading: make(chan struct{})}
+	s := testSampler(t, src, slog.New(slog.NewTextHandler(&lockedWriter{w: &buf, mu: &mu}, nil)))
+	_, _, leave := s.subscribe(func() Detail { return Indicators })
+	<-src.reading
+	// The only subscriber leaves while the run reads the battery, which stops that run and its read, and a page opens.
+	leave()
+	_, full, unsubscribe := s.Subscribe()
+	defer unsubscribe()
+	for range 3 {
+		if v := receive(t, full); v.Battery == nil {
+			t.Fatal("the stopped read left the next run without a battery")
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if buf.Len() != 0 {
+		t.Errorf("logged %s", buf.String())
+	}
+}
+
+func TestSamplerLogsAMetricOnceAcrossDetails(t *testing.T) {
+	var buf bytes.Buffer
+	s := testSampler(t, newFakeSource(), slog.New(slog.NewTextHandler(&buf, nil)))
+	failed := map[string]error{MetricProcesses: errors.New("no list"), MetricGPU: errors.New("no GPU"), MetricBattery: errors.New("no battery"), MetricNetwork: errors.New("no network")}
+	s.noteErrors(0, failed, true)
+	// Neither a sample without details nor a baseline asked for the first three, so only the network is known to work again.
+	s.noteErrors(Full, nil, false)
+	s.noteErrors(0, failed, true)
+	for metric, want := range map[string]int{MetricProcesses: 1, MetricGPU: 1, MetricBattery: 1, MetricNetwork: 2} {
+		if n := strings.Count(buf.String(), "metric="+metric+" "); n != want {
+			t.Errorf("%s logged %d times, want %d", metric, n, want)
+		}
+	}
+	s.noteErrors(0, nil, true)
+	if len(s.failing) != 0 {
+		t.Errorf("still failing: %v", s.failing)
+	}
+}
+
 type recordingSource struct {
 	*fakeSource
 	levels chan Detail
 }
 
-func (f *recordingSource) read(ctx context.Context, level Detail) Readings {
+func (f *recordingSource) Read(ctx context.Context, level Detail) Readings {
 	select {
 	case f.levels <- level:
 	case <-ctx.Done():
 	}
-	r := f.Read(ctx)
+	r := f.fakeSource.Read(ctx, level)
 	r.At = time.Now()
 	if level == Full {
 		r.Processes = []ProcessSample{{PID: 42, Created: 123, Name: "Test", HasCPU: true, CPU: time.Second}, {PID: 100, Name: "protected"}}
@@ -482,7 +693,7 @@ type baselineSource struct {
 	calls int
 }
 
-func (s *baselineSource) processes(context.Context) ([]ProcessSample, error) {
+func (s *baselineSource) Processes(context.Context) ([]ProcessSample, error) {
 	s.calls++
 	return []ProcessSample{{PID: 61, Created: 100, Name: "app", HasCPU: true, CPU: time.Second}}, nil
 }
@@ -490,19 +701,19 @@ func (s *baselineSource) processes(context.Context) ([]ProcessSample, error) {
 func TestProcessBaselineOnDemand(t *testing.T) {
 	src := &baselineSource{fakeSource: newFakeSource()}
 	s := testSampler(t, src, nil)
-	prev := Readings{At: time.Now().Add(-time.Second), skipped: Full}
+	prev := Readings{At: time.Now().Add(-time.Second), Skipped: WithGPU | WithProcesses}
 	s.subs[make(chan Vitals)] = func() Detail { return WithGPU }
 	s.seedProcesses(t.Context(), &prev)
 	if src.calls != 0 {
 		t.Fatal("GPU seeded process counters")
 	}
 	s.subs[make(chan Vitals)] = func() Detail { return WithProcesses }
-	if s.demand() != Full {
+	if s.demand() != WithGPU|WithProcesses {
 		t.Fatal("independent details did not combine")
 	}
 	s.seedProcesses(t.Context(), &prev)
 	s.seedProcesses(t.Context(), &prev)
-	if src.calls != 1 || prev.skipped != WithGPU {
+	if src.calls != 1 || prev.Skipped != WithGPU {
 		t.Fatal("expected a single baseline read")
 	}
 	cur := Readings{At: prev.At.Add(2 * time.Second), processTime: prev.processTime.Add(time.Second), Processes: []ProcessSample{{PID: 61, Created: 100, Name: "app", HasCPU: true, CPU: 1500 * time.Millisecond}}}

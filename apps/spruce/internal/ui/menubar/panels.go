@@ -275,20 +275,22 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 		rows = append(rows, horizontal(7, core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 2, Background: tint}}, line))
 	}
 	bytes := func(n uint64) string { return format.Bytes(int64(n)) }
+	// Every system counts the memory in 1024s.
+	memory := func(n uint64) string { return format.BytesIn(int64(n), true) }
 	switch k {
 	case KindMemory:
 		if m := v.Memory; m != nil {
-			add(locales.For(cx).UsedTotal(), bytes(m.Used)+"  /  "+bytes(m.Total))
+			add(locales.For(cx).UsedTotal(), memory(m.Used)+"  /  "+memory(m.Total))
 			if m.Pressure != "" {
 				add(locales.For(cx).PressureTitle(), health.PressureText(healthmsg.For(cx), m.Pressure))
 			}
-			key(locales.For(cx).AppsShort(), bytes(m.App), c.primary)
-			key(locales.For(cx).MemoryWired(), bytes(m.Wired), c.secondary)
-			key(locales.For(cx).MemoryCompressed(), bytes(m.Compressed), c.compressed)
-			add(locales.For(cx).MemoryCached(), bytes(m.Cached))
-			add(locales.For(cx).MemoryAvailable(), bytes(m.Available))
+			key(locales.For(cx).AppsShort(), memory(m.App), c.primary)
+			key(locales.For(cx).MemoryWired(), memory(m.Wired), c.secondary)
+			key(locales.For(cx).MemoryCompressed(), memory(m.Compressed), c.compressed)
+			add(locales.For(cx).MemoryCached(), memory(m.Cached))
+			add(locales.For(cx).MemoryAvailable(), memory(m.Available))
 			if m.Swap != nil {
-				add(locales.For(cx).SwapUsed(), bytes(m.Swap.Used))
+				add(locales.For(cx).SwapUsed(), memory(m.Swap.Used))
 			}
 		}
 	case KindGPU:
@@ -300,10 +302,10 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 				add(locales.For(cx).GraphicsModel(), g.Model)
 			}
 			if g.MemoryInUse > 0 {
-				add(locales.For(cx).UsedGraphics(), bytes(g.MemoryInUse))
+				add(locales.For(cx).UsedGraphics(), memory(g.MemoryInUse))
 			}
 			if g.MemoryAllocated > 0 {
-				add(locales.For(cx).AllocatedVideo(), bytes(g.MemoryAllocated))
+				add(locales.For(cx).AllocatedVideo(), memory(g.MemoryAllocated))
 			}
 			if g.Device == nil || g.Device.Temperature == nil {
 				if t, ok := v.GPUHeat(); ok {
@@ -311,11 +313,11 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 				}
 			}
 			if g.SharedMemory > 0 {
-				add(locales.For(cx).SharedVideo(), bytes(g.SharedMemory))
+				add(locales.For(cx).SharedVideo(), memory(g.SharedMemory))
 			}
 			if d := g.Device; d != nil {
 				if d.FreeVRAM != nil {
-					add(locales.For(cx).FreeVideo(), bytes(*d.FreeVRAM))
+					add(locales.For(cx).FreeVideo(), memory(*d.FreeVRAM))
 				}
 				counter := func(name string, val *float64, unit string) {
 					if val != nil {

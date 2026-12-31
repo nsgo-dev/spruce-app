@@ -1,16 +1,13 @@
-package overview
+package kit
 
 import (
 	"math"
 
 	"github.com/nsgo-dev/nsgo/core"
-
-	"spruce/apps/spruce/internal/ui/kit"
 )
 
-// Keep the mountains behind the right half of the summary, away from the controls.
-// Each ridge uses the same fixed skyline in both appearances.
-func landscape(p kit.Palette) core.Node {
+// Landscape fills the view it is in with mountains behind its right half, away from the text on the left. Each ridge uses the same fixed skyline in both appearances.
+func Landscape(p Palette) core.Node {
 	sky, haze := core.RGB(0xd6eaff), core.RGB(0xf2f8ff)
 	sun := core.RGB(0xfff8df)
 	ridges := [4]core.Color{core.RGB(0xbcd8f7), core.RGB(0x92bfea), core.RGB(0x639cd5), core.RGB(0x306ba9)}
@@ -21,9 +18,9 @@ func landscape(p kit.Palette) core.Node {
 	}
 	bounds := core.Style{Position: core.Absolute, Top: core.Pt(0), Left: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)}
 	bg := bounds
-	bg.Gradients = []core.Gradient{kit.Linear(180, kit.Stop(sky, 0), kit.Stop(haze, 78))}
+	bg.Gradients = []core.Gradient{Linear(180, Stop(sky, 0), Stop(haze, 78))}
 	fade := bounds
-	fade.Gradients = []core.Gradient{kit.Linear(90, kit.Stop(haze, 0), kit.Stop(haze, 34), kit.Stop((haze&^0xff)|0xa8, 48), kit.Stop(core.SetColor(haze&^0xff), 71))}
+	fade.Gradients = []core.Gradient{Linear(90, Stop(haze, 0), Stop(haze, 34), Stop((haze&^0xff)|0xa8, 48), Stop(core.SetColor(haze&^0xff), 71))}
 	art := core.Canvas{Style: bounds, Draw: func(d *core.Drawing, size core.Size) {
 		w, h := float32(size.Width), float32(size.Height)
 		if w < 1 || h < 1 {

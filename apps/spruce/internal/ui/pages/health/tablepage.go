@@ -1,0 +1,247 @@
+package health
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
+
+	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/kit/table"
+	"spruce/apps/spruce/internal/ui/nav"
+	"spruce/apps/spruce/internal/ui/pages/health/locales"
+)
+
+const (
+	// panelWidth is the inspector's, beside the table.
+	panelWidth core.Points = 292
+	rowIcon    core.Points = 20
+)
+
+// tablePage is a page that is a table: Header and Toolbar as every page has them, a line for Problem while there is one, and the table in its card with the inspector of its selected row beside it. The table scrolls, not the page.
+type tablePage struct {
+	TestID  string
+	Header  kit.PageHeader
+	Toolbar core.Node
+	Problem core.Node
+	Table   core.Node
+	Panel   core.Node
+}
+
+// Render implements core.Node.
+func (t tablePage) Render(*core.Scope) core.Node {
+	zero := core.Pt(0)
+	fill := core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: zero}
+	row := fill
+	row.Direction, row.AlignItems, row.Gap = core.Row, core.AlignStretch, 14
+	row.Padding = core.Edges{Left: kit.PageMargin, Right: kit.PageMargin, Top: 12, Bottom: 24}
+	return core.View{TestID: t.TestID, Style: fill, Children: []core.Node{
+		core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn}, TestID: "page-header",
+			Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Left: kit.PageMargin, Right: kit.PageMargin, Bottom: 14}}, Children: []core.Node{t.Header}},
+		core.View{Style: core.Style{FlexShrink: core.NoShrink, Gap: 10, Padding: core.Symmetric(0, kit.PageMargin)}, Children: []core.Node{t.Toolbar, t.Problem}},
+		core.View{Style: row, Children: []core.Node{
+			kit.Card{Clip: true, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: zero, MinWidth: zero, MinHeight: zero}, Children: []core.Node{t.Table}},
+			t.Panel,
+		}},
+	}}
+}
+
+// pauseButton holds a page's figures as they are, and lets them go on.
+func pauseButton(m locales.Messages, s *State) core.Node {
+	return kit.IconButton{TestID: "pause", OnPress: s.TogglePause, Disabled: func() bool { return !s.CanPause() }, GlyphFunc: func() string {
+		if s.Paused() {
+			return "play"
+		}
+		return "pause"
+	}, LabelFunc: func() string {
+		if s.Paused() {
+			return m.ChartResume()
+		}
+		return m.ChartPause()
+	}}
+}
+
+// tableNote is what a table shows in place of its rows.
+func tableNote(cx *core.Scope, text func() string) core.Node {
+	note := kit.TextFunc(text, kit.FontBody, kit.Regular, kit.PaletteOf(cx).TextMuted)
+	note.LiveRegion = core.LiveRegionPolite
+	return core.View{Style: core.Style{Padding: core.Symmetric(24, 18), AlignItems: core.AlignCenter}, Children: []core.Node{note}}
+}
+
+// total is a figure of a table's footer.
+func total(p kit.Palette, name string, value func() string) core.Node {
+	return core.Show{When: func() bool { return value() != "" }, Then: func(*core.Scope) core.Node {
+		// In a narrow footer the names give way, not the figures.
+		label := kit.Text(name, kit.FontSmall, kit.Regular, p.TextSecondary)
+		label.MaxLines, label.EllipsizeMode = 1, core.EllipsizeTail
+		label.Style.FlexShrink, label.Style.MinWidth = core.Shrink(1), core.Pt(0)
+		return core.HStack(core.Style{Gap: 6, AlignItems: core.AlignCenter, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, label, kit.Tabular(kit.TextFunc(value, kit.FontSmall, kit.Semibold, p.Text)))
+	}}
+}
+
+// panel is the inspector beside a table: a title over a line that says more, Body scrolling under them and Footer staying at the bottom.
+type panel struct {
+	TestID, Label string
+	Icon          core.Node
+	Title         func() string
+	Detail        func() string
+	Close         func()
+	Body          []core.Node
+	Footer        core.Node
+}
+
+// Render implements core.Node.
+func (n panel) Render(cx *core.Scope) core.Node {
+	p, m := kit.PaletteOf(cx), locales.For(cx)
+	title := kit.TextFunc(n.Title, kit.FontCardTitle, kit.Semibold, p.Text)
+	title.MaxLines, title.Role = 2, core.RoleHeader
+	zero := core.Pt(0)
+	children := []core.Node{
+		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 14, Left: 18, Right: 10, Bottom: 12}}, Children: []core.Node{
+			n.Icon,
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: zero, MinWidth: zero, Gap: 2}, Children: []core.Node{title, kit.Tabular(kit.TextFunc(n.Detail, kit.FontSmall, kit.Regular, p.TextSecondary))}},
+			kit.IconButton{Glyph: "close", Label: m.InspectorClose(), TestID: "inspector-close", OnPress: n.Close},
+		}},
+		core.Scroll{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: zero, Gap: 14, Padding: core.Edges{Left: 18, Right: 18, Bottom: 16}}, Children: n.Body},
+	}
+	if n.Footer != nil {
+		children = append(children, n.Footer)
+	}
+	return core.View{Role: core.RoleRegion, Label: n.Label, TestID: n.TestID, Style: core.Style{Width: core.Pt(panelWidth), FlexShrink: core.NoShrink, MinHeight: zero}, Children: []core.Node{
+		kit.Card{Clip: true, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinHeight: zero}, Children: children},
+	}}
+}
+
+// panelFooter stays at the panel's bottom.
+func panelFooter(p kit.Palette, children ...core.Node) core.Node {
+	return core.View{Style: core.Style{Gap: 8, FlexShrink: core.NoShrink, Padding: core.Symmetric(12, 18), Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: children}
+}
+
+// panelPart is a part of the panel, under a hairline.
+func panelPart(p kit.Palette, children ...core.Node) core.Node {
+	return core.View{Style: core.Style{Gap: 6, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 12}, Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: children}
+}
+
+// factLine is a name and its value at the line's end. It is left out while the value is "".
+func factLine(p kit.Palette, label string, value func() string) core.Node {
+	return core.Show{When: func() bool { return value() != "" }, Then: func(*core.Scope) core.Node {
+		text := kit.Tabular(kit.TextFunc(value, kit.FontBody, kit.Medium, p.Text))
+		text.Selectable = core.SelectableOn
+		text.Style.TextAlign, text.Style.FlexShrink, text.Style.MinWidth = core.TextAlignEnd, core.Shrink(1), core.Pt(0)
+		name := kit.Text(label, kit.FontBody, kit.Regular, p.TextSecondary)
+		name.Style.FlexShrink = core.NoShrink
+		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, JustifyContent: core.JustifySpaceBetween, Gap: 12}, Children: []core.Node{name, text}}
+	}}
+}
+
+// popMenu shows the system's menu of a row.
+func popMenu(cx *core.Scope, items []desktop.MenuItem, at core.Point) {
+	if len(items) > 0 {
+		desktop.PopupMenu(cx, items, at, nil)
+	}
+}
+
+const (
+	// iconsKept bounds the icons a page holds, and iconsAtOnce the programs read at a time.
+	iconsKept   = 256
+	iconsAtOnce = 2
+)
+
+// programIcons are the icons of programs, each read once as a row first shows it. The oldest go beyond iconsKept.
+type programIcons struct {
+	cx   *core.Scope
+	load func(context.Context, string) string
+	// found holds what was read, "" for a program without an icon or one that is being read, and order how long.
+	found map[string]string
+	order []string
+	reads chan struct{}
+	// changed counts the icons read.
+	changed *core.Signal[int]
+}
+
+func newProgramIcons(cx *core.Scope) *programIcons {
+	return &programIcons{cx: cx, load: DepsKey.Use(cx).Icon, found: map[string]string{}, reads: make(chan struct{}, iconsAtOnce), changed: core.NewSignal(cx, 0)}
+}
+
+// url is the icon of program, "" until it is read (tracked).
+func (i *programIcons) url(program string) string {
+	i.changed.Get()
+	if program == "" || i.load == nil {
+		return ""
+	}
+	if url, ok := i.found[program]; ok {
+		return url
+	}
+	if len(i.order) >= iconsKept {
+		delete(i.found, i.order[0])
+		i.order = slices.Delete(i.order, 0, 1)
+	}
+	i.found[program] = ""
+	i.order = append(i.order, program)
+	async.Do(i.cx, i.cx.Context(), func(ctx context.Context) (string, error) {
+		select {
+		case i.reads <- struct{}{}:
+			defer func() { <-i.reads }()
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+		return i.load(ctx, program), nil
+	}, func(url string, _ error) {
+		if _, kept := i.found[program]; kept && url != "" {
+			i.found[program] = url
+			i.changed.Update(func(n int) int { return n + 1 })
+		}
+	})
+	return ""
+}
+
+// icon draws the icon of the program that at names, size points wide, or a glyph for one without.
+func (i *programIcons) icon(cx *core.Scope, size core.Points, at func() (program, command string)) core.Node {
+	type look struct{ url, glyph string }
+	shown := core.NewMemo(cx, func() look {
+		program, command := at()
+		if url := i.url(program); url != "" {
+			return look{url: url}
+		}
+		switch strings.ToLower(strings.TrimSuffix(command, ".exe")) {
+		case "node", "nodejs":
+			return look{glyph: "category/node"}
+		case "claude":
+			return look{glyph: "category/build"}
+		}
+		return look{glyph: "app"}
+	})
+	return core.Dynamic(func(*core.Scope) core.Node {
+		l := shown.Get()
+		if l.url != "" {
+			return core.Image{Source: core.Src(l.url), ResizeMode: core.Contain, ElementsHidden: true, Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink}}
+		}
+		tone := kit.ToneSlate
+		switch l.glyph {
+		case "category/node":
+			tone = kit.ToneGreen
+		case "category/build":
+			tone = kit.ToneOrange
+		}
+		return kit.IconTile{Glyph: l.glyph, Tone: tone, Size: size, GlyphSize: size * 0.7, Radius: size * 0.25}
+	})
+}
+
+// iconAndName is a cell of a program's icon before its text.
+func iconAndName[T any](cx *core.Scope, icons *programIcons, cell table.Cell[T], program func(T) (string, string)) core.Node {
+	return core.HStack(core.Style{Gap: 8, AlignItems: core.AlignCenter, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)},
+		icons.icon(cx, rowIcon, func() (string, string) { return program(cell.Row()) }), cell.Text)
+}
+
+// useSearchAndReveal gives the app's menu the page's search and the selected row's program.
+func useSearchAndReveal(cx *core.Scope, search *core.Ref, reveal func(), can func() bool) {
+	c := nav.Commands{Find: search.Focus}
+	if reveal != nil {
+		c.Reveal = reveal
+		c.Can = func(k nav.Command) bool { return k == nav.CommandReveal && can() }
+	}
+	nav.UseCommands(cx, c)
+}

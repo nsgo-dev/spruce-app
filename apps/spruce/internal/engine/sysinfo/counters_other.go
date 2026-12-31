@@ -4,15 +4,37 @@ package sysinfo
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"github.com/shirou/gopsutil/v4/disk"
+	"github.com/shirou/gopsutil/v4/net"
 	"github.com/shirou/gopsutil/v4/process"
 )
 
-func readProcessCounters(ctx context.Context, p *process.Process, s *ProcessSample) {
+// readProcess fills in what the list of processes does not hold.
+func readProcess(ctx context.Context, p *process.Process, s *ProcessSample) {
+	if t, err := p.TimesWithContext(ctx); err == nil {
+		s.CPU, s.HasCPU = time.Duration((t.User+t.System)*float64(time.Second)), true
+	}
+	if m, err := p.MemoryInfoWithContext(ctx); err == nil && m != nil {
+		s.Memory, s.HasMemory = m.RSS, true
+	}
 	if io, err := p.IOCountersWithContext(ctx); err == nil && io != nil {
 		s.Disk = &DiskCount{Read: io.ReadBytes, Written: io.WriteBytes}
 	}
+}
+
+func interfaceCounters(ctx context.Context) (map[string]NetCount, error) {
+	nics, err := net.IOCountersWithContext(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]NetCount, len(nics))
+	for _, c := range nics {
+		out[c.Name] = NetCount{Received: c.BytesRecv, Sent: c.BytesSent}
+	}
+	return out, nil
 }
 
 func Volumes(ctx context.Context) []Volume {
@@ -23,7 +45,7 @@ func Volumes(ctx context.Context) []Volume {
 			break
 		}
 		if u, err := disk.UsageWithContext(ctx, p.Mountpoint); err == nil && u.Total > 0 {
-			out = append(out, Volume{p.Mountpoint, p.Fstype, DiskUsage{Total: u.Total, Used: u.Used, Free: u.Free}})
+			out = append(out, Volume{Mount: p.Mountpoint, Type: p.Fstype, Device: p.Device, Image: strings.HasPrefix(p.Device, "/dev/loop"), DiskUsage: DiskUsage{Total: u.Total, Used: u.Used, Free: u.Free}})
 		}
 	}
 	return out

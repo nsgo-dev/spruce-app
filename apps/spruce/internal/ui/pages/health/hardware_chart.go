@@ -28,9 +28,13 @@ func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() stri
 		row.Children = append(row.Children, flexible(core.Group{}))
 	}
 	if s != nil {
-		row.Children = append(row.Children, kit.Tabs[int]{Compact: true, Label: locales.For(cx).RangeTitle(), Value: s.span.Get, OnChange: func(n int) { s.cursor.Set(-1); s.span.Set(n) }, Options: []kit.Option[int]{
-			{Value: 30, Label: locales.For(cx).HalfMinute(), TestID: "range-30"}, {Value: 60, Label: locales.For(cx).OneMinute(), TestID: "range-60"}, {Value: 120, Label: locales.For(cx).TwoMinutes(), TestID: "range-120"},
-		}})
+		m := locales.For(cx)
+		ranges := kit.Tabs[int]{Compact: true, Label: m.RangeTitle(), Value: s.span.Get, OnChange: func(n int) { s.cursor.Set(-1); s.span.Set(n) }}
+		for _, minutes := range []int{1, 10} {
+			ranges.Options = append(ranges.Options, kit.Option[int]{Value: 60 * minutes, Label: m.DurationMinutes(minutes), TestID: fmt.Sprintf("range-%d", 60*minutes)})
+		}
+		ranges.Options = append(ranges.Options, kit.Option[int]{Value: 3600, Label: m.DurationHours(1), TestID: "range-3600"})
+		row.Children = append(row.Children, ranges)
 		time := kit.Tabular(kit.TextFunc(func() string {
 			if s.Failed.Get() {
 				return locales.For(cx).WatchPaused()
@@ -40,7 +44,7 @@ func hardwareHeader(cx *core.Scope, route nav.Route, s *State, model func() stri
 			}
 			return locales.For(cx).LoadingShort()
 		}, 12, kit.Medium, p.TextSecondary))
-		row.Children = append(row.Children, core.View{Tooltip: kit.TooltipOf(p, locales.For(cx).LastSample()), Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5}, Children: []core.Node{kit.Glyph{Name: "page/health", Size: 15, Color: p.TextMuted}, time}})
+		row.Children = append(row.Children, core.View{Tooltip: kit.TooltipOf(p, locales.For(cx).LastSample()), Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5}, Children: []core.Node{core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Children: []core.Node{pauseButton(m, s)}}, kit.Glyph{Name: "page/health", Size: 15, Color: p.TextMuted}, time}})
 	}
 	if len(actions) > 0 {
 		row.Children = append(row.Children, core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Children: actions})
@@ -228,6 +232,10 @@ func (g historyPlot) Render(cx *core.Scope) core.Node {
 	}),
 		label(func() string {
 			if cursor.Get() < 0 {
+				// Half of an odd number of minutes is no round time to read.
+				if n := span(); n > 120 && n%120 != 0 {
+					return ""
+				}
 				return ago(span() / 2)
 			}
 			c := g.chart().visible(span())
@@ -298,22 +306,61 @@ func pairedRates(p kit.Palette, first, second string, values func() (string, str
 
 type fact struct{ name, value string }
 
-func facts(p kit.Palette, items ...fact) core.View {
+func facts(p kit.Palette, items ...fact) core.View { return factRow(p, items, nil) }
+
+// factRows are rows of facts whose columns line up: a shorter row leaves its last ones empty.
+func factRows(p kit.Palette, rows ...[]fact) core.Node {
+	var widths []float32
+	for _, row := range rows {
+		for i, v := range row {
+			if i == len(widths) {
+				widths = append(widths, 1)
+			}
+			widths[i] = max(widths[i], v.grow())
+		}
+	}
+	out := core.View{Style: core.Style{Gap: 14}}
+	for _, row := range rows {
+		if len(row) > 0 {
+			out.Children = append(out.Children, factRow(p, row, widths))
+		}
+	}
+	return out
+}
+
+// grow is the fact's share of its row, more for a long value.
+func (f fact) grow() float32 {
+	if len(f.value) > 15 {
+		return 1.6
+	}
+	return 1
+}
+
+func factRow(p kit.Palette, items []fact, widths []float32) core.View {
 	row := line()
 	row.Style.Gap = 14
-	for _, v := range items {
-		item := core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0), Gap: 4}, Children: []core.Node{
-			kit.Text(v.name, 12, kit.Regular, p.TextSecondary), kit.Tabular(kit.Text(v.value, 16, kit.Semibold, p.Text)),
-		}}
-		if len(row.Children) > 0 {
-			item.Style.Borders = core.Edges{Left: 1}
-			item.Style.BorderColor = p.BorderSubtle
+	column := func(i int, grow float32) core.View {
+		item := core.View{Style: core.Style{FlexGrow: grow, FlexBasis: core.Pt(0), MinWidth: core.Pt(0), Gap: 4}}
+		if i > 0 {
 			item.Style.Padding = core.Edges{Left: 16}
 		}
-		if len(v.value) > 15 {
-			item.Style.FlexGrow = 1.6
+		return item
+	}
+	for i, v := range items {
+		grow := v.grow()
+		if i < len(widths) {
+			grow = widths[i]
+		}
+		item := column(i, grow)
+		item.Children = []core.Node{kit.Text(v.name, 12, kit.Regular, p.TextSecondary), kit.Tabular(kit.Text(v.value, 16, kit.Semibold, p.Text))}
+		if i > 0 {
+			item.Style.Borders = core.Edges{Left: 1}
+			item.Style.BorderColor = p.BorderSubtle
 		}
 		row.Children = append(row.Children, item)
+	}
+	for i := len(items); i < len(widths); i++ {
+		row.Children = append(row.Children, column(i, widths[i]))
 	}
 	return row
 }

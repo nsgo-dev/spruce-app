@@ -4,26 +4,40 @@ import "time"
 
 // Vitals is one sample of the machine. A nil metric could not be read for this sample; the others do not depend on it.
 type Vitals struct {
-	// Skipped distinguishes an unrequested metric from a failed read.
-	Skipped        Detail `json:"-"`
-	MeasuringRates bool   `json:"-"`
-	Sensors        []Sensor
-	Interfaces     []Interface
-	At             time.Time    `json:"at"`
-	CPU            *CPUStats    `json:"cpu"`
-	Memory         *MemoryStats `json:"memory"`
+	// Skipped names the details nobody asked for, so their metrics (Processes, Sensors, GPU) are nil without having failed. A GPU that can be read without a helper process is there anyway and not named.
+	Skipped Detail `json:"-"`
+	// MeasuringRates marks a process list without CPU and disk rates, as its first reading has nothing to compare with.
+	MeasuringRates bool `json:"-"`
+	// Counts is how many processes and threads run; nil when it could not be read.
+	Counts     *Counts
+	Sensors    []Sensor
+	Interfaces []Interface
+	At         time.Time    `json:"at"`
+	CPU        *CPUStats    `json:"cpu"`
+	Memory     *MemoryStats `json:"memory"`
 	// Disk is the system volume.
 	Disk   *DiskUsage `json:"disk"`
 	DiskIO *DiskIO    `json:"diskIo"`
+	// DiskTotals is what the disks attached now have read and written since the system started, or since they were attached; nil when DiskIO's counters could not be read.
+	DiskTotals *DiskCount
 	// Network sums every interface except loopback.
 	Network *NetworkIO `json:"network"`
+	// NetworkTotals is what the interfaces Network sums have received and sent since the system started, or since they came up. Traffic through a VPN counts on its own interface and on the one carrying it, as in Network.
+	NetworkTotals *NetCount
 	// Battery is nil when it could not be read; Present is false on a machine without one.
 	Battery   *BatteryStats `json:"battery"`
 	GPU       *GPUStats     `json:"gpu,omitempty"`
 	Processes *ProcessLists `json:"processes"`
 }
 
-// Device readings stay out of CLI output. A missing counter differs from an idle one.
+// Counts is how many processes and threads the system runs, including the ones it does not describe to this user, so Processes can be more than the length of ProcessLists.All.
+type Counts struct {
+	Processes int
+	// Threads is 0 when unknown.
+	Threads int
+}
+
+// GPUDevice holds what the driver of a graphics card counts beside its use. It stays out of the CLI's output. A missing counter differs from an idle one.
 type GPUDevice struct {
 	Temperature, Power, FanRPM, CoreMHz, MemoryMHz *float64
 	FreeVRAM                                       *uint64
@@ -31,9 +45,11 @@ type GPUDevice struct {
 
 // GPUStats is the active GPU's utilization and memory figures where the OS reports them.
 type GPUStats struct {
-	Device             *GPUDevice `json:"-"`
-	SharedMemory       uint64
-	Engines            []EngineUsage
+	Device       *GPUDevice `json:"-"`
+	SharedMemory uint64
+	Engines      []EngineUsage
+	// Cores is the number of GPU cores on Apple Silicon; 0 elsewhere.
+	Cores              int
 	Model              string  `json:"model,omitempty"`
 	UtilizationPercent float64 `json:"utilizationPercent"`
 	RendererPercent    float64 `json:"rendererPercent,omitempty"`
@@ -65,7 +81,11 @@ type LoadAverage struct {
 // MemoryStats is the physical memory and swap in use.
 type MemoryStats struct {
 	StallPercent *float64
-	Total        uint64 `json:"total"`
+	// PageInsPerSec and PageOutsPerSec are the pages read back from disk and written out to make room since the previous sample. macOS counts pages of mapped files as well as swap (vm_stat's Pageins and Pageouts), Linux swap only; nil on Windows and without a previous sample.
+	PageInsPerSec, PageOutsPerSec *float64
+	// PressurePercent is 100 minus kern.memorystatus_level, the share of memory macOS says it could still hand out (what memory_pressure prints as the system-wide free percentage). It is not the graph of Activity Monitor, whose formula Apple does not publish; Pressure is the level the kernel acts on. nil elsewhere.
+	PressurePercent *float64
+	Total           uint64 `json:"total"`
 	// Used is what the system counts as used physical memory.
 	Used    uint64  `json:"used"`
 	Percent float64 `json:"percent"`
@@ -133,7 +153,17 @@ const (
 // BatteryStats is the internal battery (all of them together on a machine with several).
 type BatteryStats struct {
 	PowerWatts, SystemWatts *float64
-	Present                 bool `json:"present"`
+	// LoadWatts is what the whole machine uses, whether it comes from the adapter or the battery, without what charges the battery. Only macOS reports it.
+	LoadWatts *float64
+	// AdapterWatts and AdapterName describe the power adapter in use as macOS names it, e.g. 94 and "96W USB-C Power Adapter"; nil and "" on battery power and elsewhere.
+	AdapterWatts *float64
+	AdapterName  string
+	// Celsius is the battery's temperature, from the battery itself or its sensor; nil when unknown, on Windows, and on Macs that report it only as a sensor in a light sample.
+	Celsius *float64
+	// FullChargeMAh and DesignMAh are the capacity of a full charge now and when new, in mAh, where the battery counts charge: macOS and some Linux machines. Windows and other Linux machines count energy instead, in FullChargeMWh and DesignMWh; the two do not convert without a voltage, so a battery fills one pair and leaves the other nil.
+	FullChargeMAh, DesignMAh *int
+	FullChargeMWh, DesignMWh *int
+	Present                  bool `json:"present"`
 	// Percent is the charge, 0 to 100.
 	Percent float64      `json:"percent"`
 	State   BatteryState `json:"state"`
@@ -161,7 +191,15 @@ type ProcessUsage struct {
 	Executable, Command string
 	Disk                *DiskIO
 	Watts               *float64
-	PID                 int32 `json:"pid"`
+	// CPUTime is the CPU time used since the process started; nil when unknown.
+	CPUTime *time.Duration
+	// Threads is 0 when unknown.
+	Threads int
+	// User is the account the process runs as, "" when unknown (Windows tells only for processes this user may open).
+	User string
+	// Mine is set when it runs as the current user.
+	Mine bool
+	PID  int32 `json:"pid"`
 	// Name is the display name package health uses for alerts, e.g. "Google Chrome" for its helpers on macOS.
 	Name string `json:"name"`
 	// CPUPercent is the share of one logical CPU since the previous sample (a process busy on two cores is 200); nil when unknown.
@@ -172,6 +210,15 @@ type ProcessUsage struct {
 
 // SystemInfo is what does not change while the app runs. Fields that could not be read are empty.
 type SystemInfo struct {
+	// TotalMemory is the physical memory in bytes.
+	TotalMemory uint64
+	// Architecture is the machine's own, "arm64" or "x86_64", also when the app runs translated.
+	Architecture string
+	// KernelVersion is e.g. "25.1.0" on macOS (Darwin's version) or "10.0.26100.2314" on Windows.
+	KernelVersion string
+	HostName      string
+	// ModelName is the name the maker gives the model, e.g. "MacBook Air (13-inch, M3, 2024)" on Apple Silicon. Intel Macs do not hold one; elsewhere it is Model.
+	ModelName string
 	// OSName is e.g. "macOS" or "Windows 11 Pro".
 	OSName string `json:"osName"`
 	// OSVersion is e.g. "26.1" on macOS or "24H2" on Windows.
