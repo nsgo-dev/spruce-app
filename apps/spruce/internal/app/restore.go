@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	"spruce/apps/spruce/internal/engine/cleanup"
@@ -107,8 +108,8 @@ func NewRestore(l *undo.Ledger, r trash.Restorer, h history.Store, a *schedule.A
 	return &Restore{ledger: l, restorer: r, history: h, activity: a, home: home, log: log, canRestore: trash.CanRestore()}
 }
 
-// Run puts back every unrestored item of the run runID, one at a time, records a KindRestore run with what could not come back and why, and returns what it did. Nothing is overwritten and nothing is retried. Cancelling ctx stops after the current item. Errors are sentences to show (ErrorText).
-func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error) {
+// Run puts back every unrestored item of the run runID, or with only just those whose original path it names, one at a time, records a KindRestore run with what could not come back and why, and returns what it did. Nothing is overwritten and nothing is retried. Cancelling ctx stops after the current item. Errors are sentences to show (ErrorText).
+func (r *Restore) Run(ctx context.Context, runID string, only ...string) (RestoreOutcome, error) {
 	if r.ledger == nil || !r.canRestore {
 		return RestoreOutcome{}, fail(msg.New("app.restoreUnavailable", nil))
 	}
@@ -118,7 +119,7 @@ func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error)
 	}
 	defer end()
 	started := time.Now()
-	outs, err := r.ledger.Restore(clean, runID, r.restorer)
+	outs, err := r.ledger.Restore(clean, runID, r.restorer, only...)
 	switch {
 	case errors.Is(err, undo.ErrNoEntry), errors.Is(err, undo.ErrBadRunID):
 		return RestoreOutcome{}, fail(msg.New("app.restoreExpired", nil))
@@ -130,7 +131,11 @@ func (r *Restore) Run(ctx context.Context, runID string) (RestoreOutcome, error)
 	// Items the restore did not get to (it stopped with ctx) stay offered by the ledger; they count as left in the Trash, so the run does not read as wholly put back.
 	untried := 0
 	if clean.Err() != nil {
-		untried, _, _ = r.ledger.Restorable(runID, time.Now())
+		for _, m := range r.ledger.Offered(runID, time.Now()) {
+			if len(only) == 0 || slices.Contains(only, m.Path) {
+				untried++
+			}
+		}
 	}
 	interrupted := untried > 0
 	out := RestoreOutcome{}

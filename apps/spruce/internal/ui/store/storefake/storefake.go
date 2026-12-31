@@ -3,6 +3,7 @@ package storefake
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -45,6 +46,8 @@ type Services struct {
 	ClearRelease chan struct{}
 	// Restorable are the IDs of the runs 放回原处 can put back; Restorable answers those still among the runs it is given.
 	Restorable map[string]bool
+	// RestorableItems is what 放回原处 can still put back of each run, by its ID.
+	RestorableItems map[string][]app.RestorableItem
 	// Overview, when set, is 概览's controller; nil leaves it unwired, as in the app before it is.
 	Overview *Overview
 
@@ -192,6 +195,12 @@ func (f historySvc) Restorable(runs []history.Run, _ time.Time) map[string]bool 
 		}
 	}
 	return out
+}
+
+func (f historySvc) RestorableItems(runID string, _ time.Time) []app.RestorableItem {
+	f.s.mu.Lock()
+	defer f.s.mu.Unlock()
+	return slices.Clone(f.s.RestorableItems[runID])
 }
 
 // SetRestorable changes which runs 放回原处 can put back from now on.

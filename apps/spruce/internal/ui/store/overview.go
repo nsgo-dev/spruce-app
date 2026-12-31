@@ -22,7 +22,7 @@ type OverviewService interface {
 	StopCheck()
 	ReadDisk()
 	Clean(ctx context.Context, req cleanup.CleanRequest, origin app.CleanOrigin, progress func(cleanup.Progress)) (app.OverviewOutcome, error)
-	Undo(ctx context.Context, runID string) (app.RestoreOutcome, error)
+	Undo(ctx context.Context, runID string, only ...string) (app.RestoreOutcome, error)
 	Growth(ctx context.Context, window time.Duration) ([]growth.Growth, error)
 	TrashInfo(ctx context.Context) (app.TrashInfo, error)
 }
@@ -198,6 +198,11 @@ func (o *Overview) Clean(cx *core.Scope, req cleanup.CleanRequest, origin app.Cl
 
 // Undo puts back what the run runID moved to the Trash. It runs with the app's context, so leaving the page does not stop it; done runs in cx and is dropped once cx is disposed, outcome (when set) runs in the app's scope before it whatever happened to cx.
 func (o *Overview) Undo(cx *core.Scope, runID string, done, outcome func(app.RestoreOutcome, error)) {
+	o.UndoItems(cx, runID, nil, done, outcome)
+}
+
+// UndoItems is Undo for the items of the run that were at the paths only, all of them for none.
+func (o *Overview) UndoItems(cx *core.Scope, runID string, only []string, done, outcome func(app.RestoreOutcome, error)) {
 	if o.svc == nil {
 		refuse(cx, done, app.RestoreOutcome{})
 		refuse(o.cx, outcome, app.RestoreOutcome{})
@@ -205,7 +210,7 @@ func (o *Overview) Undo(cx *core.Scope, runID string, done, outcome func(app.Res
 	}
 	o.busy.Set(true)
 	go func() {
-		out, err := o.svc.Undo(o.ctx, runID)
+		out, err := o.svc.Undo(o.ctx, runID, only...)
 		o.cx.Post(func() {
 			o.busy.Set(false)
 			if err == nil && out.Restored > 0 {

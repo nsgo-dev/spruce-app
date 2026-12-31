@@ -55,7 +55,7 @@ func (f *fakeOverview) Clean(ctx context.Context, _ cleanup.CleanRequest, origin
 		return app.OverviewOutcome{RunID: "r0", Result: cleanup.CleanResult{Interrupted: true}}, nil
 	}
 }
-func (f *fakeOverview) Undo(context.Context, string) (app.RestoreOutcome, error) {
+func (f *fakeOverview) Undo(context.Context, string, ...string) (app.RestoreOutcome, error) {
 	return app.RestoreOutcome{Restored: 2}, nil
 }
 func (f *fakeOverview) Growth(context.Context, time.Duration) ([]growth.Growth, error) {

@@ -212,17 +212,20 @@ func (l *Ledger) loadLocked(runID string) (Entry, error) {
 // within reports whether e can still be put back at now.
 func within(e Entry, now time.Time) bool { return now.Sub(e.At) <= Window }
 
-// Restorable reports how many moves of runID, and how many bytes, 放回原处 still offers at now (neither put back nor tried by an earlier 放回原处 that ran to its end); ok is false when none.
-func (l *Ledger) Restorable(runID string, now time.Time) (items int, bytes int64, ok bool) {
+// Offered returns the moves of runID that 放回原处 still offers at now, as Restorable counts them.
+func (l *Ledger) Offered(runID string, now time.Time) []Move {
 	e, err := l.Load(runID)
 	if err != nil || !within(e, now) {
-		return 0, 0, false
+		return nil
 	}
-	for _, m := range e.Moves {
-		if m.open() {
-			items++
-			bytes += m.Size
-		}
+	return slices.DeleteFunc(e.Moves, func(m Move) bool { return !m.open() })
+}
+
+// Restorable reports how many moves of runID, and how many bytes, 放回原处 still offers at now (neither put back nor tried by an earlier 放回原处 that ran to its end); ok is false when none.
+func (l *Ledger) Restorable(runID string, now time.Time) (items int, bytes int64, ok bool) {
+	for _, m := range l.Offered(runID, now) {
+		items++
+		bytes += m.Size
 	}
 	return items, bytes, items > 0
 }
@@ -310,8 +313,8 @@ func Reason(m cleanup.Moved, err error) msg.Msg {
 	return msg.New("cleaners.restoreFailed", nil)
 }
 
-// Restore puts back every move of runID that is still open (neither put back nor tried in vain by an earlier 放回原处) through r, one at a time, then rewrites the entry (restored moves, and tried ones that failed for another reason than ctx) and adds every restored move's item ID to restored.json (of its original path and, when it came back under another name, of that path too). Moves are independent: one that fails is reported with its reason and the rest go on; nothing is overwritten or retried. KeepBoth is set for the user's own files (installers, large files, an app and its leftovers, 空间透视's moves), never for caches, logs and build output. The error is non-nil only for a missing or expired entry (ErrNoEntry), a restore of the same run already going on (ErrRestoring), ctx (the outcomes then hold what was done before it ended) or a ledger that could not be rewritten afterwards (ErrNotSaved, with every outcome).
-func (l *Ledger) Restore(ctx context.Context, runID string, r trash.Restorer) ([]Outcome, error) {
+// Restore puts back every move of runID that is still open (neither put back nor tried in vain by an earlier 放回原处), or with only just those whose original path it names, through r, one at a time, then rewrites the entry (restored moves, and tried ones that failed for another reason than ctx) and adds every restored move's item ID to restored.json (of its original path and, when it came back under another name, of that path too). Moves are independent: one that fails is reported with its reason and the rest go on; nothing is overwritten or retried. KeepBoth is set for the user's own files (installers, large files, an app and its leftovers, 空间透视's moves), never for caches, logs and build output. The error is non-nil only for a missing or expired entry (ErrNoEntry), a restore of the same run already going on (ErrRestoring), ctx (the outcomes then hold what was done before it ended) or a ledger that could not be rewritten afterwards (ErrNotSaved, with every outcome).
+func (l *Ledger) Restore(ctx context.Context, runID string, r trash.Restorer, only ...string) ([]Outcome, error) {
 	if !validRunID(runID) {
 		return nil, fmt.Errorf("%w: %q", ErrBadRunID, runID)
 	}
@@ -339,7 +342,7 @@ func (l *Ledger) Restore(ctx context.Context, runID string, r trash.Restorer) ([
 	var outs []Outcome
 	var ctxErr error
 	for _, m := range e.Moves {
-		if !m.open() {
+		if !m.open() || len(only) > 0 && !slices.Contains(only, m.Path) {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
