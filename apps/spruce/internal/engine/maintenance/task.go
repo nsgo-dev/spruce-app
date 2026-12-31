@@ -37,7 +37,7 @@ type Task struct {
 	Title msg.Msg `json:"title"`
 	// Description is the card's secondary line, e.g. "网页打不开、域名解析异常时有用".
 	Description msg.Msg `json:"description"`
-	// Hint is an optional prerequisite shown in the accent colour instead of Description, e.g. "需要先退出 Safari 和邮件". Empty when there is none.
+	// Hint is an optional prerequisite shown under Description, e.g. "需要先退出 Safari、邮件和信息". Empty when there is none.
 	Hint msg.Msg `json:"hint,omitzero"`
 	// Icon picks the card's glyph.
 	Icon Icon `json:"icon"`

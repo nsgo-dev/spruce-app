@@ -40,11 +40,10 @@ var (
 	SurfaceRowHover    = core.RGBA(0xffffff, 0.06)
 	SurfaceList        = core.RGBA(0x000000, 0.14)
 
-	BorderSubtle   = core.RGBA(0xffffff, 0.08)
-	BorderCard     = core.RGBA(0xffffff, 0.14)
-	BorderDialog   = core.RGBA(0xffffff, 0.18)
-	BorderBanner   = core.RGBA(0xffd278, 0.35)
-	BorderCardHint = core.RGBA(0xffd278, 0.5)
+	BorderSubtle = core.RGBA(0xffffff, 0.08)
+	BorderCard   = core.RGBA(0xffffff, 0.14)
+	BorderDialog = core.RGBA(0xffffff, 0.18)
+	BorderBanner = core.RGBA(0xffd278, 0.35)
 
 	SwitchOn    = ColorAccent
 	SwitchOff   = core.RGBA(0xffffff, 0.22)

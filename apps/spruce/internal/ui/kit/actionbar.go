@@ -24,7 +24,7 @@ type ActionButton struct {
 	Tooltip   core.Node
 }
 
-// ActionBar keeps the selection summary and primary action visible together.
+// ActionBar keeps the selection summary and primary action visible together. End is optional.
 type ActionBar struct {
 	Start, End func() Stat
 	// Notes, when set, are small lines beside the figures, under each other.
@@ -35,13 +35,17 @@ type ActionBar struct {
 func (a ActionBar) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
 	b := a.Button
+	var end core.Node
+	if a.End != nil {
+		end = core.Group{core.View{Style: core.Style{Width: core.Pt(1), Height: core.Pt(28), Background: p.BorderSubtle}}, statView(p, "action-end", a.End)}
+	}
 	return core.View{TestID: "action-bar",
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 18, MinWidth: core.Pt(0), FlexShrink: core.NoShrink,
 			Padding: core.Symmetric(10, 16), Background: p.SurfaceCard, BorderColor: p.BorderCard, BorderWidth: 1, CornerRadius: RadiusCard},
 		Children: []core.Node{
 			statView(p, "action-start", a.Start),
-			core.View{Style: core.Style{Width: core.Pt(1), Height: core.Pt(28), Background: p.BorderSubtle}},
-			statView(p, "action-end", a.End),
+			end,
+
 			notes(p, a.Notes),
 			Button{Text: b.Label, TextFunc: b.LabelFunc, OnPress: b.OnPress, Disabled: b.Disabled, Ref: b.Ref, TestID: b.TestID, Label: b.Why, Tooltip: b.Why, Variant: ButtonAccent, Large: true}.render(p, b.Tooltip),
 		}}

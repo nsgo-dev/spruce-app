@@ -349,7 +349,7 @@ Open With records couldn't be cleaned up.
 The Launch Services tool wasn't found on this Mac, so this task can't run.
 Optimize app databases
 Compacts the databases of Safari, Mail, and Messages to make them faster
-Quit Safari and Mail first
+Quit Safari, Mail, and Messages first
 Mail
 Messages
 Turn on Full Disk Access for Spruce, then run this again.
@@ -452,7 +452,7 @@ DockとFinderの正しくないアイコンを修復します
 このMacにLaunch Servicesのツールが見つからないため、このタスクは実行できません。
 アプリのデータベースを最適化
 Safari、メール、メッセージのデータベースを圧縮して高速化します
-先にSafariとメールを終了してください
+先にSafari、メール、メッセージを終了してください
 メール
 メッセージ
 Spruceの「フルディスクアクセス」をオンにしてから、もう一度実行してください。
@@ -555,7 +555,7 @@ Dock과 Finder의 잘못된 아이콘을 복구합니다
 이 Mac에서 Launch Services 도구를 찾을 수 없어 이 작업을 실행할 수 없습니다.
 앱 데이터베이스 최적화
 Safari, Mail, 메시지의 데이터베이스를 압축해 더 빠르게 만듭니다
-먼저 Safari와 Mail을 종료하세요
+먼저 Safari, Mail, 메시지를 종료하세요
 Mail
 메시지
 Spruce의 전체 디스크 접근 권한을 켠 다음 다시 실행하세요.
@@ -658,7 +658,7 @@ Dock 和访达里的图标错乱时修复
 这台 Mac 上找不到 Launch Services 工具，无法执行
 优化应用数据库
 整理 Safari、邮件和信息的数据库，让它们更快
-需要先退出 Safari 和邮件
+需要先退出 Safari、邮件和信息
 邮件
 信息
 需要为 Spruce 开启「完全磁盘访问权限」，开启后再运行一次
@@ -761,7 +761,7 @@ Spotlight 索引的狀態正在改變，沒有做任何變更；請稍後再執�
 這台 Mac 上找不到 Launch Services 工具，無法執行這項任務
 最佳化 App 資料庫
 整理 Safari、郵件和訊息的資料庫，讓它們更快
-請先結束 Safari 和郵件
+請先結束 Safari、郵件和訊息
 郵件
 訊息
 請為 Spruce 開啟「完全取用磁碟」權限，再執行一次
@@ -1365,7 +1365,7 @@ func DatabasesDescription(cx *core.Scope) string { return textFor(cx, textDataba
 // DatabasesDescription is the package's DatabasesDescription in the language of msgs.
 func (msgs Messages) DatabasesDescription() string { return msgs.text(textDatabasesDescription) }
 
-// DatabasesHint says "Quit Safari and Mail first"
+// DatabasesHint says "Quit Safari, Mail, and Messages first"
 // in the language the app shows under cx.
 //
 // What the user has to do before the task runs.

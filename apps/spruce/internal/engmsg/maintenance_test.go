@@ -61,7 +61,7 @@ func TestMaintenanceMessages(t *testing.T) {
 		{msg.New("maintenance.launchServicesMissing", nil), "这台 Mac 上找不到 Launch Services 工具，无法执行", "The Launch Services tool wasn't found on this Mac, so this task can't run."},
 		{msg.New("maintenance.databasesTitle", nil), "优化应用数据库", "Optimize app databases"},
 		{msg.New("maintenance.databasesDescription", nil), "整理 Safari、邮件和信息的数据库，让它们更快", "Compacts the databases of Safari, Mail, and Messages to make them faster"},
-		{msg.New("maintenance.databasesHint", nil), "需要先退出 Safari 和邮件", "Quit Safari and Mail first"},
+		{msg.New("maintenance.databasesHint", nil), "需要先退出 Safari、邮件和信息", "Quit Safari, Mail, and Messages first"},
 		{msg.New("maintenance.appMail", nil), "邮件", "Mail"},
 		{msg.New("maintenance.appMessages", nil), "信息", "Messages"},
 		{msg.New("maintenance.fullDiskAccess", nil), "需要为 Spruce 开启「完全磁盘访问权限」，开启后再运行一次", "Turn on Full Disk Access for Spruce, then run this again."},

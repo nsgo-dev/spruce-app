@@ -285,13 +285,14 @@ func (c ConfirmDialog) Render(cx *core.Scope) core.Node {
 		popup: cardStyle(p, core.Symmetric(32, 40)), children: children}.render(cx)
 }
 
-// DoneDialog is the card at the end of a run or a clean, as the 维护 design draws it: the badge (a check mark when Succeeded, else an exclamation mark), which pops in as the card comes, the title, the big figure, the lines when there are any (scrolling when they outgrow the window), Children (a permission prompt) and 完成 (CloseLabel), which has the focus and which Return presses.
+// DoneDialog is the card at the end of a run or a clean, as the 维护 design draws it: the badge (a check mark when Succeeded, else an exclamation mark), which pops in as the card comes, the title, the big figure unless Big is "", the lines when there are any (scrolling when they outgrow the window), Children (a permission prompt), and 完成 (CloseLabel), which has the focus and which Return presses, beside Action, a large button that goes on from here.
 type DoneDialog struct {
 	Open        func() bool
 	Title, Big  string
 	Lines       []string
 	Succeeded   bool
 	Children    []core.Node
+	Action      core.Node
 	CloseLabel  string
 	OnClose     func()
 	ReturnFocus *core.Ref
@@ -312,8 +313,10 @@ func (d DoneDialog) Render(cx *core.Scope) core.Node {
 			Children: []core.Node{Glyph{Name: glyph, Size: 44, StrokeWidth: 2.6, Color: core.RGB(0xffffff)}}},
 		core.Text{Content: d.Title, Role: core.RoleHeader, Style: core.Style{Margin: core.Edges{Top: 6}, FontFamily: FontSans(), FontSize: FontTitle,
 			FontWeight: Bold, Color: p.Text}},
-		core.Text{Content: d.Big, Style: core.Style{FontFamily: FontSans(), FontSize: FontDone, FontWeight: Bold, LetterSpacingEm: LetterSpacingStat,
-			LineHeightMultiple: 1.1, Color: p.Text}},
+	}
+	if d.Big != "" {
+		children = append(children, core.Text{Content: d.Big, Style: core.Style{FontFamily: FontSans(), FontSize: FontDone, FontWeight: Bold, LetterSpacingEm: LetterSpacingStat,
+			LineHeightMultiple: 1.1, Color: p.Text}})
 	}
 	// A card whose Children say it all (维护's grid of tasks) has no lines, and no empty line where they would be.
 	if len(d.Lines) > 0 {
@@ -322,8 +325,7 @@ func (d DoneDialog) Render(cx *core.Scope) core.Node {
 				FontSize: FontSubheading, LineHeightMultiple: 1.6, Color: p.TextNavFooter, TextAlign: core.TextAlignCenter}}}})
 	}
 	children = append(children, d.Children...)
-	children = append(children, core.View{Style: core.Style{Margin: core.Edges{Top: 10}, FlexShrink: core.NoShrink},
-		Children: []core.Node{Button{TextFunc: textOr(cx, d.CloseLabel, locales.Messages.DialogDone), Variant: ButtonLight, Ref: closeRef, OnPress: d.OnClose, TestID: "done-close"}}})
-	return layer{open: d.Open, onReturn: d.OnClose, label: d.Title, description: d.Big + "\n" + strings.Join(d.Lines, "\n"), initial: closeRef,
+	children = append(children, buttonRow(d.Action, Button{TextFunc: textOr(cx, d.CloseLabel, locales.Messages.DialogDone), Variant: ButtonLight, Ref: closeRef, OnPress: d.OnClose, TestID: "done-close"}))
+	return layer{open: d.Open, onReturn: d.OnClose, label: d.Title, description: strings.TrimSpace(d.Big + "\n" + strings.Join(d.Lines, "\n")), initial: closeRef,
 		returnFocus: d.ReturnFocus, testID: d.TestID, popup: cardStyle(p, core.Symmetric(40, 52)), children: children}.render(cx)
 }

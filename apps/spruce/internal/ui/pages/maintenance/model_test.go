@@ -19,14 +19,6 @@ func r(id string, o taskresult.Outcome, msg string) taskresult.Result {
 	return taskresult.Result{TaskID: id, Outcome: o, Message: msg}
 }
 
-func TestFormatEstimate(t *testing.T) {
-	for s, want := range map[int]string{0: "0 分钟", 59: "不到 1 分钟", 60: "约 1 分钟", 89: "约 1 分钟", 90: "约 2 分钟"} {
-		if got := FormatEstimate(zh, s); got != want {
-			t.Errorf("FormatEstimate(%d) = %q, want %q", s, got, want)
-		}
-	}
-}
-
 func TestTaskLines(t *testing.T) {
 	catalog := []app.TaskView{{ID: "dns", Title: msg.Raw("刷新 DNS 缓存")}, {ID: "icons", Title: msg.Raw("重建图标缓存")}, {ID: "databases", Title: msg.Raw("优化应用数据库")}}
 	partial := r("icons", taskresult.Applied, "注销后生效")
@@ -137,14 +129,17 @@ func TestFullDiskAccessBlocked(t *testing.T) {
 
 func TestDoneTitle(t *testing.T) {
 	s := app.RunSummary{Results: []taskresult.Result{r("a", taskresult.Applied, "好"), r("b", taskresult.Skipped, "取消")}, Applied: 1, Skipped: 1}
-	if DoneTitle(zh, s) != "维护完成" || OKCount(s) != 1 {
-		t.Errorf("title %q, ok %d", DoneTitle(zh, s), OKCount(s))
+	if DoneTitle(zh, s) != "完成 1 项，1 项未完成" || OKCount(s.Results) != 1 {
+		t.Errorf("title %q, ok %d", DoneTitle(zh, s), OKCount(s.Results))
+	}
+	if got := DoneTitle(zh, app.RunSummary{Results: s.Results[:1]}); got != "维护完成" {
+		t.Errorf("all done: %q", got)
 	}
 	s.Interrupted = true
 	if DoneTitle(zh, s) != "维护已中断" {
 		t.Errorf("interrupted: %q", DoneTitle(zh, s))
 	}
-	if DoneTitle(zh, app.RunSummary{Skipped: 1}) != "维护未完成" {
+	if DoneTitle(zh, app.RunSummary{Results: s.Results[1:]}) != "维护未完成" {
 		t.Error("nothing done")
 	}
 }
@@ -152,20 +147,17 @@ func TestDoneTitle(t *testing.T) {
 func TestProgress(t *testing.T) {
 	tasks := []app.TaskView{{ID: "dns", Title: msg.Raw("刷新 DNS 缓存"), NeedsAdmin: true}, {ID: "icons", Title: msg.Raw("重建图标缓存"), NeedsAdmin: true}, {ID: "ql", Title: msg.Raw("刷新 QuickLook 预览")}}
 	p := RunProgress{Total: 3}
-	if LiveText(zh, tasks, p) != "正在维护系统…，共 3 项任务" || RunStatusText(zh, tasks, p) != "正在准备…" || !AwaitingAdmin(tasks, p) {
-		t.Errorf("before: %q %q", LiveText(zh, tasks, p), RunStatusText(zh, tasks, p))
+	if LiveText(zh, tasks, p) != "正在维护系统…，共 3 项任务" || CurrentTask(zh, tasks, p) != "正在准备…" || !AwaitingAdmin(tasks, p) {
+		t.Errorf("before: %q %q", LiveText(zh, tasks, p), CurrentTask(zh, tasks, p))
 	}
 	p = ApplyProgress(p, app.ProgressEvent{Kind: app.ProgressStarted, TaskID: "dns", Done: 0, Total: 3})
-	if RunStatusText(zh, tasks, p) != "刷新 DNS 缓存 · 已完成 0/3" || LiveText(zh, tasks, p) != RunStatusText(zh, tasks, p) {
-		t.Errorf("started: %q", RunStatusText(zh, tasks, p))
+	if CurrentTask(zh, tasks, p) != "刷新 DNS 缓存" || LiveText(zh, tasks, p) != "刷新 DNS 缓存 · 已完成 0/3" {
+		t.Errorf("started: %q", LiveText(zh, tasks, p))
 	}
 	before := p
 	p = ApplyProgress(p, app.ProgressEvent{Kind: app.ProgressFinished, TaskID: "dns", Done: 1, Total: 3})
 	p = ApplyProgress(p, app.ProgressEvent{Kind: app.ProgressFinished, TaskID: "icons", Done: 2, Total: 3})
 	if AwaitingAdmin(tasks, p) || len(before.Finished) != 0 {
 		t.Errorf("admin tasks finished but still awaiting, or the old progress changed: %+v %+v", p, before)
-	}
-	if RunSub(zh, tasks, p) != "共 3 项任务，不会动你的文档和照片" {
-		t.Errorf("sub %q", RunSub(zh, tasks, p))
 	}
 }

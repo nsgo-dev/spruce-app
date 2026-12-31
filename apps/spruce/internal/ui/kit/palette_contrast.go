@@ -30,7 +30,7 @@ func highContrastDark() Palette {
 	p.Scrim = core.RGBA(0x000000, 0.8)
 
 	p.BorderSubtle, p.BorderCard, p.BorderDialog, p.InputBorder, p.CellGroupBorder, p.CellEdge, p.CheckboxOff, p.SliderEdge = line, line, line, line, line, line, line, line
-	p.BorderBanner, p.BorderWarning, p.BorderCardHint, p.RowSelectedBorder = p.Warning, p.Warning, p.Warning, p.Warning
+	p.BorderBanner, p.BorderWarning, p.RowSelectedBorder = p.Warning, p.Warning, p.Warning
 	p.CellTextShadow = 0
 
 	p.SwitchOn, p.SwitchOff = core.RGB(0x3f7fe0), core.RGB(0x6c788c)
@@ -64,7 +64,7 @@ func highContrastLight() Palette {
 	p.Scrim = core.RGBA(0x000000, 0.6)
 
 	p.BorderSubtle, p.BorderCard, p.BorderDialog, p.InputBorder, p.CellGroupBorder, p.CellEdge, p.CheckboxOff, p.SliderEdge = line, line, line, line, line, line, line, line
-	p.BorderBanner, p.BorderWarning, p.BorderCardHint, p.RowSelectedBorder = amber, amber, amber, amber
+	p.BorderBanner, p.BorderWarning, p.RowSelectedBorder = amber, amber, amber
 	p.CellTextShadow = 0
 
 	p.SwitchOn, p.SwitchOff = blue, core.RGB(0x66707e)

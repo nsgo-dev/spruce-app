@@ -8,7 +8,9 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/store"
 )
 
 // Phase is where the page is.
@@ -49,12 +51,15 @@ type State struct {
 	// cancel ends the run going on; nil when none is.
 	cancel context.CancelFunc
 
+	// Last is how each task ended last, from the history, by task ID.
+	Last *core.Signal[map[string]Last]
+
 	// onSettled runs after each run, to read the permission again.
 	onSettled func()
 }
 
-// NewState makes the controller in cx, the page's scope, and loads the catalog. The choices are the ones Provide keeps, or the page's own when it is mounted without Provide.
-func NewState(cx *core.Scope, svc Service, onSettled func()) *State {
+// NewState makes the controller in cx, the page's scope, loads the catalog, and reads how each task ended last from hist, again after every recorded run. The choices are the ones Provide keeps, or the page's own when it is mounted without Provide.
+func NewState(cx *core.Scope, svc Service, hist *store.History, onSettled func()) *State {
 	overrides := choicesKey.Use(cx)
 	if overrides == nil {
 		overrides = core.NewSignalFunc(cx, map[string]bool{}, nil)
@@ -69,7 +74,19 @@ func NewState(cx *core.Scope, svc Service, onSettled func()) *State {
 		RunErr:    core.NewSignalFunc[error](cx, nil, nil),
 		Guided:    core.NewSignal(cx, false),
 		Stopping:  core.NewSignal(cx, false),
+		Last:      core.NewSignalFunc[map[string]Last](cx, nil, nil),
 	}
+	cx.Effect(func() {
+		hist.Generation()
+		cx.Untrack(func() {
+			hist.Load(cx, s.ctx, history.MaxRuns, func(runs []history.Run, err error) {
+				// Without the history the page only leaves out what it says of earlier runs.
+				if err == nil {
+					s.Last.Set(LastResults(runs))
+				}
+			})
+		})
+	})
 	async.Do(cx, s.ctx, func(context.Context) ([]app.TaskView, error) { return svc.Catalog(), nil },
 		func(tasks []app.TaskView, _ error) { s.Catalog.Set(tasks) })
 	return s
@@ -106,15 +123,6 @@ func (s *State) Selected() []app.TaskView {
 	return out
 }
 
-// Estimate returns the chosen tasks' summed estimate, in seconds.
-func (s *State) Estimate() int {
-	sum := 0
-	for _, t := range s.Selected() {
-		sum += t.EstimatedSeconds
-	}
-	return sum
-}
-
 // Run starts the chosen tasks; it does nothing when none is chosen or a run goes on.
 func (s *State) Run() {
 	if s.Phase.GetUntracked() != PhaseIdle {
@@ -123,7 +131,7 @@ func (s *State) Run() {
 	s.start(core.Untracked(s.cx, s.Selected))
 }
 
-// Rerun closes the done card and runs again the tasks with IDs ids (Unfinished), whatever is chosen on the cards.
+// Rerun closes the done card and runs again the tasks with IDs ids (Unfinished), whatever is chosen in the list.
 func (s *State) Rerun(ids []string) {
 	if s.Phase.GetUntracked() != PhaseDone {
 		return

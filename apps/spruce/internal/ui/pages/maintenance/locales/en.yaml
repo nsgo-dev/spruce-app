@@ -7,12 +7,12 @@ selected:
 tasks:
   message: "{count, plural, one {# task} other {# tasks}}"
   description: "How many tasks are selected, or completed."
-estimate: "Estimated time"
-estimateNone:
-  message: "0 min"
-  description: "How long the selected tasks take, with none selected."
-estimateUnder: "Less than 1 min"
-estimateAbout: "About {minutes, number} min"
+needsAdmin:
+  message: "Asks for administrator rights when needed"
+  description: "The tooltip of a small lock beside a task's name."
+lastRun:
+  message: "Last run: {status}, {time}"
+  description: "For assistive technology: how a task ended the last time, such as Done, and when, such as 3 days ago."
 run:
   message: "Run"
   description: "The button that runs the selected tasks."
@@ -20,7 +20,6 @@ running: "Maintaining the system…"
 runningLabel:
   message: "Maintaining the system"
   description: "Names the progress ring for a screen reader."
-runningSub: "{count, plural, one {# task} other {# tasks}}. Your documents and photos aren't touched"
 runningLive:
   message: "Maintaining the system… {count, plural, one {# task} other {# tasks}} in total"
   description: "Read out as a run starts."
@@ -35,6 +34,9 @@ accessNeeded:
   description: "Full Disk Access is the macOS permission, as System Settings names it."
 accessGranted: "Full Disk Access is granted. Run again to optimize the databases"
 doneTitle: "Maintenance complete"
+doneSome:
+  message: "{done, number} completed, {left, number} not completed"
+  description: "The heading of the card after a run that finished only some of its tasks."
 doneInterrupted: "Maintenance interrupted"
 doneNothing:
   message: "Maintenance not completed"

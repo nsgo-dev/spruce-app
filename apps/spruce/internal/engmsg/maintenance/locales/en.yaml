@@ -83,7 +83,7 @@ databasesDescription:
   message: "Compacts the databases of Safari, Mail, and Messages to make them faster"
   description: "What the task does."
 databasesHint:
-  message: "Quit Safari and Mail first"
+  message: "Quit Safari, Mail, and Messages first"
   description: "What the user has to do before the task runs."
 appMail:
   message: "Mail"

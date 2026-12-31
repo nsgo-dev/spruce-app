@@ -55,11 +55,11 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"Tasks":         {"count"},
-	"EstimateAbout": {"minutes"},
-	"RunningSub":    {"count"},
-	"RunningLive":   {"count"},
-	"RunningTask":   {"task", "done", "total"},
+	"Tasks":       {"count"},
+	"LastRun":     {"status", "time_"},
+	"RunningLive": {"count"},
+	"RunningTask": {"task", "done", "total"},
+	"DoneSome":    {"done", "left"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -67,12 +67,12 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts         map[string]string
-	Tasks         func(count int) string
-	EstimateAbout func(minutes int) string
-	RunningSub    func(count int) string
-	RunningLive   func(count int) string
-	RunningTask   func(task string, done int, total int) string
+	Texts       map[string]string
+	Tasks       func(count int) string
+	LastRun     func(status string, time_ string) string
+	RunningLive func(count int) string
+	RunningTask func(task string, done int, total int) string
+	DoneSome    func(done int, left int) string
 }
 
 var supplyMu sync.Mutex
@@ -83,9 +83,7 @@ var supplied atomic.Pointer[map[string]Translation]
 const (
 	textGridLabel = iota
 	textSelected
-	textEstimate
-	textEstimateNone
-	textEstimateUnder
+	textNeedsAdmin
 	textRun
 	textRunning
 	textRunningLabel
@@ -114,9 +112,7 @@ const (
 var keyOfText = [numTexts]string{
 	"gridLabel",
 	"selected",
-	"estimate",
-	"estimateNone",
-	"estimateUnder",
+	"needsAdmin",
 	"run",
 	"running",
 	"runningLabel",
@@ -143,9 +139,7 @@ var keyOfText = [numTexts]string{
 var textsEn = i18n.NewTextLines(`
 Maintenance tasks
 Selected
-Estimated time
-0 min
-Less than 1 min
+Asks for administrator rights when needed
 Run
 Maintaining the system…
 Maintaining the system
@@ -172,9 +166,7 @@ Failed
 var textsJa = i18n.NewTextLines(`
 メンテナンスタスク
 選択中
-推定所要時間
-0分
-1分未満
+必要に応じて管理者権限を求めます
 実行
 システムをメンテナンス中…
 システムをメンテナンス中
@@ -201,9 +193,7 @@ Safariとメールのデータベースを最適化するには「フルディ�
 var textsKo = i18n.NewTextLines(`
 유지 관리 작업
 선택됨
-예상 시간
-0분
-1분 미만
+필요하면 관리자 권한을 요청합니다
 실행
 시스템 유지 관리 중…
 시스템 유지 관리 중
@@ -230,9 +220,7 @@ Safari와 Mail의 데이터베이스를 최적화하려면 전체 디스크 접�
 var textsZhHans = i18n.NewTextLines(`
 维护任务
 已选择
-预计用时
-0 分钟
-不到 1 分钟
+需要时会请求管理员权限
 运行
 正在维护系统…
 正在维护系统
@@ -259,9 +247,7 @@ var textsZhHans = i18n.NewTextLines(`
 var textsZhHant = i18n.NewTextLines(`
 維護任務
 已選取
-預估時間
-0 分鐘
-不到 1 分鐘
+需要時會要求管理者權限
 執行
 正在維護系統…
 正在維護系統
@@ -361,10 +347,10 @@ func textFor(cx *core.Scope, i int) string {
 func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "tasks", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "estimateAbout", Params: []i18n.Param{{Name: "minutes", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "runningSub", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "lastRun", Params: []i18n.Param{{Name: "status", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "runningLive", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "runningTask", Params: []i18n.Param{{Name: "task", Kind: i18n.ParamString}, {Name: "done", Kind: i18n.ParamInt}, {Name: "total", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "doneSome", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamInt}, {Name: "left", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -401,17 +387,17 @@ func Supply(lang string, t Translation) {
 	if t.Tasks != nil {
 		s.Tasks = t.Tasks
 	}
-	if t.EstimateAbout != nil {
-		s.EstimateAbout = t.EstimateAbout
-	}
-	if t.RunningSub != nil {
-		s.RunningSub = t.RunningSub
+	if t.LastRun != nil {
+		s.LastRun = t.LastRun
 	}
 	if t.RunningLive != nil {
 		s.RunningLive = t.RunningLive
 	}
 	if t.RunningTask != nil {
 		s.RunningTask = t.RunningTask
+	}
+	if t.DoneSome != nil {
+		s.DoneSome = t.DoneSome
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -505,74 +491,64 @@ func (msgs Messages) Tasks(count int) string {
 	}
 }
 
-// Estimate says "Estimated time"
-// in the language the app shows under cx.
-func Estimate(cx *core.Scope) string { return textFor(cx, textEstimate) }
-
-// Estimate is the package's Estimate in the language of msgs.
-func (msgs Messages) Estimate() string { return msgs.text(textEstimate) }
-
-// EstimateNone says "0 min"
+// NeedsAdmin says "Asks for administrator rights when needed"
 // in the language the app shows under cx.
 //
-// How long the selected tasks take, with none selected.
-func EstimateNone(cx *core.Scope) string { return textFor(cx, textEstimateNone) }
+// The tooltip of a small lock beside a task's name.
+func NeedsAdmin(cx *core.Scope) string { return textFor(cx, textNeedsAdmin) }
 
-// EstimateNone is the package's EstimateNone in the language of msgs.
-func (msgs Messages) EstimateNone() string { return msgs.text(textEstimateNone) }
+// NeedsAdmin is the package's NeedsAdmin in the language of msgs.
+func (msgs Messages) NeedsAdmin() string { return msgs.text(textNeedsAdmin) }
 
-// EstimateUnder says "Less than 1 min"
+// LastRun says "Last run: {status}, {time}"
 // in the language the app shows under cx.
-func EstimateUnder(cx *core.Scope) string { return textFor(cx, textEstimateUnder) }
+//
+// For assistive technology: how a task ended the last time, such as Done, and when, such as 3 days ago.
+func LastRun(cx *core.Scope, status string, time_ string) string {
+	return For(cx).LastRun(status, time_)
+}
 
-// EstimateUnder is the package's EstimateUnder in the language of msgs.
-func (msgs Messages) EstimateUnder() string { return msgs.text(textEstimateUnder) }
-
-// EstimateAbout says "About {minutes, number} min"
-// in the language the app shows under cx.
-func EstimateAbout(cx *core.Scope, minutes int) string { return For(cx).EstimateAbout(minutes) }
-
-// EstimateAbout is the package's EstimateAbout in the language of msgs.
-func (msgs Messages) EstimateAbout(minutes int) string {
+// LastRun is the package's LastRun in the language of msgs.
+func (msgs Messages) LastRun(status string, time_ string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EstimateAbout(minutes))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LastRun(status, time_))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "estimateAbout", minutes); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "lastRun", status, time_); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].EstimateAbout; f != nil {
-					return f(minutes)
+				if f := (*s)[lang].LastRun; f != nil {
+					return f(status, time_)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "estimateAbout", minutes); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "lastRun", status, time_); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].EstimateAbout; f != nil {
-					return f(minutes)
+				if f := (*s)[Source].LastRun; f != nil {
+					return f(status, time_)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "About " + msgs.arg(i18n.FormatNumber("en", float64(minutes))) + " min"
+			return "Last run: " + msgs.arg(status) + ", " + msgs.arg(time_)
 		case "ja":
-			return "約" + i18n.FormatNumber("ja", float64(minutes)) + "分"
+			return "前回の実行：" + status + "、" + time_
 		case "ko":
-			return "약 " + i18n.FormatNumber("ko", float64(minutes)) + "분"
+			return "마지막 실행: " + status + ", " + time_
 		case "zh-Hans":
-			return "约 " + i18n.FormatNumber("zh-Hans", float64(minutes)) + " 分钟"
+			return "上次运行：" + status + "，" + time_
 		case "zh-Hant":
-			return "約 " + i18n.FormatNumber("zh-Hant", float64(minutes)) + " 分鐘"
+			return "上次執行：" + status + "，" + time_
 		}
 	}
 }
@@ -601,65 +577,6 @@ func RunningLabel(cx *core.Scope) string { return textFor(cx, textRunningLabel) 
 
 // RunningLabel is the package's RunningLabel in the language of msgs.
 func (msgs Messages) RunningLabel() string { return msgs.text(textRunningLabel) }
-
-// RunningSub says "{count, plural, one {# task} other {# tasks}}. Your documents and photos aren't touched"
-// in the language the app shows under cx.
-func RunningSub(cx *core.Scope, count int) string { return For(cx).RunningSub(count) }
-
-// RunningSub is the package's RunningSub in the language of msgs.
-func (msgs Messages) RunningSub(count int) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RunningSub(count))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "runningSub", count); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].RunningSub; f != nil {
-					return f(count)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "runningSub", count); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].RunningSub; f != nil {
-					return f(count)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			switch i18n.Cardinal("en", float64(count)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" task")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
-				b.WriteString(" tasks")
-			}
-			b.WriteString(". Your documents and photos aren't touched")
-			return b.String()
-		case "ja":
-			return i18n.FormatNumber("ja", float64(count)) + "件のタスク。書類や写真には触れません"
-		case "ko":
-			return "작업 " + i18n.FormatNumber("ko", float64(count)) + "개. 문서와 사진은 건드리지 않습니다"
-		case "zh-Hans":
-			return "共 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 项任务，不会动你的文档和照片"
-		case "zh-Hant":
-			return "共 " + i18n.FormatNumber("zh-Hant", float64(count)) + " 項任務，不會動到你的文件和照片"
-		}
-	}
-}
 
 // RunningLive says "Maintaining the system… {count, plural, one {# task} other {# tasks}} in total"
 // in the language the app shows under cx.
@@ -819,6 +736,57 @@ func DoneTitle(cx *core.Scope) string { return textFor(cx, textDoneTitle) }
 
 // DoneTitle is the package's DoneTitle in the language of msgs.
 func (msgs Messages) DoneTitle() string { return msgs.text(textDoneTitle) }
+
+// DoneSome says "{done, number} completed, {left, number} not completed"
+// in the language the app shows under cx.
+//
+// The heading of the card after a run that finished only some of its tasks.
+func DoneSome(cx *core.Scope, done int, left int) string { return For(cx).DoneSome(done, left) }
+
+// DoneSome is the package's DoneSome in the language of msgs.
+func (msgs Messages) DoneSome(done int, left int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DoneSome(done, left))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "doneSome", done, left); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DoneSome; f != nil {
+					return f(done, left)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "doneSome", done, left); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DoneSome; f != nil {
+					return f(done, left)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(i18n.FormatNumber("en", float64(done))) + " completed, " + msgs.arg(i18n.FormatNumber("en", float64(left))) + " not completed"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(done)) + "件完了、" + i18n.FormatNumber("ja", float64(left)) + "件未完了"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(done)) + "개 완료, " + i18n.FormatNumber("ko", float64(left)) + "개 미완료"
+		case "zh-Hans":
+			return "完成 " + i18n.FormatNumber("zh-Hans", float64(done)) + " 项，" + i18n.FormatNumber("zh-Hans", float64(left)) + " 项未完成"
+		case "zh-Hant":
+			return "完成 " + i18n.FormatNumber("zh-Hant", float64(done)) + " 項，" + i18n.FormatNumber("zh-Hant", float64(left)) + " 項未完成"
+		}
+	}
+}
 
 // DoneInterrupted says "Maintenance interrupted"
 // in the language the app shows under cx.

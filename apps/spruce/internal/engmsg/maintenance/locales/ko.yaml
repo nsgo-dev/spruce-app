@@ -46,7 +46,7 @@ launchServicesFailed: "‘다음으로 열기’ 기록을 정리할 수 없습�
 launchServicesMissing: "이 Mac에서 Launch Services 도구를 찾을 수 없어 이 작업을 실행할 수 없습니다."
 databasesTitle: "앱 데이터베이스 최적화"
 databasesDescription: "Safari, Mail, 메시지의 데이터베이스를 압축해 더 빠르게 만듭니다"
-databasesHint: "먼저 Safari와 Mail을 종료하세요"
+databasesHint: "먼저 Safari, Mail, 메시지를 종료하세요"
 appMail: "Mail"
 appMessages: "메시지"
 fullDiskAccess: "Spruce의 전체 디스크 접근 권한을 켠 다음 다시 실행하세요."
