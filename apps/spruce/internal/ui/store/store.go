@@ -83,6 +83,7 @@ type Stores struct {
 	Overview   *Overview
 	Toasts     *Toasts
 	Block      *Block
+	Undo       *Undo
 }
 
 // Key provides the stores to the pages.
@@ -104,6 +105,7 @@ func New(cx *core.Scope, ctx context.Context, d Deps) *Stores {
 		Toasts:     newToasts(cx),
 		Block:      &Block{holders: core.NewSignal(cx, 0)},
 	}
+	s.Undo = &Undo{stores: s, running: core.NewSignal(cx, false)}
 	return s
 }
 

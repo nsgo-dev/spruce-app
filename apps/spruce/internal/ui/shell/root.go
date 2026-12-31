@@ -5,7 +5,6 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/i18n"
 
-	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/shell/locales"
@@ -47,7 +46,7 @@ func Root(cx *core.Scope, block *store.Block, frame *frameKeeper, gate *quitGate
 	})
 }
 
-// toastLayer shows the stores' toast centred at the bottom of the page area, a new kit.Toast for every message so its time starts again. 撤销 puts the run's items back through 概览's controller and then says how it went; 查看 opens the run in 操作历史.
+// toastLayer shows the stores' toast centred at the bottom of the page area, a new kit.Toast for every message so its time starts again. 撤销 puts the run's items back (store.Undo, which 编辑 > 撤销 shares); 查看 opens the run in 操作历史.
 func toastLayer(cx *core.Scope, stores *store.Stores, navigator *nav.Navigator) core.Node {
 	if stores == nil {
 		return core.Group{}
@@ -73,19 +72,7 @@ func toastLayer(cx *core.Scope, stores *store.Stores, navigator *nav.Navigator) 
 			shown.Set(nil)
 		}
 	}
-	undoing := core.NewSignal(cx, false)
-	undo := func(runID string) {
-		if undoing.GetUntracked() {
-			return
-		}
-		undoing.Set(true)
-		stores.Overview.Undo(cx, runID, func(out app.RestoreOutcome, err error) {
-			undoing.Set(false)
-			stores.Trash.Bump()
-			stores.Locations.Bump()
-			toasts.Show(store.UndoneToast(out, err))
-		}, nil)
-	}
+	undo := stores.Undo
 	return core.View{PointerEvents: core.PointerEventsBoxNone,
 		Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(24), AlignItems: core.AlignCenter,
 			Padding: core.Symmetric(0, 24), ZIndex: 10},
@@ -95,15 +82,14 @@ func toastLayer(cx *core.Scope, stores *store.Stores, navigator *nav.Navigator) 
 				return core.Group{}
 			}
 			text := func() string {
-				if t.UndoRun != "" && undoing.Get() {
+				if t.UndoRun != "" && undo.Running() {
 					return locales.For(cx).ToastUndoing()
 				}
 				return t.In(i18n.Language(cx))
 			}
 			var actions []kit.ToastAction
 			if t.UndoRun != "" {
-				runID := t.UndoRun
-				actions = append(actions, kit.ToastAction{Text: locales.For(cx).ToastUndo(), TestID: "toast-undo", Busy: undoing.Get, OnPress: func() { undo(runID) }})
+				actions = append(actions, kit.ToastAction{Text: locales.For(cx).ToastUndo(), TestID: "toast-undo", Busy: undo.Running, OnPress: undo.Start})
 			}
 			if t.ViewRun != "" {
 				runID := t.ViewRun
