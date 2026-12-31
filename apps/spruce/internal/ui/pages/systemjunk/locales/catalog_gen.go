@@ -13,8 +13,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -91,6 +91,22 @@ Checks app caches, browser caches, logs, crash reports, unfinished downloads, an
 Checks temporary files, app caches, browser caches, error reports, unfinished downloads, and the Recycle Bin. It only looks in your own user folder and doesn't need administrator rights.
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+クリーンアップできるシステムジャンク
+システムジャンクは見つかりませんでした
+アプリのキャッシュ、ブラウザのキャッシュ、ログ、クラッシュレポート、完了していないダウンロード、ゴミ箱をチェックします。対象はご自分のユーザーフォルダだけで、管理者権限は必要ありません。
+一時ファイル、アプリのキャッシュ、ブラウザのキャッシュ、エラーレポート、完了していないダウンロード、ごみ箱をチェックします。対象はご自分のユーザーフォルダだけで、管理者権限は必要ありません。
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+정리할 수 있는 시스템 정크
+시스템 정크를 찾지 못했습니다
+앱 캐시, 브라우저 캐시, 로그, 충돌 보고서, 완료되지 않은 다운로드, 휴지통을 확인합니다. 내 사용자 폴더만 확인하며 관리자 권한이 필요하지 않습니다.
+임시 파일, 앱 캐시, 브라우저 캐시, 오류 보고서, 완료되지 않은 다운로드, 휴지통을 확인합니다. 내 사용자 폴더만 확인하며 관리자 권한이 필요하지 않습니다.
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 可以清理的系统垃圾
@@ -99,14 +115,28 @@ var textsZhHans = i18n.NewTextLines(`
 检查临时文件、应用缓存、浏览器缓存、错误报告、未完成的下载和回收站。只看你自己的用户文件夹，不需要管理员权限。
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+可以清理的系統垃圾
+沒有找到系統垃圾
+檢查 App 快取、瀏覽器快取、記錄檔、當機報告、未完成的下載項目和垃圾桶。只會查看你自己的使用者資料夾，不需要管理者權限。
+檢查暫存檔、App 快取、瀏覽器快取、錯誤報告、未完成的下載項目和資源回收筒。只會查看你自己的使用者資料夾，不需要管理者權限。
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }

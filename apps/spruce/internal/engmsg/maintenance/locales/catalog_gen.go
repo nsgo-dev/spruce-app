@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -402,6 +402,212 @@ Tiler
 Memory controller
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+選択したメンテナンスタスクを実行するには、Spruceに管理者権限が必要です。
+メンテナンスを停止しました。
+メンテナンスを停止しました。このタスクは実行されていません。
+停止しました。このタスクが実行されたかどうかは確認できません。
+管理者の認証がキャンセルされました。このタスクは実行されていません。
+このタスクを管理者として実行できませんでした。
+このタスクは実行できません。
+このタスクに必要なシステムツールがこのMacにないため、実行できません。
+このタスクに必要なシステムツールが、このバージョンのWindowsにありません。
+DNSキャッシュを消去
+Webページが開かないときや、ドメイン名を解決できないときに役立ちます
+DNSキャッシュを消去しました。
+DNSキャッシュを消去できませんでした。
+DNSキャッシュを消去できませんでした。
+ディレクトリサービスのキャッシュは消去しましたが、macOSがDNSリゾルバのリセットを許可していません。完全に反映するには、Macを再起動してください。
+システムのDNSサービスを確認できませんでした。何も変更していません。
+VPNに接続中のため、接続が切れないようにスキップしました。VPNを切断してから、もう一度実行してください。
+VPNに接続中かどうかを確認できないため、接続が切れないようにスキップしました。
+Spotlightインデックスを確認
+検索結果が出ないときや正しくないときに、インデックスを修復します
+Spotlightインデックスの状態を読み取れませんでした。
+Spotlightインデックスの状態を認識できませんでした。何も変更していません。
+Spotlightインデックスは正常です。修復の必要はありません。
+Spotlightインデックスはオフになっています（ご自分でオフにした可能性があります）。何も変更していません。必要な場合は、「システム設定」→「Spotlight」でオンに戻せます。
+Spotlightインデックスの状態が変わっている途中です。何も変更していません。あとでもう一度実行してください。
+Spotlightインデックスを再構築できませんでした。
+Spotlightインデックスの再構築を開始しました。バックグラウンドで続くため、しばらく時間がかかることがあります。
+Spotlightインデックスの再構築を開始しました。バックグラウンドで続くため、しばらく時間がかかることがあります。システムがバックグラウンドでインデックスの状態を変更しています。
+Spotlightインデックスの再構築を開始しました。バックグラウンドで続くため、しばらく時間がかかることがあります。インデックスの状態は今のところ確認できません。
+Spotlightインデックスは消去しましたが、現在オフになっており、オンに戻していません。
+クイックルックのプレビューを更新
+スペースキーを押しても古い内容がプレビューされ続けるときに役立ちます
+クイックルックのプレビューを更新しました。次にスペースキーを押したときに再作成されます。
+クイックルックのプレビューを更新できませんでした。
+アイコンキャッシュを再構築
+DockとFinderの正しくないアイコンを修復します
+アイコンキャッシュを再構築し、Dockを更新しました。Finderに古いアイコンが残っている場合は、ログアウトしてもう一度ログインしてください。
+アイコンキャッシュのフォルダが見つかりませんでした。
+アイコンキャッシュを消去できませんでした。
+アイコンキャッシュは消去しましたが、Dockを更新する前にメンテナンスを停止しました。反映するには、ログアウトしてもう一度ログインしてください。
+アイコンキャッシュは消去しましたが、アイコンサービスとDockを再起動できませんでした。反映するには、ログアウトしてもう一度ログインしてください。
+「このアプリケーションで開く」を修復
+ショートカットメニューに同じアプリが重複して表示されるときや、使えなくなったアプリが表示されるときに役立ちます
+削除済みのアプリが残した「このアプリケーションで開く」の項目を整理しました。
+「このアプリケーションで開く」の項目を整理できませんでした。
+このMacにLaunch Servicesのツールが見つからないため、このタスクは実行できません。
+アプリのデータベースを最適化
+Safari、メール、メッセージのデータベースを圧縮して高速化します
+先にSafariとメールを終了してください
+メール
+メッセージ
+Spruceの「フルディスクアクセス」をオンにしてから、もう一度実行してください。
+Safari、メール、メッセージが起動中かどうかを確認できません。何も変更していません。
+アプリのデータベースはすでに圧縮されています。最適化の必要はありません。
+最適化が必要なアプリのデータベースは見つかりませんでした。
+Safariのデータベースは整合性チェックに合格しませんでした。変更していません。
+Safariのデータベースを最適化できませんでした。
+Safariがまだ起動中のため、スキップしました。終了してから、もう一度実行してください。
+Safariのデータベースは使用中のため、スキップしました。あとでもう一度実行してください。
+ディスクの空き容量が足りないため、Safariのデータベースは最適化していません。
+Safariのデータベースは大きいため、安全のため圧縮していません。
+Windows Searchを確認
+「スタート」でファイルが見つからないときに役立ちます。検索サービスが予期せず停止した場合にだけ再起動し、インデックスの再構築は行いません
+このシステムにはWindows Searchサービスがインストールされていません。
+Windows Searchサービスの状態を読み取れませんでした。
+Windows Searchサービスは無効になっています。何も変更していません。必要な場合は、「サービス」で自動的に開始するように設定できます。
+Windows Searchサービスは正常に実行されています。
+Windows Searchサービスは開始中です。
+Windows Searchサービスは停止処理中です。あとでもう一度実行してください。
+Windows Searchサービスは一時停止しています。何も変更していません。
+Windows Searchサービスは手動で開始する設定で、現在は実行されていません。何も変更していません。
+Windows Searchサービスは遅延開始に設定されており、起動後の開始時刻にまだなっていません。何も変更していません。
+Windows Searchサービスを開始できませんでした。
+Windows Searchサービスの開始を試みましたが、状態を確認できませんでした。
+Windows Searchサービスを再び開始しました。インデックスはバックグラウンドで更新され続けます。
+Windows Searchサービスは開始後、再び停止しました。
+Windows Searchサービスは想定時間内に開始しませんでした。
+メンテナンスを停止しました。Windows Searchサービスはまだ開始処理中の可能性があります。
+サムネイルキャッシュを消去
+画像やビデオのサムネイルが空白のときや正しくないときに役立ちます。エクスプローラーが再作成します
+サムネイルキャッシュを消去しました。必要なときにエクスプローラーがサムネイルを再作成します。
+サムネイルキャッシュの一部を消去したところで、メンテナンスを停止しました。
+消去するサムネイルキャッシュはありません。
+サムネイルキャッシュを消去できませんでした。
+サムネイルキャッシュのフォルダが見つかりませんでした。
+このバージョンのWindowsには、サムネイルキャッシュのクリーナーが登録されていません。
+このバージョンのWindowsは、サムネイルキャッシュの消去に対応していません。
+アイコンキャッシュを更新
+デスクトップやフォルダのアイコンの表示がおかしいときに役立ちます。エクスプローラーは再起動しません
+アイコンキャッシュを更新しました。一部のアイコンは、サインインし直すまで更新されないことがあります。
+アイコンキャッシュを更新できませんでした。
+無効になった「プログラムから開く」の項目を整理
+アンインストール済みのプログラムを指す「プログラムから開く」の項目だけを削除します。既定のアプリは変更しません
+無効になった「プログラムから開く」の項目は見つかりませんでした。
+「プログラムから開く」の項目を読み取れませんでした。
+無効になった「プログラムから開く」の項目を削除できませんでした。
+レンダラ
+タイラ
+メモリコントローラ
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+선택한 유지 관리 작업을 실행하려면 Spruce에 관리자 권한이 필요합니다.
+유지 관리가 중지되었습니다.
+유지 관리가 중지되었습니다. 이 작업은 실행되지 않았습니다.
+중지되었습니다. 이 작업이 실행되었는지 확인할 수 없습니다.
+관리자 승인이 취소되었습니다. 이 작업은 실행되지 않았습니다.
+이 작업을 관리자 권한으로 실행할 수 없습니다.
+이 작업을 실행할 수 없습니다.
+이 Mac에 이 작업에 필요한 시스템 도구가 없어 실행할 수 없습니다.
+이 버전의 Windows에 이 작업에 필요한 시스템 도구가 없습니다.
+DNS 캐시 비우기
+웹 페이지가 열리지 않거나 도메인 이름을 찾지 못할 때 도움이 됩니다
+DNS 캐시를 비웠습니다.
+DNS 캐시를 비울 수 없습니다.
+DNS 캐시를 비울 수 없습니다.
+디렉터리 서비스 캐시는 지웠지만, macOS에서 DNS 리졸버의 재설정을 허용하지 않습니다. 완전히 적용하려면 Mac을 재시동하세요.
+시스템의 DNS 서비스를 확인할 수 없습니다. 아무것도 변경하지 않았습니다.
+VPN이 연결되어 있어, 연결이 끊기지 않도록 건너뛰었습니다. VPN 연결을 해제한 다음 다시 실행하세요.
+VPN이 연결되어 있는지 알 수 없어, 연결이 끊기지 않도록 건너뛰었습니다.
+Spotlight 색인 확인
+검색 결과가 없거나 잘못되었을 때 색인을 복구합니다
+Spotlight 색인의 상태를 읽을 수 없습니다.
+Spotlight 색인의 상태를 인식할 수 없습니다. 아무것도 변경하지 않았습니다.
+Spotlight 색인이 정상입니다. 복구할 내용이 없습니다.
+Spotlight 색인이 꺼져 있습니다(직접 껐을 수 있습니다). 아무것도 변경하지 않았습니다. 필요하면 시스템 설정 › Spotlight에서 다시 켤 수 있습니다.
+Spotlight 색인의 상태가 바뀌는 중입니다. 아무것도 변경하지 않았습니다. 나중에 다시 실행하세요.
+Spotlight 색인을 재구축할 수 없습니다.
+Spotlight 색인 재구축을 시작했습니다. 백그라운드에서 계속되며 시간이 걸릴 수 있습니다.
+Spotlight 색인 재구축을 시작했습니다. 백그라운드에서 계속되며 시간이 걸릴 수 있습니다. 시스템이 백그라운드에서 색인의 상태를 바꾸고 있습니다.
+Spotlight 색인 재구축을 시작했습니다. 백그라운드에서 계속되며 시간이 걸릴 수 있습니다. 지금은 색인의 상태를 확인할 수 없습니다.
+Spotlight 색인을 지웠지만, 색인이 현재 꺼져 있으며 다시 켜지지 않았습니다.
+훑어보기 새로 고침
+스페이스바를 눌러도 계속 이전 내용이 미리보기로 표시될 때 도움이 됩니다
+훑어보기 미리보기를 새로 고쳤습니다. 다음에 스페이스바를 누르면 다시 만들어집니다.
+훑어보기 미리보기를 새로 고칠 수 없습니다.
+아이콘 캐시 재구축
+Dock과 Finder의 잘못된 아이콘을 복구합니다
+아이콘 캐시를 재구축하고 Dock을 새로 고쳤습니다. Finder에 이전 아이콘이 계속 보이면 로그아웃한 다음 다시 로그인하세요.
+아이콘 캐시 폴더를 찾을 수 없습니다.
+아이콘 캐시를 지울 수 없습니다.
+아이콘 캐시는 지웠지만, Dock을 새로 고치기 전에 유지 관리가 중지되었습니다. 적용하려면 로그아웃한 다음 다시 로그인하세요.
+아이콘 캐시는 지웠지만, 아이콘 서비스와 Dock을 다시 시작할 수 없습니다. 적용하려면 로그아웃한 다음 다시 로그인하세요.
+‘다음으로 열기’ 복구
+단축 메뉴에 앱이 두 번 나오거나 더 이상 작동하지 않는 앱이 나올 때 도움이 됩니다
+삭제된 앱이 남긴 ‘다음으로 열기’ 기록을 정리했습니다.
+‘다음으로 열기’ 기록을 정리할 수 없습니다.
+이 Mac에서 Launch Services 도구를 찾을 수 없어 이 작업을 실행할 수 없습니다.
+앱 데이터베이스 최적화
+Safari, Mail, 메시지의 데이터베이스를 압축해 더 빠르게 만듭니다
+먼저 Safari와 Mail을 종료하세요
+Mail
+메시지
+Spruce의 전체 디스크 접근 권한을 켠 다음 다시 실행하세요.
+Safari, Mail, 메시지가 실행 중인지 알 수 없습니다. 아무것도 변경하지 않았습니다.
+앱 데이터베이스가 이미 압축되어 있습니다. 최적화할 내용이 없습니다.
+최적화가 필요한 앱 데이터베이스를 찾지 못했습니다.
+Safari의 데이터베이스가 무결성 검사를 통과하지 못했습니다. 변경하지 않았습니다.
+Safari의 데이터베이스를 최적화할 수 없습니다.
+Safari가 아직 실행 중이어서 건너뛰었습니다. 종료한 다음 다시 실행하세요.
+Safari의 데이터베이스가 사용 중이어서 건너뛰었습니다. 나중에 다시 실행하세요.
+디스크 공간이 부족해 Safari의 데이터베이스를 최적화하지 않았습니다.
+Safari의 데이터베이스가 커서 안전을 위해 압축하지 않았습니다.
+Windows 검색 확인
+시작 메뉴에서 파일을 찾지 못할 때 도움이 됩니다. 검색 서비스가 예기치 않게 중지된 경우에만 다시 시작하며, 색인은 재구축하지 않습니다
+이 시스템에 Windows 검색 서비스가 설치되어 있지 않습니다.
+Windows 검색 서비스의 상태를 읽을 수 없습니다.
+Windows 검색 서비스가 사용 안 함으로 설정되어 있습니다. 아무것도 변경하지 않았습니다. 필요하면 ‘서비스’에서 자동으로 시작되도록 설정할 수 있습니다.
+Windows 검색 서비스가 정상적으로 실행 중입니다.
+Windows 검색 서비스가 시작되는 중입니다.
+Windows 검색 서비스가 중지되는 중입니다. 나중에 다시 실행하세요.
+Windows 검색 서비스가 일시 중지되어 있습니다. 아무것도 변경하지 않았습니다.
+Windows 검색 서비스가 수동으로 시작되도록 설정되어 있으며 실행 중이 아닙니다. 아무것도 변경하지 않았습니다.
+Windows 검색 서비스가 지연된 시작으로 설정되어 있으며, 부팅 후 아직 시작할 시간이 되지 않았습니다. 아무것도 변경하지 않았습니다.
+Windows 검색 서비스를 시작할 수 없습니다.
+Spruce가 Windows 검색 서비스를 시작하려고 했지만 상태를 확인할 수 없습니다.
+Windows 검색 서비스를 다시 시작했습니다. 색인은 백그라운드에서 계속 업데이트됩니다.
+Windows 검색 서비스가 시작된 후 다시 중지되었습니다.
+Windows 검색 서비스가 예상 시간 안에 시작되지 않았습니다.
+유지 관리가 중지되었습니다. Windows 검색 서비스가 아직 시작되는 중일 수 있습니다.
+미리 보기 이미지 캐시 지우기
+사진과 동영상의 미리 보기 이미지가 비어 있거나 잘못 표시될 때 도움이 됩니다. 파일 탐색기가 다시 만듭니다
+미리 보기 이미지 캐시를 지웠습니다. 필요할 때 파일 탐색기가 미리 보기 이미지를 다시 만듭니다.
+유지 관리가 중지되기 전에 미리 보기 이미지 캐시의 일부를 지웠습니다.
+지울 미리 보기 이미지 캐시가 없습니다.
+미리 보기 이미지 캐시를 지울 수 없습니다.
+미리 보기 이미지 캐시 폴더를 찾을 수 없습니다.
+이 버전의 Windows에는 미리 보기 이미지 캐시용으로 등록된 정리 프로그램이 없습니다.
+이 버전의 Windows는 미리 보기 이미지 캐시 지우기를 지원하지 않습니다.
+아이콘 캐시 새로 고침
+바탕 화면이나 폴더 아이콘이 잘못 표시될 때 도움이 됩니다. 파일 탐색기는 다시 시작하지 않습니다
+아이콘 캐시를 새로 고쳤습니다. 일부 아이콘은 다시 로그인한 후에 업데이트될 수 있습니다.
+아이콘 캐시를 새로 고칠 수 없습니다.
+작동하지 않는 ‘연결 프로그램’ 항목 정리
+제거된 프로그램을 가리키는 ‘연결 프로그램’ 항목만 제거합니다. 기본 앱은 변경하지 않습니다
+작동하지 않는 ‘연결 프로그램’ 항목을 찾지 못했습니다.
+‘연결 프로그램’ 항목을 읽을 수 없습니다.
+작동하지 않는 ‘연결 프로그램’ 항목을 제거할 수 없습니다.
+렌더러
+타일러
+메모리 컨트롤러
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 Spruce 需要管理员权限来执行所选的维护任务。
@@ -505,14 +711,123 @@ Windows 搜索服务没有在预期时间内启动
 显存控制器
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+Spruce 需要管理者權限來執行所選的維護任務。
+維護已中斷
+維護已中斷，這項任務沒有執行
+已停止，無法確認這項任務是否執行過
+已取消管理者授權，這項任務沒有執行
+無法以管理者身分執行這項任務
+無法執行這項任務
+這台 Mac 缺少這項任務所需的系統工具，無法執行
+這個版本的 Windows 缺少這項任務所需的系統工具
+清除 DNS 快取
+網頁打不開或網域名稱無法解析時有用
+已清除 DNS 快取
+無法清除 DNS 快取
+無法清除 DNS 快取
+已清除目錄服務快取，但 macOS 不允許重置 DNS 解析服務；重新啟動 Mac 後才會完全生效
+無法確認系統的 DNS 服務，沒有做任何變更
+VPN 已連線，為避免斷線已略過；中斷 VPN 連線後再執行一次
+無法確認 VPN 是否已連線，為避免斷線已略過
+檢查 Spotlight 索引
+搜尋結果缺漏或不正確時修復索引
+無法讀取 Spotlight 索引的狀態
+無法辨識 Spotlight 索引的狀態，沒有做任何變更
+Spotlight 索引正常，不需要修復
+Spotlight 索引已關閉（可能是你自己關閉的），沒有做任何變更；需要時可以在「系統設定 › Spotlight」重新開啟
+Spotlight 索引的狀態正在改變，沒有做任何變更；請稍後再執行一次
+無法重建 Spotlight 索引
+已開始重建 Spotlight 索引，會在背景進行，可能需要一段時間
+已開始重建 Spotlight 索引，會在背景進行，可能需要一段時間；系統正在背景改變索引的狀態
+已開始重建 Spotlight 索引，會在背景進行，可能需要一段時間；目前無法確認索引的狀態
+已清除 Spotlight 索引，但索引目前是關閉的，沒有重新開啟
+重新整理快速查看預覽
+按空白鍵預覽時一直顯示舊內容時有用
+已重新整理快速查看預覽，下次按空白鍵時會重新產生
+無法重新整理快速查看預覽
+重建圖示快取
+修復 Dock 和 Finder 裡顯示錯誤的圖示
+已重建圖示快取並重新整理 Dock；如果 Finder 仍顯示舊圖示，請登出後再重新登入
+找不到圖示快取所在的資料夾
+無法清除圖示快取
+已清除圖示快取，但維護在重新整理 Dock 之前中斷；登出後再重新登入才會生效
+已清除圖示快取，但無法重新啟動圖示服務和 Dock；登出後再重新登入才會生效
+修復「打開檔案的應用程式」選單
+右鍵選單裡出現重複或失效的 App 時有用
+已刪除的 App 留下的「打開檔案的應用程式」記錄已清理完畢
+無法清理「打開檔案的應用程式」記錄
+這台 Mac 上找不到 Launch Services 工具，無法執行這項任務
+最佳化 App 資料庫
+整理 Safari、郵件和訊息的資料庫，讓它們更快
+請先結束 Safari 和郵件
+郵件
+訊息
+請為 Spruce 開啟「完全取用磁碟」權限，再執行一次
+無法確認 Safari、郵件和訊息是否正在執行，沒有做任何變更
+App 資料庫已經很精簡，不需要最佳化
+沒有找到需要最佳化的 App 資料庫
+Safari 的資料庫沒有通過完整性檢查，沒有做任何變更
+無法最佳化 Safari 的資料庫
+Safari 仍在執行，已略過；結束後再執行一次
+Safari 的資料庫正在使用中，已略過；請稍後再執行一次
+磁碟空間不足，沒有最佳化 Safari 的資料庫
+Safari 的資料庫較大，為了安全起見沒有整理
+檢查 Windows 搜尋
+在「開始」找不到檔案時有用；只有搜尋服務意外停止時才會重新啟動它，不會重建索引
+這個系統沒有安裝 Windows 搜尋服務
+無法讀取 Windows 搜尋服務的狀態
+Windows 搜尋服務已停用，沒有做任何變更；需要時可以在「服務」中將它設為自動啟動
+Windows 搜尋服務運作正常
+Windows 搜尋服務正在啟動
+Windows 搜尋服務正在停止，請稍後再執行一次
+Windows 搜尋服務已暫停，沒有做任何變更
+Windows 搜尋服務設為手動啟動，目前沒有執行，沒有做任何變更
+Windows 搜尋服務設為延遲啟動，開機後還沒到啟動時間，沒有做任何變更
+無法啟動 Windows 搜尋服務
+已嘗試啟動 Windows 搜尋服務，但無法確認它的狀態
+已重新啟動 Windows 搜尋服務，索引會在背景繼續更新
+Windows 搜尋服務啟動後又停止了
+Windows 搜尋服務沒有在預期的時間內啟動
+維護已中斷，Windows 搜尋服務可能仍在啟動
+清除縮圖快取
+圖片和影片的縮圖空白或顯示錯誤時有用，檔案總管會重新產生
+已清除縮圖快取，檔案總管會在需要時重新產生
+維護中斷前已清除部分縮圖快取
+沒有需要清除的縮圖快取
+無法清除縮圖快取
+找不到縮圖快取所在的資料夾
+這個版本的 Windows 沒有登錄縮圖快取的清理程式
+這個版本的 Windows 不支援清除縮圖快取
+重新整理圖示快取
+桌面或資料夾圖示顯示錯誤時有用，不會重新啟動檔案總管
+已重新整理圖示快取，部分圖示可能要重新登入後才會更新
+無法重新整理圖示快取
+清理失效的「開啟檔案」項目
+只移除指向已解除安裝之程式的「開啟檔案」項目，不會變更預設應用程式
+沒有找到失效的「開啟檔案」項目
+無法讀取「開啟檔案」項目
+無法移除失效的「開啟檔案」項目
+算繪器
+圖塊處理器
+記憶體控制器
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -1139,8 +1454,14 @@ func (msgs Messages) DatabasesDone(n int) string {
 				b.WriteString(" app databases were optimized.")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のアプリのデータベースを最適化しました。"
+		case "ko":
+			return "앱 데이터베이스 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개를 최적화했습니다."
 		case "zh-Hans":
 			return "已优化 " + i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个应用数据库"
+		case "zh-Hant":
+			return "已最佳化 " + i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個 App 資料庫"
 		}
 	}
 }
@@ -1194,8 +1515,14 @@ func (msgs Messages) DatabasesInterrupted(n int) string {
 			}
 			b.WriteString(" Maintenance was stopped, and the rest didn't run.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のデータベースを最適化しました。メンテナンスを停止したため、残りは実行していません。"
+		case "ko":
+			return "데이터베이스 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개를 최적화했습니다. 유지 관리가 중지되어 나머지는 실행되지 않았습니다."
 		case "zh-Hans":
 			return "已优化 " + i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个数据库，维护已中断，其余未执行"
+		case "zh-Hant":
+			return "已最佳化 " + i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個資料庫，維護已中斷，其餘沒有執行"
 		}
 	}
 }
@@ -1252,8 +1579,14 @@ func (msgs Messages) DatabasesDoneRest(n int, rest string) string {
 			b.WriteString(" ")
 			b.WriteString(msgs.arg(rest))
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個のデータベースを最適化しました。" + rest
+		case "ko":
+			return "데이터베이스 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개를 최적화했습니다. " + rest
 		case "zh-Hans":
 			return "已优化 " + i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个数据库；" + rest
+		case "zh-Hant":
+			return "已最佳化 " + i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個資料庫；" + rest
 		}
 	}
 }
@@ -1331,8 +1664,14 @@ func (msgs Messages) AppsCorrupt(n int, apps string) string {
 				b.WriteString(" didn't pass their integrity check. They weren't changed.")
 			}
 			return b.String()
+		case "ja":
+			return apps + "のデータベースは整合性チェックに合格しませんでした。変更していません。"
+		case "ko":
+			return apps + "의 데이터베이스가 무결성 검사를 통과하지 못했습니다. 변경하지 않았습니다."
 		case "zh-Hans":
 			return apps + "的数据库校验未通过，未做改动"
+		case "zh-Hant":
+			return apps + "的資料庫沒有通過完整性檢查，沒有做任何變更"
 		}
 	}
 }
@@ -1396,8 +1735,14 @@ func (msgs Messages) AppsFailed(n int, apps string) string {
 				b.WriteString(" couldn't be optimized.")
 			}
 			return b.String()
+		case "ja":
+			return apps + "のデータベースを最適化できませんでした。"
+		case "ko":
+			return apps + "의 데이터베이스를 최적화할 수 없습니다."
 		case "zh-Hans":
 			return "优化 " + apps + "的数据库失败"
+		case "zh-Hant":
+			return apps + "的資料庫無法最佳化"
 		}
 	}
 }
@@ -1459,8 +1804,14 @@ func (msgs Messages) AppsRunning(n int, apps string) string {
 				b.WriteString(" are still running and were skipped. Quit them, then run this again.")
 			}
 			return b.String()
+		case "ja":
+			return apps + "がまだ起動中のため、スキップしました。終了してから、もう一度実行してください。"
+		case "ko":
+			return apps + " 앱이 아직 실행 중이어서 건너뛰었습니다. 종료한 다음 다시 실행하세요."
 		case "zh-Hans":
 			return apps + "仍在运行，已跳过；退出后再运行一次"
+		case "zh-Hant":
+			return apps + "仍在執行，已略過；結束後再執行一次"
 		}
 	}
 }
@@ -1525,8 +1876,14 @@ func (msgs Messages) AppsBusy(n int, apps string) string {
 			}
 			b.WriteString(" Run this again later.")
 			return b.String()
+		case "ja":
+			return apps + "のデータベースは使用中のため、スキップしました。あとでもう一度実行してください。"
+		case "ko":
+			return apps + "의 데이터베이스가 사용 중이어서 건너뛰었습니다. 나중에 다시 실행하세요."
 		case "zh-Hans":
 			return apps + "的数据库正被占用，已跳过；稍后再运行一次"
+		case "zh-Hant":
+			return apps + "的資料庫正在使用中，已略過；請稍後再執行一次"
 		}
 	}
 }
@@ -1591,8 +1948,14 @@ func (msgs Messages) AppsLowSpace(n int, apps string) string {
 				b.WriteString(" weren't optimized.")
 			}
 			return b.String()
+		case "ja":
+			return "ディスクの空き容量が足りないため、" + apps + "のデータベースは最適化していません。"
+		case "ko":
+			return "디스크 공간이 부족해 " + apps + "의 데이터베이스를 최적화하지 않았습니다."
 		case "zh-Hans":
 			return "磁盘空间不足，未优化 " + apps + "的数据库"
+		case "zh-Hant":
+			return "磁碟空間不足，" + apps + "的資料庫沒有最佳化"
 		}
 	}
 }
@@ -1656,8 +2019,14 @@ func (msgs Messages) AppsTooLarge(n int, apps string) string {
 				b.WriteString(" are large and weren't compacted, to be safe.")
 			}
 			return b.String()
+		case "ja":
+			return apps + "のデータベースは大きいため、安全のため圧縮していません。"
+		case "ko":
+			return apps + "의 데이터베이스가 커서 안전을 위해 압축하지 않았습니다."
 		case "zh-Hans":
 			return apps + "的数据库较大，为安全起见未压缩"
+		case "zh-Hant":
+			return apps + "的資料庫較大，為了安全起見沒有整理"
 		}
 	}
 }
@@ -1972,8 +2341,14 @@ func (msgs Messages) AssociationsDone(n int) string {
 			}
 			b.WriteString(" Default apps weren't changed.")
 			return b.String()
+		case "ja":
+			return "アンインストール済みのプログラムを指す「プログラムから開く」の項目を" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "件削除しました。既定のアプリは変更していません。"
+		case "ko":
+			return "제거된 프로그램을 가리키는 ‘연결 프로그램’ 항목 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개를 제거했습니다. 기본 앱은 변경하지 않았습니다."
 		case "zh-Hans":
 			return "已移除 " + i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 条指向已卸载程序的「打开方式」记录，默认应用未改动"
+		case "zh-Hant":
+			return "已移除 " + i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個指向已解除安裝之程式的「開啟檔案」項目，預設應用程式沒有變更"
 		}
 	}
 }
@@ -2038,8 +2413,14 @@ func (msgs Messages) AssociationsPartly(n int, failed int) string {
 			}
 			b.WriteString(" Default apps weren't changed.")
 			return b.String()
+		case "ja":
+			return "無効になった「プログラムから開く」の項目を" + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "件削除しました。ほかに" + i18n.FormatNumberSkeleton("ja", float64(failed), "group-off") + "か所を変更できませんでした。既定のアプリは変更していません。"
+		case "ko":
+			return "작동하지 않는 ‘연결 프로그램’ 항목 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개를 제거했습니다. 그 밖에 " + i18n.FormatNumberSkeleton("ko", float64(failed), "group-off") + "곳은 변경하지 못했습니다. 기본 앱은 변경하지 않았습니다."
 		case "zh-Hans":
 			return "已移除 " + i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 条失效的「打开方式」记录，另有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off") + " 处未能修改，默认应用未改动"
+		case "zh-Hant":
+			return "已移除 " + i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個失效的「開啟檔案」項目，另有 " + i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off") + " 處無法變更，預設應用程式沒有變更"
 		}
 	}
 }

@@ -13,8 +13,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -85,10 +85,28 @@ Sorted ascending
 Sorted descending
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+昇順
+降順
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+오름차순
+내림차순
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 升序
 降序
+`)
+
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+遞增排序
+遞減排序
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -97,8 +115,14 @@ func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }

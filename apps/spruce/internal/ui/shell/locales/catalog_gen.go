@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -304,6 +304,132 @@ Back
 The report couldn't be read
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+編集
+操作
+表示
+移動
+ウィンドウ
+ヘルプ
+アップデートを確認…
+設定…
+Spruceを終了
+開く
+クイックルック
+内包しているフォルダ
+ゴミ箱に移動
+再チェック
+検索
+戻る
+Spruceヘルプ
+リリースノート
+問題を報告
+今すぐチェック
+チェック中…
+クリーンアップするものはありません
+チェック結果を表示…
+自動クリーンアップ：オフ
+Spruceを開く
+Spruceを終了（実行中のクリーンアップは現在の項目が終わると停止します）
+Spruce · チェック中…
+ディスクの空き容量が少なくなっています
+チェックが完了しました
+チェックは完了しませんでした
+クリーンアップするものはありません。
+クリックすると新機能を確認できます。
+Spruceを起動できませんでした
+終了
+クリーンアップ中です
+今終了すると、現在の項目が終わった時点でクリーンアップを停止します。
+停止して終了
+クリーンアップを続ける
+停止中です。現在の項目が終わるとSpruceを終了します…
+コマンドラインで開始したクリーンアップがまだ実行中です。完了すると、Spruceは自動的にアップデートされます。
+あとで
+取り消す
+元に戻しています…
+表示
+OK
+設定をデフォルトに戻しました
+設定ファイルが壊れていたため、元のファイルは別に保存しました。除外するフォルダのリストは空になっています。クリーンアップの前に、フォルダを追加し直してください。
+除外するフォルダを表示
+設定を読み取れませんでした
+一時的にデフォルトの設定を使用しており、除外するフォルダの設定は有効になっていません。データフォルダのアクセス権を確認してください。
+データフォルダを開く
+前回、Spruceが予期せず終了しました
+レポートを確認したり、何が起きたかを知らせたりできます。自動的に送信されるものはありません。
+無視
+レポートを表示
+問題を報告
+クラッシュレポート
+戻る
+レポートを読み取れませんでした
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+편집
+동작
+보기
+이동
+윈도우
+도움말
+업데이트 확인…
+설정…
+Spruce 종료
+열기
+훑어보기
+상위 폴더
+휴지통으로 옮기기
+다시 확인
+찾기
+뒤로
+Spruce 도움말
+릴리스 노트
+문제 신고
+지금 확인
+확인 중…
+정리할 항목 없음
+확인 결과 보기…
+자동 정리: 꺼짐
+Spruce 열기
+Spruce 종료(진행 중인 정리는 현재 항목을 마친 후 중지됨)
+Spruce · 확인 중…
+디스크 공간이 부족해지고 있습니다
+확인 완료
+확인을 완료하지 못했습니다
+정리할 항목이 없습니다.
+새로운 내용을 보려면 클릭하세요.
+Spruce를 시작할 수 없습니다
+종료
+정리하는 중입니다
+지금 종료하면 현재 항목을 마친 후 정리가 중지됩니다.
+중지하고 종료
+계속 정리
+중지하는 중입니다. 현재 항목을 마치면 Spruce가 종료됩니다…
+명령줄에서 시작한 정리가 아직 실행 중입니다. 정리가 끝나면 Spruce가 자동으로 업데이트됩니다.
+나중에
+실행 취소
+원래 위치로 되돌려 놓는 중…
+보기
+확인
+설정이 기본값으로 재설정되었습니다
+설정 파일이 손상되어 원본을 따로 저장했습니다. 제외할 폴더 목록이 비어 있습니다. 정리하기 전에 폴더를 다시 추가하세요.
+제외할 폴더 보기
+설정을 읽을 수 없습니다
+지금은 기본 설정을 사용하고 있으며, 제외할 폴더가 적용되지 않습니다. 데이터 폴더의 권한을 확인하세요.
+데이터 폴더 열기
+지난번에 Spruce가 예기치 않게 종료되었습니다
+보고서를 보거나 무슨 일이 있었는지 알려 주세요. 자동으로 전송되는 내용은 없습니다.
+무시
+보고서 보기
+문제 신고
+충돌 보고서
+뒤로
+보고서를 읽을 수 없습니다
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 编辑
@@ -367,14 +493,83 @@ Spruce 上次意外退出
 无法读取报告
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+編輯
+動作
+顯示方式
+前往
+視窗
+輔助說明
+檢查更新…
+設定…
+結束 Spruce
+打開
+快速查看
+上層資料夾
+移到垃圾桶
+重新檢查
+尋找
+返回
+Spruce 輔助說明
+版本說明
+回報問題
+立即檢查
+正在檢查…
+沒有需要清理的項目
+查看檢查結果…
+自動清理：未開啟
+打開 Spruce
+結束 Spruce（進行中的清理會在目前項目完成後停止）
+Spruce · 正在檢查…
+磁碟空間快不夠了
+檢查完成
+檢查沒有完成
+沒有需要清理的項目。
+按一下查看更新內容。
+Spruce 無法啟動
+結束
+正在清理
+如果現在結束 Spruce，清理會在目前項目完成後停止。
+停止清理並結束
+繼續清理
+正在停止，完成目前項目後就會結束 Spruce…
+從命令列開始的清理還在進行，完成後 Spruce 會自動更新。
+稍後再說
+復原
+正在放回原處…
+查看
+好
+設定已還原為預設值
+設定檔已損毀，原檔案已另外保存。排除的資料夾清單已清空，請重新加入後再進行清理。
+查看排除的資料夾
+無法讀取設定
+暫時使用預設設定，排除資料夾的設定沒有生效。請檢查資料目錄的權限。
+打開資料目錄
+Spruce 上次意外結束
+你可以查看報告，或告訴我們發生了什麼事。Spruce 不會自動傳送任何內容。
+忽略
+查看報告
+回報問題
+當機報告
+返回
+無法讀取報告
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -771,7 +966,13 @@ func (msgs Messages) TrayDisk(free string, total string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(free) + " available (" + msgs.arg(total) + " total)"
+		case "ja":
+			return "空き " + free + "（合計 " + total + "）"
+		case "ko":
+			return free + " 남음(전체 " + total + ")"
 		case "zh-Hans":
+			return "可用 " + free + "（共 " + total + "）"
+		case "zh-Hant":
 			return "可用 " + free + "（共 " + total + "）"
 		}
 	}
@@ -814,8 +1015,14 @@ func (msgs Messages) TrayDiskLow(free string) string {
 		switch lang {
 		case "", "en":
 			return "Low disk space: only " + msgs.arg(free) + " left"
+		case "ja":
+			return "空き容量不足：残り " + free
+		case "ko":
+			return "디스크 공간 부족: " + free + "만 남음"
 		case "zh-Hans":
 			return "空间不足：只剩 " + free
+		case "zh-Hant":
+			return "空間不足：只剩 " + free
 		}
 	}
 }
@@ -859,8 +1066,14 @@ func (msgs Messages) TrayHeadline(size string) string {
 		switch lang {
 		case "", "en":
 			return "Estimated savings of " + msgs.arg(size) + "…"
+		case "ja":
+			return "約" + size + "を解放できる見込み…"
+		case "ko":
+			return "약 " + size + " 확보 예상…"
 		case "zh-Hans":
 			return "预计可释放 " + size + "…"
+		case "zh-Hant":
+			return "預計可釋放 " + size + "…"
 		}
 	}
 }
@@ -944,8 +1157,14 @@ func (msgs Messages) TrayAutoOn(rules int) string {
 				b.WriteString(" rules on")
 			}
 			return b.String()
+		case "ja":
+			return "自動クリーンアップ：" + i18n.FormatNumberSkeleton("ja", float64(rules), "group-off") + "個のルールがオン"
+		case "ko":
+			return "자동 정리: 규칙 " + i18n.FormatNumberSkeleton("ko", float64(rules), "group-off") + "개 켜짐"
 		case "zh-Hans":
 			return "自动清理：已开启 " + i18n.FormatNumberSkeleton("zh-Hans", float64(rules), "group-off") + " 条"
+		case "zh-Hant":
+			return "自動清理：已開啟 " + i18n.FormatNumberSkeleton("zh-Hant", float64(rules), "group-off") + " 條規則"
 		}
 	}
 }
@@ -987,7 +1206,13 @@ func (msgs Messages) TrayUpdate(version string) string {
 		switch lang {
 		case "", "en":
 			return "Update to " + msgs.arg(version) + "…"
+		case "ja":
+			return version + "にアップデート…"
+		case "ko":
+			return version + " 버전으로 업데이트…"
 		case "zh-Hans":
+			return "更新到 " + version + "…"
+		case "zh-Hant":
 			return "更新到 " + version + "…"
 		}
 	}
@@ -1046,7 +1271,13 @@ func (msgs Messages) TrayTip(free string) string {
 		switch lang {
 		case "", "en":
 			return "Spruce · " + msgs.arg(free) + " available"
+		case "ja":
+			return "Spruce · 空き " + free
+		case "ko":
+			return "Spruce · " + free + " 남음"
 		case "zh-Hans":
+			return "Spruce · 可用 " + free
+		case "zh-Hant":
 			return "Spruce · 可用 " + free
 		}
 	}
@@ -1096,8 +1327,14 @@ func (msgs Messages) TrayTipLow(free string) string {
 		switch lang {
 		case "", "en":
 			return "Spruce · Low disk space, only " + msgs.arg(free) + " left"
+		case "ja":
+			return "Spruce · 空き容量不足、残り " + free
+		case "ko":
+			return "Spruce · 디스크 공간 부족, " + free + "만 남음"
 		case "zh-Hans":
 			return "Spruce · 空间不足，只剩 " + free
+		case "zh-Hant":
+			return "Spruce · 空間不足，只剩 " + free
 		}
 	}
 }
@@ -1141,7 +1378,13 @@ func (msgs Messages) TrayTitle(free string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(free) + " free"
+		case "ja":
+			return "空き " + free
+		case "ko":
+			return free + " 남음"
 		case "zh-Hans":
+			return "可用 " + free
+		case "zh-Hant":
 			return "可用 " + free
 		}
 	}
@@ -1186,8 +1429,14 @@ func (msgs Messages) TrayTitleLow(free string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(free) + " left"
+		case "ja":
+			return "残り " + free
+		case "ko":
+			return free + "만 남음"
 		case "zh-Hans":
 			return "空间 " + free
+		case "zh-Hant":
+			return "只剩 " + free
 		}
 	}
 }
@@ -1240,8 +1489,14 @@ func (msgs Messages) NoticeLowFound(volume string, free string, size string) str
 		switch lang {
 		case "", "en":
 			return msgs.arg(volume) + " has only " + msgs.arg(free) + " left. You could free up " + msgs.arg(size) + ". Click to view."
+		case "ja":
+			return volume + "の残りは" + free + "です。約" + size + "を解放できる見込みです。クリックすると確認できます。"
+		case "ko":
+			return volume + "에 " + free + "만 남았습니다. 약 " + size + "를 확보할 수 있을 것으로 예상됩니다. 보려면 클릭하세요."
 		case "zh-Hans":
 			return volume + " 只剩 " + free + "。预计可释放 " + size + "，点按查看。"
+		case "zh-Hant":
+			return volume + " 只剩 " + free + "。預計可釋放 " + size + "，按一下查看。"
 		}
 	}
 }
@@ -1285,8 +1540,14 @@ func (msgs Messages) NoticeLow(volume string, free string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(volume) + " has only " + msgs.arg(free) + " left. Click to see what is taking up the space."
+		case "ja":
+			return volume + "の残りは" + free + "です。クリックすると、何が容量を使っているかを確認できます。"
+		case "ko":
+			return volume + "에 " + free + "만 남았습니다. 무엇이 공간을 차지하고 있는지 보려면 클릭하세요."
 		case "zh-Hans":
 			return volume + " 只剩 " + free + "，点按看看是什么占用了空间。"
+		case "zh-Hant":
+			return volume + " 只剩 " + free + "，按一下看看是什麼佔用了空間。"
 		}
 	}
 }
@@ -1330,8 +1591,14 @@ func (msgs Messages) NoticeSummaryTitle(size string) string {
 		switch lang {
 		case "", "en":
 			return "Automatic cleanup cleared " + msgs.arg(size) + " this week"
+		case "ja":
+			return "今週は自動で" + size + "をクリーンアップしました"
+		case "ko":
+			return "이번 주에 자동으로 " + size + "를 정리했습니다"
 		case "zh-Hans":
 			return "本周自动清理了 " + size
+		case "zh-Hant":
+			return "本週自動清理了 " + size
 		}
 	}
 }
@@ -1377,8 +1644,14 @@ func (msgs Messages) NoticeSummaryOne(trash string, rule string, size string) st
 		switch lang {
 		case "", "en":
 			return "Moved to the " + msgs.arg(trash) + ": " + msgs.arg(rule) + " (" + msgs.arg(size) + "). Click to view. You can put items back if you need them."
+		case "ja":
+			return trash + "に移動しました：" + rule + "（" + size + "）。クリックすると確認できます。必要なら元に戻せます。"
+		case "ko":
+			return trash + "으로 옮김: " + rule + "(" + size + "). 보려면 클릭하세요. 필요하면 항목을 원래 위치로 되돌려 놓을 수 있습니다."
 		case "zh-Hans":
 			return rule + " " + size + " 已移到" + trash + "。点按查看，需要时可以放回原处。"
+		case "zh-Hant":
+			return "已移到" + trash + "：" + rule + "（" + size + "）。按一下查看，需要時可以放回原處。"
 		}
 	}
 }
@@ -1424,8 +1697,14 @@ func (msgs Messages) NoticeSummaryTwo(trash string, rule string, size string, ru
 		switch lang {
 		case "", "en":
 			return "Moved to the " + msgs.arg(trash) + ": " + msgs.arg(rule) + " (" + msgs.arg(size) + "), " + msgs.arg(rule2) + " (" + msgs.arg(size2) + "). Click to view. You can put items back if you need them."
+		case "ja":
+			return trash + "に移動しました：" + rule + "（" + size + "）、" + rule2 + "（" + size2 + "）。クリックすると確認できます。必要なら元に戻せます。"
+		case "ko":
+			return trash + "으로 옮김: " + rule + "(" + size + "), " + rule2 + "(" + size2 + "). 보려면 클릭하세요. 필요하면 항목을 원래 위치로 되돌려 놓을 수 있습니다."
 		case "zh-Hans":
 			return rule + " " + size + "、" + rule2 + " " + size2 + " 已移到" + trash + "。点按查看，需要时可以放回原处。"
+		case "zh-Hant":
+			return "已移到" + trash + "：" + rule + "（" + size + "）、" + rule2 + "（" + size2 + "）。按一下查看，需要時可以放回原處。"
 		}
 	}
 }
@@ -1471,8 +1750,14 @@ func (msgs Messages) NoticeSummaryMore(trash string, rule string, size string, r
 		switch lang {
 		case "", "en":
 			return "Moved to the " + msgs.arg(trash) + ": " + msgs.arg(rule) + " (" + msgs.arg(size) + "), " + msgs.arg(rule2) + " (" + msgs.arg(size2) + ") and more. Click to view. You can put items back if you need them."
+		case "ja":
+			return trash + "に移動しました：" + rule + "（" + size + "）、" + rule2 + "（" + size2 + "）など。クリックすると確認できます。必要なら元に戻せます。"
+		case "ko":
+			return trash + "으로 옮김: " + rule + "(" + size + "), " + rule2 + "(" + size2 + ") 등. 보려면 클릭하세요. 필요하면 항목을 원래 위치로 되돌려 놓을 수 있습니다."
 		case "zh-Hans":
 			return rule + " " + size + "、" + rule2 + " " + size2 + " 等已移到" + trash + "。点按查看，需要时可以放回原处。"
+		case "zh-Hant":
+			return "已移到" + trash + "：" + rule + "（" + size + "）、" + rule2 + "（" + size2 + "）等。按一下查看，需要時可以放回原處。"
 		}
 	}
 }
@@ -1528,8 +1813,14 @@ func (msgs Messages) NoticeCheckFound(size string) string {
 		switch lang {
 		case "", "en":
 			return "You could free up " + msgs.arg(size) + ". Click to view."
+		case "ja":
+			return "約" + size + "を解放できる見込みです。クリックすると確認できます。"
+		case "ko":
+			return "약 " + size + "를 확보할 수 있을 것으로 예상됩니다. 보려면 클릭하세요."
 		case "zh-Hans":
 			return "预计可释放 " + size + "，点按查看。"
+		case "zh-Hant":
+			return "預計可釋放 " + size + "，按一下查看。"
 		}
 	}
 }
@@ -1580,8 +1871,14 @@ func (msgs Messages) NoticeCPUTitle(name string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(name) + " is using a lot of CPU"
+		case "ja":
+			return name + "のCPU使用率が高くなっています"
+		case "ko":
+			return name + " 프로세스가 CPU를 많이 사용하고 있습니다"
 		case "zh-Hans":
 			return name + " 占用 CPU 过高"
+		case "zh-Hant":
+			return name + " 佔用大量 CPU"
 		}
 	}
 }
@@ -1638,8 +1935,14 @@ func (msgs Messages) NoticeCPU(percent int, minutes int) string {
 			}
 			b.WriteString(". Click to view.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(minutes), "group-off") + "分間、CPUを" + i18n.FormatNumberSkeleton("ja", float64(percent), "group-off") + "%使用し続けています。クリックすると確認できます。"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(minutes), "group-off") + "분 동안 계속 CPU를 " + i18n.FormatNumberSkeleton("ko", float64(percent), "group-off") + "% 사용했습니다. 보려면 클릭하세요."
 		case "zh-Hans":
 			return "已经持续占用 " + i18n.FormatNumberSkeleton("zh-Hans", float64(percent), "group-off") + "% CPU 有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(minutes), "group-off") + " 分钟，点按查看。"
+		case "zh-Hant":
+			return "CPU 使用率達到 " + i18n.FormatNumberSkeleton("zh-Hant", float64(percent), "group-off") + "%，已持續 " + i18n.FormatNumberSkeleton("zh-Hant", float64(minutes), "group-off") + " 分鐘，按一下查看。"
 		}
 	}
 }
@@ -1683,7 +1986,13 @@ func (msgs Messages) NoticeUpdateTitle(version string) string {
 		switch lang {
 		case "", "en":
 			return "Spruce " + msgs.arg(version) + " is available"
+		case "ja":
+			return "Spruce " + version + "が利用可能です"
+		case "ko":
+			return "Spruce " + version + " 버전을 사용할 수 있습니다"
 		case "zh-Hans":
+			return "Spruce " + version + " 可以更新了"
+		case "zh-Hant":
 			return "Spruce " + version + " 可以更新了"
 		}
 	}
@@ -1749,8 +2058,14 @@ func (msgs Messages) FailureData(folder string) string {
 		switch lang {
 		case "", "en":
 			return "The data folder can't be used: " + msgs.arg(folder) + ". Check the disk space and the folder's permissions."
+		case "ja":
+			return "データフォルダを使用できません：" + folder + "。ディスクの空き容量とフォルダのアクセス権を確認してください。"
+		case "ko":
+			return "데이터 폴더를 사용할 수 없습니다: " + folder + ". 디스크 공간과 폴더의 권한을 확인하세요."
 		case "zh-Hans":
 			return "无法使用数据文件夹：" + folder + "。请检查磁盘空间和文件夹权限。"
+		case "zh-Hant":
+			return "無法使用資料目錄：" + folder + "。請檢查磁碟空間和資料目錄的權限。"
 		}
 	}
 }
@@ -1794,8 +2109,14 @@ func (msgs Messages) FailureOther(error_ string) string {
 		switch lang {
 		case "", "en":
 			return "Something went wrong at startup: " + msgs.arg(error_) + "."
+		case "ja":
+			return "起動中に問題が発生しました：" + error_ + "。"
+		case "ko":
+			return "시작하는 중에 문제가 발생했습니다: " + error_ + "."
 		case "zh-Hans":
 			return "启动时出错：" + error_ + "。"
+		case "zh-Hant":
+			return "啟動時發生錯誤：" + error_ + "。"
 		}
 	}
 }
@@ -2016,8 +2337,14 @@ func (msgs Messages) SummaryFree(size string) string {
 		switch lang {
 		case "", "en":
 			return "Free up " + msgs.arg(size)
+		case "ja":
+			return size + "を解放可能"
+		case "ko":
+			return size + " 확보 가능"
 		case "zh-Hans":
 			return "可释放 " + size
+		case "zh-Hant":
+			return "可釋放 " + size
 		}
 	}
 }

@@ -14,8 +14,8 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, zh-Hans, and those other packages supply.
-var Catalog = i18n.NewCatalog("en", "zh-Hans")
+// Catalog holds the messages' languages: en, the source, ja, ko, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "ja", "ko", "zh-Hans", "zh-Hant")
 
 // Messages say the messages in one language, their times in the hour
 // cycle hc the user set; with mark, the source's with their arguments
@@ -188,6 +188,64 @@ Clear history?
 Clear
 `)
 
+// textsJa are the messages without arguments in ja, one a line.
+var textsJa = i18n.NewTextLines(`
+OK
+キャンセル
+完了
+停止
+ページを切り替えるには、現在の操作を完了するか停止してください
+パスをコピー
+一致する項目がありません
+メッセージ
+閉じる
+概要はまだ利用できません
+ブラウザを開けませんでした
+OK
+システム設定を開けませんでした
+設定を開けませんでした
+通知設定を開く
+アクセスを許可
+許可を待っています…
+アクティビティモニタ
+タスク マネージャー
+使用率はプロセッサコア1個を基準に計算しています。タスク マネージャーはすべてのコアを基準にするため、より低い値が表示されます。
+CPU使用率の通知
+詳細を表示
+このプロセスを無視
+履歴を消去しますか？
+消去
+`)
+
+// textsKo are the messages without arguments in ko, one a line.
+var textsKo = i18n.NewTextLines(`
+확인
+취소
+완료
+중지
+페이지를 전환하려면 현재 작업을 마치거나 중지하세요
+경로 복사
+일치하는 항목 없음
+메시지
+닫기
+개요가 아직 연결되지 않았습니다
+브라우저를 열 수 없습니다
+확인
+시스템 설정을 열 수 없습니다
+설정을 열 수 없습니다
+알림 설정 열기
+접근 허용
+허용 대기 중…
+활성 상태 보기
+작업 관리자
+사용량은 프로세서 코어 하나를 기준으로 계산합니다. 작업 관리자는 모든 코어를 기준으로 계산하므로 더 낮은 값을 표시합니다.
+CPU 사용량 알림
+세부 정보 보기
+이 프로세스 무시
+작업 기록을 지울까요?
+지우기
+`)
+
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
 var textsZhHans = i18n.NewTextLines(`
 确定
@@ -217,14 +275,49 @@ CPU 占用提醒
 清空
 `)
 
+// textsZhHant are the messages without arguments in zh-Hant, one a line.
+var textsZhHant = i18n.NewTextLines(`
+確定
+取消
+完成
+停止
+完成或停止目前的操作後才能切換頁面
+複製路徑
+沒有符合的項目
+訊息
+關閉
+總覽尚未連接
+無法打開瀏覽器
+好
+無法打開系統設定
+無法打開設定
+打開通知設定
+授予權限
+正在等待授權…
+活動監視器
+工作管理員
+使用率以單一處理器核心計算；工作管理員以全部核心計算，顯示的數值會比較低。
+CPU 使用率提醒
+查看詳細資料
+忽略這個處理程序
+清除操作記錄？
+清除
+`)
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
 	case "zh-Hans":
 		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -478,8 +571,23 @@ func (msgs Messages) RevealIn(fileManager string) string {
 		switch lang {
 		case "", "en":
 			return "Show in " + msgs.arg(fileManager)
+		case "ja":
+			return fileManager + "で表示"
+		case "ko":
+			return fileManager + "에서 보기"
 		case "zh-Hans":
 			return "在" + fileManager + "中显示"
+		case "zh-Hant":
+			var b strings.Builder
+			switch fileManager {
+			case "Finder":
+				b.WriteString("在 Finder 中顯示")
+			default:
+				b.WriteString("在")
+				b.WriteString(fileManager)
+				b.WriteString("中顯示")
+			}
+			return b.String()
 		}
 	}
 }
@@ -542,8 +650,14 @@ func (msgs Messages) ListShown(shown int, total int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(total), "group-off") + "項目中" + i18n.FormatNumberSkeleton("ja", float64(shown), "group-off") + "項目を表示"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(total), "group-off") + "개 중 " + i18n.FormatNumberSkeleton("ko", float64(shown), "group-off") + "개 표시"
 		case "zh-Hans":
 			return "显示 " + i18n.FormatNumberSkeleton("zh-Hans", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hans", float64(total), "group-off") + " 项"
+		case "zh-Hant":
+			return "顯示 " + i18n.FormatNumberSkeleton("zh-Hant", float64(shown), "group-off") + " / " + i18n.FormatNumberSkeleton("zh-Hant", float64(total), "group-off") + " 項"
 		}
 	}
 }
@@ -612,8 +726,14 @@ func (msgs Messages) ToastNotRecorded(text string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(text) + ". This operation wasn't saved to History."
+		case "ja":
+			return text + "。この操作は履歴に保存されませんでした。"
+		case "ko":
+			return text + ". 이 작업은 작업 기록에 저장되지 않았습니다."
 		case "zh-Hans":
 			return text + "。这次操作没有写入历史。"
+		case "zh-Hant":
+			return text + "。這次操作沒有寫入操作記錄。"
 		}
 	}
 }
@@ -667,8 +787,14 @@ func (msgs Messages) UndoneAll(restored int) string {
 				b.WriteString(" items")
 			}
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(restored), "group-off") + "項目を元に戻しました"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(restored), "group-off") + "개를 원래 위치로 되돌려 놓음"
 		case "zh-Hans":
 			return "已放回原处 " + i18n.FormatNumberSkeleton("zh-Hans", float64(restored), "group-off") + " 项"
+		case "zh-Hant":
+			return "已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(restored), "group-off") + " 項放回原處"
 		}
 	}
 }
@@ -734,8 +860,14 @@ func (msgs Messages) UndoneSome(restored int, failed int) string {
 			}
 			b.WriteString(" couldn't be put back")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(restored), "group-off") + "項目を元に戻しました。" + i18n.FormatNumberSkeleton("ja", float64(failed), "group-off") + "項目は元に戻せませんでした"
+		case "ko":
+			return "항목 " + i18n.FormatNumberSkeleton("ko", float64(restored), "group-off") + "개를 원래 위치로 되돌려 놓음, " + i18n.FormatNumberSkeleton("ko", float64(failed), "group-off") + "개는 되돌려 놓지 못함"
 		case "zh-Hans":
 			return "已放回 " + i18n.FormatNumberSkeleton("zh-Hans", float64(restored), "group-off") + " 项，" + i18n.FormatNumberSkeleton("zh-Hans", float64(failed), "group-off") + " 项没能放回"
+		case "zh-Hant":
+			return "已將 " + i18n.FormatNumberSkeleton("zh-Hant", float64(restored), "group-off") + " 項放回原處，" + i18n.FormatNumberSkeleton("zh-Hant", float64(failed), "group-off") + " 項無法放回"
 		}
 	}
 }
@@ -870,8 +1002,14 @@ func (msgs Messages) MonitorFailed(monitor string) string {
 		switch lang {
 		case "", "en":
 			return "Couldn't open " + msgs.arg(monitor)
+		case "ja":
+			return monitor + "を開けませんでした"
+		case "ko":
+			return monitor + "를 열 수 없습니다"
 		case "zh-Hans":
 			return "无法打开" + monitor
+		case "zh-Hant":
+			return "無法打開" + monitor
 		}
 	}
 }
@@ -930,8 +1068,14 @@ func (msgs Messages) AlertTitle(name string, percent int, minutes int) string {
 				b.WriteString(" minutes")
 			}
 			return b.String()
+		case "ja":
+			return name + "が" + i18n.FormatNumberSkeleton("ja", float64(minutes), "group-off") + "分間、CPUを" + i18n.FormatNumberSkeleton("ja", float64(percent), "group-off") + "%使用し続けています"
+		case "ko":
+			return name + " 프로세스가 " + i18n.FormatNumberSkeleton("ko", float64(minutes), "group-off") + "분 동안 계속 CPU를 " + i18n.FormatNumberSkeleton("ko", float64(percent), "group-off") + "% 사용했습니다"
 		case "zh-Hans":
 			return name + " 已经持续占用 " + i18n.FormatNumberSkeleton("zh-Hans", float64(percent), "group-off") + "% CPU 有 " + i18n.FormatNumberSkeleton("zh-Hans", float64(minutes), "group-off") + " 分钟"
+		case "zh-Hant":
+			return name + " 的 CPU 使用率達到 " + i18n.FormatNumberSkeleton("zh-Hant", float64(percent), "group-off") + "%，已持續 " + i18n.FormatNumberSkeleton("zh-Hant", float64(minutes), "group-off") + " 分鐘"
 		}
 	}
 }
@@ -993,6 +1137,38 @@ func (msgs Messages) AlertSub(others int, monitor string) string {
 			b.WriteString(msgs.arg(monitor))
 			b.WriteString(". High CPU alerts never end a process on their own.")
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			switch {
+			case others == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(others)) {
+				default:
+					b.WriteString("ほかにも")
+					b.WriteString(i18n.FormatNumber("ja", float64(others)))
+					b.WriteString("個のプロセスのCPU使用率が高くなっています。")
+				}
+			}
+			b.WriteString("ご自分で使っていない場合は、")
+			b.WriteString(monitor)
+			b.WriteString("で確認してみてください。高CPU使用率の通知がプロセスを自動的に終了することはありません。")
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			switch {
+			case others == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(others)) {
+				default:
+					b.WriteString("다른 프로세스 ")
+					b.WriteString(i18n.FormatNumber("ko", float64(others)))
+					b.WriteString("개도 CPU를 많이 사용하고 있습니다. ")
+				}
+			}
+			b.WriteString("직접 사용하고 있는 것이 아니라면 ")
+			b.WriteString(monitor)
+			b.WriteString("에서 살펴보세요. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			switch {
@@ -1008,6 +1184,22 @@ func (msgs Messages) AlertSub(others int, monitor string) string {
 			b.WriteString("如果不是你正在用它，可以在")
 			b.WriteString(monitor)
 			b.WriteString("里看看。高占用提醒不会自动结束进程。")
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			switch {
+			case others == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(others)) {
+				default:
+					b.WriteString("另外還有 ")
+					b.WriteString(i18n.FormatNumber("zh-Hant", float64(others)))
+					b.WriteString(" 個處理程序也佔用大量 CPU。")
+				}
+			}
+			b.WriteString("如果你沒有在使用它，可以到")
+			b.WriteString(monitor)
+			b.WriteString("看看。高 CPU 提醒不會自動結束處理程序。")
 			return b.String()
 		}
 	}
@@ -1071,6 +1263,40 @@ func (msgs Messages) AlertSubUnit(others int, unit string, monitor string) strin
 			b.WriteString(msgs.arg(monitor))
 			b.WriteString(". High CPU alerts never end a process on their own.")
 			return b.String()
+		case "ja":
+			var b strings.Builder
+			switch {
+			case others == 0:
+			default:
+				switch i18n.Cardinal("ja", float64(others)) {
+				default:
+					b.WriteString("ほかにも")
+					b.WriteString(i18n.FormatNumber("ja", float64(others)))
+					b.WriteString("個のプロセスのCPU使用率が高くなっています。")
+				}
+			}
+			b.WriteString(unit)
+			b.WriteString("ご自分で使っていない場合は、")
+			b.WriteString(monitor)
+			b.WriteString("で確認してみてください。高CPU使用率の通知がプロセスを自動的に終了することはありません。")
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			switch {
+			case others == 0:
+			default:
+				switch i18n.Cardinal("ko", float64(others)) {
+				default:
+					b.WriteString("다른 프로세스 ")
+					b.WriteString(i18n.FormatNumber("ko", float64(others)))
+					b.WriteString("개도 CPU를 많이 사용하고 있습니다. ")
+				}
+			}
+			b.WriteString(unit)
+			b.WriteString(" 직접 사용하고 있는 것이 아니라면 ")
+			b.WriteString(monitor)
+			b.WriteString("에서 살펴보세요. 높은 CPU 사용량 알림은 프로세스를 스스로 종료하지 않습니다.")
+			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
 			switch {
@@ -1087,6 +1313,23 @@ func (msgs Messages) AlertSubUnit(others int, unit string, monitor string) strin
 			b.WriteString("如果不是你正在用它，可以在")
 			b.WriteString(monitor)
 			b.WriteString("里看看。高占用提醒不会自动结束进程。")
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			switch {
+			case others == 0:
+			default:
+				switch i18n.Cardinal("zh-Hant", float64(others)) {
+				default:
+					b.WriteString("另外還有 ")
+					b.WriteString(i18n.FormatNumber("zh-Hant", float64(others)))
+					b.WriteString(" 個處理程序也佔用大量 CPU。")
+				}
+			}
+			b.WriteString(unit)
+			b.WriteString("如果你沒有在使用它，可以到")
+			b.WriteString(monitor)
+			b.WriteString("看看。高 CPU 提醒不會自動結束處理程序。")
 			return b.String()
 		}
 	}
@@ -1188,8 +1431,14 @@ func (msgs Messages) ClearHistoryCount(count int, trash string) string {
 			b.WriteString(msgs.arg(trash))
 			b.WriteString(" earlier can no longer be put back from here, and the recorded space changes and the result of the last check are deleted as well.")
 			return b.String()
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(count), "group-off") + "件の履歴をすべて削除します。この操作は取り消せません。削除されるのは記録だけで、すでに行ったクリーンアップやメンテナンスが取り消されたり変更されたりすることはありません。以前に" + trash + "に移動した項目は、ここから元に戻せなくなります。記録した容量の変化と前回のチェック結果も削除されます。"
+		case "ko":
+			return "작업 기록 " + i18n.FormatNumberSkeleton("ko", float64(count), "group-off") + "개가 모두 삭제되며 되돌릴 수 없습니다. 기록만 삭제되며, 이미 완료한 정리와 유지 관리는 취소되거나 변경되지 않습니다. 이전에 " + trash + "으로 옮긴 항목은 더 이상 여기에서 원래 위치로 되돌려 놓을 수 없고, 기록된 공간 변화와 마지막 확인 결과도 함께 삭제됩니다."
 		case "zh-Hans":
 			return "将删除全部 " + i18n.FormatNumberSkeleton("zh-Hans", float64(count), "group-off") + " 条操作记录，无法恢复。只删除记录，不会撤销或改动已经做过的清理和维护。之前移到" + trash + "的项目也不能再在这里放回原处，记下的空间变化和上次检查的结果也会一并删除。"
+		case "zh-Hant":
+			return "這會刪除全部 " + i18n.FormatNumberSkeleton("zh-Hant", float64(count), "group-off") + " 筆操作記錄，無法復原。只會刪除記錄，不會復原或變更已經做過的清理和維護。之前移到" + trash + "的項目無法再從這裡放回原處，記下的空間變化和上次檢查的結果也會一併刪除。"
 		}
 	}
 }
@@ -1233,8 +1482,14 @@ func (msgs Messages) ClearHistoryAll(trash string) string {
 		switch lang {
 		case "", "en":
 			return "This deletes all history records and can't be undone. Only the records are deleted: cleanups and maintenance already done aren't undone or changed. Items moved to the " + msgs.arg(trash) + " earlier can no longer be put back from here, and the recorded space changes and the result of the last check are deleted as well."
+		case "ja":
+			return "履歴をすべて削除します。この操作は取り消せません。削除されるのは記録だけで、すでに行ったクリーンアップやメンテナンスが取り消されたり変更されたりすることはありません。以前に" + trash + "に移動した項目は、ここから元に戻せなくなります。記録した容量の変化と前回のチェック結果も削除されます。"
+		case "ko":
+			return "작업 기록이 모두 삭제되며 되돌릴 수 없습니다. 기록만 삭제되며, 이미 완료한 정리와 유지 관리는 취소되거나 변경되지 않습니다. 이전에 " + trash + "으로 옮긴 항목은 더 이상 여기에서 원래 위치로 되돌려 놓을 수 없고, 기록된 공간 변화와 마지막 확인 결과도 함께 삭제됩니다."
 		case "zh-Hans":
 			return "将删除全部操作记录，无法恢复。只删除记录，不会撤销或改动已经做过的清理和维护。之前移到" + trash + "的项目也不能再在这里放回原处，记下的空间变化和上次检查的结果也会一并删除。"
+		case "zh-Hant":
+			return "這會刪除全部操作記錄，無法復原。只會刪除記錄，不會復原或變更已經做過的清理和維護。之前移到" + trash + "的項目無法再從這裡放回原處，記下的空間變化和上次檢查的結果也會一併刪除。"
 		}
 	}
 }
@@ -1278,7 +1533,13 @@ func (msgs Messages) LastClean(when string) string {
 		switch lang {
 		case "", "en":
 			return "Last cleanup: " + msgs.arg(when)
+		case "ja":
+			return "前回のクリーンアップ：" + when
+		case "ko":
+			return "마지막 정리: " + when
 		case "zh-Hans":
+			return "上次清理：" + when
+		case "zh-Hant":
 			return "上次清理：" + when
 		}
 	}
@@ -1323,8 +1584,14 @@ func (msgs Messages) LastCleanFreed(when string, freed string) string {
 		switch lang {
 		case "", "en":
 			return "Last cleanup: " + msgs.arg(when) + ", " + msgs.arg(freed) + " freed"
+		case "ja":
+			return "前回のクリーンアップ：" + when + "、" + freed + "を解放"
+		case "ko":
+			return "마지막 정리: " + when + ", " + freed + " 확보"
 		case "zh-Hans":
 			return "上次清理：" + when + "，释放 " + freed
+		case "zh-Hant":
+			return "上次清理：" + when + "，釋放 " + freed
 		}
 	}
 }
@@ -1370,8 +1637,14 @@ func (msgs Messages) LastCleanTrashed(when string, trashed string, trash string)
 		switch lang {
 		case "", "en":
 			return "Last cleanup: " + msgs.arg(when) + ", " + msgs.arg(trashed) + " moved to the " + msgs.arg(trash)
+		case "ja":
+			return "前回のクリーンアップ：" + when + "、" + trashed + "を" + trash + "に移動"
+		case "ko":
+			return "마지막 정리: " + when + ", " + trashed + "를 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "上次清理：" + when + "，移到" + trash + " " + trashed
+		case "zh-Hant":
+			return "上次清理：" + when + "，將 " + trashed + " 移到" + trash
 		}
 	}
 }
@@ -1417,8 +1690,14 @@ func (msgs Messages) LastCleanBoth(when string, freed string, trashed string, tr
 		switch lang {
 		case "", "en":
 			return "Last cleanup: " + msgs.arg(when) + ", " + msgs.arg(freed) + " freed, " + msgs.arg(trashed) + " moved to the " + msgs.arg(trash)
+		case "ja":
+			return "前回のクリーンアップ：" + when + "、" + freed + "を解放、" + trashed + "を" + trash + "に移動"
+		case "ko":
+			return "마지막 정리: " + when + ", " + freed + " 확보, " + trashed + "를 " + trash + "으로 옮김"
 		case "zh-Hans":
 			return "上次清理：" + when + "，释放 " + freed + "，移到" + trash + " " + trashed
+		case "zh-Hant":
+			return "上次清理：" + when + "，釋放 " + freed + "，將 " + trashed + " 移到" + trash
 		}
 	}
 }

@@ -110,7 +110,7 @@ func confirmText(lang string, r advice.Recommendation, cats []cleanup.Category) 
 	return c.Title + " | " + c.Message + c.Command + c.After + " | " + c.ConfirmLabel
 }
 
-// TestEveryConfirmation holds the consequence and the confirmation of every card, tool caches as the scanner words them included, to testdata/confirmations.txt, and in English to testdata/confirmations.en.txt.
+// TestEveryConfirmation holds the consequence and the confirmation of every card, tool caches as the scanner words them included, to testdata/confirmations.txt, and in every other language to its own file beside it.
 func TestEveryConfirmation(t *testing.T) {
 	skipOnWindows(t)
 	cat := func(id string, kind cleanup.CategoryKind, del cleanup.DeletionMode, size int64) cleanup.Category {
@@ -147,7 +147,7 @@ func TestEveryConfirmation(t *testing.T) {
 		{"tools without commands", false, toolScan(t, "darwin", false)},
 		{"tools", true, toolScan(t, "windows", false)},
 	}
-	for lang, file := range map[string]string{zh: "confirmations.txt", "en": "confirmations.en.txt"} {
+	for lang, file := range map[string]string{zh: "confirmations.txt", "en": "confirmations.en.txt", "zh-Hant": "confirmations.zh-Hant.txt", "ja": "confirmations.ja.txt", "ko": "confirmations.ko.txt"} {
 		t.Run(lang, func(t *testing.T) {
 			var b strings.Builder
 			seen := map[string]bool{}
