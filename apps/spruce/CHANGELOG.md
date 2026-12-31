@@ -2,6 +2,41 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.8.0 - 2026-12-31
+
+### Features
+
+- Lay out every panel tab alike, draw the cores as bars and show processes sooner
+- Group the sidebar by monitoring and hardware
+- Notes in the action bar, parts in a meter and mountains beside a text
+- Undo the last move to the Trash from Edit > Undo, the same way as from the message
+- Say in the lists what is undoable, recommended and deleted for good, and add folders in place
+- One storage card for every state, suggestions in columns and calmer sections
+- Give the map the page and tie it to the list
+- Open Space Lens on the startup disk or the recent changes
+- Ask a running app to quit from the engine
+- Quit the picked app and keep the action beside what it takes
+- Lead from every alert and ranking to the process, and lay the monitoring pages out anew
+- Choose tasks from a list that shows how each ended last
+- Put single items of a run back
+- Name what each record was about and put single items back
+- Give opening, showing and previewing an item and the history their keys
+- Gather the alerts, show the menu bar looks and put the updates first
+
+### Fixes
+
+- Keep small text and control edges within the contrast limits in every palette
+- Keep room to type in the search beside a long count
+- Count traffic through tunnels and bridges once in the machine's network total
+- Show one span on the energy page and keep the CPU page's title line whole
+- Keep long names inside the memory facts and the totals under the processes
+- Open the list of a pop-up field right under the field
+- Let the undo test's fake and the rendered messages follow the merged branches
+- Keep page titles in place, hand the focus on and follow the review
+- Keep the name of the network tile whole in Japanese
+- Keep the network speed steady between equally busy virtual interfaces
+- Wrap a long line about the suggestions beside the mountains
+
 ## 0.7.0 - 2026-12-31
 
 ### Features
