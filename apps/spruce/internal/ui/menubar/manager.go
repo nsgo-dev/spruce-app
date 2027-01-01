@@ -284,8 +284,7 @@ func (s *state) detail() sysinfo.Detail {
 	return level
 }
 
-// Each mounted tab holds only its own counters, even when several
-// independent status items have popovers.
+// request holds the counters that a panel about k needs, until what it returns is called. Several panels can show at once.
 func (s *state) request(k Kind) func() {
 	gpu := k == KindDashboard || k == KindGPU || k == KindCPU || k == KindTemperature
 	procs := k == KindCPU || k == KindMemory || k == KindNetwork || k == KindDisk
@@ -310,7 +309,7 @@ func openPanel(app *core.Scope, initial Kind, st *state, cfg Config) *desktop.Wi
 	return desktop.OpenPanel(app, desktop.PanelOptions{Width: panelWidth, Height: panelMaxHeight, FitContent: true, HideOnBlur: true, Material: core.WindowMaterialPopover}, func(cx *core.Scope) core.Node {
 		window := cx.CurrentWindow()
 		return core.Show{When: window.Visible, Then: func(cx *core.Scope) core.Node {
-			return followAppearance(func(cx *core.Scope) core.Node { return monitorPanel(cx, st, initial, cfg, window.Hide) })(cx)
+			return followAppearance(func(cx *core.Scope) core.Node { return monitorPanel(cx, st, initial, cfg, window) })(cx)
 		}}
 	})
 }

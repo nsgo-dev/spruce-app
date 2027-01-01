@@ -112,7 +112,7 @@ func diskTitle(latest *sysinfo.Vitals) string {
 
 // lightLevels are how many lights of each column are on, a column per sample.
 func lightLevels(kind Kind, samples []sysinfo.Vitals) (levels [lightCols]int) {
-	values := metricSeries(samples, kind, 0, lightCols)[0].Values
+	values := metricValues(samples, kind, lightCols)
 	for i, v := range values {
 		levels[lightCols-len(values)+i] = int(math.Round(clamp01(v) * 5))
 	}
