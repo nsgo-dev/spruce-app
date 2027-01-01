@@ -11,74 +11,52 @@ import (
 // tone is a colour of a chart: its line, or what is solid, and the area under the line.
 type tone struct{ line, fill core.Color }
 
-// hue is the colour of one metric in three steps that differ in lightness, for the parts of it, and the pane behind them. Nothing but a strained reading takes another colour.
+// hue is the colours of the parts of a reading, the same for every metric, and the pane behind them with its rim. Nothing but a strained reading takes another colour.
 type hue struct {
-	main, deep, pale tone
-	pane             core.Color
+	main, second, third tone
+	pane, track, rim    core.Color
 }
 
-// look is the colours of the panels.
+// look is the colours of the panels: those of the charts in the menu bar on a plain sheet.
 type look struct {
 	sheet, hair, over   core.Color
 	title, label, value core.Color
 	warning, danger     core.Color
 	rest                core.Color
 	focus               *core.Style
-	hues                map[Kind]hue
+	hue                 hue
 }
 
 func lookOf(p kit.Palette) look {
+	solid := func(c uint32) tone { return tone{core.RGB(c), core.RGB(c)} }
+	ink := core.RGB(0x1d1d1f)
 	l := look{
-		sheet: core.RGBA(0xfcfcfd, .92), hair: core.RGBA(0x1a2a44, .09), over: core.RGBA(0x1a2a44, .06),
-		title: p.TextSecondary, label: p.TextSecondary, value: p.Text,
-		warning: p.Warning, danger: p.Danger, rest: core.RGBA(0x1a2a44, .2), focus: kit.FocusRingOf(p, 2, -2),
+		sheet: core.RGB(0xfbfbfc), hair: withAlpha(ink, .1), over: withAlpha(ink, .06), rest: withAlpha(ink, .22),
+		title: core.RGB(0x0a66e0), label: withAlpha(ink, .64), value: ink,
+		warning: p.Warning, danger: p.Danger, focus: kit.FocusRingOf(p, 2, -2),
+		hue: hue{main: solid(0x1480ff), second: solid(0x63c3ff), third: solid(0x6a5cf0), pane: withAlpha(ink, .05), track: withAlpha(ink, .09), rim: withAlpha(ink, .14)},
 	}
 	if p.Dark {
-		l.sheet, l.hair, l.over, l.rest = core.RGBA(0x23262c, .9), core.RGBA(0xffffff, .09), core.RGBA(0xffffff, .07), core.RGBA(0xffffff, .26)
+		ink = core.RGB(0xffffff)
+		l.sheet, l.hair, l.over, l.rest = core.RGB(0x26272b), withAlpha(ink, .12), withAlpha(ink, .08), withAlpha(ink, .35)
+		l.title, l.label, l.value = core.RGB(0x5aa9ff), withAlpha(ink, .66), ink
+		l.hue = hue{main: solid(0x2b8cff), second: solid(0x7fd0ff), third: solid(0x9085ff), pane: core.RGBA(0x000000, .3), track: core.RGBA(0x000000, .45), rim: withAlpha(ink, .16)}
 	}
 	if p.HighContrast {
 		l.sheet, l.hair, l.over, l.rest = p.SurfaceSidebar, p.BorderCard, p.CardHover, p.BorderCard
-	}
-	cpu, memory, gpu, disk, network, battery := p.ChartCPU, p.ChartMemory, p.ChartGPU, p.ChartDiskRead, p.ChartNetDown, p.PressureNormal
-	if !p.Dark && !p.HighContrast {
-		// The window's colours are dark enough for thin lines on white; the areas and bars here take a lighter step of the same hues.
-		cpu, memory, gpu, disk, network, battery = core.RGB(0x3b82f6), core.RGB(0x8b5cf6), core.RGB(0xec5a9c), core.RGB(0x14a3c7), core.RGB(0x12ad8b), core.RGB(0x22b573)
-	}
-	l.hues = map[Kind]hue{
-		KindCPU: hueOf(p, cpu), KindMemory: hueOf(p, memory), KindGPU: hueOf(p, gpu), KindDisk: hueOf(p, disk),
-		KindNetwork: hueOf(p, network), KindTemperature: hueOf(p, cpu), KindBattery: hueOf(p, battery),
+		l.title, l.label, l.value = p.Text, p.Text, p.Text
+		l.hue.track, l.hue.rim = p.MeterTrack, p.BorderCard
 	}
 	return l
 }
 
-func hueOf(p kit.Palette, main core.Color) hue {
-	deep, pale, pane := mix(main, core.RGB(0x000000), .34), mix(main, core.RGB(0xffffff), .5), float32(.09)
-	if p.Dark {
-		deep, pane = mix(main, core.RGB(0x000000), .3), .11
-	}
-	h := hue{main: tone{main, withAlpha(main, .32)}, deep: tone{deep, withAlpha(deep, .5)}, pale: tone{pale, withAlpha(pale, .42)}, pane: withAlpha(main, pane)}
-	if p.HighContrast {
-		h.main.fill, h.deep.fill, h.pale.fill, h.pane = main, deep, pale, p.MeterTrack
-	}
-	return h
-}
-
-// mix is a with a part of b in it.
-func mix(a, b core.Color, part float32) core.Color {
-	var c core.Color
-	for shift := 8; shift < 32; shift += 8 {
-		x, y := float32(a>>shift&0xff), float32(b>>shift&0xff)
-		c |= core.Color(uint8(x+(y-x)*part+.5)) << shift
-	}
-	return c | 0xff
-}
-
 const (
 	// sheetMargin is between the edge of the panel and its texts and charts.
-	sheetMargin core.Points = 12
-	rowHeight   core.Points = 16
+	sheetMargin core.Points = 14
+	rowHeight   core.Points = 18
 	screenRound core.Points = 4
-	levelHeight core.Points = 8
+	levelHeight core.Points = 9
+	levelRound  core.Points = 3
 )
 
 func horizontal(gap core.Points, nodes ...core.Node) core.View {
@@ -98,13 +76,13 @@ func label(s string, tint core.Color) core.Text {
 }
 
 func figure(read func() string, tint core.Color) core.Text {
-	t := kit.Tabular(kit.TextFunc(read, 12, kit.Regular, tint))
+	t := kit.Tabular(kit.TextFunc(read, 12, kit.Medium, tint))
 	t.MaxLines, t.Style.FlexShrink = 1, core.NoShrink
 	return t
 }
 
 func swatch(tint core.Color) core.Node {
-	return core.View{Style: core.Style{Width: core.Pt(9), Height: core.Pt(9), CornerRadius: 2, Background: tint, FlexShrink: core.NoShrink}}
+	return core.View{Style: core.Style{Width: core.Pt(9), Height: core.Pt(9), CornerRadius: 2.5, Background: tint, FlexShrink: core.NoShrink}}
 }
 
 // row is a reading: its name at the left, after the colour that stands for it in the chart if there is one, and its figure at the right.
@@ -125,7 +103,7 @@ type share struct {
 
 // level is a bar filled from the left by the shares, one after the other. It takes the room there is when width is 0.
 func level(h hue, width core.Points, shares func() []share) core.Node {
-	style := core.Style{Height: core.Pt(levelHeight), CornerRadius: levelHeight / 2, Background: h.pane, Overflow: core.Hidden, FlexShrink: core.NoShrink}
+	style := core.Style{Height: core.Pt(levelHeight), CornerRadius: levelRound, Background: h.track, Overflow: core.Hidden, FlexShrink: core.NoShrink}
 	if width > 0 {
 		style.Width = core.Pt(width)
 	}
@@ -143,7 +121,7 @@ func level(h hue, width core.Points, shares func() []share) core.Node {
 func levelRow(l look, h hue, name string, read func() string, shares func() []share) core.View {
 	value := figure(read, l.value)
 	value.Style.Width, value.Style.TextAlign = core.Pt(36), core.TextAlignEnd
-	v := horizontal(6, label(name, l.label), spacer(), level(h, 118, shares), value)
+	v := horizontal(6, label(name, l.label), spacer(), level(h, 116, shares), value)
 	v.Style.Height = core.Pt(rowHeight)
 	return v
 }
@@ -175,9 +153,9 @@ func (s section) render(cx *core.Scope, l look, fly *flyout) core.Node {
 		s.titled = func() string { return s.title }
 	}
 	if s.titled == nil {
-		top = 7
+		top = 6
 	}
-	body := core.View{TestID: s.id, Style: core.Style{Padding: core.Edges{Top: top, Bottom: 7, Left: margin, Right: margin}}, Children: s.body}
+	body := core.View{TestID: s.id, Style: core.Style{Padding: core.Edges{Top: top, Bottom: 8, Left: margin, Right: margin}}, Children: s.body}
 	if s.over != nil && fly != nil {
 		ref := &core.Ref{}
 		body.Ref = ref
@@ -210,10 +188,10 @@ func (s section) render(cx *core.Scope, l look, fly *flyout) core.Node {
 }
 
 func title(l look, name func() string) core.Node {
-	t := kit.TextFunc(func() string { return strings.ToUpper(name()) }, 10.5, kit.Medium, l.title)
+	t := kit.TextFunc(func() string { return strings.ToUpper(name()) }, 11, kit.Semibold, l.title)
 	t.Role, t.MaxLines = core.RoleHeader, 1
 	t.Style.LetterSpacing, t.Style.TextAlign = .4, core.TextAlignCenter
-	t.Style.Padding = core.Edges{Top: 7, Bottom: 2, Left: sheetMargin, Right: sheetMargin}
+	t.Style.Padding = core.Edges{Top: 8, Bottom: 3, Left: sheetMargin, Right: sheetMargin}
 	return t
 }
 
