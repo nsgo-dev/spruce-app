@@ -103,7 +103,7 @@ func (b board) uptime() func() string {
 }
 
 func (b board) graphicsName() string {
-	if v := core.Untracked(b.cx, b.st.latest); v != nil && v.GPU != nil && v.GPU.Model != "" {
+	if v := b.st.latest(); v != nil && v.GPU != nil && v.GPU.Model != "" {
 		return v.GPU.Model
 	}
 	return "GPU"
@@ -165,7 +165,7 @@ func (b board) cpu() []section {
 			})),
 		}},
 		b.leading(KindCPU),
-		{title: b.graphicsName(), shown: b.has(hasGraphics), body: []core.Node{b.graphicsRow(b.m.Processor())}},
+		{titled: b.graphicsName, shown: b.has(hasGraphics), body: []core.Node{b.graphicsRow(b.m.Processor())}},
 		{title: b.m.LoadAverage(), shown: b.has(hasLoad), body: []core.Node{
 			loadChart(b.l, b.st, b.m.PeakLoad), gap(4),
 			horizontal(0, load(b.l.blue, func(a *sysinfo.LoadAverage) float64 { return a.One }), load(b.l.red, func(a *sysinfo.LoadAverage) float64 { return a.Five }), load(b.l.longLoad, func(a *sysinfo.LoadAverage) float64 { return a.Fifteen })),
@@ -434,7 +434,7 @@ func (b board) disk() []section {
 
 func (b board) graphics() []section {
 	return []section{
-		{title: b.graphicsName(), shown: b.has(func(v *sysinfo.Vitals) bool { return v.GPU != nil }), body: []core.Node{
+		{titled: b.graphicsName, shown: b.has(func(v *sysinfo.Vitals) bool { return v.GPU != nil }), body: []core.Node{
 			history(b.l, "popover-gpu-matrix", 64, func() []band {
 				return []band{{values: metricValues(b.st.samples.Get(), KindGPU, maxHistory), line: b.l.blue, fill: b.l.blueFill}}
 			}), gap(6),
