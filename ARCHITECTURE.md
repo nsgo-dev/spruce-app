@@ -72,6 +72,6 @@ Clearing history in the app also removes undo records (preserving the restored-i
 
 ## Verification
 
-- **Automated suite (`make check`).** Runs `apps/spruce/scripts/check.sh`: `gofmt`, `CGO_ENABLED=0` `go vet`/`go build` (darwin/windows and the Linux monitor, arm64/amd64), `go test -race`, `golangci-lint`, headless `nsgo test` and `nsgo check`.
+- **Automated suite (`make check`).** Runs `apps/spruce/scripts/check.sh`: `gofmt`, `CGO_ENABLED=0` `go vet`/`go build` (darwin/windows and the Linux monitor, arm64/amd64), `go test -race`, `golangci-lint`, headless `nsgo test` and `nsgo check`. It takes the parts to run as arguments; CI runs them side by side, the static ones on Linux, the tests with the race detector on Apple silicon and every test without it on Intel.
 - **Window screenshot tests.** `go tool nsgo test -target macos apps/spruce` renders each page from fixture data in a real macOS window and writes screenshots under `apps/spruce/.nsgo/test/screenshots/<target>`.
 - **Manual bundle checks.** `nsgo dev` and `nsgo test` sign ad hoc and run from the terminal, so identity-dependent behaviors (Full Disk Access, login item, elevated maintenance) must be verified in a bundle produced by `make build`.
