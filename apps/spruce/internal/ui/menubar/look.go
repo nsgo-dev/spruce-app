@@ -19,7 +19,9 @@ type hue struct {
 
 // look is the colours of the panels: those of the charts in the menu bar on a plain sheet.
 type look struct {
-	sheet, hair, over   core.Color
+	sheet, hair, over core.Color
+	// chosen is the ground of the selected tab.
+	chosen              core.Color
 	title, label, value core.Color
 	warning, danger     core.Color
 	rest                core.Color
@@ -47,6 +49,7 @@ func lookOf(p kit.Palette) look {
 		l.title, l.label, l.value = p.Text, p.Text, p.Text
 		l.hue.track, l.hue.rim = p.MeterTrack, p.BorderCard
 	}
+	l.chosen = withAlpha(l.title, .14)
 	return l
 }
 
@@ -195,14 +198,14 @@ func title(l look, name func() string) core.Node {
 	return t
 }
 
-// sheet stacks the sections. The first needs no line over it.
+// sheet stacks the sections, which scroll on a display too low for all of them. The first needs no line over it.
 func sheet(cx *core.Scope, l look, fly *flyout, sections []section) core.Node {
 	nodes := make([]core.Node, len(sections))
 	for i, s := range sections {
 		nodes[i] = s.render(cx, l, fly)
 	}
 	// The line over the first section lies outside what the sheet shows.
-	return core.View{Style: core.Style{Overflow: core.Hidden}, Children: []core.Node{core.View{Style: core.Style{Margin: core.Edges{Top: -1}}, Children: nodes}}}
+	return core.Scroll{TestID: "sheet", Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{core.View{Style: core.Style{Margin: core.Edges{Top: -1}, FlexShrink: core.NoShrink}, Children: nodes}}}
 }
 
 // hidden keeps what only repeats a reading from the screen reader.

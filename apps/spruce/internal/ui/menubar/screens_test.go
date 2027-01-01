@@ -1,6 +1,7 @@
 package menubar
 
 import (
+	"context"
 	"math"
 	"slices"
 	"testing"
@@ -108,6 +109,93 @@ func TestPanelsOpenTheWindow(t *testing.T) {
 	if a.Press("id:inspect-812"); inspected != 812 {
 		t.Errorf("inspected %d", inspected)
 	}
+}
+
+// Whichever icon opened the panel, its tabs lead to every other metric, and what that one needs is read in place of the last.
+func TestPanelTabs(t *testing.T) {
+	var st *state
+	var opened Kind
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
+		st = newState(cx)
+		info := healthfake.Info()
+		st.info.Set(&info)
+		st.samples.Set(panelSamples())
+		return monitorPanel(cx, st, KindCPU, Config{OpenKind: func(k Kind) { opened = k }}, nil)
+	}, nsgotest.Size(panelWidth, panelMaxHeight))
+	a.WaitFor("id:tab-cpu", 5*time.Second)
+	for _, k := range panelKinds {
+		a.Press("id:tab-" + string(k))
+		a.Settle()
+		for _, other := range panelKinds {
+			if got := a.Find("id:tab-" + string(other)).Props.Selected; got != (other == k) {
+				t.Errorf("with %s on show the tab of %s is selected: %v", k, other, got)
+			}
+		}
+		if a.Press("id:panel-open"); opened != k {
+			t.Errorf("the panel of %s opens %s", k, opened)
+		}
+	}
+	if st.panels.Load() != 0 || st.gpuPanels.Load() != 0 {
+		t.Errorf("the battery asks for processes %d times and sensors %d times", st.panels.Load(), st.gpuPanels.Load())
+	}
+	a.Press("id:tab-memory")
+	if a.Settle(); st.panels.Load() != 1 || !a.Exists("id:popover-memory-matrix") {
+		t.Errorf("the memory shows %v and asks for the processes %d times", a.Exists("id:popover-memory-matrix"), st.panels.Load())
+	}
+}
+
+// On a low display the sections scroll between the tabs and the foot.
+func TestPanelOnALowDisplay(t *testing.T) {
+	const room = 560
+	display := core.DisplayInfo{ID: "low", Main: true, Scale: 2, Frame: core.Bounds{Size: core.Size{Width: 1024, Height: 600}}, VisibleFrame: core.Bounds{Origin: core.Point{Y: 40}, Size: core.Size{Width: 1024, Height: room}}}
+	a, _ := openMonitor(t, KindDashboard, Config{}, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans", Displays: []core.DisplayInfo{display}, DisplayID: display.ID}))
+	if h := a.Find("id:monitor-panel").Frame.Size.Height; h != room {
+		t.Errorf("%v points high with room for %d", h, room)
+	}
+	sheet := a.Find("id:sheet")
+	if sheet.Content.Height <= sheet.Frame.Size.Height {
+		t.Errorf("%v of %v show without scrolling", sheet.Frame.Size.Height, sheet.Content.Height)
+	}
+	if h := a.Find("id:panel-open").Frame.Size.Height; h != 24 {
+		t.Errorf("the foot is %v high", h)
+	}
+}
+
+// An icon that takes longer than a sample to read still arrives.
+func TestLeaderIconsOutliveSamples(t *testing.T) {
+	var st *state
+	read := make(chan struct{})
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
+		st = newState(cx)
+		st.icon = func(ctx context.Context, _ string) string {
+			<-read
+			if ctx.Err() != nil {
+				return ""
+			}
+			return "data:image/png;base64,iVBORw0KGgo="
+		}
+		list := panelSamples()
+		for i := range list[len(list)-1].Processes.TopMemory {
+			list[len(list)-1].Processes.TopMemory[i].Executable = "/Applications/App.app/Contents/MacOS/app"
+		}
+		st.samples.Set(list)
+		return monitorPanel(cx, st, KindMemory, Config{}, nil)
+	}, nsgotest.Size(panelWidth, panelMaxHeight))
+	a.WaitFor("id:popover-process-rows", 5*time.Second)
+	a.Post(func() { st.samples.Set(slices.Clone(st.samples.GetUntracked())) })
+	a.Settle()
+	close(read)
+	var images func(*nsgotest.View) int
+	images = func(v *nsgotest.View) (n int) {
+		if v.Kind == nsgotest.KindImage {
+			n++
+		}
+		for _, child := range v.Children {
+			n += images(child)
+		}
+		return n
+	}
+	a.WaitUntil(5*time.Second, func() bool { return images(a.Find("id:popover-process-rows")) == leaderRows })
 }
 
 // The panel beside the one in the menu bar tells more about the section under the pointer, and goes with the pointer.
@@ -365,12 +453,12 @@ func TestPanelScreens(t *testing.T) {
 					root.Style.Background, root.Style.AlignItems, root.Style.JustifyContent, root.Style.Padding, root.Style.FlexGrow = p.SurfaceSidebar, core.AlignStart, core.JustifyCenter, core.All(12), 1
 					return root
 				})
-			}, nsgotest.Size(600, 790), nsgotest.Locale(lang))
+			}, nsgotest.Size(600, 860), nsgotest.Locale(lang))
 			a.WaitFor("id:monitor-panel", 5*time.Second)
 			a.Settle()
 			a.Screenshot("panel-" + name)
-			if h := a.Find("id:monitor-panel").Frame.Size.Height; h > panelMaxHeight {
-				t.Errorf("%v points high", h)
+			if h := a.Find("id:monitor-panel").Frame.Size.Height; h >= panelMaxHeight {
+				t.Errorf("%v points high, so its foot may be cut", h)
 			}
 			kittest.Fits(t, a, "id:monitor-panel", 600)
 			if k == KindCPU {

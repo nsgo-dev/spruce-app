@@ -14,19 +14,19 @@ import (
 
 var panelKinds = []Kind{KindDashboard, KindCPU, KindMemory, KindGPU, KindDisk, KindNetwork, KindTemperature, KindBattery}
 
-// metricInfo is what a metric is called, in full and as the three letters that stand beside its instrument in the menu bar.
-type metricInfo struct{ name, mark string }
+// metricInfo is what a metric is called, in full and as the three letters that stand beside its instrument in the menu bar, and the glyph of its tab.
+type metricInfo struct{ name, mark, glyph string }
 
 func indicatorInfo(cx *core.Scope, k Kind) metricInfo {
 	return map[Kind]metricInfo{
-		KindDashboard:   {name: locales.For(cx).DashboardTitle()},
-		KindCPU:         {"CPU", "CPU"},
-		KindMemory:      {locales.For(cx).Memory(), "MEM"},
-		KindGPU:         {"GPU", "GPU"},
-		KindDisk:        {locales.For(cx).Disk(), "SSD"},
-		KindNetwork:     {locales.For(cx).Network(), "NET"},
-		KindTemperature: {name: locales.For(cx).Hottest()},
-		KindBattery:     {name: locales.For(cx).Battery()},
+		KindDashboard:   {name: locales.For(cx).DashboardTitle(), glyph: "dashboard"},
+		KindCPU:         {"CPU", "CPU", "cpu"},
+		KindMemory:      {locales.For(cx).Memory(), "MEM", "memory"},
+		KindGPU:         {"GPU", "GPU", "gpu"},
+		KindDisk:        {locales.For(cx).Disk(), "SSD", "disk"},
+		KindNetwork:     {locales.For(cx).Network(), "NET", "network"},
+		KindTemperature: {name: locales.For(cx).Hottest(), glyph: "thermometer"},
+		KindBattery:     {name: locales.For(cx).Battery(), glyph: "battery"},
 	}[k]
 }
 

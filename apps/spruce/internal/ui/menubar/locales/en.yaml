@@ -159,3 +159,6 @@ cores: "Cores"
 cpuTemperature: "CPU temperature"
 interfaces: "Interfaces"
 averageShort: "Average"
+metrics:
+  message: "Metrics"
+  description: "Names the row of icons that switch the panel between CPU, Memory, Disk and the others, for screen readers."
