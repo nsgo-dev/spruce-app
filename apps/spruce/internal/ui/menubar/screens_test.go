@@ -38,7 +38,7 @@ func panelSamples() []sysinfo.Vitals {
 			y := float64(j)
 			sample.CPU.PerCore[j] = 9 + 5*math.Sin(x*1.3+y*2) + 70*math.Pow(math.Abs(math.Sin(x*(.06+y*.011)+y)), 12)
 		}
-		sample.Memory.App, sample.Memory.Wired, sample.Memory.Compressed = 16e9, 5e9, 35e8
+		sample.Memory.App, sample.Memory.Wired, sample.Memory.Compressed = uint64(15e9+2e9*math.Sin(x*.06)), uint64(5e9+6e8*math.Sin(x*.31)), uint64(6e9+4e9*spike)
 		sample.Memory.Available = sample.Memory.Total - sample.Memory.Used
 		sample.Memory.Percent += 3 * math.Sin(x/4)
 		sample.DiskIO.ReadPerSec *= .1 + 3*spike
@@ -212,6 +212,20 @@ func TestStatusIndicators(t *testing.T) {
 	if len(widths) != 7*len(drawnStyles) {
 		t.Fatal(widths)
 	}
+	// A machine at its limit, where the charts are almost full.
+	busy := slices.Clone(samples)
+	for i := range busy {
+		cpu, memory := *busy[i].CPU, *busy[i].Memory
+		cpu.Percent = 97 - 24*math.Pow(math.Abs(math.Sin(float64(i)*.37)), 7) + 3*math.Sin(float64(i)*1.9)
+		memory.Percent = 74 + 2*math.Sin(float64(i)*.3)
+		busy[i].CPU, busy[i].Memory = &cpu, &memory
+	}
+	a.Post(func() { state.samples.Set(busy) })
+	a.Settle()
+	a.Screenshot("status-busy-light")
+	a.Post(func() { scope.SetAppearance(core.AppearanceDark) })
+	a.Settle()
+	a.Screenshot("status-busy-dark")
 	last := healthfake.Sample(time.Now())
 	last.CPU.Percent, last.Memory.Percent = 100, 100
 	last.Network.DownloadPerSec = 999.8e6
