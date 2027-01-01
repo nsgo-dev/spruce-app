@@ -202,8 +202,4 @@ deniedGrant:
   message: "Turn on Full Disk Access and scan again to count these folders"
   description: "Full Disk Access is the macOS permission, as System Settings names it."
 deniedGranted: "Full Disk Access is on. Scan again to count these folders"
-grant:
-  message: "Grant access"
-  description: "The button that guides to Full Disk Access in System Settings."
-granting: "Waiting for access…"
 settingsFailed: "Couldn't open System Settings"

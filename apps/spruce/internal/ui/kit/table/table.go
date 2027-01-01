@@ -441,7 +441,7 @@ func (t *state[T]) gridColumns() []datatable.Column {
 			w, end = w+bandInset, end+bandInset
 		}
 		out[i] = datatable.Column{Key: c.Key, Title: c.Title, Width: w, MaxWidth: w, Sortable: !c.Unsortable && t.p.OnSort != nil,
-			CellStyle: core.Style{Padding: core.Edges{Left: cellPadding, Right: end}}}
+			CellStyle: &core.Style{Padding: core.Edges{Left: cellPadding, Right: end}}}
 		if c.Align == AlignEnd {
 			out[i].Align = datatable.AlignEndColumn
 		}

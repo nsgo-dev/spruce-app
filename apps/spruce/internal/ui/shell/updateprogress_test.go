@@ -44,7 +44,7 @@ func TestSidebarShowsAnUpdate(t *testing.T) {
 		t.Error("the sidebar shows an update before there is one")
 	}
 	a.Press("text:check")
-	a.Answer(0)
+	testlang.UpdateWindow(t, a).Press("id:updater.button.install")
 	a.WaitFor("id:update-progress >> text:正在下载更新", wait)
 	for _, s := range []struct {
 		loaded int64

@@ -31,7 +31,9 @@ type Services struct {
 	// Permission is what FullDiskAccess answers, Guided what it answers once the guide has ended; GuideErr, when set, makes the guide answer that System Settings is unavailable and leaves Permission as it was.
 	Permission maintenance.PermissionState
 	Guided     maintenance.PermissionState
-	GuideErr   error
+	// NeedsRestart makes the guide answer that the permission is given though Guided says this process is still refused.
+	NeedsRestart bool
+	GuideErr     error
 	// GuideRelease, when set, keeps the guide waiting until it receives; CheckRelease holds every FullDiskAccess check the same way.
 	GuideRelease chan struct{}
 	CheckRelease chan struct{}
@@ -261,7 +263,7 @@ func (s *Services) guide(cx *core.Scope, done func(core.PermissionStatus)) {
 		if s.GuideErr == nil {
 			s.Permission = s.Guided
 			status = core.PermissionDenied
-			if s.Guided == maintenance.PermissionGranted {
+			if s.Guided == maintenance.PermissionGranted || s.NeedsRestart {
 				status = core.PermissionGranted
 			}
 		}

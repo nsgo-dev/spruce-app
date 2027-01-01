@@ -38,8 +38,6 @@ permissionGranted: "已授权"
 permissionDenied: "未授权"
 permissionNotRequired: "不需要"
 permissionUnknown: "无法确定"
-grantAccess: "去授权"
-grantWaiting: "等待授权…"
 systemSettingsNotOpened: "无法打开系统设置"
 checking: "正在检查…"
 

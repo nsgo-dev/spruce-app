@@ -445,12 +445,13 @@ func TestPermissionGuideAnswersWithTheStateReadAsItEnds(t *testing.T) {
 		name    string
 		status  core.PermissionStatus
 		state   maintenance.PermissionState
+		restart bool
 		wantErr bool
 	}{
-		{"granted", core.PermissionGranted, maintenance.PermissionGranted, false},
-		{"closed without granting", core.PermissionDenied, maintenance.PermissionDenied, false},
-		{"the guide and the check disagree", core.PermissionGranted, maintenance.PermissionDenied, false},
-		{"unavailable", core.PermissionUnavailable, maintenance.PermissionDenied, true},
+		{"granted", core.PermissionGranted, maintenance.PermissionGranted, false, false},
+		{"closed without granting", core.PermissionDenied, maintenance.PermissionDenied, false, false},
+		{"given, but this process is still refused", core.PermissionGranted, maintenance.PermissionDenied, true, false},
+		{"unavailable", core.PermissionUnavailable, maintenance.PermissionDenied, false, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHost(t)
@@ -474,6 +475,16 @@ func TestPermissionGuideAnswersWithTheStateReadAsItEnds(t *testing.T) {
 			}
 			if got := st.FullDiskAccess(); got != tt.state || st.Guiding() {
 				t.Errorf("after the guide: %q, guiding %v", got, st.Guiding())
+			}
+			if st.NeedsRestart() != tt.restart {
+				t.Errorf("needs a restart: %v, want %v", st.NeedsRestart(), tt.restart)
+			}
+			// A later read that finds the permission leaves nothing to restart for.
+			perms.set(maintenance.PermissionGranted)
+			st.Recheck()
+			h.until(t, func() bool { return st.FullDiskAccess() == maintenance.PermissionGranted })
+			if st.NeedsRestart() {
+				t.Error("asks for a restart with the permission at hand")
 			}
 		})
 	}

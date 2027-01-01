@@ -46,7 +46,7 @@ func Busy(cx *core.Scope) bool {
 	return Checking(cx) || Updating(cx)
 }
 
-// Check looks for a newer version now, whether or not automatic checks are on, and NSGo's alerts say what it found. A copy that cannot (see Supported) opens the download page instead. While Busy it does nothing, so a second click never brings a second alert.
+// Check looks for a newer version now, whether or not automatic checks are on, and NSGo's update window says what it found. A copy that cannot (see Supported) opens the download page instead. While Busy it does nothing, so a second click never brings a second window.
 func Check(cx *core.Scope) {
 	c := key.Use(cx)
 	c.installFailed.Set(false)

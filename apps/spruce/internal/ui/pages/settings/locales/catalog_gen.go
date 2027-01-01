@@ -166,8 +166,6 @@ const (
 	textPermissionDenied
 	textPermissionNotRequired
 	textPermissionUnknown
-	textGrantAccess
-	textGrantWaiting
 	textSystemSettingsNotOpened
 	textChecking
 	textResetLabel
@@ -329,8 +327,6 @@ var keyOfText = [numTexts]string{
 	"permissionDenied",
 	"permissionNotRequired",
 	"permissionUnknown",
-	"grantAccess",
-	"grantWaiting",
 	"systemSettingsNotOpened",
 	"checking",
 	"resetLabel",
@@ -490,8 +486,6 @@ Granted
 Not granted
 Not needed
 Can’t tell
-Grant access
-Waiting for access…
 Couldn’t open System Settings
 Checking…
 Restore default settings
@@ -651,8 +645,6 @@ Spruceを開いている間、解放できる容量を数時間ごとにチェ�
 未許可
 不要
 判定できません
-アクセスを許可
-許可を待っています…
 システム設定を開けませんでした
 チェック中…
 デフォルトの設定に戻す
@@ -812,8 +804,6 @@ Spruce가 열려 있는 동안 확보할 수 있는 공간을 몇 시간마다 �
 허용되지 않음
 필요 없음
 알 수 없음
-접근 허용
-허용 대기 중…
 시스템 설정을 열 수 없습니다
 확인 중…
 기본 설정 복원
@@ -973,8 +963,6 @@ Spruce 打开时每隔几小时检查一次可以释放的空间。只在接通�
 未授权
 不需要
 无法确定
-去授权
-等待授权…
 无法打开系统设置
 正在检查…
 恢复默认设置
@@ -1134,8 +1122,6 @@ Spruce 打開時，每隔幾小時檢查一次可以釋放的空間。只在電�
 未授權
 不需要
 無法確定
-授予權限
-正在等待授權…
 無法打開系統設定
 正在檢查…
 還原預設值
@@ -1836,22 +1822,6 @@ func PermissionUnknown(cx *core.Scope) string { return textFor(cx, textPermissio
 
 // PermissionUnknown is the package's PermissionUnknown in the language of msgs.
 func (msgs Messages) PermissionUnknown() string { return msgs.text(textPermissionUnknown) }
-
-// GrantAccess says "Grant access"
-// in the language the app shows under cx.
-//
-// A button that opens System Settings where the user allows Full Disk Access.
-func GrantAccess(cx *core.Scope) string { return textFor(cx, textGrantAccess) }
-
-// GrantAccess is the package's GrantAccess in the language of msgs.
-func (msgs Messages) GrantAccess() string { return msgs.text(textGrantAccess) }
-
-// GrantWaiting says "Waiting for access…"
-// in the language the app shows under cx.
-func GrantWaiting(cx *core.Scope) string { return textFor(cx, textGrantWaiting) }
-
-// GrantWaiting is the package's GrantWaiting in the language of msgs.
-func (msgs Messages) GrantWaiting() string { return msgs.text(textGrantWaiting) }
 
 // SystemSettingsNotOpened says "Couldn’t open System Settings"
 // in the language the app shows under cx.

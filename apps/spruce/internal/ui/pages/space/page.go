@@ -17,6 +17,8 @@ import (
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/space/locales"
+	"spruce/apps/spruce/internal/ui/shared"
+	sharedlocales "spruce/apps/spruce/internal/ui/shared/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -551,6 +553,8 @@ func deniedBanner(cx *core.Scope, lang string, summary func() app.SpaceSummary, 
 		switch {
 		case granted():
 			return t.DeniedGranted()
+		case perm.NeedsRestart():
+			return sharedlocales.For(cx).PermissionNeedsRestart()
 		case access() == maintenance.PermissionDenied:
 			return t.DeniedGrant()
 		}
@@ -572,20 +576,8 @@ func deniedBanner(cx *core.Scope, lang string, summary func() app.SpaceSummary, 
 		Children: []core.Node{
 			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(280), MinWidth: core.Pt(0), Gap: 2}, Children: text},
 			core.Show{When: func() bool { return access() == maintenance.PermissionDenied && !granted() }, Then: func(*core.Scope) core.Node {
-				return kit.Button{Variant: kit.ButtonAccent, TestID: "grant-full-disk-access", Disabled: perm.Guiding,
-					TextFunc: func() string {
-						if perm.Guiding() {
-							return t.Granting()
-						}
-						return t.Grant()
-					},
-					OnPress: func() {
-						failed.Set(false)
-						perm.Guide(func(_ maintenance.PermissionState, err error) {
-							failed.Set(err != nil)
-							guided.Set(err == nil)
-						})
-					}}
+				return shared.GrantButton{Variant: kit.ButtonAccent, TestID: "grant-full-disk-access", Failed: failed,
+					OnGuided: func(maintenance.PermissionState) { guided.Set(true) }}
 			}},
 			core.Show{When: granted, Then: func(*core.Scope) core.Node {
 				return kit.Button{Text: t.Rescan(), Variant: kit.ButtonGhost, TestID: "denied-rescan", OnPress: rescan}

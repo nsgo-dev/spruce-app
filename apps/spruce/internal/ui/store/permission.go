@@ -31,13 +31,14 @@ type Permission struct {
 	state   *core.Signal[maintenance.PermissionState]
 	checked *core.Signal[bool]
 	guiding *core.Signal[bool]
+	restart *core.Signal[bool]
 	// seq numbers the reads of the state as they start; applied is the read whose answer the state holds, so an answer from a read numbered before it is dropped.
 	seq, applied int
 }
 
 func newPermission(cx *core.Scope, ctx context.Context, svc PermissionService, guide GuideFunc) *Permission {
 	p := &Permission{cx: cx, ctx: ctx, svc: svc, guide: guide, state: core.NewSignal(cx, maintenance.PermissionUnknown), checked: core.NewSignal(cx, false),
-		guiding: core.NewSignal(cx, false)}
+		guiding: core.NewSignal(cx, false), restart: core.NewSignal(cx, false)}
 	p.Recheck()
 	return p
 }
@@ -50,6 +51,9 @@ func (p *Permission) Checked() bool { return p.checked.Get() }
 
 // Guiding reports whether the guide waits in System Settings, or has ended and the state is being read again.
 func (p *Permission) Guiding() bool { return p.guiding.Get() }
+
+// NeedsRestart reports whether the user has given the permission but macOS holds this process to its earlier refusal, so only a restart brings it. Reading it subscribes.
+func (p *Permission) NeedsRestart() bool { return p.restart.Get() }
 
 // Recheck reads the state again.
 func (p *Permission) Recheck() {
@@ -76,6 +80,9 @@ func (p *Permission) apply(seq int, st maintenance.PermissionState) {
 	}
 	p.applied = seq
 	p.state.Set(st)
+	if st == maintenance.PermissionGranted {
+		p.restart.Set(false)
+	}
 }
 
 // Guide guides the user to Full Disk Access; as the guide ends it reads the state again, and done receives that state, with the error that kept System Settings from opening, if any. A second call while one waits does nothing.
@@ -91,18 +98,19 @@ func (p *Permission) Guide(done func(maintenance.PermissionState, error)) {
 			if status == core.PermissionUnavailable {
 				failed = errGuideUnavailable
 			}
-			p.guided(failed, done)
+			p.guided(status == core.PermissionGranted, failed, done)
 		})
 	})
 }
 
-// guided reads the state as the guide ends, which makes it newer than any check that started before, and answers done. The service's answer counts, not the guide's: the engine and the read gate go by the same check.
-func (p *Permission) guided(failed error, done func(maintenance.PermissionState, error)) {
+// guided reads the state as the guide ends, which makes it newer than any check that started before, and answers done. The service's answer counts, not the guide's: the engine and the read gate go by the same check. A guide that says given while this process is still refused means the permission waits for a restart.
+func (p *Permission) guided(given bool, failed error, done func(maintenance.PermissionState, error)) {
 	seq := p.next()
 	async.Do(p.cx, p.ctx, func(context.Context) (maintenance.PermissionState, error) { return p.svc.FullDiskAccess() },
 		func(st maintenance.PermissionState, err error) {
 			if err == nil {
 				p.apply(seq, st)
+				p.restart.Set(given && st == maintenance.PermissionDenied)
 			}
 			p.guiding.Set(false)
 			p.checked.Set(true)

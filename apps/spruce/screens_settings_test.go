@@ -261,14 +261,15 @@ func TestScreensAbout(t *testing.T) {
 				}
 				a.InstallPackage = func(string) error { return errors.New("not writable") }
 				a.Press("id:check-updates")
-				a.Answer(0)
+				testlang.UpdateWindow(t, a).Press("id:updater.button.install")
 				a.WaitFor("text:正在下载 42%", wait)
 				a.WaitFor("id:update-progress >> text:42%", wait)
 				shot("downloading")
 				finish <- nil
 				a.WaitFor("id:install-update", wait)
-				a.WaitUntil(wait, func() bool { return len(a.Alerts()) == 1 })
-				a.Answer(1)
+				failed := testlang.UpdateWindow(t, a)
+				failed.WaitFor("id:updater.button.open", wait)
+				failed.Press("id:updater.button.later")
 				shot("ready")
 				a.Press("id:install-update")
 				a.WaitFor("id:open-release-page", wait)

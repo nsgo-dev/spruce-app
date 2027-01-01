@@ -7,6 +7,8 @@ import (
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/pages/settings/locales"
+	"spruce/apps/spruce/internal/ui/shared"
+	sharedlocales "spruce/apps/spruce/internal/ui/shared/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -23,6 +25,9 @@ func permissionsGroup(perm *store.Permission, windows bool) core.Node {
 				if !perm.Checked() {
 					return locales.Checking(cx)
 				}
+				if perm.NeedsRestart() {
+					return sharedlocales.For(cx).PermissionAfterRestart()
+				}
 				return PermissionText(locales.For(cx), perm.FullDiskAccess())
 			}, TestID: "permission-state",
 				StyleFunc: func() core.Style {
@@ -34,17 +39,7 @@ func permissionsGroup(perm *store.Permission, windows bool) core.Node {
 					return core.Style{FontFamily: kit.FontSans(), FontSize: kit.FontBody, Color: c}
 				}}
 			guide := core.Show{When: func() bool { return perm.Checked() && !granted() }, Then: func(*core.Scope) core.Node {
-				return kit.Button{Variant: kit.ButtonGhost, TestID: "grant-full-disk-access", Disabled: perm.Guiding,
-					TextFunc: func() string {
-						if perm.Guiding() {
-							return locales.GrantWaiting(cx)
-						}
-						return locales.GrantAccess(cx)
-					},
-					OnPress: func() {
-						failed.Set(false)
-						perm.Guide(func(_ maintenance.PermissionState, err error) { failed.Set(err != nil) })
-					}}
+				return shared.GrantButton{Variant: kit.ButtonGhost, TestID: "grant-full-disk-access", Failed: failed}
 			}}
 			return namedGroup(locales.PermissionsSection, "section-permissions",
 				row{Label: locales.FullDiskAccess, TestID: "full-disk-access",

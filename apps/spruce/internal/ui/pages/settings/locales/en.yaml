@@ -58,10 +58,6 @@ permissionGranted: "Granted"
 permissionDenied: "Not granted"
 permissionNotRequired: "Not needed"
 permissionUnknown: "Can’t tell"
-grantAccess:
-  message: "Grant access"
-  description: "A button that opens System Settings where the user allows Full Disk Access."
-grantWaiting: "Waiting for access…"
 systemSettingsNotOpened: "Couldn’t open System Settings"
 checking: "Checking…"
 
