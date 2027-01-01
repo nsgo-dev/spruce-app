@@ -191,7 +191,6 @@ func init() {
 			"scanCode":                "코드 스캔",
 			"takePhoto":               "사진 찍기",
 			"guideDragHint":           "드래그",
-			"guidePickerDrag":         "또는 선택 창으로 드래그하세요",
 			"permissionAccessibility": "손쉬운 사용",
 			"permissionDeviceControl": "기기 제어 및 데이터 접근",
 			"permissionSystemAndAppProtectionOverride": "시스템 및 앱 보호 기능 오버라이드",
