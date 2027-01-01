@@ -2,6 +2,16 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.13.0 - 2027-01-02
+
+### Features
+
+- Show the logos of commands and keep every app's icon
+
+### Fixes
+
+- Bring back the tabs of the panel
+
 ## 0.12.2 - 2027-01-01
 
 ### Fixes
