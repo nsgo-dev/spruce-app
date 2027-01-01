@@ -23,6 +23,8 @@ type Settings struct {
 	// writing is set while the service stores a Save or a Reset; writes are those asked for since, in order.
 	writing bool
 	writes  []func()
+	// reading is set while the settings are read, and again when they have to be read once more after that or after the writes.
+	reading, again bool
 	// reloads counts the times the service read the user's settings again (app.ErrSettingsReloaded), and stale is what it read: a Save still waiting from before was made from the defaults and would replace them.
 	reloads int
 	stale   settings.AppSettings
@@ -35,25 +37,7 @@ func newSettings(cx *core.Scope, ctx context.Context, svc SettingsService, feed 
 		loaded: core.NewSignal(cx, false), gen: core.NewSignal(cx, 0), limits: svc.Limits()}
 	s.about, _ = svc.About()
 	ch, unsubscribe := feed.Subscribe()
-	go func() {
-		defer unsubscribe()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case _, ok := <-ch:
-				if !ok {
-					return
-				}
-				// Get adds the login item's state, which the system keeps.
-				v := svc.Get()
-				cx.Post(func() {
-					s.value.Set(v)
-					s.loaded.Set(true)
-				})
-			}
-		}
-	}()
+	async.Subscribe(cx, ctx, ch, unsubscribe, func(settings.AppSettings) { s.Reload() })
 	return s
 }
 
@@ -96,15 +80,34 @@ func (s *Settings) Save(next settings.AppSettings, done func(saved settings.AppS
 		})
 }
 
-// Reload reads the settings again, for what changes outside Spruce without an announcement: the login item, which the user may allow in System Settings. A Save made meanwhile wins.
+// Reload reads the settings again, as they were stored or changed outside Spruce (the login item, which the user may allow in System Settings). What is read while a Save or a Reset is on its way may be older than the user's choice and would undo it on the page for a moment, so it is not shown: the settings are read again once the writes have answered.
 func (s *Settings) Reload() {
+	if s.writing || s.reading {
+		s.again = true
+		return
+	}
+	s.reading = true
 	seq := s.seq
+	// Get adds the login item's state, which the system keeps.
 	async.Do(s.cx, s.ctx, func(context.Context) (settings.AppSettings, error) { return s.svc.Get(), nil },
 		func(v settings.AppSettings, _ error) {
+			s.reading = false
 			if seq == s.seq {
 				s.value.Set(v)
+				s.loaded.Set(true)
+			} else {
+				s.again = true
 			}
+			s.reloadAgain()
 		})
+}
+
+// reloadAgain makes the Reload asked for while another one or a write was on its way.
+func (s *Settings) reloadAgain() {
+	if s.again && !s.writing {
+		s.again = false
+		s.Reload()
+	}
 }
 
 // Reset restores every default, then counts a generation and calls done.
@@ -149,6 +152,7 @@ func (s *Settings) write(stale func() bool, work func() (settings.AppSettings, e
 func (s *Settings) writeNext() {
 	if len(s.writes) == 0 {
 		s.writing = false
+		s.reloadAgain()
 		return
 	}
 	run := s.writes[0]
