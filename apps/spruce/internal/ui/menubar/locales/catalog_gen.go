@@ -68,10 +68,9 @@ var Parameters = map[string][]string{
 	"UptimeMinutes":    {"minutes"},
 	"DiskFreeUnit":     {"unit"},
 	"DiskUsed":         {"used", "total"},
-	"AveragePeak":      {"average", "peak"},
-	"LogicalCount":     {"n"},
 	"InspectProcess":   {"pid"},
 	"MissingMetric":    {"metric"},
+	"PeakLoad":         {"load"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -93,10 +92,9 @@ type Translation struct {
 	UptimeMinutes    func(minutes int) string
 	DiskFreeUnit     func(unit string) string
 	DiskUsed         func(used string, total string) string
-	AveragePeak      func(average string, peak string) string
-	LogicalCount     func(n int) string
 	InspectProcess   func(pid string) string
 	MissingMetric    func(metric string) string
+	PeakLoad         func(load string) string
 }
 
 var supplyMu sync.Mutex
@@ -134,7 +132,6 @@ const (
 	textMemoryApp
 	textMemoryWired
 	textMemoryCompressed
-	textMemoryCached
 	textMemoryAvailable
 	textMemorySwap
 	textNetworkThroughput
@@ -146,8 +143,6 @@ const (
 	textDiskWrite
 	textTemperatureHighest
 	textTemperatureNone
-	textTopDisk
-	textTopNetwork
 	textRatesNone
 	textGraphicsPower
 	textGraphicsHeat
@@ -162,41 +157,39 @@ const (
 	textRendererUse
 	textFreeVideo
 	textEfficiencyShort
-	textLoadShort
 	textFanSpeed
-	textPerCoreNote
-	textUploadRateShort
-	textDownloadRateShort
 	textAllProcesses
 	textSharedVideo
 	textPressureTitle
-	textLeadersTitle
-	textAvailableTotal
-	textGraphicsModel
 	textAllocatedVideo
 	textUsedTotal
 	textCyclesShort
 	textOpenApp
 	textUsedGraphics
-	textNoData
 	textCapacityShort
 	textLastMinute
 	textHottest
 	textCleanupLink
 	textConnectionsLink
-	textDistribution
 	textMeasuring
 	textBatteryMissing
-	textStateTitle
 	textBattery
 	textBatteryPower
-	textIndicatorsTitle
 	textDashboardTitle
 	textSystemPower
 	textTrayHidden
 	textTrayTitle
 	textPreviewTitle
 	textLoading
+	textCpuIdle
+	textLoadAverage
+	textPeakShort
+	textSensors
+	textProcesses
+	textCores
+	textCpuTemperature
+	textInterfaces
+	textAverageShort
 	numTexts
 )
 
@@ -232,7 +225,6 @@ var keyOfText = [numTexts]string{
 	"memoryApp",
 	"memoryWired",
 	"memoryCompressed",
-	"memoryCached",
 	"memoryAvailable",
 	"memorySwap",
 	"networkThroughput",
@@ -244,8 +236,6 @@ var keyOfText = [numTexts]string{
 	"diskWrite",
 	"temperatureHighest",
 	"temperatureNone",
-	"topDisk",
-	"topNetwork",
 	"ratesNone",
 	"graphicsPower",
 	"graphicsHeat",
@@ -260,41 +250,39 @@ var keyOfText = [numTexts]string{
 	"rendererUse",
 	"freeVideo",
 	"efficiencyShort",
-	"loadShort",
 	"fanSpeed",
-	"perCoreNote",
-	"uploadRateShort",
-	"downloadRateShort",
 	"allProcesses",
 	"sharedVideo",
 	"pressureTitle",
-	"leadersTitle",
-	"availableTotal",
-	"graphicsModel",
 	"allocatedVideo",
 	"usedTotal",
 	"cyclesShort",
 	"openApp",
 	"usedGraphics",
-	"noData",
 	"capacityShort",
 	"lastMinute",
 	"hottest",
 	"cleanupLink",
 	"connectionsLink",
-	"distribution",
 	"measuring",
 	"batteryMissing",
-	"stateTitle",
 	"battery",
 	"batteryPower",
-	"indicatorsTitle",
 	"dashboardTitle",
 	"systemPower",
 	"trayHidden",
 	"trayTitle",
 	"previewTitle",
 	"loading",
+	"cpuIdle",
+	"loadAverage",
+	"peakShort",
+	"sensors",
+	"processes",
+	"cores",
+	"cpuTemperature",
+	"interfaces",
+	"averageShort",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -328,7 +316,6 @@ Critical pressure
 App
 Wired
 Compressed
-Cached
 Available
 Swap
 Network throughput
@@ -340,8 +327,6 @@ Read
 Write
 Highest temperature
 No temperature sensor readings
-Apps that read and write the most
-Apps with the most network traffic
 No speeds measured yet
 GPU power
 GPU temperature
@@ -356,41 +341,39 @@ Reading GPU…
 Renderer
 Free video memory
 Efficiency
-Load · 1 / 5 / 15 min
 Fan speed
-100% = 1 core
-↑  Upload
-↓  Download
 Processes
 Shared memory
 Pressure
-Top processes
-Free / Total
-GPU
 Allocated memory
 Used / Total
 Cycle count
 Open Spruce
 Video memory
-No data
 Max capacity
 Last min
 Peak
 Review cleanup
 Connections
-CPU cores
 Measuring…
 No battery
-Status
 Battery
 Battery power
-Metrics
 Overview
 System power
 All indicators hidden
 Menu bar settings
 Menu bar preview
 Loading
+Idle
+Load average
+Peak
+Sensors
+Processes
+Cores
+CPU temperature
+Interfaces
+Average
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
@@ -424,7 +407,6 @@ Spruceを終了
 アプリ
 確保済み
 圧縮
-キャッシュ
 使用可能
 スワップ
 ネットワークの通信速度
@@ -436,8 +418,6 @@ Spruceを終了
 書き込み
 最高温度
 温度センサーの値がありません
-読み書きの多いアプリ
-通信量の多いアプリ
 速度はまだ測定されていません
 GPUの電力
 GPUの温度
@@ -452,41 +432,39 @@ GPUを読み取り中…
 レンダラー
 GPUメモリの空き
 高効率コア
-負荷 · 1 / 5 / 15分
 ファンの回転数
-100% = 1コア
-↑  アップロード
-↓  ダウンロード
 すべてのプロセス
 共有メモリ
 メモリプレッシャー
-使用量上位のプロセス
-空き  /  合計
-GPU
 割り当て済みのメモリ
 使用中  /  合計
 充放電回数
 Spruceを開く
 GPUメモリの使用量
-データなし
 最大容量
 過去1分間
 最高温度
 クリーンアップの提案を表示
 接続を表示
-CPUコア
 測定中…
 バッテリーなし
-状態
 バッテリー
 バッテリーの電力
-指標
 システムの概要
 システムの電力
 すべてのインジケータが非表示です
 メニューバーの設定
 メニューバーのプレビュー
 読み込み中
+アイドル
+平均負荷
+最大
+センサー
+プロセス
+コア
+CPU温度
+ネットワークインターフェイス
+平均
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
@@ -520,7 +498,6 @@ Spruce 종료
 앱
 와이어드
 압축됨
-캐시됨
 사용 가능
 스왑
 네트워크 처리량
@@ -532,8 +509,6 @@ Spruce 종료
 쓰기
 최고 온도
 온도 센서 값 없음
-디스크 읽기/쓰기가 가장 많은 앱
-네트워크 트래픽이 가장 많은 앱
 아직 측정된 속도 없음
 GPU 전력
 GPU 온도
@@ -548,41 +523,39 @@ GPU 읽는 중…
 렌더러
 남은 GPU 메모리
 효율 코어
-부하 · 1 / 5 / 15분
 팬 속도
-100% = 코어 1개
-↑  업로드
-↓  다운로드
 모든 프로세스
 공유 메모리
 메모리 압력
-사용량 상위 프로세스
-남음  /  전체
-GPU
 할당된 메모리
 사용됨  /  전체
 사이클 수
 Spruce 열기
 GPU 메모리 사용량
-데이터 없음
 최대 용량
 최근 1분
 최고 온도
 정리 추천 보기
 연결 보기
-CPU 코어
 측정 중…
 배터리 없음
-상태
 배터리
 배터리 전력
-지표
 시스템 개요
 시스템 전력
 모든 표시기가 숨겨짐
 메뉴 막대 설정
 메뉴 막대 미리보기
 불러오는 중
+유휴
+평균 부하
+최대
+센서
+프로세스
+코어
+CPU 온도
+네트워크 인터페이스
+평균
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -616,7 +589,6 @@ CPU
 App
 不可换出
 压缩
-缓存
 可用
 交换空间
 网络吞吐
@@ -628,8 +600,6 @@ App
 写入
 最高温度
 未读取到温度传感器
-磁盘读写最高的应用
-网络流量最高的应用
 暂无速率数据
 GPU 功耗
 GPU 温度
@@ -644,41 +614,39 @@ GPU 温度
 渲染
 空闲显存
 能效核
-负载 · 1 / 5 / 15 分钟
 风扇转速
-100% = 1 个核心
-↑  上传
-↓  下载
 全部进程
 共享显存
 内存压力
-占用最高的进程
-可用  /  总量
-图形处理器
 已分配显存
 已用  /  总量
 循环次数
 打开 Spruce
 显存占用
-暂无数据
 最大容量
 最近 1 分钟
 最高温
 查看清理建议
 查看连接
-核心分布
 正在测量…
 此设备没有电池
-状态
 电池
 电池功率
-监控指标
 系统概览
 系统输入
 菜单栏已隐藏
 菜单栏设置
 菜单栏预览
 读取中
+空闲
+系统负载
+峰值
+传感器
+进程
+核心
+CPU 温度
+网络接口
+平均
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
@@ -712,7 +680,6 @@ CPU
 App
 系統核心
 已壓縮
-快取
 可用
 交換空間
 網路流量
@@ -724,8 +691,6 @@ App
 寫入
 最高溫度
 沒有溫度感測器的讀數
-磁碟讀寫量最高的 App
-網路流量最高的 App
 還沒有測得速度
 GPU 功率
 GPU 溫度
@@ -740,41 +705,39 @@ App
 繪製
 可用的 GPU 記憶體
 節能核心
-負載 · 1 / 5 / 15 分鐘
 風扇轉速
-100% = 1 個核心
-↑  上傳
-↓  下載
 所有處理程序
 共用記憶體
 記憶體壓力
-用量最高的處理程序
-可用  /  總量
-GPU
 已配置的記憶體
 已使用  /  總量
 循環次數
 打開 Spruce
 GPU 記憶體用量
-沒有資料
 最大容量
 最近 1 分鐘
 最高溫度
 查看清理建議
 查看連線
-CPU 核心
 正在測量…
 沒有電池
-狀態
 電池
 電池功率
-監測項目
 系統概覽
 系統功率
 所有指示器都已隱藏
 選單列設定
 選單列預覽
 正在讀取
+閒置
+系統負載
+峰值
+感測器
+程序
+核心
+CPU 溫度
+網路介面
+平均
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -866,10 +829,9 @@ func init() {
 		i18n.MessageSpec{Key: "uptimeMinutes", Params: []i18n.Param{{Name: "minutes", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "diskFreeUnit", Params: []i18n.Param{{Name: "unit", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "diskUsed", Params: []i18n.Param{{Name: "used", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "averagePeak", Params: []i18n.Param{{Name: "average", Kind: i18n.ParamString}, {Name: "peak", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "logicalCount", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "inspectProcess", Params: []i18n.Param{{Name: "pid", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "missingMetric", Params: []i18n.Param{{Name: "metric", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "peakLoad", Params: []i18n.Param{{Name: "load", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -942,17 +904,14 @@ func Supply(lang string, t Translation) {
 	if t.DiskUsed != nil {
 		s.DiskUsed = t.DiskUsed
 	}
-	if t.AveragePeak != nil {
-		s.AveragePeak = t.AveragePeak
-	}
-	if t.LogicalCount != nil {
-		s.LogicalCount = t.LogicalCount
-	}
 	if t.InspectProcess != nil {
 		s.InspectProcess = t.InspectProcess
 	}
 	if t.MissingMetric != nil {
 		s.MissingMetric = t.MissingMetric
+	}
+	if t.PeakLoad != nil {
+		s.PeakLoad = t.PeakLoad
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1781,13 +1740,6 @@ func MemoryCompressed(cx *core.Scope) string { return textFor(cx, textMemoryComp
 // MemoryCompressed is the package's MemoryCompressed in the language of msgs.
 func (msgs Messages) MemoryCompressed() string { return msgs.text(textMemoryCompressed) }
 
-// MemoryCached says "Cached"
-// in the language the app shows under cx.
-func MemoryCached(cx *core.Scope) string { return textFor(cx, textMemoryCached) }
-
-// MemoryCached is the package's MemoryCached in the language of msgs.
-func (msgs Messages) MemoryCached() string { return msgs.text(textMemoryCached) }
-
 // MemoryAvailable says "Available"
 // in the language the app shows under cx.
 func MemoryAvailable(cx *core.Scope) string { return textFor(cx, textMemoryAvailable) }
@@ -1971,126 +1923,12 @@ func TemperatureNone(cx *core.Scope) string { return textFor(cx, textTemperature
 // TemperatureNone is the package's TemperatureNone in the language of msgs.
 func (msgs Messages) TemperatureNone() string { return msgs.text(textTemperatureNone) }
 
-// TopDisk says "Apps that read and write the most"
-// in the language the app shows under cx.
-func TopDisk(cx *core.Scope) string { return textFor(cx, textTopDisk) }
-
-// TopDisk is the package's TopDisk in the language of msgs.
-func (msgs Messages) TopDisk() string { return msgs.text(textTopDisk) }
-
-// TopNetwork says "Apps with the most network traffic"
-// in the language the app shows under cx.
-func TopNetwork(cx *core.Scope) string { return textFor(cx, textTopNetwork) }
-
-// TopNetwork is the package's TopNetwork in the language of msgs.
-func (msgs Messages) TopNetwork() string { return msgs.text(textTopNetwork) }
-
 // RatesNone says "No speeds measured yet"
 // in the language the app shows under cx.
 func RatesNone(cx *core.Scope) string { return textFor(cx, textRatesNone) }
 
 // RatesNone is the package's RatesNone in the language of msgs.
 func (msgs Messages) RatesNone() string { return msgs.text(textRatesNone) }
-
-// AveragePeak says "Avg {average}   Peak {peak}"
-// in the language the app shows under cx.
-func AveragePeak(cx *core.Scope, average string, peak string) string {
-	return For(cx).AveragePeak(average, peak)
-}
-
-// AveragePeak is the package's AveragePeak in the language of msgs.
-func (msgs Messages) AveragePeak(average string, peak string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AveragePeak(average, peak))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "averagePeak", average, peak); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].AveragePeak; f != nil {
-					return f(average, peak)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "averagePeak", average, peak); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].AveragePeak; f != nil {
-					return f(average, peak)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Avg " + msgs.arg(average) + "   Peak " + msgs.arg(peak)
-		case "ja":
-			return "平均 " + average + "   ピーク " + peak
-		case "ko":
-			return "평균 " + average + "   최고 " + peak
-		case "zh-Hans":
-			return "平均 " + average + "   峰值 " + peak
-		case "zh-Hant":
-			return "平均 " + average + "   峰值 " + peak
-		}
-	}
-}
-
-// LogicalCount says "{n, number, ::group-off} logical cores"
-// in the language the app shows under cx.
-func LogicalCount(cx *core.Scope, n int) string { return For(cx).LogicalCount(n) }
-
-// LogicalCount is the package's LogicalCount in the language of msgs.
-func (msgs Messages) LogicalCount(n int) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LogicalCount(n))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "logicalCount", n); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].LogicalCount; f != nil {
-					return f(n)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "logicalCount", n); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].LogicalCount; f != nil {
-					return f(n)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(i18n.FormatNumberSkeleton("en", float64(n), "group-off")) + " logical cores"
-		case "ja":
-			return "論理コア " + i18n.FormatNumberSkeleton("ja", float64(n), "group-off") + "個"
-		case "ko":
-			return "논리 코어 " + i18n.FormatNumberSkeleton("ko", float64(n), "group-off") + "개"
-		case "zh-Hans":
-			return i18n.FormatNumberSkeleton("zh-Hans", float64(n), "group-off") + " 个逻辑核心"
-		case "zh-Hant":
-			return i18n.FormatNumberSkeleton("zh-Hant", float64(n), "group-off") + " 個邏輯核心"
-		}
-	}
-}
 
 // InspectProcess says "Inspect process · PID {pid}"
 // in the language the app shows under cx.
@@ -2281,40 +2119,12 @@ func EfficiencyShort(cx *core.Scope) string { return textFor(cx, textEfficiencyS
 // EfficiencyShort is the package's EfficiencyShort in the language of msgs.
 func (msgs Messages) EfficiencyShort() string { return msgs.text(textEfficiencyShort) }
 
-// LoadShort says "Load · 1 / 5 / 15 min"
-// in the language the app shows under cx.
-func LoadShort(cx *core.Scope) string { return textFor(cx, textLoadShort) }
-
-// LoadShort is the package's LoadShort in the language of msgs.
-func (msgs Messages) LoadShort() string { return msgs.text(textLoadShort) }
-
 // FanSpeed says "Fan speed"
 // in the language the app shows under cx.
 func FanSpeed(cx *core.Scope) string { return textFor(cx, textFanSpeed) }
 
 // FanSpeed is the package's FanSpeed in the language of msgs.
 func (msgs Messages) FanSpeed() string { return msgs.text(textFanSpeed) }
-
-// PerCoreNote says "100% = 1 core"
-// in the language the app shows under cx.
-func PerCoreNote(cx *core.Scope) string { return textFor(cx, textPerCoreNote) }
-
-// PerCoreNote is the package's PerCoreNote in the language of msgs.
-func (msgs Messages) PerCoreNote() string { return msgs.text(textPerCoreNote) }
-
-// UploadRateShort says "↑  Upload"
-// in the language the app shows under cx.
-func UploadRateShort(cx *core.Scope) string { return textFor(cx, textUploadRateShort) }
-
-// UploadRateShort is the package's UploadRateShort in the language of msgs.
-func (msgs Messages) UploadRateShort() string { return msgs.text(textUploadRateShort) }
-
-// DownloadRateShort says "↓  Download"
-// in the language the app shows under cx.
-func DownloadRateShort(cx *core.Scope) string { return textFor(cx, textDownloadRateShort) }
-
-// DownloadRateShort is the package's DownloadRateShort in the language of msgs.
-func (msgs Messages) DownloadRateShort() string { return msgs.text(textDownloadRateShort) }
 
 // AllProcesses says "Processes"
 // in the language the app shows under cx.
@@ -2336,27 +2146,6 @@ func PressureTitle(cx *core.Scope) string { return textFor(cx, textPressureTitle
 
 // PressureTitle is the package's PressureTitle in the language of msgs.
 func (msgs Messages) PressureTitle() string { return msgs.text(textPressureTitle) }
-
-// LeadersTitle says "Top processes"
-// in the language the app shows under cx.
-func LeadersTitle(cx *core.Scope) string { return textFor(cx, textLeadersTitle) }
-
-// LeadersTitle is the package's LeadersTitle in the language of msgs.
-func (msgs Messages) LeadersTitle() string { return msgs.text(textLeadersTitle) }
-
-// AvailableTotal says "Free / Total"
-// in the language the app shows under cx.
-func AvailableTotal(cx *core.Scope) string { return textFor(cx, textAvailableTotal) }
-
-// AvailableTotal is the package's AvailableTotal in the language of msgs.
-func (msgs Messages) AvailableTotal() string { return msgs.text(textAvailableTotal) }
-
-// GraphicsModel says "GPU"
-// in the language the app shows under cx.
-func GraphicsModel(cx *core.Scope) string { return textFor(cx, textGraphicsModel) }
-
-// GraphicsModel is the package's GraphicsModel in the language of msgs.
-func (msgs Messages) GraphicsModel() string { return msgs.text(textGraphicsModel) }
 
 // AllocatedVideo says "Allocated memory"
 // in the language the app shows under cx.
@@ -2393,13 +2182,6 @@ func UsedGraphics(cx *core.Scope) string { return textFor(cx, textUsedGraphics) 
 // UsedGraphics is the package's UsedGraphics in the language of msgs.
 func (msgs Messages) UsedGraphics() string { return msgs.text(textUsedGraphics) }
 
-// NoData says "No data"
-// in the language the app shows under cx.
-func NoData(cx *core.Scope) string { return textFor(cx, textNoData) }
-
-// NoData is the package's NoData in the language of msgs.
-func (msgs Messages) NoData() string { return msgs.text(textNoData) }
-
 // CapacityShort says "Max capacity"
 // in the language the app shows under cx.
 func CapacityShort(cx *core.Scope) string { return textFor(cx, textCapacityShort) }
@@ -2435,13 +2217,6 @@ func ConnectionsLink(cx *core.Scope) string { return textFor(cx, textConnections
 // ConnectionsLink is the package's ConnectionsLink in the language of msgs.
 func (msgs Messages) ConnectionsLink() string { return msgs.text(textConnectionsLink) }
 
-// Distribution says "CPU cores"
-// in the language the app shows under cx.
-func Distribution(cx *core.Scope) string { return textFor(cx, textDistribution) }
-
-// Distribution is the package's Distribution in the language of msgs.
-func (msgs Messages) Distribution() string { return msgs.text(textDistribution) }
-
 // Measuring says "Measuring…"
 // in the language the app shows under cx.
 func Measuring(cx *core.Scope) string { return textFor(cx, textMeasuring) }
@@ -2456,13 +2231,6 @@ func BatteryMissing(cx *core.Scope) string { return textFor(cx, textBatteryMissi
 // BatteryMissing is the package's BatteryMissing in the language of msgs.
 func (msgs Messages) BatteryMissing() string { return msgs.text(textBatteryMissing) }
 
-// StateTitle says "Status"
-// in the language the app shows under cx.
-func StateTitle(cx *core.Scope) string { return textFor(cx, textStateTitle) }
-
-// StateTitle is the package's StateTitle in the language of msgs.
-func (msgs Messages) StateTitle() string { return msgs.text(textStateTitle) }
-
 // Battery says "Battery"
 // in the language the app shows under cx.
 func Battery(cx *core.Scope) string { return textFor(cx, textBattery) }
@@ -2476,13 +2244,6 @@ func BatteryPower(cx *core.Scope) string { return textFor(cx, textBatteryPower) 
 
 // BatteryPower is the package's BatteryPower in the language of msgs.
 func (msgs Messages) BatteryPower() string { return msgs.text(textBatteryPower) }
-
-// IndicatorsTitle says "Metrics"
-// in the language the app shows under cx.
-func IndicatorsTitle(cx *core.Scope) string { return textFor(cx, textIndicatorsTitle) }
-
-// IndicatorsTitle is the package's IndicatorsTitle in the language of msgs.
-func (msgs Messages) IndicatorsTitle() string { return msgs.text(textIndicatorsTitle) }
 
 // DashboardTitle says "Overview"
 // in the language the app shows under cx.
@@ -2525,3 +2286,121 @@ func Loading(cx *core.Scope) string { return textFor(cx, textLoading) }
 
 // Loading is the package's Loading in the language of msgs.
 func (msgs Messages) Loading() string { return msgs.text(textLoading) }
+
+// CpuIdle says "Idle"
+// in the language the app shows under cx.
+//
+// The share of the processor that nothing uses.
+func CpuIdle(cx *core.Scope) string { return textFor(cx, textCpuIdle) }
+
+// CpuIdle is the package's CpuIdle in the language of msgs.
+func (msgs Messages) CpuIdle() string { return msgs.text(textCpuIdle) }
+
+// LoadAverage says "Load average"
+// in the language the app shows under cx.
+func LoadAverage(cx *core.Scope) string { return textFor(cx, textLoadAverage) }
+
+// LoadAverage is the package's LoadAverage in the language of msgs.
+func (msgs Messages) LoadAverage() string { return msgs.text(textLoadAverage) }
+
+// PeakLoad says "Peak load {load}"
+// in the language the app shows under cx.
+//
+// The highest load average that the chart shows; load is a number such as 4.2.
+func PeakLoad(cx *core.Scope, load string) string { return For(cx).PeakLoad(load) }
+
+// PeakLoad is the package's PeakLoad in the language of msgs.
+func (msgs Messages) PeakLoad(load string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PeakLoad(load))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "peakLoad", load); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PeakLoad; f != nil {
+					return f(load)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "peakLoad", load); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PeakLoad; f != nil {
+					return f(load)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Peak load " + msgs.arg(load)
+		case "ja":
+			return "最大負荷 " + load
+		case "ko":
+			return "최대 부하 " + load
+		case "zh-Hans":
+			return "峰值负载 " + load
+		case "zh-Hant":
+			return "峰值負載 " + load
+		}
+	}
+}
+
+// PeakShort says "Peak"
+// in the language the app shows under cx.
+//
+// Before an arrow or Read or Write, over the highest rate that the chart shows.
+func PeakShort(cx *core.Scope) string { return textFor(cx, textPeakShort) }
+
+// PeakShort is the package's PeakShort in the language of msgs.
+func (msgs Messages) PeakShort() string { return msgs.text(textPeakShort) }
+
+// Sensors says "Sensors"
+// in the language the app shows under cx.
+func Sensors(cx *core.Scope) string { return textFor(cx, textSensors) }
+
+// Sensors is the package's Sensors in the language of msgs.
+func (msgs Messages) Sensors() string { return msgs.text(textSensors) }
+
+// Processes says "Processes"
+// in the language the app shows under cx.
+func Processes(cx *core.Scope) string { return textFor(cx, textProcesses) }
+
+// Processes is the package's Processes in the language of msgs.
+func (msgs Messages) Processes() string { return msgs.text(textProcesses) }
+
+// Cores says "Cores"
+// in the language the app shows under cx.
+func Cores(cx *core.Scope) string { return textFor(cx, textCores) }
+
+// Cores is the package's Cores in the language of msgs.
+func (msgs Messages) Cores() string { return msgs.text(textCores) }
+
+// CpuTemperature says "CPU temperature"
+// in the language the app shows under cx.
+func CpuTemperature(cx *core.Scope) string { return textFor(cx, textCpuTemperature) }
+
+// CpuTemperature is the package's CpuTemperature in the language of msgs.
+func (msgs Messages) CpuTemperature() string { return msgs.text(textCpuTemperature) }
+
+// Interfaces says "Interfaces"
+// in the language the app shows under cx.
+func Interfaces(cx *core.Scope) string { return textFor(cx, textInterfaces) }
+
+// Interfaces is the package's Interfaces in the language of msgs.
+func (msgs Messages) Interfaces() string { return msgs.text(textInterfaces) }
+
+// AverageShort says "Average"
+// in the language the app shows under cx.
+func AverageShort(cx *core.Scope) string { return textFor(cx, textAverageShort) }
+
+// AverageShort is the package's AverageShort in the language of msgs.
+func (msgs Messages) AverageShort() string { return msgs.text(textAverageShort) }

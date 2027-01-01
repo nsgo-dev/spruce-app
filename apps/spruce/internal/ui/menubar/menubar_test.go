@@ -72,36 +72,32 @@ func TestCoreGroupAverages(t *testing.T) {
 	}
 }
 
-func TestMatrixSeriesBuilders(t *testing.T) {
-	c := colorsFor(kit.LightPalette)
+func TestChartBands(t *testing.T) {
+	l := lookOf(kit.LightPalette)
 	samples := []sysinfo.Vitals{
+		{},
 		{
-			CPU:     &sysinfo.CPUStats{Percent: 80, UserPercent: 60, SystemPercent: 20},
+			CPU:     &sysinfo.CPUStats{Percent: 80, UserPercent: 60, SystemPercent: 20, PerCore: []float64{70, 90}},
 			Memory:  &sysinfo.MemoryStats{Total: 1000, Used: 700, App: 300, Wired: 200, Compressed: 200},
-			Network: &sysinfo.NetworkIO{DownloadPerSec: 6000, UploadPerSec: 2000},
-			DiskIO:  &sysinfo.DiskIO{ReadPerSec: 8000, WritePerSec: 2000},
+			Network: &sysinfo.NetworkIO{DownloadPerSec: 6000, UploadPerSec: 2048},
 		},
 	}
-
-	cpuS := cpuMatrixSeries(samples, c)
-	if len(cpuS) != 2 || math.Abs(cpuS[0].Values[0]-0.2) > 1e-9 || math.Abs(cpuS[1].Values[0]-0.6) > 1e-9 {
-		t.Fatalf("cpuMatrixSeries = %+v", cpuS)
+	check := func(name string, bands []band, want ...float64) {
+		t.Helper()
+		if len(bands) != len(want) {
+			t.Fatalf("%s has %d bands", name, len(bands))
+		}
+		for i, b := range bands {
+			if !math.IsNaN(b.values[0]) || math.Abs(b.values[1]-want[i]) > 1e-9 {
+				t.Errorf("%s band %d is %v, want a gap and %v", name, i, b.values, want[i])
+			}
+		}
 	}
-
-	memS := memoryMatrixSeries(samples, c)
-	if len(memS) != 3 || math.Abs(memS[0].Values[0]-0.2) > 1e-9 || math.Abs(memS[1].Values[0]-0.2) > 1e-9 || math.Abs(memS[2].Values[0]-0.3) > 1e-9 {
-		t.Fatalf("memoryMatrixSeries = %+v", memS)
-	}
-
-	netS := networkMatrixSeries(samples, c)
-	if len(netS) != 2 || math.Abs(netS[0].Values[0]-0.25) > 1e-9 || math.Abs(netS[1].Values[0]-0.75) > 1e-9 {
-		t.Fatalf("networkMatrixSeries = %+v", netS)
-	}
-
-	diskS := diskMatrixSeries(samples, c)
-	if len(diskS) != 2 || math.Abs(diskS[0].Values[0]-0.2) > 1e-9 || math.Abs(diskS[1].Values[0]-0.8) > 1e-9 {
-		t.Fatalf("diskMatrixSeries = %+v", diskS)
-	}
+	check("CPU", cpuBands(samples, l), .6, .2)
+	check("memory", memoryBands(samples, l), .3, .2, .2)
+	check("core", []band{{values: coreValues(samples, 1)}}, .9)
+	// Each direction has its own scale, and a slow one does not fill it.
+	check("network", []band{{values: flowValues(samples, KindNetwork, true)}, {values: flowValues(samples, KindNetwork, false)}}, 1, .5)
 }
 
 func TestAppendVitalsCapsHistory(t *testing.T) {
@@ -117,12 +113,25 @@ func TestAppendVitalsCapsHistory(t *testing.T) {
 	}
 }
 
+// A process table per sample would hold megabytes for charts that never read it.
+func TestHistoryKeepsOneProcessTable(t *testing.T) {
+	var ring []sysinfo.Vitals
+	for i := range 3 {
+		ring = appendVitals(ring, sysinfo.Vitals{At: time.Unix(int64(i), 0), CPU: &sysinfo.CPUStats{}, Processes: &sysinfo.ProcessLists{}, Interfaces: []sysinfo.Interface{{}}})
+	}
+	for i, v := range ring {
+		if last := i == 2; (v.Processes != nil) != last || (v.Interfaces != nil) != last || v.CPU == nil {
+			t.Errorf("sample %d: %+v", i, v)
+		}
+	}
+}
+
 func TestHistoryAfterSleep(t *testing.T) {
 	now := time.Now()
-	ring := []sysinfo.Vitals{{At: now.Add(-2 * time.Hour)}, {At: now.Add(-time.Minute)}, {At: now.Add(-2 * time.Second)}}
+	ring := []sysinfo.Vitals{{At: now.Add(-2 * time.Hour)}, {At: now.Add(-historySpan)}, {At: now.Add(-2 * time.Second)}}
 	got := appendVitals(ring, sysinfo.Vitals{At: now})
 	if len(got) != 2 || !got[0].At.Equal(ring[2].At) || !got[1].At.Equal(now) {
-		t.Fatal("expected only the last minute")
+		t.Fatal("expected only what the charts span")
 	}
 }
 
@@ -175,13 +184,13 @@ func TestRenderTrayPresentation(t *testing.T) {
 }
 
 // A sample without the counter is a gap in the chart, not a reading of zero.
-func TestMetricSeriesKeepsGaps(t *testing.T) {
+func TestMetricValuesKeepGaps(t *testing.T) {
 	samples := []sysinfo.Vitals{{CPU: &sysinfo.CPUStats{Percent: 40}}, {}, {CPU: &sysinfo.CPUStats{}}}
-	values := metricSeries(samples, KindCPU, 0, maxHistory)[0].Values
+	values := metricValues(samples, KindCPU, maxHistory)
 	if len(values) != 3 || values[0] != .4 || !math.IsNaN(values[1]) || values[2] != 0 {
 		t.Errorf("series %v", values)
 	}
-	if got := metricSeries(samples, KindCPU, 0, 2)[0].Values; len(got) != 2 {
+	if got := metricValues(samples, KindCPU, 2); len(got) != 2 {
 		t.Errorf("a span of two holds %v", got)
 	}
 }
@@ -236,10 +245,10 @@ func startPanels(t *testing.T, opts ...nsgotest.Option) *nsgotest.App {
 			TestID: "panels",
 			Style:  core.Style{Width: core.Pt(360), Gap: 8},
 			Children: []core.Node{
-				detailPanel(cx, st, KindCPU, nil),
-				detailPanel(cx, st, KindMemory, nil),
-				detailPanel(cx, st, KindNetwork, nil),
-				detailPanel(cx, st, KindDisk, nil),
+				monitorPanel(cx, st, KindCPU, Config{}, nil),
+				monitorPanel(cx, st, KindMemory, Config{}, nil),
+				monitorPanel(cx, st, KindNetwork, Config{}, nil),
+				monitorPanel(cx, st, KindDisk, Config{}, nil),
 			},
 		}
 	}, append([]nsgotest.Option{nsgotest.Size(360, 1800)}, opts...)...)
@@ -344,21 +353,17 @@ func TestStrainedReadings(t *testing.T) {
 		}
 		return list
 	}
-	low := []sysinfo.Vitals{{Battery: &sysinfo.BatteryStats{Present: true, State: sysinfo.BatteryDischarging, Percent: 8}}}
 	for _, c := range []struct {
 		name string
-		kind Kind
 		list []sysinfo.Vitals
 		want bool
 	}{
-		{"a busy moment", KindCPU, cpu(20, 20, 20, 20, 100), false},
-		{"ten busy seconds", KindCPU, cpu(20, 95, 100, 100, 91, 100), true},
-		{"the first samples", KindCPU, cpu(100, 100), false},
-		{"nearly empty", KindBattery, low, true},
-		{"no reading", KindBattery, nil, false},
-		{"full memory", KindMemory, []sysinfo.Vitals{{Memory: &sysinfo.MemoryStats{Percent: 99}}}, false},
+		{"a busy moment", cpu(20, 20, 20, 20, 100), false},
+		{"ten busy seconds", cpu(20, 95, 100, 100, 91, 100), true},
+		{"the first samples", cpu(100, 100), false},
+		{"no reading", make([]sysinfo.Vitals, 6), false},
 	} {
-		if got := strained(c.kind, c.list); got != c.want {
+		if got := strained(c.list); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
 		}
 	}

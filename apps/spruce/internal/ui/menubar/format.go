@@ -13,7 +13,9 @@ import (
 
 const (
 	minRateScale = 4096.0 // 4 KB/s floor so idle network/disk doesn't magnify noise
-	maxHistory   = 30
+	// maxHistory is how many samples the charts span, about four minutes, and historySpan is how old one may be.
+	maxHistory  = 120
+	historySpan = 4*time.Minute + 10*time.Second
 )
 
 // splitBytes splits format.Bytes output ("23.8 GB") into its number ("23.8") and unit ("GB").
@@ -84,114 +86,62 @@ func coreGroupAverages(perCore []float64, effCount, perfCount int) (effAvg, perf
 	return effSum / float64(effCount), perfSum / float64(perfCount), true
 }
 
-// cpuMatrixSeries builds stacked system (bottom) + user (top) series for the CPU chart.
-func cpuMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySeries {
-	sysVals := make([]float64, len(samples))
-	usrVals := make([]float64, len(samples))
+// cpuBands are the apps' share of the processor and the system's on top of it.
+func cpuBands(samples []sysinfo.Vitals, l look) []band {
+	user, system := make([]float64, len(samples)), make([]float64, len(samples))
 	for i, v := range samples {
-		if v.CPU == nil {
-			sysVals[i], usrVals[i] = math.NaN(), math.NaN()
-			continue
-		}
-		if v.CPU.UserPercent > 0 || v.CPU.SystemPercent > 0 {
-			sysVals[i] = clamp01(v.CPU.SystemPercent / 100)
-			usrVals[i] = clamp01(v.CPU.UserPercent / 100)
-		} else {
-			usrVals[i] = clamp01(v.CPU.Percent / 100)
+		switch {
+		case v.CPU == nil:
+			user[i], system[i] = math.NaN(), math.NaN()
+		case v.CPU.UserPercent > 0 || v.CPU.SystemPercent > 0:
+			user[i], system[i] = v.CPU.UserPercent/100, v.CPU.SystemPercent/100
+		default:
+			user[i] = v.CPU.Percent / 100
 		}
 	}
-	return []TelemetrySeries{
-		{Values: sysVals, Color: c.secondary},
-		{Values: usrVals, Color: c.primary},
-	}
+	return []band{{user, l.blue, l.blueFill}, {system, l.red, l.redFill}}
 }
 
-// memoryMatrixSeries builds stacked wired (bottom) + compressed (middle) + app (top) series for the Memory chart.
-func memoryMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySeries {
-	wiredVals := make([]float64, len(samples))
-	compVals := make([]float64, len(samples))
-	appVals := make([]float64, len(samples))
+// memoryBands are what the apps, the kernel and the compressor hold, in the order of the level beside the figure.
+func memoryBands(samples []sysinfo.Vitals, l look) []band {
+	app, wired, compressed := make([]float64, len(samples)), make([]float64, len(samples)), make([]float64, len(samples))
 	for i, v := range samples {
 		m := v.Memory
-		if m == nil || m.Total == 0 {
-			wiredVals[i], compVals[i], appVals[i] = math.NaN(), math.NaN(), math.NaN()
-			continue
-		}
-		tot := float64(m.Total)
-		if m.App > 0 || m.Wired > 0 || m.Compressed > 0 {
-			wiredVals[i] = clamp01(float64(m.Wired) / tot)
-			compVals[i] = clamp01(float64(m.Compressed) / tot)
-			appVals[i] = clamp01(float64(m.App) / tot)
-		} else {
-			appVals[i] = clamp01(float64(m.Used) / tot)
+		switch {
+		case m == nil || m.Total == 0:
+			app[i], wired[i], compressed[i] = math.NaN(), math.NaN(), math.NaN()
+		case m.App+m.Wired+m.Compressed > 0:
+			total := float64(m.Total)
+			app[i], wired[i], compressed[i] = float64(m.App)/total, float64(m.Wired)/total, float64(m.Compressed)/total
+		default:
+			app[i] = float64(m.Used) / float64(m.Total)
 		}
 	}
-	return []TelemetrySeries{
-		{Values: wiredVals, Color: c.secondary},
-		{Values: compVals, Color: c.compressed},
-		{Values: appVals, Color: c.primary},
-	}
+	return []band{{app, l.blue, l.blueFill}, {wired, l.red, l.redFill}, {compressed, l.violet, l.violetFill}}
 }
 
-// networkMatrixSeries builds stacked upload (bottom) + download (top) series normalized to the recent peak throughput.
-func networkMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySeries {
-	top := minRateScale
-	for _, v := range samples {
-		if v.Network != nil {
-			if sum := v.Network.DownloadPerSec + v.Network.UploadPerSec; sum > top {
-				top = sum
-			}
-		}
-	}
-	upVals := make([]float64, len(samples))
-	downVals := make([]float64, len(samples))
+// coreValues is the history of one logical core.
+func coreValues(samples []sysinfo.Vitals, core int) []float64 {
+	values := make([]float64, len(samples))
 	for i, v := range samples {
-		if v.Network == nil {
-			upVals[i], downVals[i] = math.NaN(), math.NaN()
-			continue
+		values[i] = math.NaN()
+		if v.CPU != nil && core < len(v.CPU.PerCore) {
+			values[i] = v.CPU.PerCore[core] / 100
 		}
-		upVals[i] = clamp01(v.Network.UploadPerSec / top)
-		downVals[i] = clamp01(v.Network.DownloadPerSec / top)
 	}
-	return []TelemetrySeries{
-		{Values: upVals, Color: c.secondary},
-		{Values: downVals, Color: c.primary},
-	}
+	return values
 }
 
-// diskMatrixSeries builds stacked write (bottom) + read (top) series normalized to the recent peak throughput.
-func diskMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySeries {
-	top := minRateScale
-	for _, v := range samples {
-		if v.DiskIO != nil {
-			if sum := v.DiskIO.ReadPerSec + v.DiskIO.WritePerSec; sum > top {
-				top = sum
-			}
-		}
-	}
-	writeVals := make([]float64, len(samples))
-	readVals := make([]float64, len(samples))
-	for i, v := range samples {
-		if v.DiskIO == nil {
-			writeVals[i], readVals[i] = math.NaN(), math.NaN()
-			continue
-		}
-		writeVals[i] = clamp01(v.DiskIO.WritePerSec / top)
-		readVals[i] = clamp01(v.DiskIO.ReadPerSec / top)
-	}
-	return []TelemetrySeries{
-		{Values: writeVals, Color: c.secondary},
-		{Values: readVals, Color: c.primary},
-	}
-}
-
-// Drop old samples after sleep or a sampling pause so one-minute peaks stay accurate.
+// appendVitals drops what is older than the charts show, also after sleep or a pause in the sampling, so that their peaks stay true. Only the latest sample keeps its processes and interfaces, which nothing reads from the others.
 func appendVitals(ring []sysinfo.Vitals, v sysinfo.Vitals) []sysinfo.Vitals {
-	for len(ring) > 0 && (len(ring) >= maxHistory || v.At.Sub(ring[0].At) >= time.Minute) {
+	for len(ring) > 0 && (len(ring) >= maxHistory || v.At.Sub(ring[0].At) >= historySpan) {
 		ring = ring[1:]
 	}
 	out := make([]sysinfo.Vitals, len(ring)+1)
 	copy(out, ring)
+	if n := len(ring); n > 0 {
+		out[n-1].Processes, out[n-1].Interfaces = nil, nil
+	}
 	out[len(ring)] = v
 	return out
 }

@@ -2,33 +2,31 @@ package menubar
 
 import (
 	"fmt"
-	"spruce/apps/spruce/internal/ui/menubar/locales"
 
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
+	"spruce/apps/spruce/internal/ui/pages/health"
 )
 
 var panelKinds = []Kind{KindDashboard, KindCPU, KindMemory, KindGPU, KindDisk, KindNetwork, KindTemperature, KindBattery}
 
-// metricInfo is how a metric is shown everywhere in the app.
-type metricInfo struct {
-	name, glyph string
-	tone        kit.Tone
-}
+// metricInfo is what a metric is called, in full and as the three letters that stand on end in the menu bar.
+type metricInfo struct{ name, mark string }
 
 func indicatorInfo(cx *core.Scope, k Kind) metricInfo {
 	return map[Kind]metricInfo{
-		KindDashboard:   {locales.For(cx).DashboardTitle(), "dashboard", kit.ToneBlue},
-		KindCPU:         {"CPU", "cpu", kit.ToneBlue},
-		KindMemory:      {locales.For(cx).Memory(), "memory", kit.ToneViolet},
-		KindGPU:         {"GPU", "gpu", kit.ToneBlue},
-		KindDisk:        {locales.For(cx).Disk(), "disk", kit.ToneCyan},
-		KindNetwork:     {locales.For(cx).Network(), "network", kit.ToneBlue},
-		KindTemperature: {locales.For(cx).Hottest(), "thermometer", kit.TonePink},
-		KindBattery:     {locales.For(cx).Battery(), "battery", kit.ToneGreen},
+		KindDashboard:   {name: locales.For(cx).DashboardTitle()},
+		KindCPU:         {"CPU", "CPU"},
+		KindMemory:      {locales.For(cx).Memory(), "MEM"},
+		KindGPU:         {"GPU", "GPU"},
+		KindDisk:        {locales.For(cx).Disk(), "SSD"},
+		KindNetwork:     {locales.For(cx).Network(), "NET"},
+		KindTemperature: {name: locales.For(cx).Hottest()},
+		KindBattery:     {name: locales.For(cx).Battery()},
 	}[k]
 }
 
@@ -85,123 +83,218 @@ func reading(k Kind, n float64) string {
 }
 func metricValue(k Kind, v *sysinfo.Vitals) string { return reading(k, scalar(k, v)) }
 
-// statusWidth leaves room for the largest reading at the tightest spacing.
-func statusWidth(k Kind, style string) core.Points {
-	flow := k == KindNetwork || k == KindDisk
-	switch style {
-	case settings.TrayStyleIcon:
-		if k == KindBattery {
-			return 27
-		}
-		return 29
-	case settings.TrayStyleChart:
-		return 52
-	case settings.TrayStyleTrend:
-		if flow {
-			return 88
-		}
-		return 66
-	}
-	switch {
-	case flow, k == KindTemperature:
-		return 53
-	case k == KindBattery:
-		return 65
-	}
-	return 60
+// The parts of an indicator, in points. The menu bar is 22 points high.
+const (
+	markWidth   = 6
+	frameHeight = 16
+	chartWidth  = 30
+	arrowWidth  = 6
+	partGap     = 3
+)
+
+// barLook is the colours of an indicator. The menu bar chooses its own foreground, whatever the window's appearance is.
+type barLook struct {
+	ink, faint, rim core.Color
+	look
 }
 
-var statusNames = map[Kind]string{KindCPU: "CPU", KindMemory: "MEM", KindGPU: "GPU", KindBattery: "BAT", KindTemperature: "TEMP"}
+func barLookOf(p kit.Palette) barLook {
+	b := barLook{ink: core.RGB(0x151518), look: lookOf(p)}
+	b.rim, b.blue, b.red = withAlpha(b.ink, .28), core.RGB(0x2f86f6), core.RGB(0xe8413a)
+	b.blueFill, b.redFill = b.blue, b.red
+	if p.Dark {
+		b.ink = core.RGB(0xffffff)
+		b.rim, b.blue, b.red = withAlpha(b.ink, .42), core.RGB(0x4b9dff), core.RGB(0xff5a50)
+		b.blueFill, b.redFill = b.blue, b.red
+	}
+	b.faint, b.grey = withAlpha(b.ink, .38), withAlpha(b.ink, .38)
+	return b
+}
 
-// batteryMark is the app's battery filled to its level, as the number beside it says.
-func batteryMark(st *state, ink core.Color) core.Node {
-	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(20), Height: core.Pt(16)}, Draw: func(d *core.Drawing, _ core.Size) {
-		d.SetLineWidth(1.2)
-		d.BeginPath().RoundRect(.6, 3.6, 16, 8.8, 2.8).SetStrokeColor(withAlpha(ink, .55)).Stroke()
-		d.BeginPath().RoundRectCorners(17.8, 6.2, 1.5, 3.6, 0, 1.5, 1.5, 0).SetFillColor(withAlpha(ink, .55)).Fill()
-		if n := scalar(KindBattery, st.latest()); n > 0 {
-			d.BeginPath().RoundRect(2.4, 5.4, max(2, 12.4*float32(clamp01(n/100))), 5.2, 1.4).SetFillColor(ink).Fill()
-		}
+// standing is a name of three letters under each other, which takes the least room beside a reading.
+func standing(name string, ink core.Color) core.Node {
+	letters := make([]core.Node, 0, len(name))
+	for _, r := range name {
+		letters = append(letters, core.View{Style: core.Style{Height: core.Pt(6), JustifyContent: core.JustifyCenter, AlignItems: core.AlignCenter}, Children: []core.Node{
+			core.Text{Content: string(r), MaxLines: 1, Style: core.Style{FontFamily: kit.FontSans(), FontSize: 6.5, FontWeight: kit.Bold, Color: ink, LineHeightMultiple: 1}},
+		}})
+	}
+	return core.View{AccessibilityElementsHidden: hidden, Style: core.Style{Width: core.Pt(markWidth), FlexShrink: core.NoShrink}, Children: letters}
+}
+
+// frame is a small instrument with a rim, and draw fills its inside.
+func frame(b barLook, width core.Points, draw func(d *core.Drawing, x, y, w, h float32)) core.Node {
+	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(width), Height: core.Pt(frameHeight), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, size core.Size) {
+		w, h := float32(size.Width), float32(size.Height)
+		d.Save().BeginPath().RoundRect(1, 1, w-2, h-2, 1).Clip()
+		draw(d, 1.5, 1.5, w-3, h-3)
+		d.Restore()
+		d.SetLineWidth(1).SetStrokeColor(b.rim).BeginPath().RoundRect(.5, .5, w-1, h-1, 2).Stroke()
 	}}
 }
 
-// levelMark is how full a metric is, beside its icon.
-func levelMark(st *state, k Kind, ink core.Color) core.Node {
-	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(4), Height: core.Pt(14)}, Draw: func(d *core.Drawing, _ core.Size) {
-		d.BeginPath().RoundRect(0, 0, 4, 14, 2).SetFillColor(withAlpha(ink, .28)).Fill()
-		values := metricSeries(st.samples.Get(), k, ink, 12)[0].Values
-		if len(values) == 0 {
+// gauge is a frame filled from the bottom.
+func gauge(b barLook, level func() float64, tint func() core.Color) core.Node {
+	return frame(b, 8, func(d *core.Drawing, x, y, w, h float32) {
+		if n := level(); n > 0 {
+			fill := max(1, h*float32(clamp01(n)))
+			d.SetFillColor(tint()).FillRect(x, y+h-fill, w, fill)
+		}
+	})
+}
+
+// batteryMark is a battery on end, filled to its charge.
+func batteryMark(st *state, b barLook) core.Node {
+	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(9), Height: core.Pt(17), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, _ core.Size) {
+		d.BeginPath().RoundRectCorners(2.5, 0, 4, 1.6, .8, .8, 0, 0).SetFillColor(b.ink).Fill()
+		d.SetLineWidth(1).SetStrokeColor(b.ink).BeginPath().RoundRect(.5, 2, 8, 14.5, 1.6).Stroke()
+		v := st.latest()
+		if v == nil || !hasBattery(v) {
 			return
 		}
-		level := 14 * float32(clamp01(values[len(values)-1]))
-		d.Save().BeginPath().RoundRect(0, 0, 4, 14, 2).Clip()
-		d.SetFillColor(ink).FillRect(0, 14-level, 4, level).Restore()
+		tint := b.ink
+		if health.BatteryLevel(*v.Battery) != health.LevelNormal {
+			tint = b.red
+		}
+		fill := max(1, 11.5*float32(clamp01(v.Battery.Percent/100)))
+		d.SetFillColor(tint).FillRect(2, 15-fill, 5, fill)
+	}}
+}
+
+// arrows show which way data moves now: up for what goes out, down for what comes in.
+func arrows(st *state, k Kind, b barLook) core.Node {
+	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(arrowWidth), Height: core.Pt(18), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, _ core.Size) {
+		tint := func(first bool, active core.Color) core.Color {
+			if flowRate(k, st.latest(), first) >= 1000 {
+				return active
+			}
+			return b.faint
+		}
+		d.BeginPath().MoveTo(0, 7).LineTo(3, 2).LineTo(6, 7).ClosePath().SetFillColor(tint(false, b.red)).Fill()
+		d.BeginPath().MoveTo(0, 11).LineTo(3, 16).LineTo(6, 11).ClosePath().SetFillColor(tint(true, b.blue)).Fill()
 	}}
 }
 
 type statusLayout struct{ font, space core.Points }
 
+// reserve is the room for the longest reading of k.
+func (l statusLayout) reserve(k Kind) core.Points {
+	if k == KindNetwork || k == KindDisk {
+		return 44 + l.font*4
+	}
+	return 37 + l.font*3
+}
+
 // width is fixed for a style, so that the neighbours never move as a reading changes.
 func (l statusLayout) width(k Kind, style string) core.Points {
-	w := statusWidth(k, style) + l.space
-	if style == settings.TrayStyleIcon || style == settings.TrayStyleChart {
-		return w
+	flow := k == KindNetwork || k == KindDisk
+	lead := core.Points(markWidth)
+	switch k {
+	case KindBattery:
+		lead = 9
+	case KindTemperature:
+		lead = 14
 	}
-	if k != KindNetwork && k != KindDisk {
-		w += l.font * 3
+	w := lead + l.space + 4
+	switch style {
+	case settings.TrayStyleIcon:
+		switch k {
+		case KindBattery:
+		case KindCPU:
+			w += partGap + 26
+		case KindNetwork:
+			w += partGap + arrowWidth
+		default:
+			w += partGap + 8
+		}
+	case settings.TrayStyleChart:
+		w += partGap + chartWidth
+	case settings.TrayStyleTrend:
+		w += partGap*2 + chartWidth + l.reserve(k)
+	default:
+		w += partGap + l.reserve(k)
+		if flow {
+			w += partGap + arrowWidth
+		}
 	}
-	return w
+	return max(w, lead)
 }
 
 func (l statusLayout) indicator(cx *core.Scope, k Kind, st *state, style string) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		// The menu bar chooses its own foreground, whatever the window's appearance is.
-		ink := core.RGB(0x151518)
-		if kit.PaletteOf(cx).Dark {
-			ink = core.RGB(0xffffff)
-		}
-		faint := withAlpha(ink, .62)
-		text := func(value func() string, size core.Points, weight core.FontWeight, tint core.Color) core.Text {
-			return core.Text{ContentFunc: value, MaxLines: 1, Style: core.Style{FontSize: size, FontWeight: weight, FontVariant: core.FontTabularNums, Color: tint, WhiteSpace: core.WhiteSpaceNoWrap, LineHeightMultiple: 1}}
-		}
-		number := func() string { return statusReading(k, st.latest()) }
-		chart := areaChart{Width: 26, Height: 16, Span: 12, Line: 1.3, Tint: ink, Series: func() []TelemetrySeries { return metricSeries(st.samples.Get(), k, ink, 12) }}
-		flows := func() core.Node {
-			var stack []core.Node
-			for _, first := range []bool{true, false} {
-				value := text(func() string { return flowValue(k, st.latest(), first) }, 10+min(0, l.font), kit.Semibold, ink)
-				line := horizontal(3, text(func() string { return flowSign(k, first) }, 9, kit.Semibold, faint), spacer(), value)
-				line.Style.Width = core.Pt(49 + min(0, l.font)*2)
-				stack = append(stack, line)
-			}
-			return core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: stack}
-		}
-		var mark core.Node = kit.Glyph{Name: indicatorInfo(cx, k).glyph, Size: 15, Color: ink}
-		if k == KindBattery {
-			mark = batteryMark(st, ink)
+		b := barLookOf(kit.PaletteOf(cx))
+		text := func(read func() string, size core.Points) core.Text {
+			return core.Text{ContentFunc: read, MaxLines: 1, Style: core.Style{FontSize: size, FontWeight: kit.Medium, FontVariant: core.FontTabularNums, Color: b.ink, WhiteSpace: core.WhiteSpaceNoWrap, LineHeightMultiple: 1}}
 		}
 		flow := k == KindNetwork || k == KindDisk
-		var nodes []core.Node
-		switch {
-		case style == settings.TrayStyleIcon && k == KindBattery:
-			nodes = []core.Node{mark}
-		case style == settings.TrayStyleIcon:
-			nodes = []core.Node{mark, levelMark(st, k, ink)}
-		case style == settings.TrayStyleChart:
-			nodes = []core.Node{kit.Glyph{Name: indicatorInfo(cx, k).glyph, Size: 15, Color: ink}, chart}
-		case style == settings.TrayStyleTrend && flow:
-			nodes = []core.Node{chart, flows()}
-		case style == settings.TrayStyleTrend:
-			nodes = []core.Node{chart, core.View{Children: []core.Node{text(func() string { return statusNames[k] }, 8, kit.Semibold, faint), text(number, 11+min(1, l.font), kit.Semibold, ink)}}}
-		case flow:
-			nodes = []core.Node{flows()}
-		default:
-			value := text(number, 13+l.font, kit.Medium, ink)
-			// Two digits keep their place as they change.
-			value.Style.MinWidth = core.Pt(26 + l.font*2)
-			nodes = []core.Node{mark, value}
+		value := func() core.Node {
+			if flow {
+				line := func(first bool) core.Node {
+					t := text(func() string { return flowValue(k, st.latest(), first) }, 9+l.font*.5)
+					return core.View{Style: core.Style{Height: core.Pt(10), AlignItems: core.AlignEnd, JustifyContent: core.JustifyCenter}, Children: []core.Node{t}}
+				}
+				return core.View{Style: core.Style{Width: core.Pt(l.reserve(k)), FlexShrink: core.NoShrink}, Children: []core.Node{line(false), line(true)}}
+			}
+			t := text(func() string { return statusReading(k, st.latest()) }, 13+l.font)
+			return core.View{Style: core.Style{Width: core.Pt(l.reserve(k)), FlexShrink: core.NoShrink, AlignItems: core.AlignStart}, Children: []core.Node{t}}
 		}
-		return core.View{TestID: "status-" + string(k), Style: core.Style{Width: core.Pt(l.width(k, style)), JustifyContent: core.JustifyCenter, Height: core.Pt(22), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 3}, Children: nodes}
+		chart := func() core.Node {
+			if flow {
+				return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(chartWidth), Height: core.Pt(18), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, size core.Size) {
+					list := st.samples.Get()
+					drawFlows(d, list[max(0, len(list)-chartWidth):], k, plot{width: float32(size.Width), span: chartWidth, base: float32(size.Height) / 2, height: float32(size.Height) / 2}, 1, b.look)
+				}}
+			}
+			return frame(b, chartWidth, func(d *core.Drawing, x, y, w, h float32) {
+				list := st.samples.Get()
+				bands := []band{{metricValues(list, k, chartWidth), b.blue, b.blue}}
+				if k == KindCPU {
+					bands = cpuBands(list[max(0, len(list)-chartWidth):], b.look)
+				}
+				plot{left: x, width: w, span: chartWidth, base: y + h, height: h}.stack(d, bands, .75)
+			})
+		}
+		lead := standing(indicatorInfo(cx, k).mark, b.ink)
+		switch k {
+		case KindBattery:
+			lead = batteryMark(st, b)
+		case KindTemperature:
+			lead = kit.Glyph{Name: "thermometer", Size: 14, Color: b.ink}
+		}
+		nodes := []core.Node{lead}
+		switch style {
+		case settings.TrayStyleIcon:
+			switch k {
+			case KindBattery:
+			case KindCPU:
+				nodes = append(nodes, frame(b, 26, func(d *core.Drawing, x, y, w, h float32) {
+					if v := st.latest(); v != nil && v.CPU != nil {
+						coreBars(d, v.CPU.PerCore, x, y, w, h, b.blue, b.blue)
+					}
+				}))
+			case KindNetwork:
+				nodes = append(nodes, arrows(st, k, b))
+			case KindDisk:
+				nodes = append(nodes, gauge(b, func() float64 {
+					if v := st.latest(); v != nil && v.Disk != nil {
+						return health.DiskUsedPercent(*v.Disk) / 100
+					}
+					return 0
+				}, func() core.Color { return b.blue }))
+			default:
+				nodes = append(nodes, gauge(b, func() float64 { return scalar(k, st.latest()) / 100 }, func() core.Color { return b.blue }))
+			}
+		case settings.TrayStyleChart:
+			nodes = append(nodes, chart())
+		case settings.TrayStyleTrend:
+			nodes = append(nodes, chart(), value())
+		default:
+			if flow {
+				nodes = append(nodes, arrows(st, k, b))
+			}
+			nodes = append(nodes, value())
+		}
+		return core.View{TestID: "status-" + string(k), Style: core.Style{Width: core.Pt(l.width(k, style)), JustifyContent: core.JustifyCenter, Height: core.Pt(22), Direction: core.Row, AlignItems: core.AlignCenter, Gap: partGap}, Children: nodes}
 	})
 }
 
@@ -213,24 +306,17 @@ func statusReading(k Kind, v *sysinfo.Vitals) string {
 	return reading(k, n)
 }
 
-func flowSign(k Kind, first bool) string {
-	switch {
-	case k == KindDisk && first:
-		return "R"
-	case k == KindDisk:
-		return "W"
-	case first:
-		return "↓"
-	}
-	return "↑"
-}
-
+// flowValue is a rate as the menu bar shows it, short but with its unit.
 func flowValue(k Kind, v *sysinfo.Vitals, first bool) string {
 	value := flowRate(k, v, first)
 	if value < 0 {
 		return "—"
 	}
-	return compactRate(value) + "/s"
+	rate := compactRate(value)
+	if value < 1000 && rate[len(rate)-1] == 'B' {
+		return rate + "/s"
+	}
+	return rate + "B/s"
 }
 
 func flowRate(k Kind, v *sysinfo.Vitals, first bool) float64 {

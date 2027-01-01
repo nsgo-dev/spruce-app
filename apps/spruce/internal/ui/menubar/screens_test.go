@@ -8,6 +8,7 @@ import (
 
 	_ "github.com/nsgo-dev/nsgo" // Link the native host for macOS window tests.
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
@@ -27,15 +28,23 @@ func panelSamples() []sysinfo.Vitals {
 	for i := range maxHistory {
 		sample := healthfake.Sample(time.Date(2026, 11, 14, 9, 2, 0, 0, time.UTC).Add(time.Duration(i-maxHistory+1) * 2 * time.Second))
 		x := float64(i)
-		sample.CPU.UserPercent = 26 + 12*math.Sin(x/2) + 5*math.Cos(x*3) + 8*math.Sin(x*1.8)
-		sample.CPU.SystemPercent = 10 + 5*math.Cos(x)
+		spike := math.Pow(math.Abs(math.Sin(x*.21)*math.Cos(x*.083)), 9)
+		sample.CPU.UserPercent = 7 + 3*math.Sin(x*1.7) + 3*math.Cos(x*2.9) + 62*spike
+		sample.CPU.SystemPercent = 6 + 3*math.Cos(x*2.3) + 9*spike
+		sample.CPU.Load = &sysinfo.LoadAverage{One: 2.1 + 2.4*math.Pow(math.Sin(x*.031), 8) + .2*math.Sin(x*.9), Five: 2 + .4*math.Sin(x*.035), Fifteen: 2.05 + .1*math.Sin(x*.03)}
 		sample.CPU.Percent = sample.CPU.UserPercent + sample.CPU.SystemPercent
-		sample.CPU.PerCore = []float64{15, 24, 31, 9, 20, 45, 58, 24, 31, 26, 47, 29}
+		sample.CPU.PerCore = make([]float64, 12)
+		for j := range sample.CPU.PerCore {
+			y := float64(j)
+			sample.CPU.PerCore[j] = 9 + 5*math.Sin(x*1.3+y*2) + 70*math.Pow(math.Abs(math.Sin(x*(.06+y*.011)+y)), 12)
+		}
 		sample.Memory.App, sample.Memory.Wired, sample.Memory.Compressed = 16e9, 5e9, 35e8
 		sample.Memory.Available = sample.Memory.Total - sample.Memory.Used
 		sample.Memory.Percent += 3 * math.Sin(x/4)
-		sample.DiskIO.ReadPerSec *= 1 + 0.8*math.Cos(x/2)
-		sample.Network.DownloadPerSec *= 1 + 0.7*math.Sin(x/3) + 0.2*math.Cos(x*1.7)
+		sample.DiskIO.ReadPerSec *= .1 + 3*spike
+		sample.DiskIO.WritePerSec *= .1 + 2*math.Pow(math.Abs(math.Cos(x*.13)), 9)
+		sample.Network.DownloadPerSec *= .05 + 2*math.Pow(math.Abs(math.Sin(x*.17)), 14)
+		sample.Network.UploadPerSec *= .05 + 2*math.Pow(math.Abs(math.Cos(x*.11)), 30)
 		sample.GPU = &sysinfo.GPUStats{Model: "Apple M4 Max", MemoryAllocated: 2400000000, RendererPercent: 31, UtilizationPercent: 20 + 13*math.Sin(x/3), MemoryInUse: 12e8}
 		sample.Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: 52 + 6*math.Sin(x/3)}, {Name: "GPU", Celsius: 49}}
 		sample.Processes.All = all
@@ -50,76 +59,120 @@ func panelSamples() []sysinfo.Vitals {
 	return list
 }
 
-func TestMonitorPanel(t *testing.T) {
+// openMonitor shows the panel of k with a full history, and goes on with what it opened.
+func openMonitor(t *testing.T, k Kind, cfg Config, opts ...nsgotest.Option) (*nsgotest.App, *core.Scope) {
+	t.Helper()
 	var scope *core.Scope
-	var opened Kind
-	var settings bool
-	var inspected int32
 	a := testlang.Start(t, func(cx *core.Scope) core.Node {
 		scope = cx
 		st := newState(cx)
 		info := healthfake.Info()
 		st.info.Set(&info)
 		st.samples.Set(panelSamples())
-		cfg := Config{OpenProcess: func(p sysinfo.ProcessUsage) { inspected = p.PID }, Summary: func() string { return "可释放 27.5 GB" }, OpenKind: func(k Kind) { opened = k }, OpenSettings: func() { settings = true }}
-		return core.Dynamic(func(cx *core.Scope) core.Node {
-			p := kit.PaletteOf(cx)
-			bar := horizontal(13, statusLayout{}.indicator(cx, KindCPU, st, enginesettings.TrayStyleIconText), statusLayout{}.indicator(cx, KindMemory, st, enginesettings.TrayStyleIconText), statusLayout{}.indicator(cx, KindNetwork, st, enginesettings.TrayStyleIconText), statusLayout{}.indicator(cx, KindTemperature, st, enginesettings.TrayStyleIconText))
-			bar.Style.Background = p.SurfaceCard
-			bar.Style.JustifyContent = core.JustifyCenter
-			bar.Style.Height = core.Pt(30)
-			return core.View{Style: core.Style{Background: p.SurfaceSidebar, FlexGrow: 1, Gap: 8, AlignItems: core.AlignCenter, Padding: core.Edges{Top: 30}}, Children: []core.Node{
-				bar, core.View{Style: core.Style{CornerRadius: 15, Overflow: core.Hidden, BorderWidth: 1, BorderColor: p.BorderCard}, Children: []core.Node{monitorPanel(cx, st, KindDashboard, cfg, nil)}},
-			}}
-		})
-	}, nsgotest.Size(398, 730))
-	a.WaitFor("id:summary-cpu", 5*time.Second)
-	if h := a.Find("id:summary-temperature >> text:最高温").Frame.Size.Height; h > 22 {
-		t.Fatalf("temperature label wrapped to %v points", h)
-	}
-	a.Screenshot("menubar-summary")
-	a.Press("id:summary-cpu")
-	a.WaitFor("id:popover-cpu-matrix", 5*time.Second)
-	a.Screenshot("menubar-cpu")
-	a.WaitFor("id:core-bars", 5*time.Second)
-	a.Press("id:inspect-812")
-	if inspected != 812 {
-		t.Fatal(inspected)
-	}
-	for _, k := range panelKinds[1:] {
-		a.Press("id:tab-" + string(k))
-		a.WaitFor("id:popover-"+string(k)+"-matrix", 5*time.Second)
-		if k == KindNetwork || k == KindTemperature {
-			a.Screenshot("menubar-" + string(k))
-		}
-		a.Settle()
-		if h := a.Find("id:monitor-panel").Frame.Size.Height; h > panelMaxHeight {
-			t.Errorf("%s height %v", k, h)
-		}
-		a.Press("id:panel-open")
-		if opened != k {
-			t.Fatalf("opening %s went to %s", k, opened)
-		}
-	}
-	a.Press("id:tab-network")
-	a.Press("id:panel-list")
-	if opened != KindConnections {
-		t.Fatal(opened)
-	}
-	a.Press("id:tab-dashboard")
-	a.Press("id:panel-cleanup")
-	if opened != KindOverview {
-		t.Fatal(opened)
-	}
-	a.Press("id:panel-settings")
-	if !settings {
-		t.Fatal("settings")
-	}
-	a.Post(func() { scope.SetAppearance(core.AppearanceDark) })
+		return followAppearance(func(cx *core.Scope) core.Node { return monitorPanel(cx, st, k, cfg, nil) })(cx)
+	}, append([]nsgotest.Option{nsgotest.Size(panelWidth, panelMaxHeight)}, opts...)...)
+	a.WaitFor("id:monitor-panel", 5*time.Second)
 	a.Settle()
-	a.Press("id:summary-memory")
-	a.WaitFor("id:popover-memory-matrix", 5*time.Second)
-	a.Screenshot("menubar-memory-dark")
+	return a, scope
+}
+
+// Every section of the overview goes to its page, and so does each panel of a metric.
+func TestPanelsOpenTheWindow(t *testing.T) {
+	var opened Kind
+	var settings bool
+	var inspected int32
+	cfg := Config{OpenProcess: func(p sysinfo.ProcessUsage) { inspected = p.PID }, Summary: func() string { return "可释放 27.5 GB" }, OpenKind: func(k Kind) { opened = k }, OpenSettings: func() { settings = true }}
+	a, _ := openMonitor(t, KindDashboard, cfg)
+	for _, k := range panelKinds[1:] {
+		if a.Press("id:summary-" + string(k)); opened != k {
+			t.Errorf("the section of %s opens %s", k, opened)
+		}
+	}
+	if a.Press("id:panel-cleanup"); opened != KindOverview {
+		t.Errorf("the cleanup opens %s", opened)
+	}
+	if a.Press("id:panel-list"); opened != KindProcesses {
+		t.Errorf("the list opens %s", opened)
+	}
+	if a.Press("id:panel-settings"); !settings {
+		t.Error("the settings stay closed")
+	}
+	a, _ = openMonitor(t, KindNetwork, cfg)
+	if a.Press("id:panel-list"); opened != KindConnections {
+		t.Errorf("the list of the network opens %s", opened)
+	}
+	if a.Press("id:panel-open"); opened != KindNetwork {
+		t.Errorf("the panel of the network opens %s", opened)
+	}
+	a, _ = openMonitor(t, KindCPU, cfg)
+	if a.Press("id:inspect-812"); inspected != 812 {
+		t.Errorf("inspected %d", inspected)
+	}
+}
+
+// The panel beside the one in the menu bar tells more about the section under the pointer, and goes with the pointer.
+func TestFlyout(t *testing.T) {
+	var owner *desktop.Window
+	var st *state
+	a := testlang.StartApp(t, func(cx *core.Scope) {
+		st = newState(cx)
+		info := healthfake.Info()
+		st.info.Set(&info)
+		st.samples.Set(panelSamples())
+		owner = openPanel(cx, KindDashboard, st, Config{})
+	}, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans"}))
+	a.Post(func() {
+		if err := owner.ShowAt(core.Bounds{Origin: core.Point{X: 900}, Size: core.Size{Width: 40, Height: 24}}, core.PlaceBottom); err != nil {
+			t.Error(err)
+		}
+	})
+	a.Settle()
+	panel := a.Surface("id:monitor-panel")
+	flyouts := func() (n int) {
+		for _, s := range a.Surfaces() {
+			if s.Config().NoActivate {
+				n++
+			}
+		}
+		return n
+	}
+	if flyouts() != 0 {
+		t.Fatal("a flyout is there before the pointer")
+	}
+	panel.Hover("id:summary-memory")
+	a.Advance(flyoutDelay)
+	a.Settle()
+	if flyouts() != 1 || st.panels.Load() != 1 {
+		t.Fatalf("%d flyouts, %d of them ask for the processes", flyouts(), st.panels.Load())
+	}
+	beside := a.Surface("id:monitor-flyout")
+	if !beside.Exists("id:popover-memory-matrix") {
+		t.Error("the flyout does not tell about the memory")
+	}
+	requests := beside.Window()
+	if last := requests[len(requests)-1]; last.Placement == 0 || last.AnchorBounds.Size.Width != panelWidth {
+		t.Errorf("the flyout stands at %+v", last)
+	}
+	// On its way the pointer leaves both for a moment.
+	panel.HoverOut()
+	a.Advance(flyoutGrace / 2)
+	beside.Hover("id:popover-memory-matrix")
+	a.Advance(2 * flyoutGrace)
+	if a.Settle(); st.panels.Load() != 1 {
+		t.Error("the flyout went while the pointer was on it")
+	}
+	beside.HoverOut()
+	a.Advance(flyoutGrace)
+	if a.Settle(); st.panels.Load() != 0 {
+		t.Error("the flyout stays without the pointer")
+	}
+	panel.Hover("id:summary-cpu")
+	a.Advance(flyoutDelay)
+	a.Post(owner.Hide)
+	a.Settle()
+	if flyouts() != 0 || st.gpuPanels.Load() != 0 {
+		t.Errorf("%d flyouts stay after the panel, %d ask for the sensors", flyouts(), st.gpuPanels.Load())
+	}
 }
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
@@ -238,7 +291,7 @@ func TestPopoverLoadingLayout(t *testing.T) {
 				st.info.Set(&info)
 				st.samples.Set([]sysinfo.Vitals{light})
 				return monitorPanel(cx, st, k, Config{}, nil)
-			}, nsgotest.Size(328, 740))
+			}, nsgotest.Size(panelWidth, panelMaxHeight))
 			a.WaitFor("label:正在采集进程…", 5*time.Second)
 			a.Settle()
 			height := a.Find("id:monitor-panel").Frame.Size.Height
@@ -256,10 +309,10 @@ func TestPopoverLoadingLayout(t *testing.T) {
 	}
 }
 
-// Every tab as it opens, and a processor that has been full since the app started.
-func TestPanelTabs(t *testing.T) {
+// Every panel in every language, and a processor that has been full since the app started.
+func TestPanelScreens(t *testing.T) {
 	full := panelSamples()
-	busy := panelSamples()[18:]
+	busy := panelSamples()[maxHistory-12:]
 	for i := range busy {
 		cpu := *busy[i].CPU
 		cpu.Percent, cpu.UserPercent, cpu.SystemPercent = 100, 61, 39
@@ -269,6 +322,8 @@ func TestPanelTabs(t *testing.T) {
 	show := func(name, lang string, list []sysinfo.Vitals, k Kind, dark bool) {
 		t.Run(name, func(t *testing.T) {
 			a := testlang.Start(t, func(cx *core.Scope) core.Node {
+				// An app started before this one in the same process may have left its own.
+				cx.SetAppearance(core.AppearanceLight)
 				if dark {
 					cx.SetAppearance(core.AppearanceDark)
 				}
@@ -278,28 +333,38 @@ func TestPanelTabs(t *testing.T) {
 				st.samples.Set(list)
 				return core.Dynamic(func(cx *core.Scope) core.Node {
 					p := kit.PaletteOf(cx)
-					return core.View{Style: core.Style{Background: p.SurfaceSidebar, FlexGrow: 1, AlignItems: core.AlignCenter, Padding: core.All(12)}, Children: []core.Node{
-						core.View{Style: core.Style{CornerRadius: 15, Overflow: core.Hidden, BorderWidth: 1, BorderColor: p.BorderCard}, Children: []core.Node{monitorPanel(cx, st, k, Config{}, nil)}}}}
+					round := func(n core.Node) core.Node {
+						return core.View{Style: core.Style{CornerRadius: 9, Overflow: core.Hidden, BorderWidth: 1, BorderColor: p.BorderCard, FlexShrink: core.NoShrink}, Children: []core.Node{n}}
+					}
+					nodes := []core.Node{round(monitorPanel(cx, st, k, Config{Summary: func() string { return "可释放 27.5 GB" }}, nil))}
+					if k == KindCPU {
+						b := newBoard(cx, st, nil)
+						nodes = append([]core.Node{round(core.View{TestID: "cores", Style: core.Style{Width: core.Pt(flyoutWidth), Background: b.l.sheet}, Children: []core.Node{core.Func(b.cores)}})}, nodes...)
+					}
+					root := horizontal(0, nodes...)
+					root.Style.Background, root.Style.AlignItems, root.Style.JustifyContent, root.Style.Padding, root.Style.FlexGrow = p.SurfaceSidebar, core.AlignStart, core.JustifyCenter, core.All(12), 1
+					return root
 				})
-			}, nsgotest.Size(356, 680), nsgotest.Locale(lang))
+			}, nsgotest.Size(600, 790), nsgotest.Locale(lang))
 			a.WaitFor("id:monitor-panel", 5*time.Second)
 			a.Settle()
 			a.Screenshot("panel-" + name)
 			if h := a.Find("id:monitor-panel").Frame.Size.Height; h > panelMaxHeight {
 				t.Errorf("%v points high", h)
 			}
-			kittest.Fits(t, a, "id:monitor-panel", 356)
+			kittest.Fits(t, a, "id:monitor-panel", 600)
+			if k == KindCPU {
+				kittest.Fits(t, a, "id:cores", 600)
+			}
 		})
 	}
 	for _, k := range panelKinds {
 		show(string(k), "zh-Hans", full, k, false)
 		show(string(k)+"-en", "en", full, k, false)
+		show(string(k)+"-dark", "zh-Hans", full, k, true)
+		for _, lang := range []string{"zh-Hant", "ja", "ko"} {
+			show(string(k)+"-"+lang, lang, full, k, false)
+		}
 	}
 	show("cpu-busy", "zh-Hans", busy, KindCPU, false)
-	show("cpu-busy-dark", "zh-Hans", busy, KindCPU, true)
-	for _, lang := range []string{"zh-Hant", "ja", "ko"} {
-		show("cpu-"+lang, lang, full, KindCPU, false)
-		show("memory-"+lang, lang, full, KindMemory, true)
-		show("gpu-"+lang, lang, full, KindGPU, false)
-	}
 }
