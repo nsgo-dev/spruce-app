@@ -146,10 +146,12 @@ func TestRowsSayHowTheTaskEndedLast(t *testing.T) {
 	run := func(id string, ago time.Duration, results ...taskresult.Result) history.Run {
 		return history.Run{ID: id, Kind: history.KindMaintenance, StartedAt: now.Add(-ago), EndedAt: now.Add(-ago), Results: results}
 	}
+	// Noon, as a number of hours reaches another day when the test runs soon after midnight.
+	noon := time.Date(now.Year(), now.Month(), now.Day()-2, 12, 0, 0, 0, now.Location())
 	fakes := newFakes(t)
 	fakes.Runs = []history.Run{
 		run("new", 3*time.Hour, maintenancefake.Result("dns", taskresult.Applied, "已刷新 DNS 缓存"), maintenancefake.Result("databases", taskresult.Skipped, "Safari 仍在运行，已跳过")),
-		run("old", 50*time.Hour, maintenancefake.Result("dns", taskresult.Failed, "刷新 DNS 缓存失败"), maintenancefake.Result("icons", taskresult.Unchanged, "")),
+		run("old", now.Sub(noon), maintenancefake.Result("dns", taskresult.Failed, "刷新 DNS 缓存失败"), maintenancefake.Result("icons", taskresult.Unchanged, "")),
 	}
 	p := start(t, &maintenancefake.Service{Tasks: maintenancefake.MacCatalog()}, fakes)
 	p.WaitFor("id:last-dns", wait)
