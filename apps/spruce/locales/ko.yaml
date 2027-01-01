@@ -134,7 +134,6 @@ github.com/nsgo-dev/nsgo/desktop/locales:
   guidePickerMediaLibrary: "미디어 및 Apple Music에서 {app} 앱을 켜세요. 목록에 없으면 +를 클릭하여 추가하세요."
   guidePickerScreenRecording: "화면을 기록하려면 위쪽 목록에서 {app} 앱을 켜세요. 추가하려면 위쪽 +를 사용하세요."
   guidePickerOpen: "{permission} 항목을 클릭하세요."
-  guidePickerDrag: "또는 선택 창으로 드래그하세요"
   permissionAccessibility: "손쉬운 사용"
   permissionDeviceControl: "기기 제어 및 데이터 접근"
   permissionSystemAndAppProtectionOverride: "시스템 및 앱 보호 기능 오버라이드"
