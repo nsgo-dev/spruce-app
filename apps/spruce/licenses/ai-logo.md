@@ -45,5 +45,11 @@ The non-AI service icons (social networks, developer tools, productivity apps, m
 | Exercism         | CC-BY-3.0    | <https://github.com/exercism/website-icons/blob/2ad12baa465acfaa74efc5da27a6a12f8b05e3d0/exercism/logo-icon.svg>       |
 | Rust             | CC-BY-4.0    | <https://github.com/rust-lang/rust-artwork/tree/7b54b6689dc310db2f301d7bcda847f016bd447c/logo>                         |
 | mise             | MIT          | <https://github.com/jdx/mise/blob/2697bb99d329f831ff369e75db1261448450a32c/docs/public/logo.svg>                       |
+| Apache           | Apache-2.0   | <https://www.apache.org/foundation/press/kit>                                                                          |
+| Apache Ant       | Apache-2.0   | <https://apache.org/logos>                                                                                             |
+| Apache CouchDB   | Apache-2.0   | <https://apache.org/logos>                                                                                             |
+| Apache Groovy    | Apache-2.0   | <https://apache.org/logos>                                                                                             |
+| Apache Solr      | Apache-2.0   | <https://apache.org/logos>                                                                                             |
+| Fluentd          | Apache-2.0   | <https://docs.fluentd.org/quickstart/logo>                                                                             |
 
 All brand names, logos and trademarks belong to their respective owners. Their inclusion here identifies the brand and does not imply endorsement; use them according to each owner's brand guidelines. See also the [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md).

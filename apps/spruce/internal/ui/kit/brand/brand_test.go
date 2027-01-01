@@ -38,7 +38,7 @@ func TestEveryCommandHasItsMark(t *testing.T) {
 func TestMarkOf(t *testing.T) {
 	for name, want := range map[string]string{
 		"node": "nodejs", "Node.exe": "nodejs", "python3.14": "python", "Python": "python", "-zsh": "zsh", "sqlite3": "sqlite", "go1.27.5": "go",
-		"": "", "-": "", "2.1.358": "", "logd": "", "apple": "", "warp": "", "gopher": "", "make": "",
+		"": "", "-": "", "2.1.358": "", "logd": "", "apple": "", "warp": "", "gopher": "", "make": "", "apache2": "apache", "pm2": "pm2", "k3s": "k3s", "metro": "", "puma": "", "flux": "",
 	} {
 		if got := markOf(name); got != want {
 			t.Errorf("%q has the mark %q, want %q", name, got, want)
@@ -72,7 +72,7 @@ func TestMarksScreen(t *testing.T) {
 					}
 					return grid
 				})
-			}, nsgotest.Size(800, 480))
+			}, nsgotest.Size(1060, 720))
 			a.Settle()
 			a.Screenshot("marks-" + name)
 		})
