@@ -1605,9 +1605,9 @@ func TestTrayTabSwitchesAndStyles(t *testing.T) {
 		t.Fatalf("tray app = %+v", got)
 	}
 
-	// Change CPU indicator style to chart.
-	p.choose("tray-cpu", "tray-cpu-style-chart")
-	if got := p.updates(2).Tray.CPU; !got.Enabled || got.Style != enginesettings.TrayStyleChart {
+	// Change CPU indicator style to the trend with its value.
+	p.choose("tray-cpu", "tray-cpu-style-trend")
+	if got := p.updates(2).Tray.CPU; !got.Enabled || got.Style != enginesettings.TrayStyleTrend {
 		t.Fatalf("tray cpu = %+v", got)
 	}
 
