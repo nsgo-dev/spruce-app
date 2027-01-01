@@ -29,7 +29,7 @@ func TestDefaults(t *testing.T) {
 	}
 	d := Defaults(home)
 	wantTray := TraySettings{
-		App:         TrayItemSettings{Enabled: true, Style: TrayAppIcon},
+		App:         TrayItemSettings{Enabled: runtime.GOOS != "darwin", Style: TrayAppIcon},
 		CPU:         TrayItemSettings{Enabled: true, Style: TrayStyleChart},
 		Memory:      TrayItemSettings{Enabled: true, Style: TrayStyleChart},
 		Network:     TrayItemSettings{Enabled: false, Style: TrayStyleIconText},

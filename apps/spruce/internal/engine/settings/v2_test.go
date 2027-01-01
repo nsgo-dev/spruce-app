@@ -102,7 +102,7 @@ func TestLegacyHealthIndicatorsMigrateToTray(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := s.Get().Tray
-	if !got.App.Enabled || got.App.Style != TrayAppIcon ||
+	if got.App.Enabled != Defaults(t.TempDir()).Tray.App.Enabled || got.App.Style != TrayAppIcon ||
 		got.CPU.Enabled || !got.Memory.Enabled || !got.Network.Enabled || !got.Disk.Enabled ||
 		got.CPU.Style != TrayStyleChart {
 		t.Fatalf("migrated tray = %+v", got)
@@ -123,7 +123,7 @@ func TestEqualSeesEveryNewSwitch(t *testing.T) {
 		func(s *AppSettings) { s.General.KeepInTray = false },
 		func(s *AppSettings) { s.General.LowDiskAlert = true },
 		func(s *AppSettings) { s.General.LowDiskGB = 50 },
-		func(s *AppSettings) { s.Tray.App.Enabled = false },
+		func(s *AppSettings) { s.Tray.App.Enabled = !s.Tray.App.Enabled },
 		func(s *AppSettings) { s.Tray.App.Style = TrayAppIconSpace },
 		func(s *AppSettings) { s.Tray.CPU.Enabled = false },
 		func(s *AppSettings) { s.Tray.CPU.Style = TrayStyleTrend },

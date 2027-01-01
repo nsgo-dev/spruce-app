@@ -3,6 +3,7 @@ package settings
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -232,7 +233,8 @@ func Defaults(home string) AppSettings {
 		Background: BackgroundSettings{Enabled: true},
 		Automation: AutomationSettings{WeeklySummary: true},
 		Tray: TraySettings{
-			App:         TrayItemSettings{Enabled: true, Style: TrayAppIcon},
+			// The readings are enough in the menu bar. The notification area has nothing but this icon.
+			App:         TrayItemSettings{Enabled: runtime.GOOS != "darwin", Style: TrayAppIcon},
 			CPU:         TrayItemSettings{Enabled: true, Style: TrayStyleChart},
 			Memory:      TrayItemSettings{Enabled: true, Style: TrayStyleChart},
 			Network:     TrayItemSettings{Enabled: false, Style: TrayStyleIconText},
