@@ -64,6 +64,15 @@ permissionGrant:
 permissionWaiting:
   message: "Waiting for access…"
   description: "The same button while the user is in System Settings."
+permissionRestart:
+  message: "Reopen Spruce"
+  description: The button in place of Grant access once the user turned Full Disk Access on but macOS applies it only after the app restarts; it restarts the app.
+permissionAfterRestart:
+  message: "On after reopening"
+  description: The state of Full Disk Access beside its name once it is on but applies only after the app restarts.
+permissionNeedsRestart:
+  message: "Full Disk Access is on. Reopen Spruce to use it"
+  description: The sentence in place of the request for Full Disk Access once it is on but applies only after the app restarts.
 monitorUnitWindows:
   message: "Usage is measured against a single processor core. Task Manager measures against all cores and shows lower figures."
   description: "Whole sentences placed inside alertSubUnit."

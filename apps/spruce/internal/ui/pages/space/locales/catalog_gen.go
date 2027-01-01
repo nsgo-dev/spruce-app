@@ -223,8 +223,6 @@ const (
 	textDeniedUncounted
 	textDeniedGrant
 	textDeniedGranted
-	textGrant
-	textGranting
 	textSettingsFailed
 	numTexts
 )
@@ -283,8 +281,6 @@ var keyOfText = [numTexts]string{
 	"deniedUncounted",
 	"deniedGrant",
 	"deniedGranted",
-	"grant",
-	"granting",
 	"settingsFailed",
 }
 
@@ -341,8 +337,6 @@ Couldn't copy the selected items
 The sizes of these folders aren't counted in the results
 Turn on Full Disk Access and scan again to count these folders
 Full Disk Access is on. Scan again to count these folders
-Grant access
-Waiting for access…
 Couldn't open System Settings
 `)
 
@@ -399,8 +393,6 @@ Spruceに読み取る権限がないため、このフォルダのサイズは�
 これらのフォルダのサイズは結果に含まれていません
 「フルディスクアクセス」をオンにして再スキャンすると、これらのフォルダも集計できます
 フルディスクアクセスはオンです。再スキャンすると、これらのフォルダも集計できます
-アクセスを許可
-許可を待っています…
 システム設定を開けませんでした
 `)
 
@@ -457,8 +449,6 @@ Spruce에 읽을 권한이 없어 이 폴더의 크기는 결과에 포함되지
 이 폴더의 크기는 결과에 포함되지 않습니다
 이 폴더도 포함하려면 전체 디스크 접근 권한을 켜고 다시 스캔하세요
 전체 디스크 접근 권한이 켜져 있습니다. 이 폴더도 포함하려면 다시 스캔하세요
-접근 허용
-허용 대기 중…
 시스템 설정을 열 수 없습니다
 `)
 
@@ -515,8 +505,6 @@ Spruce 没有读取它的权限，它的大小没有算进结果
 这些文件夹的大小没有算进结果
 开启「完全磁盘访问权限」后重新扫描，就能算进这些文件夹
 已获得完全磁盘访问权限，重新扫描即可算进这些文件夹
-去授权
-等待授权…
 无法打开系统设置
 `)
 
@@ -573,8 +561,6 @@ Spruce 沒有讀取它的權限，因此結果不包含它的大小
 結果不包含這些資料夾的大小
 開啟「完全取用磁碟」權限後重新掃描，就能計入這些資料夾
 已開啟「完全取用磁碟」權限，重新掃描即可計入這些資料夾
-授予權限
-正在等待授權…
 無法打開系統設定
 `)
 
@@ -3980,22 +3966,6 @@ func DeniedGranted(cx *core.Scope) string { return textFor(cx, textDeniedGranted
 
 // DeniedGranted is the package's DeniedGranted in the language of msgs.
 func (msgs Messages) DeniedGranted() string { return msgs.text(textDeniedGranted) }
-
-// Grant says "Grant access"
-// in the language the app shows under cx.
-//
-// The button that guides to Full Disk Access in System Settings.
-func Grant(cx *core.Scope) string { return textFor(cx, textGrant) }
-
-// Grant is the package's Grant in the language of msgs.
-func (msgs Messages) Grant() string { return msgs.text(textGrant) }
-
-// Granting says "Waiting for access…"
-// in the language the app shows under cx.
-func Granting(cx *core.Scope) string { return textFor(cx, textGranting) }
-
-// Granting is the package's Granting in the language of msgs.
-func (msgs Messages) Granting() string { return msgs.text(textGranting) }
 
 // SettingsFailed says "Couldn't open System Settings"
 // in the language the app shows under cx.

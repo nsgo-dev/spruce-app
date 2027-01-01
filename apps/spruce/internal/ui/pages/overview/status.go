@@ -13,6 +13,7 @@ import (
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/overview/locales"
 	"spruce/apps/spruce/internal/ui/shared"
+	sharedlocales "spruce/apps/spruce/internal/ui/shared/locales"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -164,6 +165,9 @@ func fullDiskAccessRow(cx *core.Scope, p *page) statusRow {
 			if !perm.Checked() {
 				return locales.Checking(cx)
 			}
+			if perm.NeedsRestart() {
+				return sharedlocales.For(cx).PermissionAfterRestart()
+			}
 			switch perm.FullDiskAccess() {
 			case maintenance.PermissionGranted:
 				return locales.AccessOn(cx)
@@ -175,17 +179,7 @@ func fullDiskAccessRow(cx *core.Scope, p *page) statusRow {
 		Note: func() string { return FullDiskAccessNote(i18n.Language(cx)) },
 		Actions: core.Show{When: missing, Then: func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{AlignItems: core.AlignEnd, Gap: 4, FlexShrink: core.NoShrink}, Children: []core.Node{
-				kit.Button{Variant: kit.ButtonGhost, TestID: "grant", Disabled: perm.Guiding,
-					TextFunc: func() string {
-						if perm.Guiding() {
-							return locales.AccessWaiting(cx)
-						}
-						return locales.AccessGrant(cx)
-					},
-					OnPress: func() {
-						failed.Set(false)
-						perm.Guide(func(_ maintenance.PermissionState, err error) { failed.Set(err != nil) })
-					}},
+				shared.GrantButton{Variant: kit.ButtonGhost, TestID: "grant", Failed: failed},
 				kit.ErrorLine{TestID: "grant-error", Text: func() string {
 					if failed.Get() {
 						return locales.AccessError(cx)

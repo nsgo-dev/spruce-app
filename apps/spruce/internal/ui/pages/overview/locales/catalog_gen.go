@@ -301,8 +301,6 @@ const (
 	textAccessOn
 	textAccessOff
 	textAccessUnknown
-	textAccessWaiting
-	textAccessGrant
 	textAccessError
 	textMaintenanceNever
 	textMaintenanceNeverNote
@@ -398,8 +396,6 @@ var keyOfText = [numTexts]string{
 	"accessOn",
 	"accessOff",
 	"accessUnknown",
-	"accessWaiting",
-	"accessGrant",
 	"accessError",
 	"maintenanceNever",
 	"maintenanceNeverNote",
@@ -493,8 +489,6 @@ Full Disk Access
 On
 Off
 Can't be determined
-Waiting for access…
-Grant access
 Couldn't open System Settings
 Never run
 Give the system some light upkeep. Your documents and photos aren't touched
@@ -588,8 +582,6 @@ CPU使用率
 オン
 オフ
 判定できません
-許可を待っています…
-アクセスを許可
 システム設定を開けませんでした
 未実行
 システムを軽く手入れしましょう。書類や写真には触れません
@@ -683,8 +675,6 @@ CPU 사용량
 켜짐
 꺼짐
 확인할 수 없음
-허용 대기 중…
-접근 허용
 시스템 설정을 열 수 없습니다
 실행한 적 없음
 시스템을 가볍게 관리해 보세요. 문서와 사진은 건드리지 않습니다
@@ -778,8 +768,6 @@ CPU 占用
 已开启
 未开启
 无法确定
-等待授权…
-去授权
 无法打开系统设置
 还没有做过
 做一次轻量保养，不会动你的文档和照片
@@ -873,8 +861,6 @@ CPU 使用率
 已開啟
 未開啟
 無法確定
-正在等待授權…
-授予權限
 無法打開系統設定
 還沒有做過
 為系統做簡單的保養，不會動到你的文件和照片
@@ -5854,22 +5840,6 @@ func (msgs Messages) AccessOffNote(trash string, space string) string {
 		}
 	}
 }
-
-// AccessWaiting says "Waiting for access…"
-// in the language the app shows under cx.
-//
-// The button while System Settings is open.
-func AccessWaiting(cx *core.Scope) string { return textFor(cx, textAccessWaiting) }
-
-// AccessWaiting is the package's AccessWaiting in the language of msgs.
-func (msgs Messages) AccessWaiting() string { return msgs.text(textAccessWaiting) }
-
-// AccessGrant says "Grant access"
-// in the language the app shows under cx.
-func AccessGrant(cx *core.Scope) string { return textFor(cx, textAccessGrant) }
-
-// AccessGrant is the package's AccessGrant in the language of msgs.
-func (msgs Messages) AccessGrant() string { return msgs.text(textAccessGrant) }
 
 // AccessError says "Couldn't open System Settings"
 // in the language the app shows under cx.

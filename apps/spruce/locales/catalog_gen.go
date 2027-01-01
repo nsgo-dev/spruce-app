@@ -4,6 +4,7 @@ package locales
 
 import (
 	baselocales "github.com/nsgo-dev/nsgo/base/locales"
+	textviewlocales "github.com/nsgo-dev/nsgo/base/textview/locales"
 	"github.com/nsgo-dev/nsgo/core"
 	desktoplocales "github.com/nsgo-dev/nsgo/desktop/locales"
 	"github.com/nsgo-dev/nsgo/i18n"
@@ -30,6 +31,7 @@ func init() {
 func init() {
 	baselocales.Supply("ko", baselocales.Translation{
 		Texts: map[string]string{
+			"listLoading":               "불러오는 중",
 			"diffExpandAll":             "모두 펼치기",
 			"diffStage":                 "스테이지",
 			"diffDiscardChanges":        "변경 사항 폐기…",
@@ -151,6 +153,17 @@ func init() {
 			return i18n.FormatNumber("ko", float64(line)) + "번째 줄 펼치기"
 		},
 	})
+	textviewlocales.Supply("ko", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "참고",
+			"alertTip":       "팁",
+			"alertImportant": "중요",
+			"alertWarning":   "경고",
+			"alertCaution":   "주의",
+			"openLink":       "링크 열기",
+			"copyLink":       "링크 복사",
+		},
+	})
 	desktoplocales.Supply("ko", desktoplocales.Translation{
 		Texts: map[string]string{
 			"edit":                    "편집",
@@ -178,10 +191,7 @@ func init() {
 			"scanCode":                "코드 스캔",
 			"takePhoto":               "사진 찍기",
 			"guideDragHint":           "드래그",
-			"guidePickerCopy":         "앱 경로 복사",
-			"guidePickerCopied":       "복사됨",
-			"guidePickerFailed":       "복사 실패",
-			"guidePickerPaste":        "선택 창에서 ⇧⌘G를 누르고 붙여넣으세요.",
+			"guidePickerDrag":         "또는 선택 창으로 드래그하세요",
 			"permissionAccessibility": "손쉬운 사용",
 			"permissionDeviceControl": "기기 제어 및 데이터 접근",
 			"permissionSystemAndAppProtectionOverride": "시스템 및 앱 보호 기능 오버라이드",
@@ -193,6 +203,7 @@ func init() {
 			"permissionDeveloperTools":                 "개발자 도구",
 			"permissionBluetooth":                      "Bluetooth",
 			"permissionMediaLibrary":                   "미디어 및 Apple Music",
+			"stateInvalid":                             "잘못된 데이터",
 			"authSessionDone":                          "이 페이지를 닫고 앱으로 돌아가도 됩니다.",
 			"pasteAndMatchStyle":                       "붙여넣고 스타일 일치",
 			"startSpeaking":                            "말하기 시작",
@@ -278,7 +289,7 @@ func init() {
 			return "개발자 도구에서 " + app + " 앱을 켜세요. 목록에 없으면 +를 클릭하여 추가하세요."
 		},
 		GuidePickerFullDiskAccess: func(app string) string {
-			return "필요하면 전체 디스크 접근 권한을 여세요. " + app + " 앱을 선택하거나 +를 클릭하여 추가하세요."
+			return "+를 클릭하고 " + app + " 앱을 선택하세요."
 		},
 		GuidePickerInputMonitoring: func(app string) string {
 			return "입력 모니터링에서 " + app + " 앱을 켜세요. 목록에 없으면 +를 클릭하여 추가하세요."
@@ -288,6 +299,9 @@ func init() {
 		},
 		GuidePickerScreenRecording: func(app string) string {
 			return "화면을 기록하려면 위쪽 목록에서 " + app + " 앱을 켜세요. 추가하려면 위쪽 +를 사용하세요."
+		},
+		GuidePickerOpen: func(permission string) string {
+			return permission + " 항목을 클릭하세요."
 		},
 		RoleHeadingLevel: func(level string) string {
 			return "제목 수준 " + level
@@ -308,6 +322,19 @@ func init() {
 			"ok":                 "확인",
 			"updateDevelopment":  "개발 빌드입니다. 자동으로 업데이트되지 않습니다.",
 			"updateChannel":      "이 빌드는 이 앱이 아니라 배포 채널을 통해 업데이트됩니다.",
+			"windowTitle":        "소프트웨어 업데이트",
+			"checking":           "업데이트 확인 중…",
+			"cancel":             "취소",
+			"unavailable":        "업데이트를 사용할 수 없음",
+			"installUpdate":      "업데이트 설치",
+			"skipVersion":        "이 버전 건너뛰기",
+			"remindLater":        "나중에 알림",
+			"automaticDownloads": "앞으로 업데이트를 자동으로 다운로드하고 설치",
+			"releaseNotes":       "릴리스 노트",
+			"downloading":        "업데이트 다운로드 중…",
+			"installing":         "업데이트 설치 중…",
+			"ready":              "다시 시작할 준비가 되었습니다",
+			"relaunch":           "지금 다시 시작",
 		},
 		UpdateAvailable: func(app string) string {
 			return app + "의 새 버전을 사용할 수 있습니다"
@@ -326,6 +353,12 @@ func init() {
 		},
 		UpdateStore: func(store string) string {
 			return "이 앱은 " + store + "에서 설치했으며, 업데이트도 " + store + "에서 관리합니다."
+		},
+		Progress: func(downloaded string, total string) string {
+			return total + " 중 " + downloaded
+		},
+		ReadyMessage: func(app string, version string) string {
+			return app + " " + version + " 버전이 설치되었으며 다음에 " + app + " 앱을 열 때 시작됩니다. 지금 사용하려면 다시 시작하세요."
 		},
 	})
 }

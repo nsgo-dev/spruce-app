@@ -343,10 +343,6 @@ accessUnknown:
 accessOffNote:
   message: "Turn this on to read and empty the {trash}, clear Safari caches and optimize the Safari and Mail databases. {space} can then count protected folders too"
   description: "space is the name of the page that shows what takes up space."
-accessWaiting:
-  message: "Waiting for access…"
-  description: "The button while System Settings is open."
-accessGrant: "Grant access"
 accessError: "Couldn't open System Settings"
 maintenanceNever:
   message: "Never run"

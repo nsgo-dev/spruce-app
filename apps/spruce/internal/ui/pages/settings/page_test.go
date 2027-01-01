@@ -95,13 +95,19 @@ func start(t *testing.T, o options) *page {
 		opts = append(opts, nsgotest.Environment(env))
 	}
 	opts = append(opts, nsgotest.UpdaterState(state))
-	p.App = testlang.Start(t, func(cx *core.Scope) core.Node {
+	content := func(cx *core.Scope) core.Node {
 		p.stores = storefake.Provide(cx, o.svc.Use(o.fakes.Deps()))
 		updates.Provide(cx)
 		settings.DepsKey.Provide(cx, settings.Deps{Files: o.files, GOOS: cmp.Or(o.goos, "darwin"), LogsDir: o.logs, Diagnostics: o.diagnostics})
 		p.shown, p.root = core.NewSignal(cx, true), cx
 		return core.Show{When: p.shown.Get, Then: func(*core.Scope) core.Node { return core.Func(settings.Page) }}
-	}, opts...)
+	}
+	if o.updater != nil {
+		// The updater opens its window only in an app that opens windows; in one that is a single view it asks in an alert.
+		p.App = testlang.StartApp(t, func(app *core.Scope) { app.SetMainView(content) }, opts...)
+	} else {
+		p.App = testlang.Start(t, content, opts...)
+	}
 	p.WaitFor("id:settings-tab-general", wait)
 	return p
 }
@@ -761,6 +767,21 @@ func TestFullDiskAccessGuide(t *testing.T) {
 	}
 }
 
+// Turned on while macOS still refuses the running app: the section says so, and the button restarts the app instead of guiding again.
+func TestFullDiskAccessNeedsRestart(t *testing.T) {
+	fakes := storefake.New(t.TempDir())
+	fakes.Permission, fakes.Guided, fakes.NeedsRestart = maintenance.PermissionDenied, maintenance.PermissionDenied, true
+	p := start(t, options{fakes: fakes, mac: true})
+	p.WaitFor("id:section-permissions >> text:未授权", wait)
+	p.Press("id:grant-full-disk-access")
+	p.WaitFor("id:section-permissions >> text:重新打开后生效", wait)
+	p.WaitFor("id:grant-full-disk-access >> text:重新打开 Spruce", wait)
+	p.Press("id:grant-full-disk-access")
+	if _, guides := fakes.Counts(); guides != 1 || p.Restarts != 1 {
+		t.Errorf("%d guides and %d restarts, want 1 each", guides, p.Restarts)
+	}
+}
+
 // Until the first check answers the section says 正在检查… and offers no guide; it reads the state again each time the page opens, since it changes in System Settings.
 func TestFullDiskAccessIsCheckedAsThePageOpens(t *testing.T) {
 	fakes := storefake.New(t.TempDir())
@@ -928,9 +949,10 @@ func TestCheckForUpdatesFromAbout(t *testing.T) {
 	p.Update = func(bool) core.UpdateCheck { return core.UpdateCheck{App: "Spruce", Current: "0.1.0"} }
 	p.Press("id:check-updates")
 	p.status("上次检查：刚刚")
-	if !slices.Equal(p.UpdateChecks, []bool{false, false}) || len(p.Alerts()) != 1 || p.checked("自动检查更新") {
-		t.Errorf("checks %v, alerts %+v", p.UpdateChecks, p.Alerts())
+	if !slices.Equal(p.UpdateChecks, []bool{false, false}) || p.checked("自动检查更新") {
+		t.Errorf("checks %v", p.UpdateChecks)
 	}
+	testlang.UpdateWindow(t, p.App).Find("id:updater.button.ok")
 }
 
 // An update the user accepts shows its progress, and one that is ready 重新启动并更新, which installs it and restarts; a failure offers the release's page and leaves it ready.
@@ -957,7 +979,7 @@ func TestUpdateDownloadInstallAndFailure(t *testing.T) {
 			if p.Exists("id:install-update") {
 				t.Error("重新启动并更新 shows before the update is here")
 			}
-			p.Answer(0)
+			testlang.UpdateWindow(t, p.App).Press("id:updater.button.install")
 			p.status("正在下载 42%")
 			if !p.Exists("id:update-meter") {
 				t.Error("no bar shows how far the download is")
@@ -965,14 +987,15 @@ func TestUpdateDownloadInstallAndFailure(t *testing.T) {
 			if p.Enabled("id:check-updates") {
 				t.Error("检查更新… can be pressed during a download")
 			}
-			// NSGo installs what the user accepted at once: its failure is NSGo's own alert, and the update stays ready.
+			// NSGo installs what the user accepted at once: its failure shows in NSGo's own window, and the update stays ready.
 			finish <- nil
 			p.status("更新已就绪")
 			if p.Exists("id:update-meter") {
 				t.Error("the bar stays once the update is here")
 			}
-			p.WaitUntil(wait, func() bool { return len(p.Alerts()) == 1 })
-			p.Answer(1)
+			failed := testlang.UpdateWindow(t, p.App)
+			failed.WaitFor("id:updater.button.open", wait)
+			failed.Press("id:updater.button.later")
 
 			p.Press("id:install-update")
 			if got := p.WaitFor("id:updates-error", wait).Text; got != "更新没有安装成功，请到下载页面手动更新" {
@@ -992,7 +1015,7 @@ func TestUpdateDownloadInstallAndFailure(t *testing.T) {
 			p.Press("id:check-updates")
 			p.WaitForGone("id:updates-error", wait)
 			p.WaitForGone("id:open-release-page", wait)
-			p.Answer(1)
+			testlang.UpdateWindow(t, p.App).Press("id:updater.button.remind")
 			p.status("更新已就绪")
 
 			failing = false

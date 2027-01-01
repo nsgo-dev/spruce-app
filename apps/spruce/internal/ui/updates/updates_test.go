@@ -56,6 +56,16 @@ func start(t *testing.T, state core.UpdaterState, press map[string]func(cx *core
 
 func check(cx *core.Scope, _ *core.Signal[bool]) { updates.Check(cx) }
 
+// answers is how many update windows there are, in which NSGo says what a check found.
+func (a *app) answers() (n int) {
+	for _, s := range a.Surfaces() {
+		if s.Exists("id:updater.window") {
+			n++
+		}
+	}
+	return n
+}
+
 type presses = map[string]func(cx *core.Scope, shown *core.Signal[bool])
 
 // A copy that cannot find its updates itself opens the download page, and says so when the browser does not open.
@@ -85,8 +95,8 @@ func TestCheckWithAutomaticChecksOff(t *testing.T) {
 				t.Fatalf("checks %v, automatic %v before the user asked", a.UpdateChecks, a.status.AutomaticChecks)
 			}
 			a.Press("text:check")
-			if len(a.UpdateChecks) != 1 || a.UpdateChecks[0] || len(a.Alerts()) != 1 || len(a.OpenedURLs) != 0 {
-				t.Fatalf("checks %v, alerts %+v, opened %q", a.UpdateChecks, a.Alerts(), a.OpenedURLs)
+			if len(a.UpdateChecks) != 1 || a.UpdateChecks[0] || a.answers() != 1 || len(a.OpenedURLs) != 0 {
+				t.Fatalf("checks %v, %d windows, opened %q", a.UpdateChecks, a.answers(), a.OpenedURLs)
 			}
 			if a.status.AutomaticChecks || a.busy {
 				t.Errorf("after the check: automatic %v, busy %v", a.status.AutomaticChecks, a.busy)
@@ -95,14 +105,14 @@ func TestCheckWithAutomaticChecksOff(t *testing.T) {
 	}
 }
 
-// Two clicks before the first check answers bring one check and one alert, and the next click after it checks again.
+// Two clicks before the first check answers bring one check and one window, and the next click after it checks again.
 func TestSecondClickWaitsForTheFirstCheck(t *testing.T) {
 	a := start(t, selfManaged, presses{"check": check, "twice": func(cx *core.Scope, _ *core.Signal[bool]) { updates.Check(cx); updates.Check(cx) }})
 	a.Press("text:twice")
-	if len(a.UpdateChecks) != 1 || len(a.Alerts()) != 1 {
-		t.Fatalf("checks %v, alerts %+v", a.UpdateChecks, a.Alerts())
+	if len(a.UpdateChecks) != 1 || a.answers() != 1 {
+		t.Fatalf("checks %v, %d windows", a.UpdateChecks, a.answers())
 	}
-	a.Answer(0)
+	testlang.UpdateWindow(t, a.App).Press("id:updater.button.ok")
 	a.Advance(time.Second)
 	a.Press("text:check")
 	if len(a.UpdateChecks) != 2 || a.checking {
@@ -145,8 +155,8 @@ func TestCheckDuringABackgroundCheck(t *testing.T) {
 	for range a.UpdateChecks {
 		a.AnswerUpdate(upToDate(false))
 	}
-	if a.checking || a.busy || len(a.Alerts()) != 1 {
-		t.Fatalf("checking %v, busy %v, alerts %+v after the answers", a.checking, a.busy, a.Alerts())
+	if a.checking || a.busy || a.answers() != 1 {
+		t.Fatalf("checking %v, busy %v, %d windows after the answers", a.checking, a.busy, a.answers())
 	}
 }
 
@@ -158,10 +168,12 @@ func TestResultShowsAfterThePageWent(t *testing.T) {
 	if a.Exists("text:leave") {
 		t.Fatal("the page is still there")
 	}
-	got := a.Alerts()
-	if len(got) != 1 || len(got[0].Actions) != 2 || a.status.Available.Version != "0.5.0" {
-		t.Fatalf("alerts %+v, available %q", got, a.status.Available.Version)
+	if a.answers() != 1 || a.status.Available.Version != "0.5.0" {
+		t.Fatalf("%d windows, available %q", a.answers(), a.status.Available.Version)
 	}
+	offer := testlang.UpdateWindow(t, a.App)
+	offer.WaitFor("id:updater.button.install", wait)
+	offer.WaitFor("text:更新说明", wait)
 }
 
 // While an update downloads Check does nothing.
@@ -174,7 +186,7 @@ func TestCheckDuringADownload(t *testing.T) {
 		return <-finish
 	}
 	a.Press("text:check")
-	a.Answer(0)
+	testlang.UpdateWindow(t, a.App).Press("id:updater.button.install")
 	a.WaitUntil(wait, func() bool { return a.status.Loaded == 420 })
 	a.Press("text:check")
 	if !a.busy || a.checking || len(a.UpdateChecks) != 1 {

@@ -123,6 +123,9 @@ const (
 	textNotificationSettings
 	textPermissionGrant
 	textPermissionWaiting
+	textPermissionRestart
+	textPermissionAfterRestart
+	textPermissionNeedsRestart
 	textMonitorUnitWindows
 	textAlertRegion
 	textAlertDetails
@@ -153,6 +156,9 @@ var keyOfText = [numTexts]string{
 	"notificationSettings",
 	"permissionGrant",
 	"permissionWaiting",
+	"permissionRestart",
+	"permissionAfterRestart",
+	"permissionNeedsRestart",
 	"monitorUnitWindows",
 	"alertRegion",
 	"alertDetails",
@@ -181,6 +187,9 @@ Couldn't open Settings
 Open notification settings
 Grant access
 Waiting for access…
+Reopen Spruce
+On after reopening
+Full Disk Access is on. Reopen Spruce to use it
 Usage is measured against a single processor core. Task Manager measures against all cores and shows lower figures.
 CPU usage alert
 View details
@@ -209,6 +218,9 @@ OK
 通知設定を開く
 アクセスを許可
 許可を待っています…
+Spruce を開き直す
+開き直すと有効になります
+フルディスクアクセスはオンです。Spruce を開き直すと有効になります
 使用率はプロセッサコア1個を基準に計算しています。タスク マネージャーはすべてのコアを基準にするため、より低い値が表示されます。
 CPU使用率の通知
 詳細を表示
@@ -237,6 +249,9 @@ var textsKo = i18n.NewTextLines(`
 알림 설정 열기
 접근 허용
 허용 대기 중…
+Spruce 다시 열기
+다시 열면 적용됩니다
+전체 디스크 접근 권한이 켜졌습니다. Spruce를 다시 열면 적용됩니다
 사용량은 프로세서 코어 하나를 기준으로 계산합니다. 작업 관리자는 모든 코어를 기준으로 계산하므로 더 낮은 값을 표시합니다.
 CPU 사용량 알림
 세부 정보 보기
@@ -265,6 +280,9 @@ var textsZhHans = i18n.NewTextLines(`
 打开通知设置
 去授权
 等待授权…
+重新打开 Spruce
+重新打开后生效
+完全磁盘访问权限已开启，重新打开 Spruce 后生效
 占用按单个处理器核心计算，任务管理器按全部核心显示，数值会更低。
 CPU 占用提醒
 查看详情
@@ -293,6 +311,9 @@ var textsZhHant = i18n.NewTextLines(`
 打開通知設定
 授予權限
 正在等待授權…
+重新打開 Spruce
+重新打開後生效
+完全取用磁碟已開啟，重新打開 Spruce 後生效
 使用率以單一處理器核心計算；工作管理員以全部核心計算，顯示的數值會比較低。
 CPU 使用率提醒
 查看詳細資料
@@ -1104,6 +1125,33 @@ func PermissionWaiting(cx *core.Scope) string { return textFor(cx, textPermissio
 
 // PermissionWaiting is the package's PermissionWaiting in the language of msgs.
 func (msgs Messages) PermissionWaiting() string { return msgs.text(textPermissionWaiting) }
+
+// PermissionRestart says "Reopen Spruce"
+// in the language the app shows under cx.
+//
+// The button in place of Grant access once the user turned Full Disk Access on but macOS applies it only after the app restarts; it restarts the app.
+func PermissionRestart(cx *core.Scope) string { return textFor(cx, textPermissionRestart) }
+
+// PermissionRestart is the package's PermissionRestart in the language of msgs.
+func (msgs Messages) PermissionRestart() string { return msgs.text(textPermissionRestart) }
+
+// PermissionAfterRestart says "On after reopening"
+// in the language the app shows under cx.
+//
+// The state of Full Disk Access beside its name once it is on but applies only after the app restarts.
+func PermissionAfterRestart(cx *core.Scope) string { return textFor(cx, textPermissionAfterRestart) }
+
+// PermissionAfterRestart is the package's PermissionAfterRestart in the language of msgs.
+func (msgs Messages) PermissionAfterRestart() string { return msgs.text(textPermissionAfterRestart) }
+
+// PermissionNeedsRestart says "Full Disk Access is on. Reopen Spruce to use it"
+// in the language the app shows under cx.
+//
+// The sentence in place of the request for Full Disk Access once it is on but applies only after the app restarts.
+func PermissionNeedsRestart(cx *core.Scope) string { return textFor(cx, textPermissionNeedsRestart) }
+
+// PermissionNeedsRestart is the package's PermissionNeedsRestart in the language of msgs.
+func (msgs Messages) PermissionNeedsRestart() string { return msgs.text(textPermissionNeedsRestart) }
 
 // MonitorUnitWindows says "Usage is measured against a single processor core. Task Manager measures against all cores and shows lower figures."
 // in the language the app shows under cx.
