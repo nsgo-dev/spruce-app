@@ -66,7 +66,7 @@ func memorySize(n uint64) string { return format.BytesIn(int64(n), true) }
 func diskSize(n uint64) string   { return format.Bytes(int64(n)) }
 
 func (b board) processor(height core.Points) core.Node {
-	c := b.l.hues[KindCPU]
+	c := b.l.hue
 	bars := screen(c, "core-bars", height, nil, func(d *core.Drawing, w, h float32) {
 		if v := b.st.latest(); v != nil && v.CPU != nil {
 			coreBars(d, v.CPU.PerCore, 0, 0, w, h, c.main)
@@ -125,13 +125,10 @@ func (b board) busyRow() core.Node {
 }
 
 func (b board) graphicsRow(name string) core.Node {
-	return levelRow(b.l, b.l.hues[KindGPU], name, b.metric(KindGPU), b.of(b.l.hues[KindGPU].main.line, func(v *sysinfo.Vitals) float64 { return scalar(KindGPU, v) / 100 }))
+	return levelRow(b.l, b.l.hue, name, b.metric(KindGPU), b.of(b.l.hue.main.line, func(v *sysinfo.Vitals) float64 { return scalar(KindGPU, v) / 100 }))
 }
 
 func (b board) cpu() []section {
-	when := func(check func(*sysinfo.Vitals) bool, r core.Node) core.Node {
-		return core.Show{When: b.has(check), Then: func(*core.Scope) core.Node { return r }}
-	}
 	cpu := func(read func(*sysinfo.CPUStats) float64) func() string {
 		return b.say(func(v *sysinfo.Vitals) string {
 			if v.CPU == nil {
@@ -150,12 +147,13 @@ func (b board) cpu() []section {
 		v.Style.Height, v.Style.FlexGrow, v.Style.FlexBasis = core.Pt(rowHeight), 1, core.Pt(0)
 		return v
 	}
-	c := b.l.hues[KindCPU]
+	c := b.l.hue
 	return []section{
 		{title: "CPU", shown: b.has(hasCPU), body: []core.Node{b.processor(64)}},
 		{id: "cpu-parts", shown: b.has(hasCPU), over: b.cores, body: []core.Node{
+			b.busyRow(),
 			row(b.l, c.main.line, b.m.CpuUser(), cpu(func(c *sysinfo.CPUStats) float64 { return c.UserPercent })),
-			row(b.l, c.deep.line, b.m.CpuSystem(), cpu(func(c *sysinfo.CPUStats) float64 { return c.SystemPercent })),
+			row(b.l, c.second.line, b.m.CpuSystem(), cpu(func(c *sysinfo.CPUStats) float64 { return c.SystemPercent })),
 			row(b.l, b.l.rest, b.m.CpuIdle(), cpu(func(c *sysinfo.CPUStats) float64 { return max(0, 100-c.Percent) })),
 		}},
 		{shown: b.has(func(v *sysinfo.Vitals) bool { return hasCPU(v) && hasHeat(v) }), body: []core.Node{
@@ -170,13 +168,13 @@ func (b board) cpu() []section {
 		{titled: b.graphicsName, shown: b.has(hasGraphics), body: []core.Node{b.graphicsRow(b.m.Processor())}},
 		{title: b.m.LoadAverage(), shown: b.has(hasLoad), body: []core.Node{
 			loadChart(b.l, b.st, b.m.PeakLoad), gap(4),
-			horizontal(0, load(c.main.line, func(a *sysinfo.LoadAverage) float64 { return a.One }), load(c.deep.line, func(a *sysinfo.LoadAverage) float64 { return a.Five }), load(b.l.rest, func(a *sysinfo.LoadAverage) float64 { return a.Fifteen })),
+			horizontal(0, load(c.main.line, func(a *sysinfo.LoadAverage) float64 { return a.One }), load(c.third.line, func(a *sysinfo.LoadAverage) float64 { return a.Five }), load(b.l.rest, func(a *sysinfo.LoadAverage) float64 { return a.Fifteen })),
 		}},
-		{title: b.m.Uptime(), shown: func() bool {
+		{shown: func() bool {
 			info := b.st.info.Get()
 			return hasReading(b.st) && info != nil && !info.BootTime.IsZero()
 		}, body: []core.Node{
-			when(hasCPU, figure(b.uptime(), b.l.label)),
+			row(b.l, 0, b.m.Uptime(), b.uptime()),
 		}},
 	}
 }
@@ -209,8 +207,8 @@ func (b board) cores(cx *core.Scope) core.Node {
 					line.Children = append(line.Children, spacerCell())
 					continue
 				}
-				chart := history(b.l.hues[KindCPU], fmt.Sprintf("core-%d", j), height, func() []band {
-					return []band{{values: coreValues(b.st.samples.Get(), j), tone: b.l.hues[KindCPU].main}}
+				chart := history(b.l.hue, fmt.Sprintf("core-%d", j), height, func() []band {
+					return []band{{values: coreValues(b.st.samples.Get(), j), tone: b.l.hue.main}}
 				})
 				chart.Style.FlexGrow, chart.Style.FlexBasis, chart.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
 				line.Children = append(line.Children, chart)
@@ -254,7 +252,7 @@ func spacerCell() core.Node {
 func hasMemory(v *sysinfo.Vitals) bool { return v.Memory != nil && v.Memory.Total > 0 }
 
 func (b board) memoryRow() core.Node {
-	c := b.l.hues[KindMemory]
+	c := b.l.hue
 	return levelRow(b.l, c, b.m.Memory(), b.metric(KindMemory), func() []share {
 		v := b.st.latest()
 		if v == nil || !hasMemory(v) {
@@ -264,7 +262,7 @@ func (b board) memoryRow() core.Node {
 		if m.App+m.Wired+m.Compressed == 0 {
 			return []share{{float64(m.Used) / total, c.main.line}}
 		}
-		return []share{{float64(m.App) / total, c.main.line}, {float64(m.Wired) / total, c.deep.line}, {float64(m.Compressed) / total, c.pale.line}}
+		return []share{{float64(m.App) / total, c.main.line}, {float64(m.Wired) / total, c.second.line}, {float64(m.Compressed) / total, c.third.line}}
 	})
 }
 
@@ -296,14 +294,14 @@ func (b board) pressureRow() core.Node {
 	}
 	return core.Show{When: b.has(func(v *sysinfo.Vitals) bool { return v.Memory != nil && (v.Memory.Pressure != "" || known(v)) }), Then: func(*core.Scope) core.Node {
 		return core.Show{When: b.has(known), Then: func(*core.Scope) core.Node {
-			return levelRow(b.l, b.l.hues[KindMemory], b.m.PressureTitle(), b.say(func(v *sysinfo.Vitals) string {
+			return levelRow(b.l, b.l.hue, b.m.PressureTitle(), b.say(func(v *sysinfo.Vitals) string {
 				if !known(v) {
 					return ""
 				}
 				return percent(*v.Memory.PressurePercent)
 			}), func() []share {
 				if v := b.st.latest(); v != nil && known(v) {
-					return []share{{*v.Memory.PressurePercent / 100, tint(b.l.hues[KindMemory].main.line)}}
+					return []share{{*v.Memory.PressurePercent / 100, tint(b.l.hue.main.line)}}
 				}
 				return nil
 			})
@@ -321,7 +319,7 @@ func (b board) memory() []section {
 		})
 	}
 	swap := b.has(func(v *sysinfo.Vitals) bool { return v.Memory != nil && v.Memory.Swap != nil })
-	c := b.l.hues[KindMemory]
+	c := b.l.hue
 	return []section{
 		{title: b.m.Memory(), shown: b.has(hasMemory), body: []core.Node{
 			history(c, "popover-memory-matrix", 64, func() []band { return memoryBands(b.st.samples.Get(), c) }), gap(6),
@@ -329,8 +327,8 @@ func (b board) memory() []section {
 		}},
 		{shown: b.has(hasMemory), body: []core.Node{
 			row(b.l, c.main.line, b.m.AppsShort(), size(func(m *sysinfo.MemoryStats) uint64 { return m.App })),
-			row(b.l, c.deep.line, b.m.MemoryWired(), size(func(m *sysinfo.MemoryStats) uint64 { return m.Wired })),
-			row(b.l, c.pale.line, b.m.MemoryCompressed(), size(func(m *sysinfo.MemoryStats) uint64 { return m.Compressed })),
+			row(b.l, c.second.line, b.m.MemoryWired(), size(func(m *sysinfo.MemoryStats) uint64 { return m.Wired })),
+			row(b.l, c.third.line, b.m.MemoryCompressed(), size(func(m *sysinfo.MemoryStats) uint64 { return m.Compressed })),
 			row(b.l, b.l.rest, b.m.MemoryAvailable(), size(func(m *sysinfo.MemoryStats) uint64 { return m.Available })),
 		}},
 		b.leading(KindMemory),
@@ -399,7 +397,7 @@ func busyInterfaces(v *sysinfo.Vitals) (list []sysinfo.Interface) {
 }
 
 func (b board) diskSpace(wide bool) core.Node {
-	c := b.l.hues[KindDisk]
+	c := b.l.hue
 	used := b.of(c.main.line, func(v *sysinfo.Vitals) float64 {
 		if v.Disk == nil {
 			return 0
@@ -440,8 +438,8 @@ func (b board) disk() []section {
 func (b board) graphics() []section {
 	return []section{
 		{titled: b.graphicsName, shown: b.has(func(v *sysinfo.Vitals) bool { return v.GPU != nil }), body: []core.Node{
-			history(b.l.hues[KindGPU], "popover-gpu-matrix", 64, func() []band {
-				return []band{{values: metricValues(b.st.samples.Get(), KindGPU, maxHistory), tone: b.l.hues[KindGPU].main}}
+			history(b.l.hue, "popover-gpu-matrix", 64, func() []band {
+				return []band{{values: metricValues(b.st.samples.Get(), KindGPU, maxHistory), tone: b.l.hue.main}}
 			}), gap(6),
 			b.graphicsRow(b.m.Processor()),
 		}},
@@ -518,23 +516,23 @@ func graphicsFacts(cx *core.Scope, v *sysinfo.Vitals) (facts []fact) {
 const hottest = 110
 
 func (b board) heatRow(name string, read func(*sysinfo.Vitals) (float64, bool)) core.Node {
-	return levelRow(b.l, b.l.hues[KindTemperature], name, b.say(func(v *sysinfo.Vitals) string {
+	return levelRow(b.l, b.l.hue, name, b.say(func(v *sysinfo.Vitals) string {
 		if t, ok := read(v); ok {
 			return degrees(t)
 		}
 		return ""
-	}), b.of(b.l.hues[KindTemperature].main.line, func(v *sysinfo.Vitals) float64 { t, _ := read(v); return t / hottest }))
+	}), b.of(b.l.hue.main.line, func(v *sysinfo.Vitals) float64 { t, _ := read(v); return t / hottest }))
 }
 
 func (b board) temperature() []section {
 	return []section{
 		{title: b.m.Sensors(), shown: b.has(func(v *sysinfo.Vitals) bool { _, ok := v.Hottest(); return ok }), body: []core.Node{
-			history(b.l.hues[KindTemperature], "popover-temperature-matrix", 64, func() []band {
+			history(b.l.hue, "popover-temperature-matrix", 64, func() []band {
 				values := metricValues(b.st.samples.Get(), KindTemperature, maxHistory)
 				for i := range values {
 					values[i] *= 100. / hottest
 				}
-				return []band{{values: values, tone: b.l.hues[KindTemperature].main}}
+				return []band{{values: values, tone: b.l.hue.main}}
 			}),
 			gap(6),
 			core.Dynamic(func(*core.Scope) core.Node {
@@ -574,18 +572,19 @@ func (b board) batteryLevel() []core.Node {
 		}
 		return ""
 	}
-	return []core.Node{head, gap(2), level(b.l.hues[KindBattery], 0, func() []share {
+	return []core.Node{head, gap(2), level(b.l.hue, 0, func() []share {
 		v := b.st.latest()
 		if v == nil || !hasBattery(v) {
 			return nil
 		}
-		tint := b.l.hues[KindBattery].main.line
+		tint := b.l.hue.main.line
 		if health.BatteryLevel(*v.Battery) != health.LevelNormal {
 			tint = b.l.danger
 		}
 		return []share{{v.Battery.Percent / 100, tint}}
 	}), core.Show{When: func() bool { return left() != "" }, Then: func(*core.Scope) core.Node {
 		t := figure(left, b.l.label)
+		t.Style.FontWeight = kit.Regular
 		t.Style.Margin = core.Edges{Top: 3}
 		return t
 	}}}

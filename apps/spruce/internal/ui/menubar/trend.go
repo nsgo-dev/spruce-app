@@ -107,7 +107,7 @@ func barLookOf(p kit.Palette) barLook {
 		ink, light, rim = core.RGB(0xffffff), core.RGB(0x8fc2ff), .24
 	}
 	solid := func(c core.Color) tone { return tone{c, c} }
-	b := barLook{ink: ink, faint: withAlpha(ink, .35), rim: withAlpha(ink, rim), alert: p.Danger, hue: hue{main: solid(core.RGB(0x1480ff)), deep: solid(light), pale: solid(light)}}
+	b := barLook{ink: ink, faint: withAlpha(ink, .35), rim: withAlpha(ink, rim), alert: p.Danger, hue: hue{main: solid(core.RGB(0x1480ff)), second: solid(light), third: solid(light)}}
 	if p.HighContrast {
 		b.faint, b.rim = withAlpha(ink, .6), ink
 	}

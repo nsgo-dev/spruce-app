@@ -16,7 +16,7 @@ import (
 
 const (
 	leaderRows   = 5
-	leaderHeight = core.Points(17)
+	leaderHeight = core.Points(19)
 )
 
 // leader is a process, or the busiest process of an app, with what it uses of the metric the list is about.

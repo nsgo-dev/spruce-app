@@ -99,7 +99,7 @@ func cpuBands(samples []sysinfo.Vitals, h hue) []band {
 			user[i] = v.CPU.Percent / 100
 		}
 	}
-	return []band{{user, h.main}, {system, h.deep}}
+	return []band{{user, h.main}, {system, h.second}}
 }
 
 // memoryBands are what the apps, the kernel and the compressor hold, in the order of the level beside the figure.
@@ -117,7 +117,7 @@ func memoryBands(samples []sysinfo.Vitals, h hue) []band {
 			app[i] = float64(m.Used) / float64(m.Total)
 		}
 	}
-	return []band{{app, h.main}, {wired, h.deep}, {compressed, h.pale}}
+	return []band{{app, h.main}, {wired, h.second}, {compressed, h.third}}
 }
 
 // coreValues is the history of one logical core.

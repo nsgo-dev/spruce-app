@@ -88,8 +88,8 @@ func busiestApps(all []sysinfo.ProcessUsage, rate func(sysinfo.ProcessUsage) flo
 }
 
 const (
-	panelWidth     core.Points = 276
-	flyoutWidth    core.Points = 282
+	panelWidth     core.Points = 280
+	flyoutWidth    core.Points = 284
 	panelMaxHeight core.Points = 780
 )
 
@@ -126,21 +126,26 @@ func monitorPanel(cx *core.Scope, st *state, k Kind, cfg Config, owner *desktop.
 // panelActions are the ways from the panel to the window.
 func panelActions(cx *core.Scope, l look, k Kind, open func(Kind), settings func()) core.Node {
 	p, m := kit.PaletteOf(cx), locales.For(cx)
-	action := func(id, name string, press func(), mark core.Node) core.Node {
-		return core.View{Role: core.RoleButton, Label: name, TestID: id, Tooltip: kit.TooltipOf(p, name), OnPress: func(core.PressEvent) { press() },
-			Style:    core.Style{Width: core.Pt(34), Height: core.Pt(24), CornerRadius: 5, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Cursor: core.CursorPointer, FocusVisible: l.focus, Hover: &core.Style{Background: l.over}},
+	action := func(id, name string, press func(), mark core.Node) core.View {
+		return core.View{Role: core.RoleButton, Label: name, TestID: id, OnPress: func(core.PressEvent) { press() },
+			Style:    core.Style{Height: core.Pt(24), Padding: core.Symmetric(0, 6), CornerRadius: 5, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Cursor: core.CursorPointer, FocusVisible: l.focus, Hover: &core.Style{Background: l.over}},
 			Children: []core.Node{mark}}
+	}
+	icon := func(id, name string, press func(), glyph string) core.Node {
+		v := action(id, name, press, kit.Glyph{Name: glyph, Size: 15, Color: l.label})
+		v.Tooltip = kit.TooltipOf(p, name)
+		return v
 	}
 	list, listName, listGlyph := KindProcesses, m.AllProcesses(), "processes"
 	if k == KindNetwork {
 		list, listName, listGlyph = KindConnections, m.ConnectionsLink(), "task/network"
 	}
-	glyph := func(name string) core.Node { return kit.Glyph{Name: name, Size: 15, Color: l.label} }
-	bar := horizontal(10,
-		action("panel-open", m.OpenApp(), func() { open(k) }, kit.Logo(16)),
-		action("panel-list", listName, func() { open(list) }, glyph(listGlyph)),
-		action("panel-settings", m.TrayTitle(), settings, glyph("page/settings")))
-	bar.Style.JustifyContent, bar.Style.Padding = core.JustifyCenter, core.Symmetric(4, sheetMargin)
+	bar := horizontal(2,
+		action("panel-open", m.OpenApp(), func() { open(k) }, kit.Text(m.OpenApp(), 12, kit.Medium, l.value)), spacer(),
+		icon("panel-list", listName, func() { open(list) }, listGlyph),
+		icon("panel-settings", m.TrayTitle(), settings, "page/settings"))
+	// The texts and the glyphs line up with what is over them, and the hover reaches beyond.
+	bar.Style.Padding = core.Symmetric(4, sheetMargin-6)
 	return bar
 }
 

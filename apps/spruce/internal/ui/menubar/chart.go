@@ -90,7 +90,7 @@ func (p plot) stack(d *core.Drawing, bands []band, line float32) {
 
 // screen is the pane of a chart, height points high over the texts of foot.
 func screen(h hue, id string, height core.Points, foot []core.Node, draw func(d *core.Drawing, width, height float32)) core.View {
-	v := core.View{Style: core.Style{Background: h.pane, CornerRadius: screenRound, Overflow: core.Hidden, FlexShrink: core.NoShrink}, Children: []core.Node{
+	v := core.View{Style: core.Style{Background: h.pane, CornerRadius: screenRound, BorderWidth: 1, BorderColor: h.rim, Overflow: core.Hidden, FlexShrink: core.NoShrink}, Children: []core.Node{
 		core.Canvas{TestID: id, ElementsHidden: true, Style: core.Style{Height: core.Pt(height)}, Draw: func(d *core.Drawing, size core.Size) { draw(d, float32(size.Width), float32(size.Height)) }},
 	}}
 	if len(foot) > 0 {
@@ -109,14 +109,16 @@ func history(h hue, id string, height core.Points, bands func() []band) core.Vie
 
 // flowChart shows what goes out over the axis and what comes in under it, each beside its own peak.
 func flowChart(l look, st *state, k Kind, id, up, down, peak string) core.Node {
-	c := l.hues[k]
+	c := l.hue
 	foot := func(key core.Color, name string, first bool) core.Node {
 		read := func() string { return compactRate(flowPeak(st.samples.Get(), k, first)) }
-		v := horizontal(5, swatch(key), label(peak+" "+name, l.label), spacer(), figure(read, l.label))
+		top := figure(read, l.label)
+		top.Style.FontWeight = kit.Regular
+		v := horizontal(4, swatch(key), label(peak+" "+name, l.label), spacer(), top)
 		v.Style.FlexGrow, v.Style.FlexBasis, v.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
 		return v
 	}
-	return screen(c, id, 77, []core.Node{foot(c.deep.line, up, false), core.View{Style: core.Style{Width: core.Pt(4)}}, foot(c.main.line, down, true)}, func(d *core.Drawing, w, h float32) {
+	return screen(c, id, 77, []core.Node{foot(c.second.line, up, false), core.View{Style: core.Style{Width: core.Pt(4)}}, foot(c.main.line, down, true)}, func(d *core.Drawing, w, h float32) {
 		drawFlows(d, st.samples.Get(), k, plot{width: w, span: maxHistory, base: h / 2, height: h/2 - 2}, 1, l.rest, c)
 	})
 }
@@ -126,7 +128,7 @@ func drawFlows(d *core.Drawing, samples []sysinfo.Vitals, k Kind, p plot, line f
 	out, in := p, p
 	out.base, out.height = p.base-1.5, p.height-1.5
 	in.base, in.height = p.base+1.5, 1.5-p.height
-	out.stack(d, []band{{values: flowValues(samples, k, false), tone: h.deep}}, line)
+	out.stack(d, []band{{values: flowValues(samples, k, false), tone: h.second}}, line)
 	in.stack(d, []band{{values: flowValues(samples, k, true), tone: h.main}}, line)
 }
 
@@ -155,7 +157,7 @@ func flowPeak(samples []sysinfo.Vitals, k Kind, first bool) float64 {
 func loadChart(l look, st *state, peak func(string) string) core.Node {
 	caption := kit.Tabular(kit.TextFunc(func() string { return peak(fmt.Sprintf("%.1f", loadPeak(st.samples.Get()))) }, 12, kit.Regular, l.label))
 	caption.MaxLines = 1
-	c := l.hues[KindCPU]
+	c := l.hue
 	return screen(c, "load-chart", 58, []core.Node{spacer(), caption, spacer()}, func(d *core.Drawing, w, h float32) {
 		samples := st.samples.Get()
 		top := max(1, loadPeak(samples))
@@ -167,8 +169,9 @@ func loadChart(l look, st *state, peak func(string) string) core.Node {
 			}
 		}
 		p := plot{width: w, span: maxHistory, base: h, height: h - 2}
-		p.stack(d, []band{{values: one, tone: c.main}}, 1)
-		p.stack(d, []band{{values: five, tone: tone{line: c.deep.line}}}, 1.5)
+		// The lines over the area need a lighter one to be seen on.
+		p.stack(d, []band{{values: one, tone: tone{c.main.line, withAlpha(c.main.line, .3)}}}, 1)
+		p.stack(d, []band{{values: five, tone: tone{line: c.third.line}}}, 1.5)
 		p.stack(d, []band{{values: fifteen, tone: tone{line: l.rest}}}, 1.5)
 	})
 }

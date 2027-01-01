@@ -73,7 +73,7 @@ func TestCoreGroupAverages(t *testing.T) {
 }
 
 func TestChartBands(t *testing.T) {
-	h := lookOf(kit.LightPalette).hues[KindCPU]
+	h := lookOf(kit.LightPalette).hue
 	samples := []sysinfo.Vitals{
 		{},
 		{
