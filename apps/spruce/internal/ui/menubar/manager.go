@@ -109,7 +109,7 @@ func (s *slot) update(msgs locales.Messages, samples []sysinfo.Vitals) {
 	p := renderTrayPresentation(msgs, s.kind, s.style, samples)
 	if p.iconKey != s.iconKey {
 		s.iconKey = p.iconKey
-		s.tray.SetIcon(p.icon, !p.colored)
+		s.tray.SetIcon(p.icon, false)
 	}
 	if p.title != s.title {
 		s.title = p.title
@@ -315,8 +315,9 @@ func openPanel(app *core.Scope, initial Kind, st *state, cfg Config) *desktop.Wi
 	})
 }
 
+// nativeStatus is whether the app draws the indicator as a view, in the colour that the menu bar gives its text.
 func nativeStatus(style string) bool {
-	return style == enginesettings.TrayStyleTrend || style == enginesettings.TrayStyleIconText
+	return style != enginesettings.TrayStyleText && style != enginesettings.TrayStyleLights
 }
 
 func createSlot(app *core.Scope, kind Kind, style string, layout statusLayout, st *state, cfg Config, onHide func()) *slot {
@@ -340,12 +341,11 @@ func createSlot(app *core.Scope, kind Kind, style string, layout statusLayout, s
 	}}
 	var initPres trayPresentation
 	if nativeStatus(style) {
-		trend := style == enginesettings.TrayStyleTrend
-		opts.Width = layout.width(kind, trend)
-		opts.View = func(cx *core.Scope) core.Node { return layout.indicator(cx, kind, st, trend) }
+		opts.Width = layout.width(kind, style)
+		opts.View = func(cx *core.Scope) core.Node { return layout.indicator(cx, kind, st, style) }
 	} else {
 		initPres = renderTrayPresentation(messages(app), kind, style, core.Untracked(app, st.samples.Get))
-		opts.Icon, opts.Template, opts.Title = initPres.icon, !initPres.colored, initPres.title
+		opts.Icon, opts.Title = initPres.icon, initPres.title
 	}
 	tray := desktop.NewTray(app, opts)
 	if tray == nil {

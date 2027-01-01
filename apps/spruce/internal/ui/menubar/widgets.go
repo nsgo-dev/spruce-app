@@ -21,9 +21,40 @@ func colorsFor(p kit.Palette) indicatorColors {
 	return indicatorColors{primary: primary, secondary: secondary, compressed: compressed}
 }
 
-func section(cx *core.Scope, children ...core.Node) core.Node {
-	p := kit.PaletteOf(cx)
-	return core.View{Style: core.Style{Gap: 6, Padding: core.Edges{Top: 10}, Borders: core.Edges{Top: 1}, BorderColor: p.BorderSubtle}, Children: children}
+// cardPadding is the margin of a card's texts.
+const cardPadding core.Points = 12
+
+// card is one group of a panel. It lets the panel's material through, except where the user asked for more contrast.
+func card(p kit.Palette, children ...core.Node) core.View {
+	style := core.Style{Gap: 7, Padding: core.Symmetric(10, cardPadding), CornerRadius: 10, Overflow: core.Hidden, Background: core.RGBA(0xffffff, 0.72)}
+	if p.Dark {
+		style.Background = core.RGBA(0xffffff, 0.075)
+	}
+	if p.HighContrast {
+		style.Background, style.BorderWidth, style.BorderColor = p.SurfaceCard, 1, p.BorderCard
+	}
+	return core.View{Style: style, Children: children}
+}
+
+// inset gives a child of a card without its own padding the margin of the card's texts.
+func inset(child core.Node) core.Node {
+	return core.View{Style: core.Style{Padding: core.Symmetric(0, cardPadding)}, Children: []core.Node{child}}
+}
+
+// pressable gives a card that acts the looks of a button.
+func pressable(p kit.Palette, v core.View) core.View {
+	hover := core.RGBA(0xffffff, 0.95)
+	if p.Dark {
+		hover = core.RGBA(0xffffff, 0.13)
+	}
+	if p.HighContrast {
+		hover = p.CardHover
+	}
+	v.Style.Cursor = core.CursorPointer
+	v.Style.Hover = &core.Style{Background: hover}
+	v.Style.FocusVisible = kit.FocusRingOf(p, 2, 1)
+	v.Style = kit.Pressable(v.Style, 0.98)
+	return v
 }
 
 func kvRow(cx *core.Scope, label string, value func() string) core.View {
@@ -49,19 +80,19 @@ func kvRow(cx *core.Scope, label string, value func() string) core.View {
 }
 
 func headingText(p kit.Palette, title string) core.Text {
-	text := kit.Text(title, 13, kit.Semibold, p.TextSecondary)
+	text := kit.Text(title, 12, kit.Semibold, p.TextSecondary)
 	text.MaxLines = 1
 	return text
 }
 
 func swatch(tint core.Color) core.Node {
-	return core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 2, Background: tint, FlexShrink: core.NoShrink}}
+	return core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5, Background: tint, FlexShrink: core.NoShrink}}
 }
 
 // sectionHeading renders a compact section title with a note at the right.
 func sectionHeading(cx *core.Scope, title string, right func() string) core.Node {
 	p := kit.PaletteOf(cx)
-	note := kit.Tabular(kit.TextFunc(right, 12, kit.Regular, p.TextMuted))
+	note := kit.Tabular(kit.TextFunc(right, 11, kit.Regular, p.TextMuted))
 	note.MaxLines, note.Style.MinWidth, note.Style.FlexShrink = 1, core.Pt(0), core.Shrink(1)
 	return horizontal(8, headingText(p, title), spacer(), note)
 }
@@ -69,7 +100,7 @@ func sectionHeading(cx *core.Scope, title string, right func() string) core.Node
 // fact is one reading of a detail panel.
 type fact struct {
 	label, value string
-	// key is the colour of the reading in the chart above, 0 for none.
+	// key is the colour of the reading in the chart, 0 for none.
 	key core.Color
 	// alert replaces the colour of the value, 0 for the usual one.
 	alert core.Color
@@ -78,14 +109,29 @@ type fact struct {
 }
 
 // halfLabel is how wide a label may be to leave its value enough room in half a row.
-const halfLabel = 86
+const halfLabel = 82
+
+// figures puts readings side by side, each under its name and the colour that stands for it in the chart.
+func figures(cx *core.Scope, facts []fact) core.Node {
+	p := kit.PaletteOf(cx)
+	row := horizontal(8)
+	for _, f := range facts {
+		name := kit.Text(f.label, 11, kit.Regular, p.TextMuted)
+		name.MaxLines, name.Style.MinWidth, name.Style.FlexShrink = 1, core.Pt(0), core.Shrink(1)
+		head := horizontal(5, name)
+		if f.key != 0 {
+			head = horizontal(5, swatch(f.key), name)
+		}
+		value := kit.Tabular(kit.Text(f.value, 13, kit.Semibold, p.Text))
+		value.MaxLines = 1
+		row.Children = append(row.Children, core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0), Gap: 1}, Children: []core.Node{head, value}})
+	}
+	return row
+}
 
 // narrow goes by the label alone, so rows never regroup as their figures change.
 func (f fact) narrow() bool {
 	width := 0.
-	if f.key != 0 {
-		width += 13
-	}
 	for _, r := range f.label {
 		if r < 0x1100 {
 			width += 6.6
@@ -98,7 +144,6 @@ func (f fact) narrow() bool {
 
 // factRows puts two short readings on a row and gives every other one a row of its own.
 func factRows(cx *core.Scope, facts []fact) core.Node {
-	p := kit.PaletteOf(cx)
 	cell := func(f fact) core.Node {
 		row := kvRow(cx, f.label, func() string { return f.value })
 		if f.alert != 0 {
@@ -107,22 +152,16 @@ func factRows(cx *core.Scope, facts []fact) core.Node {
 			row.Children[1] = value
 		}
 		row.Style.FlexGrow, row.Style.FlexBasis, row.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
-		if f.key == 0 {
-			return row
-		}
-		keyed := horizontal(6, swatch(f.key), row)
-		keyed.Style.FlexGrow, keyed.Style.FlexBasis, keyed.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
-		return keyed
+		return row
 	}
 	var rows []core.Node
 	for i := 0; i < len(facts); i++ {
 		if i+1 < len(facts) && facts[i].narrow() && facts[i+1].narrow() {
-			line := core.View{Style: core.Style{Width: core.Pt(1), Height: core.Pt(11), Background: p.BorderSubtle, FlexShrink: core.NoShrink}}
-			rows = append(rows, horizontal(10, cell(facts[i]), line, cell(facts[i+1])))
+			rows = append(rows, horizontal(18, cell(facts[i]), cell(facts[i+1])))
 			i++
 			continue
 		}
 		rows = append(rows, horizontal(0, cell(facts[i])))
 	}
-	return core.View{Style: core.Style{Gap: 6}, Children: rows}
+	return core.View{Style: core.Style{Gap: 7}, Children: rows}
 }

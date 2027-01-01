@@ -2,84 +2,70 @@ package menubar
 
 import (
 	"github.com/nsgo-dev/nsgo/core"
-	"spruce/apps/spruce/internal/ui/menubar/locales"
 
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/menubar/locales"
 )
 
+// summaryPanel is every metric at a glance, each on a card that opens its own tab.
 func summaryPanel(cx *core.Scope, st *state, selectKind func(Kind), summary func() string, open func(Kind)) core.Node {
 	p := kit.PaletteOf(cx)
-	button := func(k Kind, row core.View) core.View {
-		row.Role, row.Label, row.TestID = core.RoleButton, indicatorInfo(cx, k).name, "summary-"+string(k)
-		row.OnPress = func(core.PressEvent) { selectKind(k) }
-		row.Style.Cursor = core.CursorPointer
-		row.Style.Hover = kit.HoverEntryOf(p)
-		row.Style.FocusVisible = kit.FocusRingOf(p, 2, 1)
-		return row
+	tint := colorsFor(p).primary
+	tile := func(k Kind, children ...core.Node) core.View {
+		info := indicatorInfo(cx, k)
+		name := kit.Text(info.name, 12, kit.Medium, p.TextSecondary)
+		name.MaxLines, name.Style.MinWidth, name.Style.FlexShrink = 1, core.Pt(0), core.Shrink(1)
+		head := inset(horizontal(5, kit.Glyph{Name: info.glyph, Size: 15, Color: kit.TileColor(p, info.tone)}, name))
+		v := card(p, append([]core.Node{head}, children...)...)
+		v.Role, v.TestID = core.RoleButton, "summary-"+string(k)
+		v.LabelFunc = func() string { return info.name + " " + metricValue(k, st.latest()) }
+		v.OnPress = func(core.PressEvent) { selectKind(k) }
+		v.Style.Padding, v.Style.Gap = core.Edges{Top: 9}, 3
+		v.Style.FlexGrow, v.Style.FlexBasis, v.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
+		return pressable(p, v)
 	}
 	highlight := func(k Kind) core.Node {
-		info := indicatorInfo(cx, k)
-		tint := colorsFor(p).primary
-		heading := horizontal(5, kit.Glyph{Name: info.glyph, Size: 16, Color: p.TextSecondary}, kit.Text(info.name, 13, kit.Semibold, p.TextSecondary), spacer(), kit.Glyph{Name: "chevron-right", Size: 12, Color: p.TextMuted})
-		chart := activityChart{Height: 32, Tint: tint, Series: func() []TelemetrySeries {
-			list := st.samples.Get()
-			values := make([]float64, len(list))
-			for i := range list {
-				values[i] = clamp01(scalar(k, &list[i]) / 100)
-			}
-			return []TelemetrySeries{{Color: tint, Values: values}}
+		return tile(k, inset(headline(p, k, st, 26)), areaChart{Height: 38, Tint: p.TextMuted, Series: func() []TelemetrySeries { return metricSeries(st.samples.Get(), k, tint, maxHistory) }})
+	}
+	gauge := func(k Kind) core.Node {
+		level := core.View{Style: core.Style{Height: core.Pt(4), CornerRadius: 2, Background: p.MeterTrack, Overflow: core.Hidden}, Children: []core.Node{
+			core.View{StyleFunc: func() core.Style {
+				return core.Style{Width: core.Pct(float32(100 * clamp01(scalar(k, st.latest())/100))), Height: core.Pt(4), CornerRadius: 2, Background: tint}
+			}},
 		}}
-		return button(k, core.View{Style: core.Style{FlexBasis: core.Pt(0), FlexGrow: 1, MinWidth: core.Pt(0), Padding: core.Symmetric(9, 10), Gap: 5, CornerRadius: 10}, Children: []core.Node{heading, headline(p, k, st), chart}})
+		v := tile(k, inset(headline(p, k, st, 18)), inset(level))
+		v.Style.Padding.Bottom, v.Style.Gap = 12, 5
+		return v
 	}
-	highlights := horizontal(2, highlight(KindCPU), core.View{Style: core.Style{Width: core.Pt(1), Height: core.Pt(90), Background: p.BorderSubtle}}, highlight(KindMemory))
-	highlights.Style.Background = p.SurfaceBanner
-	highlights.Style.CornerRadius = 12
-	metrics := func(k Kind) core.Node {
-		info := indicatorInfo(cx, k)
-		tint := colorsFor(p).secondary
-		value := kit.Tabular(kit.TextFunc(func() string { return metricValue(k, st.latest()) }, 13, kit.Medium, p.Text))
-		var body core.Node = horizontal(0, historyLine(st, k, tint, 92, 22, maxHistory), spacer(), value)
-		if k == KindNetwork || k == KindDisk {
-			flow := func(first bool) core.Node {
-				label := locales.For(cx).Upload()
-				if first {
-					label = locales.For(cx).Download()
-				}
-				if k == KindDisk {
-					label = locales.For(cx).DiskWrite()
-					if first {
-						label = locales.For(cx).DiskRead()
-					}
-				}
-				number := kit.Tabular(kit.TextFunc(func() string {
-					return reading(k, flowRate(k, st.latest(), first))
-				}, 13, kit.Medium, p.Text))
-				return core.View{Style: core.Style{Gap: 2, AlignItems: core.AlignEnd, FlexGrow: 1, FlexBasis: core.Pt(0)}, Children: []core.Node{kit.Text(label, 11, kit.Regular, p.TextMuted), number}}
-			}
-			body = horizontal(6, flow(true), flow(false))
+	flows := func(k Kind, first, second string) core.Node {
+		flow := func(label string, first bool) core.Node {
+			value := kit.Tabular(kit.TextFunc(func() string { return reading(k, flowRate(k, st.latest(), first)) }, 13, kit.Semibold, p.Text))
+			value.MaxLines = 1
+			return horizontal(4, kit.Text(label, 12, kit.Regular, p.TextMuted), spacer(), value)
 		}
-		label := kit.Text(info.name, 13, kit.Medium, p.Text)
-		label.Style.Width, label.Style.FlexShrink = core.Pt(44), core.NoShrink
-		row := horizontal(9, kit.Glyph{Name: info.glyph, Size: 17, Color: p.TextSecondary}, label, core.View{Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{body}}, kit.Glyph{Name: "chevron-right", Size: 12, Color: p.TextMuted})
-		row.Style.MinHeight = core.Pt(40)
-		if k == KindNetwork || k == KindDisk {
-			row.Style.MinHeight = core.Pt(50)
-		}
-		row.Style.Padding = core.Symmetric(0, 9)
-		row.Style.CornerRadius = 8
-		return button(k, row)
+		return tile(k, inset(core.View{Style: core.Style{Gap: 3, Padding: core.Edges{Top: 3}}, Children: []core.Node{flow(first, true), flow(second, false)}}),
+			areaChart{Height: 28, Tint: p.TextMuted, Series: func() []TelemetrySeries { return seriesFor(k, st.samples.Get(), p) }})
 	}
-	battery := core.Show{When: func() bool { v := st.latest(); return v != nil && v.Battery != nil && v.Battery.Present }, Then: func(*core.Scope) core.Node { return metrics(KindBattery) }}
-	rows := []core.Node{highlights, core.View{Children: []core.Node{
-		metrics(KindGPU), metrics(KindTemperature), battery,
-		core.View{Style: core.Style{Height: core.Pt(1), Margin: core.Symmetric(2, 9), Background: p.BorderSubtle}},
-		metrics(KindDisk), metrics(KindNetwork),
-	}}}
+	row := func(nodes ...core.Node) core.View {
+		v := horizontal(panelGap, nodes...)
+		v.Style.AlignItems = core.AlignStretch
+		return v
+	}
+	battery := core.Show{When: func() bool { v := st.latest(); return v != nil && v.Battery != nil && v.Battery.Present }, Then: func(*core.Scope) core.Node { return gauge(KindBattery) }}
+	rows := []core.Node{
+		row(highlight(KindCPU), highlight(KindMemory)),
+		row(gauge(KindGPU), gauge(KindTemperature), battery),
+		row(flows(KindNetwork, "↓", "↑"), flows(KindDisk, locales.For(cx).DiskRead(), locales.For(cx).DiskWrite())),
+	}
 	if summary != nil {
-		caption := kit.TextFunc(summary, 12, kit.Medium, p.TextSecondary)
-		caption.MaxLines = 1
-		caption.Style.FlexShrink = core.Shrink(1)
-		rows = append(rows, horizontal(6, kit.Glyph{Name: "page/overview", Size: 16, Color: p.TextSecondary}, caption, spacer(), kit.Button{Text: locales.For(cx).CleanupLink(), TestID: "panel-cleanup", Variant: kit.ButtonLink, OnPress: func() { open(KindOverview) }}))
+		caption := kit.TextFunc(summary, 13, kit.Medium, p.Text)
+		caption.MaxLines, caption.Style.MinWidth, caption.Style.FlexShrink = 1, core.Pt(0), core.Shrink(1)
+		cleanup := card(p, horizontal(6, kit.Glyph{Name: "page/overview", Size: 16, Color: p.Accent}, caption, spacer(), kit.Glyph{Name: "chevron-right", Size: 13, Color: p.TextMuted}))
+		cleanup.Role, cleanup.TestID = core.RoleButton, "panel-cleanup"
+		cleanup.LabelFunc = func() string { return summary() + " " + locales.For(cx).CleanupLink() }
+		cleanup.Tooltip = kit.TooltipOf(p, locales.For(cx).CleanupLink())
+		cleanup.OnPress = func(core.PressEvent) { open(KindOverview) }
+		rows = append(rows, pressable(p, cleanup))
 	}
-	return core.View{Style: core.Style{Gap: 10}, Children: rows}
+	return core.View{Style: core.Style{Gap: panelGap}, Children: rows}
 }

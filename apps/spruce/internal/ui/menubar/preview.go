@@ -62,9 +62,9 @@ func liveData(cx *core.Scope) *previewState {
 	return &previewState{live: newState(cx)}
 }
 
-// picture is an icon of the menu bar at its size there, which an indicator's chart is wider than.
-func picture(icon []byte, width core.Points) core.Image {
-	return core.Image{Source: core.ImageSource{Data: icon}, ElementsHidden: true, Style: core.Style{Width: core.Pt(width), Height: core.Pt(18)}}
+// picture is an icon of the menu bar at its size there.
+func picture(icon []byte) core.Image {
+	return core.Image{Source: core.ImageSource{Data: icon}, ElementsHidden: true, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18)}}
 }
 
 func previewText(p kit.Palette, title string) core.Node {
@@ -74,7 +74,7 @@ func previewText(p kit.Palette, title string) core.Node {
 // indicatorLook is the indicator of k in style as the menu bar draws it, from the samples of live.
 func indicatorLook(cx *core.Scope, live *state, layout statusLayout, k Kind, style string) core.Node {
 	if nativeStatus(style) {
-		return layout.indicator(cx, k, live, style == settings.TrayStyleTrend)
+		return layout.indicator(cx, k, live, style)
 	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		p := kit.PaletteOf(cx)
@@ -82,16 +82,7 @@ func indicatorLook(cx *core.Scope, live *state, layout statusLayout, k Kind, sty
 		if v.title != "" {
 			return previewText(p, v.title)
 		}
-		width := core.Points(iconPx) / 2
-		if style == settings.TrayStyleChart {
-			width = chartWidthPx / 2
-		}
-		icon := picture(v.icon, width)
-		if !v.colored {
-			// A template image: the menu bar gives it the colour of its text.
-			icon.Style.TintColor = p.Text
-		}
-		return icon
+		return picture(v.icon)
 	})
 }
 
@@ -113,7 +104,7 @@ func Preview(cx *core.Scope, tray func() settings.TraySettings) core.Node {
 			if data.main != nil {
 				icon, title := data.main(t.App.Style)
 				if len(icon) > 0 {
-					nodes = append(nodes, picture(icon, 18))
+					nodes = append(nodes, picture(icon))
 				}
 				if title != "" {
 					nodes = append(nodes, previewText(p, title))

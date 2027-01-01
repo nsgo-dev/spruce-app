@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
+	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/kit/kittest"
@@ -63,7 +64,7 @@ func TestMonitorPanel(t *testing.T) {
 		cfg := Config{OpenProcess: func(p sysinfo.ProcessUsage) { inspected = p.PID }, Summary: func() string { return "可释放 27.5 GB" }, OpenKind: func(k Kind) { opened = k }, OpenSettings: func() { settings = true }}
 		return core.Dynamic(func(cx *core.Scope) core.Node {
 			p := kit.PaletteOf(cx)
-			bar := horizontal(13, statusIndicator(cx, KindCPU, st, false), statusIndicator(cx, KindMemory, st, false), statusIndicator(cx, KindNetwork, st, false), statusIndicator(cx, KindTemperature, st, false))
+			bar := horizontal(13, statusLayout{}.indicator(cx, KindCPU, st, enginesettings.TrayStyleIconText), statusLayout{}.indicator(cx, KindMemory, st, enginesettings.TrayStyleIconText), statusLayout{}.indicator(cx, KindNetwork, st, enginesettings.TrayStyleIconText), statusLayout{}.indicator(cx, KindTemperature, st, enginesettings.TrayStyleIconText))
 			bar.Style.Background = p.SurfaceCard
 			bar.Style.JustifyContent = core.JustifyCenter
 			bar.Style.Height = core.Pt(30)
@@ -123,6 +124,9 @@ func TestMonitorPanel(t *testing.T) {
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
+// drawnStyles are the looks that the app draws itself.
+var drawnStyles = []string{enginesettings.TrayStyleIconText, enginesettings.TrayStyleTrend, enginesettings.TrayStyleIcon, enginesettings.TrayStyleChart}
+
 func TestStatusIndicators(t *testing.T) {
 	var scope *core.Scope
 	var state *state
@@ -134,16 +138,16 @@ func TestStatusIndicators(t *testing.T) {
 		return core.Dynamic(func(cx *core.Scope) core.Node {
 			pal := kit.PaletteOf(cx)
 			var rows []core.Node
-			for _, trend := range []bool{false, true} {
+			for _, style := range drawnStyles {
 				row := horizontal(16)
 				for _, kind := range panelKinds[1:] {
-					row.Children = append(row.Children, statusIndicator(cx, kind, state, trend))
+					row.Children = append(row.Children, statusLayout{}.indicator(cx, kind, state, style))
 				}
 				rows = append(rows, row)
 			}
 			return core.View{Style: core.Style{Background: pal.SurfaceCard, Padding: core.All(14), Gap: 12, AlignItems: core.AlignCenter, FlexGrow: 1}, Children: rows}
 		})
-	}, nsgotest.Size(638, 86))
+	}, nsgotest.Size(638, 156))
 	a.Settle()
 	a.Screenshot("status-light")
 	var widths []core.Points
@@ -152,7 +156,7 @@ func TestStatusIndicators(t *testing.T) {
 			widths = append(widths, v.Frame.Size.Width)
 		}
 	}
-	if len(widths) != 14 {
+	if len(widths) != 7*len(drawnStyles) {
 		t.Fatal(widths)
 	}
 	last := healthfake.Sample(time.Now())
@@ -198,16 +202,16 @@ func TestCompactMenuReadingsFit(t *testing.T) {
 		var rows []core.Node
 		for _, font := range []core.Points{-1, 0, 1} {
 			layout := statusLayout{font: font, space: -4}
-			for _, trend := range []bool{false, true} {
+			for _, style := range drawnStyles {
 				row := horizontal(8)
 				for _, k := range panelKinds[1:] {
-					row.Children = append(row.Children, layout.indicator(cx, k, st, trend))
+					row.Children = append(row.Children, layout.indicator(cx, k, st, style))
 				}
 				rows = append(rows, row)
 			}
 		}
 		return core.View{Style: core.Style{Gap: 8}, Children: rows}
-	}, nsgotest.Size(700, 210))
+	}, nsgotest.Size(700, 380))
 	a.Settle()
 	for _, k := range panelKinds[1:] {
 		for _, v := range a.Query("id:status-" + string(k)) {

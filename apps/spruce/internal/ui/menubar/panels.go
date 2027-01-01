@@ -17,8 +17,7 @@ import (
 	healthmsg "spruce/apps/spruce/internal/ui/pages/health/locales"
 )
 
-func heatTitle(v *sysinfo.Vitals) string     { return metricValue(KindTemperature, v) }
-func heatFraction(v *sysinfo.Vitals) float64 { return clamp01(scalar(KindTemperature, v) / 100) }
+func heatTitle(v *sysinfo.Vitals) string { return metricValue(KindTemperature, v) }
 
 // trafficLeaders are the apps that move the most data. The network's counters are read only while the panel shows.
 func trafficLeaders(cx *core.Scope, st *state, network bool, inspect func(sysinfo.ProcessUsage)) core.Node {
@@ -96,6 +95,9 @@ func busiestApps(all []sysinfo.ProcessUsage, rate func(sysinfo.ProcessUsage) flo
 const (
 	panelWidth     core.Points = 328
 	panelMaxHeight core.Points = 640
+	panelMargin    core.Points = 10
+	// panelGap is between two cards.
+	panelGap core.Points = 8
 )
 
 func horizontal(gap core.Points, nodes ...core.Node) core.View {
@@ -106,59 +108,21 @@ func spacer() core.View { return core.View{Style: core.Style{FlexGrow: 1}} }
 func monitorPanel(cx *core.Scope, st *state, initial Kind, cfg Config, hide func()) core.Node {
 	p := kit.PaletteOf(cx)
 	active := core.NewSignal(cx, initial)
+	leave := func(to func()) {
+		if hide != nil {
+			hide()
+		}
+		if to != nil {
+			to()
+		}
+	}
 	open := func(k Kind) {
-		if hide != nil {
-			hide()
-		}
 		if cfg.OpenKind != nil {
-			cfg.OpenKind(k)
-		} else if cfg.OpenHealth != nil {
-			cfg.OpenHealth()
+			leave(func() { cfg.OpenKind(k) })
+		} else {
+			leave(cfg.OpenHealth)
 		}
 	}
-	var tabs []core.Node
-	for _, k := range panelKinds {
-		info := indicatorInfo(cx, k)
-		selected := func() bool { return active.Get() == k }
-		tabs = append(tabs, base.Tab{Label: info.name, TestID: "tab-" + string(k), Selected: selected, OnPress: func(core.PressEvent) { active.Set(k) }, StyleFunc: func() core.Style {
-			style := core.Style{FlexGrow: 1, Height: core.Pt(28), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Color: p.TextSecondary, CornerRadius: 7, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(p, 2, 1)}
-			if selected() {
-				style.Background = p.SurfaceCard
-				style.Color = p.Accent
-				style.Shadows = []core.BoxShadow{{Offset: core.Point{Y: 1}, Blur: 3, Color: core.RGBA(0x102443, 0.13)}}
-			} else {
-				style.Hover = kit.HoverEntryOf(p)
-			}
-			return style
-		}, Children: []core.Node{core.View{Tooltip: kit.TooltipOf(p, info.name), Children: []core.Node{kit.Glyph{Name: info.glyph, Size: 16, Color: core.CurrentColor}}}}})
-	}
-	settings := kit.IconButton{Glyph: "page/settings", Label: locales.For(cx).TrayTitle(), TestID: "panel-settings", OnPress: func() {
-		if hide != nil {
-			hide()
-		}
-		if cfg.OpenSettings != nil {
-			cfg.OpenSettings()
-		}
-	}}
-	header := core.Dynamic(func(cx *core.Scope) core.Node {
-		k := active.Get()
-		if k == KindDashboard {
-			return horizontal(7, kit.Logo(22), kit.Text("Spruce", 16, kit.Semibold, p.Text), spacer(), kit.Tabular(kit.TextFunc(func() string {
-				v, info := st.latest(), st.info.Get()
-				if v == nil {
-					return locales.For(cx).Reading()
-				}
-				if info == nil || info.BootTime.IsZero() {
-					return ""
-				}
-				return locales.For(cx).Uptime() + "  " + formatUptime(locales.For(cx), info.BootTime, v.At)
-			}, 12, kit.Regular, p.TextMuted)))
-		}
-		info := indicatorInfo(cx, k)
-		strip := base.Tabs{Label: locales.For(cx).IndicatorsTitle(), Style: core.Style{Direction: core.Row, Gap: 2, Padding: core.All(2), CornerRadius: 9, Background: p.SurfaceBanner}, Children: tabs}
-		title := horizontal(7, kit.Text(info.name, 16, kit.Semibold, p.Text), spacer(), headline(p, k, st))
-		return core.View{Style: core.Style{Gap: 9}, Children: []core.Node{strip, title}}
-	})
 	body := core.Dynamic(func(cx *core.Scope) core.Node {
 		k := active.Get()
 		cx.Cleanup(st.request(k))
@@ -167,35 +131,92 @@ func monitorPanel(cx *core.Scope, st *state, initial Kind, cfg Config, hide func
 		}
 		var inspect func(sysinfo.ProcessUsage)
 		if cfg.OpenProcess != nil {
-			inspect = func(p sysinfo.ProcessUsage) {
-				if hide != nil {
-					hide()
-				}
-				cfg.OpenProcess(p)
-			}
+			inspect = func(p sysinfo.ProcessUsage) { leave(func() { cfg.OpenProcess(p) }) }
 		}
 		return detailPanel(cx, st, k, inspect)
 	})
-	footer := horizontal(6, kit.Button{Text: locales.For(cx).OpenApp(), Variant: kit.ButtonGhost, TestID: "panel-open", OnPress: func() { open(active.Get()) }}, spacer(),
-		kit.Button{TextFunc: func() string {
-			if active.Get() == KindNetwork {
-				return locales.For(cx).ConnectionsLink()
+	root := core.Style{Width: core.Pt(panelWidth), Padding: core.All(panelMargin), Gap: panelGap, FontFamily: kit.FontSans()}
+	// The panel's own material shows through, but never so much that what is behind it takes the contrast from the texts.
+	switch {
+	case p.HighContrast:
+		root.Background = p.SurfaceSidebar
+	case p.Dark:
+		root.Background = withAlpha(p.SurfaceSidebar, .82)
+	default:
+		root.Background = withAlpha(p.SurfaceSidebar, .72)
+	}
+	return core.View{TestID: "monitor-panel", Style: root, Children: []core.Node{metricTabs(cx, active), body, panelActions(cx, active.Get, open, func() { leave(cfg.OpenSettings) })}}
+}
+
+// metricTabs names only the metric that shows, so the row is also the panel's title.
+func metricTabs(cx *core.Scope, active *core.Signal[Kind]) core.Node {
+	p := kit.PaletteOf(cx)
+	tabs := make([]core.Node, len(panelKinds))
+	for i, k := range panelKinds {
+		info := indicatorInfo(cx, k)
+		selected := func() bool { return active.Get() == k }
+		tabs[i] = base.Tab{Label: info.name, TestID: "tab-" + string(k), Selected: selected, OnPress: func(core.PressEvent) { active.Set(k) }, StyleFunc: func() core.Style {
+			style := core.Style{Direction: core.Row, Gap: 5, FlexGrow: 1, Height: core.Pt(28), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Color: p.TextMuted, CornerRadius: 8, Cursor: core.CursorPointer, FocusVisible: kit.FocusRingOf(p, 2, 1)}
+			if selected() {
+				style.FlexGrow, style.Padding = 0, core.Symmetric(0, 10)
+				style.Background, style.Color = p.SegmentSelected, kit.TileColor(p, info.tone)
+				style.Shadows = []core.BoxShadow{{Offset: core.Point{Y: 1}, Blur: 3, Color: core.RGBA(0x102443, 0.13)}}
+			} else {
+				style.Hover = &core.Style{Background: p.SurfaceRowHover, Color: p.Text}
 			}
-			return locales.For(cx).AllProcesses()
-		}, Variant: kit.ButtonLink, TestID: "panel-list", OnPress: func() {
-			if active.Get() == KindNetwork {
+			return style
+		}, Children: []core.Node{
+			core.View{Tooltip: kit.TooltipOf(p, info.name), Children: []core.Node{kit.Glyph{Name: info.glyph, Size: 16, Color: core.CurrentColor}}},
+			core.Show{When: selected, Then: func(*core.Scope) core.Node {
+				name := kit.Text(info.name, 13, kit.Semibold, p.Text)
+				name.MaxLines = 1
+				return name
+			}},
+		}}
+	}
+	return base.Tabs{Label: locales.For(cx).IndicatorsTitle(), Style: core.Style{Direction: core.Row, Gap: 1, Padding: core.All(2), CornerRadius: 10, Background: p.SegmentTrack}, Children: tabs}
+}
+
+// panelActions are the ways from the panel to the window.
+func panelActions(cx *core.Scope, active func() Kind, open func(Kind), settings func()) core.Node {
+	p := kit.PaletteOf(cx)
+	action := func(id string, press func(), content core.Node) core.View {
+		v := card(p, content)
+		v.Role, v.TestID = core.RoleButton, id
+		v.OnPress = func(core.PressEvent) { press() }
+		v.Style.Height, v.Style.Padding = core.Pt(32), core.Symmetric(0, 10)
+		v.Style.AlignItems, v.Style.JustifyContent = core.AlignCenter, core.JustifyCenter
+		return pressable(p, v)
+	}
+	label := func(text func() string) core.Node {
+		t := kit.TextFunc(text, 13, kit.Medium, p.Text)
+		t.MaxLines = 1
+		return t
+	}
+	wide := func(v core.View) core.View {
+		v.Style.FlexGrow, v.Style.FlexBasis, v.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
+		return v
+	}
+	gear := action("panel-settings", settings, kit.Glyph{Name: "page/settings", Size: 16, Color: p.TextSecondary})
+	gear.Label, gear.Tooltip = locales.For(cx).TrayTitle(), kit.TooltipOf(p, locales.For(cx).TrayTitle())
+	return horizontal(panelGap,
+		wide(action("panel-open", func() { open(active()) }, label(locales.For(cx).OpenApp))),
+		wide(action("panel-list", func() {
+			if active() == KindNetwork {
 				open(KindConnections)
 			} else {
 				open(KindProcesses)
 			}
-		}}, settings)
-	footer.Style.Padding = core.Edges{Top: 7}
-	footer.Style.Borders = core.Edges{Top: 1}
-	footer.Style.BorderColor = p.BorderSubtle
-	return core.View{TestID: "monitor-panel", Style: core.Style{Width: core.Pt(panelWidth), Padding: core.Edges{Left: 15, Right: 15, Top: 13, Bottom: 10}, Gap: 9, Background: p.SurfaceCard, FontFamily: kit.FontSans()}, Children: []core.Node{header, body, footer}}
+		}, label(func() string {
+			if active() == KindNetwork {
+				return locales.For(cx).ConnectionsLink()
+			}
+			return locales.For(cx).AllProcesses()
+		}))), gear)
 }
 
-func headline(p kit.Palette, k Kind, st *state) core.Node {
+// headline is the metric's figure, size points high, with a smaller unit.
+func headline(p kit.Palette, k Kind, st *state, size core.Points) core.Node {
 	number := func() string {
 		n := scalar(k, st.latest())
 		if n < 0 {
@@ -221,9 +242,9 @@ func headline(p kit.Palette, k Kind, st *state) core.Node {
 		}
 		return "%"
 	}
-	suffix := kit.TextFunc(unit, 13, kit.Semibold, p.TextMuted)
-	suffix.Style.Margin = core.Edges{Bottom: 3}
-	figure := kit.Tabular(kit.TextFunc(number, 27, kit.Bold, p.Text))
+	suffix := kit.TextFunc(unit, max(11, size*.45), kit.Semibold, p.TextMuted)
+	suffix.Style.Margin = core.Edges{Bottom: size * .11}
+	figure := kit.Tabular(kit.TextFunc(number, size, kit.Bold, p.Text))
 	figure.StyleFunc = func() core.Style {
 		if strained(k, st.samples.Get()) {
 			return core.Style{Color: p.Warning}
@@ -270,18 +291,45 @@ func seriesFor(k Kind, samples []sysinfo.Vitals, p kit.Palette) []TelemetrySerie
 	case KindNetwork:
 		return networkMatrixSeries(samples, c)
 	}
-	values := make([]float64, len(samples))
-	for i := range samples {
-		values[i] = clamp01(scalar(k, &samples[i]) / 100)
-	}
-	return []TelemetrySeries{{Values: values, Color: c.primary}}
+	return metricSeries(samples, k, c.primary, maxHistory)
 }
 
 func detailPanel(cx *core.Scope, st *state, k Kind, inspect func(sysinfo.ProcessUsage)) core.Node {
 	p := kit.PaletteOf(cx)
-	chart := activityChart{Height: 48, TestID: "popover-" + string(k) + "-matrix", Tint: p.TextMuted, Series: func() []TelemetrySeries { return seriesFor(k, st.samples.Get(), p) }}
-	caption := sectionHeading(cx, locales.For(cx).LastMinute(), func() string { return extremes(cx, k, st.samples.Get()) })
-	nodes := []core.Node{core.View{Style: core.Style{Gap: 6}, Children: []core.Node{chart, caption}}, core.Dynamic(func(cx *core.Scope) core.Node { return breakdown(cx, st, k) })}
+	note := func(text func() string) core.Node {
+		t := kit.Tabular(kit.TextFunc(text, 11, kit.Regular, p.TextMuted))
+		t.MaxLines, t.Style.MinWidth, t.Style.FlexShrink = 1, core.Pt(0), core.Shrink(1)
+		return t
+	}
+	average := note(func() string { return extremes(cx, k, st.samples.Get()) })
+	chart := areaChart{Height: 56, TestID: "popover-" + string(k) + "-matrix", Tint: p.TextMuted, Series: func() []TelemetrySeries { return seriesFor(k, st.samples.Get(), p) }}
+	hero := card(p,
+		inset(headline(p, k, st, 30)),
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			keyed, _ := breakdown(cx, st, k)
+			if len(keyed) == 0 {
+				return nil
+			}
+			return inset(figures(cx, keyed))
+		}),
+		core.View{Style: core.Style{Gap: 2, Padding: core.Edges{Top: 3}}, Children: []core.Node{inset(horizontal(8, note(locales.For(cx).LastMinute), spacer(), average)), chart}})
+	hero.Style.Padding, hero.Style.Gap = core.Edges{Top: 8}, 6
+	nodes := []core.Node{hero, core.Dynamic(func(cx *core.Scope) core.Node {
+		keyed, facts := breakdown(cx, st, k)
+		if len(facts) > 0 {
+			return card(p, factRows(cx, facts))
+		}
+		if len(keyed) > 0 {
+			return nil
+		}
+		status := locales.For(cx).MissingMetric(indicatorInfo(cx, k).name)
+		if v := st.latest(); v == nil {
+			status = locales.For(cx).Reading()
+		} else if k == KindGPU && v.Skipped&sysinfo.WithGPU != 0 {
+			status = locales.For(cx).ReadingGraphics()
+		}
+		return card(p, kit.Text(status, 12, kit.Regular, p.TextMuted))
+	})}
 	switch k {
 	case KindCPU:
 		nodes = append(nodes, coreSection(cx, st), leaderList(cx, st, locales.For(cx).LeadersTitle(), locales.For(cx).PerCoreNote(), func(cx *core.Scope) ([]leader, string, bool) { return leaders(cx, st, k) }, inspect))
@@ -290,7 +338,7 @@ func detailPanel(cx *core.Scope, st *state, k Kind, inspect func(sysinfo.Process
 	case KindNetwork, KindDisk:
 		nodes = append(nodes, trafficLeaders(cx, st, k == KindNetwork, inspect))
 	}
-	return core.View{Style: core.Style{Gap: 10}, Children: nodes}
+	return core.View{Style: core.Style{Gap: panelGap}, Children: nodes}
 }
 
 func extremes(cx *core.Scope, k Kind, samples []sysinfo.Vitals) string {
@@ -308,18 +356,18 @@ func extremes(cx *core.Scope, k Kind, samples []sysinfo.Vitals) string {
 	return locales.For(cx).AveragePeak(reading(k, total/float64(count)), reading(k, peak))
 }
 
-func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
+// breakdown is what the metric consists of: the figures that stand over its chart, and the rest.
+func breakdown(cx *core.Scope, st *state, k Kind) (keyed, facts []fact) {
 	p := kit.PaletteOf(cx)
 	v := st.latest()
 	if v == nil {
-		return kit.Text(locales.For(cx).Reading(), 12, kit.Regular, p.TextMuted)
+		return nil, nil
 	}
-	var facts []fact
 	add := func(label, value string) { facts = append(facts, fact{label: label, value: value}) }
 	wide := func(label, value string) { facts = append(facts, fact{label: label, value: value, wide: true}) }
 	c := colorsFor(p)
 	key := func(label, value string, tint core.Color) {
-		facts = append(facts, fact{label: label, value: value, key: tint})
+		keyed = append(keyed, fact{label: label, value: value, key: tint})
 	}
 	bytes := func(n uint64) string { return format.Bytes(int64(n)) }
 	// Every system counts the memory in 1024s.
@@ -330,13 +378,16 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 			key(locales.For(cx).CpuUser(), reading(k, cpu.UserPercent), c.primary)
 			key(locales.For(cx).CpuSystem(), reading(k, cpu.SystemPercent), c.secondary)
 			if t, ok := v.CPUHeat(); ok {
-				wide(locales.For(cx).Temperature(), reading(KindTemperature, t))
+				key(locales.For(cx).Temperature(), reading(KindTemperature, t), 0)
 			} else if v.Skipped&sysinfo.WithSensors != 0 {
-				// The sensors come with the next sample: hold the row, so the panel doesn't grow then.
-				wide(locales.For(cx).Temperature(), "—")
+				// The sensors come with the next sample: hold its place, so the panel doesn't grow then.
+				key(locales.For(cx).Temperature(), "—", 0)
 			}
 			if l := cpu.Load; l != nil {
 				wide(locales.For(cx).LoadShort(), fmt.Sprintf("%.2f   %.2f   %.2f", l.One, l.Five, l.Fifteen))
+			}
+			if info := st.info.Get(); info != nil && !info.BootTime.IsZero() {
+				wide(locales.For(cx).Uptime(), formatUptime(locales.For(cx), info.BootTime, v.At))
 			}
 		}
 	case KindMemory:
@@ -363,7 +414,7 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 		}
 	case KindGPU:
 		if v.Skipped&sysinfo.WithGPU != 0 {
-			return kit.Text(locales.For(cx).ReadingGraphics(), 12, kit.Regular, p.TextMuted)
+			return nil, nil
 		}
 		if g := v.GPU; g != nil {
 			if g.Model != "" {
@@ -457,8 +508,5 @@ func breakdown(cx *core.Scope, st *state, k Kind) core.Node {
 			wide(locales.For(cx).Battery(), locales.For(cx).BatteryMissing())
 		}
 	}
-	if len(facts) == 0 {
-		return kit.Text(locales.For(cx).MissingMetric(indicatorInfo(cx, k).name), 12, kit.Regular, p.TextMuted)
-	}
-	return factRows(cx, facts)
+	return keyed, facts
 }

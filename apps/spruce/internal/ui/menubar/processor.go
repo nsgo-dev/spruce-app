@@ -18,18 +18,19 @@ import (
 
 // coreBars draws the load of every logical core. The efficiency cores come first, as the system numbers them, apart from the performance cores.
 func coreBars(perCore []float64, efficiency int, c indicatorColors) core.Node {
-	return core.Canvas{TestID: "core-bars", ElementsHidden: true, Style: core.Style{Height: core.Pt(38)}, Draw: func(d *core.Drawing, size core.Size) {
+	return core.Canvas{TestID: "core-bars", ElementsHidden: true, Style: core.Style{Height: core.Pt(36)}, Draw: func(d *core.Drawing, size core.Size) {
 		width, height := float32(size.Width), float32(size.Height)
 		apart := float32(0)
 		if efficiency > 0 && efficiency < len(perCore) {
-			apart = 8
+			apart = 10
 		}
-		step := (width - apart) / float32(len(perCore))
-		gap := min(4, step*.25)
-		// The gap after the last core is not drawn, so the bars end where the texts do.
-		step += gap / float32(len(perCore))
-		bar := step - gap
-		radius := min(3, bar/2)
+		n := float32(len(perCore))
+		bar := min(10, (width-apart)/n*.6)
+		// The first and the last bar end where the texts do.
+		step := float32(0)
+		if n > 1 {
+			step = (width - apart - bar) / (n - 1)
+		}
 		for i, pct := range perCore {
 			x, tint := step*float32(i), c.primary
 			if i < efficiency {
@@ -37,10 +38,11 @@ func coreBars(perCore []float64, efficiency int, c indicatorColors) core.Node {
 			} else {
 				x += apart
 			}
-			d.BeginPath().RoundRect(x, 0, bar, height, radius).SetFillColor(withAlpha(tint, .13)).Fill()
-			if level := height * float32(clamp01(pct/100)); level >= 1 {
-				d.BeginPath().RoundRect(x, height-level, bar, level, min(radius, level/2)).SetFillColor(tint).Fill()
-			}
+			d.BeginPath().RoundRect(x, 0, bar, height, bar/2).SetFillColor(withAlpha(tint, .16)).Fill()
+			// The track cuts the level, so a low one keeps its true height.
+			level := height * float32(clamp01(pct/100))
+			d.Save().BeginPath().RoundRect(x, 0, bar, height, bar/2).Clip()
+			d.SetFillColor(tint).FillRect(x, height-level, bar, level).Restore()
 		}
 	}}
 }
@@ -60,18 +62,20 @@ func coreSection(cx *core.Scope, st *state) core.Node {
 		heading := sectionHeading(cx, locales.For(cx).Distribution(), func() string { return locales.For(cx).LogicalCount(len(perCore)) })
 		e, f, ok := coreGroupAverages(perCore, efficiency, performance)
 		if !ok {
-			return section(cx, heading, coreBars(perCore, 0, c))
+			return card(p, heading, coreBars(perCore, 0, c))
 		}
-		return section(cx, heading, coreBars(perCore, efficiency, c), factRows(cx, []fact{
-			{label: locales.For(cx).EfficiencyShort(), value: reading(KindCPU, e), key: c.secondary},
-			{label: locales.For(cx).PerformanceShort(), value: reading(KindCPU, f), key: c.primary},
-		}))
+		group := func(name string, load float64, tint core.Color) core.Node {
+			label := kit.Text(name, 11, kit.Regular, p.TextMuted)
+			label.MaxLines = 1
+			return horizontal(5, swatch(tint), label, kit.Tabular(kit.Text(reading(KindCPU, load), 11, kit.Semibold, p.Text)))
+		}
+		return card(p, heading, coreBars(perCore, efficiency, c), horizontal(14, group(locales.For(cx).EfficiencyShort(), e, c.secondary), group(locales.For(cx).PerformanceShort(), f, c.primary)))
 	})
 }
 
 const (
 	leaderRows   = 5
-	leaderHeight = core.Points(23)
+	leaderHeight = core.Points(24)
 )
 
 // leader is a process, or the busiest process of an app, with what it uses of the metric the list is about.
@@ -151,7 +155,7 @@ func leaderList(cx *core.Scope, st *state, title, note string, read func(*core.S
 		icons = next
 		return core.View{Children: rows}
 	})
-	return section(cx, sectionHeading(cx, title, func() string { return note }), core.View{TestID: "popover-process-rows", Style: core.Style{Height: core.Pt(leaderRows * leaderHeight)}, Children: []core.Node{rows}})
+	return card(p, sectionHeading(cx, title, func() string { return note }), core.View{TestID: "popover-process-rows", Style: core.Style{Height: core.Pt(leaderRows * leaderHeight)}, Children: []core.Node{rows}})
 }
 
 func leaderRow(cx *core.Scope, l leader, ratio float64, image func() string, inspect func(sysinfo.ProcessUsage)) core.Node {
@@ -173,12 +177,12 @@ func leaderRow(cx *core.Scope, l leader, ratio float64, image func() string, ins
 		}
 		return kit.IconTile{Size: 16, GlyphSize: 12, Radius: 4, Glyph: glyph, Tone: tone}
 	})
-	name := kit.Text(l.proc.Name, 13, kit.Medium, p.Text)
+	name := kit.Text(l.proc.Name, 13, kit.Regular, p.Text)
 	name.Style.FlexGrow, name.Style.FlexShrink, name.Style.MinWidth = 1, core.Shrink(1), core.Pt(0)
 	name.MaxLines = 1
-	tint := colorsFor(p).secondary
-	bar := core.View{Style: core.Style{Width: core.Pt(46), Height: core.Pt(4), CornerRadius: 2, Background: withAlpha(tint, .1)}, Children: []core.Node{core.View{Style: core.Style{Width: core.Pt(core.Points(46 * ratio)), Height: core.Pt(4), CornerRadius: 2, Background: withAlpha(tint, .75)}}}}
-	number := core.View{Style: core.Style{Width: core.Pt(69), AlignItems: core.AlignEnd}, Children: []core.Node{kit.Tabular(kit.Text(l.value, 13, kit.Medium, p.TextSecondary))}}
+	tint := colorsFor(p).primary
+	bar := core.View{Style: core.Style{Width: core.Pt(46), Height: core.Pt(4), CornerRadius: 2, Background: withAlpha(tint, .14)}, Children: []core.Node{core.View{Style: core.Style{Width: core.Pt(core.Points(46 * ratio)), Height: core.Pt(4), CornerRadius: 2, Background: tint}}}}
+	number := core.View{Style: core.Style{Width: core.Pt(69), AlignItems: core.AlignEnd}, Children: []core.Node{kit.Tabular(kit.Text(l.value, 12, kit.Medium, p.TextSecondary))}}
 	row := horizontal(8, icon, name, bar, number)
 	row.Style.Height = core.Pt(leaderHeight)
 	if inspect != nil {
