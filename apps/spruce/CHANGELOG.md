@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.11.2 - 2027-01-01
+
+### Fixes
+
+- Grant Full Disk Access in two steps and reopen Spruce from the same button
+
 ## 0.11.1 - 2027-01-01
 
 ### Fixes
