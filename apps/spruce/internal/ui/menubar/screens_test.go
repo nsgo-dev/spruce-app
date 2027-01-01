@@ -251,20 +251,23 @@ func TestCompactMenuReadingsFit(t *testing.T) {
 		last.Network.DownloadPerSec, last.Network.UploadPerSec = 999e6, 999e6
 		last.DiskIO.ReadPerSec, last.DiskIO.WritePerSec = 999e6, 999e6
 		last.Sensors = []sysinfo.Sensor{{Name: "CPU", Celsius: 101}}
+		last.Battery.Percent = 100
 		st.samples.Set([]sysinfo.Vitals{last})
 		var rows []core.Node
 		for _, font := range []core.Points{-1, 0, 1} {
-			layout := statusLayout{font: font, space: -4}
-			for _, style := range drawnStyles {
-				row := horizontal(8)
-				for _, k := range panelKinds[1:] {
-					row.Children = append(row.Children, layout.indicator(cx, k, st, style))
+			for _, space := range []core.Points{-4, 0} {
+				layout := statusLayout{font: font, space: space}
+				for _, style := range drawnStyles {
+					row := horizontal(8)
+					for _, k := range panelKinds[1:] {
+						row.Children = append(row.Children, layout.indicator(cx, k, st, style))
+					}
+					rows = append(rows, row)
 				}
-				rows = append(rows, row)
 			}
 		}
 		return core.View{Style: core.Style{Gap: 8}, Children: rows}
-	}, nsgotest.Size(700, 380))
+	}, nsgotest.Size(760, 760))
 	a.Settle()
 	for _, k := range panelKinds[1:] {
 		for _, v := range a.Query("id:status-" + string(k)) {
