@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.11.0 - 2027-01-01
+
+### Features
+
+- Show the panels as one sheet of instruments with details beside it
+
 ## 0.10.0 - 2027-01-01
 
 ### Features
