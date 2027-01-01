@@ -2,6 +2,13 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.11.3 - 2027-01-01
+
+### Fixes
+
+- Put each name over its reading and close the gaps between items
+- Keep the latest choice while older settings are still being read
+
 ## 0.11.2 - 2027-01-01
 
 ### Fixes
