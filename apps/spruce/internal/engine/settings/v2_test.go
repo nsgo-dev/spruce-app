@@ -104,7 +104,7 @@ func TestLegacyHealthIndicatorsMigrateToTray(t *testing.T) {
 	got := s.Get().Tray
 	if !got.App.Enabled || got.App.Style != TrayAppIcon ||
 		got.CPU.Enabled || !got.Memory.Enabled || !got.Network.Enabled || !got.Disk.Enabled ||
-		got.CPU.Style != TrayStyleIconText {
+		got.CPU.Style != TrayStyleChart {
 		t.Fatalf("migrated tray = %+v", got)
 	}
 }
@@ -126,7 +126,7 @@ func TestEqualSeesEveryNewSwitch(t *testing.T) {
 		func(s *AppSettings) { s.Tray.App.Enabled = false },
 		func(s *AppSettings) { s.Tray.App.Style = TrayAppIconSpace },
 		func(s *AppSettings) { s.Tray.CPU.Enabled = false },
-		func(s *AppSettings) { s.Tray.CPU.Style = TrayStyleChart },
+		func(s *AppSettings) { s.Tray.CPU.Style = TrayStyleTrend },
 		func(s *AppSettings) { s.Tray.Memory.Style = TrayStyleIcon },
 		func(s *AppSettings) { s.Tray.Network.Enabled = true },
 		func(s *AppSettings) { s.Tray.Disk.Style = TrayStyleText },

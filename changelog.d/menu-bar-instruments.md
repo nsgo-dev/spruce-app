@@ -6,9 +6,8 @@
 ### Changed
 
 - macOS: Read every metric in one narrow menu bar panel instead of tabs and cards. (#47 by @houko)
-- macOS: Read menu bar values under a small name, in less width and aligned with the system's icons. (#51 by @houko)
+- macOS: See CPU and memory in the menu bar as framed blue charts beside an upright name. (#52 by @houko)
 - macOS: See each metric of the menu bar panels in one soft color of its own, and red only for a problem. (#50 by @houko)
-- macOS: Read menu bar charts and arrows in the same black or white as the system's own icons. (#50 by @houko)
 
 ### Fixed
 
