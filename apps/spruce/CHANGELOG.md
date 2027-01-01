@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.14.0 - 2027-01-02
+
+### Features
+
+- Show the logos of many more commands
+
 ## 0.13.0 - 2027-01-02
 
 ### Features
