@@ -391,7 +391,7 @@ type License struct {
 	Font bool
 }
 
-// Licenses are the third-party modules linked into the app on macOS or Windows (go list -deps of the app for each target) and the bundled fonts, kept by hand with the dependencies, each with the licences of the code the app links from it: every one is permissive. NSGo is Apache-2.0, and the packages the app links carry Tailwind's palette (MIT), Ebitengine's Kage compiler as MyGo forked it (Apache-2.0 and MIT) and CLDR tables (Unicode-3.0), as its NOTICE says; plist's first licence is BSD-2-Clause with the FreeBSD "views and conclusions" clause, BSD-2-Clause-Views. The full texts ship in THIRD_PARTY_NOTICES.txt, which nsgo build generates into each package.
+// Licenses are the third-party modules linked into the app on macOS or Windows (go list -deps of the app for each target) and the bundled fonts, kept by hand with the dependencies, each with the licences of the code the app links from it: every one is permissive. NSGo is Apache-2.0, and the packages the app links carry Tailwind's palette (MIT), Ebitengine's Kage compiler as MyGo forked it (Apache-2.0 and MIT) and CLDR tables (Unicode-3.0), as its NOTICE says; plist's first licence is BSD-2-Clause with the FreeBSD "views and conclusions" clause, BSD-2-Clause-Views. AI Logo is MIT, and the brand marks in it have the licences that its notices list. The full texts ship in THIRD_PARTY_NOTICES.txt, which nsgo build generates into each package.
 var Licenses = []License{
 	{Name: "NSGo", License: "Apache-2.0 AND MIT AND Unicode-3.0"},
 	{Name: "purego", License: "Apache-2.0"},
@@ -405,5 +405,6 @@ var Licenses = []License{
 	{Name: "Go x/sys", License: "BSD-3-Clause"},
 	{Name: "Go x/text", License: "BSD-3-Clause"},
 	{Name: "Go x/image", License: "BSD-3-Clause"},
+	{Name: "AI Logo", License: "MIT AND CC0-1.0 AND CC-BY-3.0 AND CC-BY-4.0 AND Apache-2.0 AND BSD-3-Clause"},
 	{Name: "Inter", License: "OFL-1.1", Font: true},
 }

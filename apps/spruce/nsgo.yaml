@@ -18,6 +18,8 @@ updates:
   legacy_appcasts: false
 # Local and CI builds are signed ad hoc (-), needing no secrets. Releases are signed in .github/workflows/package.yml, which passes the Developer ID identity to nsgo build -sign, replacing this one, the App Store Connect API key in NSGO_NOTARY_KEY*, and for the Windows executables and installers a -sign-command.
 sign: { identity: "-" }
+# The sources of the brand marks, which the licence of their module does not name: its THIRD_PARTY_NOTICES.md, copied with every version of the module.
+licenses: { notices: [{ path: licenses/ai-logo.md }] }
 apple:
   info:
     # The reasons macOS shows when it asks for access to a folder, in English; locales/ has them in the other languages.

@@ -13,6 +13,7 @@ import (
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/kit/brand"
 )
 
 const (
@@ -63,6 +64,8 @@ func leaderList(cx *core.Scope, st *state, l look, read func(*core.Scope) ([]lea
 	p := kit.PaletteOf(cx)
 	// Only resolve icons while this panel is visible. Retain those of the rows on show across updates.
 	icons := map[string]*core.Signal[string]{}
+	// The context of the rows would end with the next sample, and an icon that is still being read then with it.
+	ctx := cx.Context()
 	rows := core.Dynamic(func(*core.Scope) core.Node {
 		list, status, pending := read(cx)
 		if pending {
@@ -82,7 +85,7 @@ func leaderList(cx *core.Scope, st *state, l look, read func(*core.Scope) ([]lea
 			if url == nil {
 				url = core.NewSignal(cx, "")
 				if exe != "" && st.icon != nil {
-					async.Do(cx, cx.Context(), func(ctx context.Context) (string, error) { return st.icon(ctx, exe), nil }, func(s string, _ error) { url.Set(s) })
+					async.Do(cx, ctx, func(ctx context.Context) (string, error) { return st.icon(ctx, exe), nil }, func(s string, _ error) { url.Set(s) })
 				}
 			}
 			next[exe] = url
@@ -99,6 +102,9 @@ func leaderRow(cx *core.Scope, l look, it leader, image func() string, inspect f
 	icon := core.Dynamic(func(*core.Scope) core.Node {
 		if u := image(); u != "" {
 			return core.Image{Source: core.Src(u), ResizeMode: core.Contain, ElementsHidden: true, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14)}}
+		}
+		if mark := brand.Of(it.proc.Command, it.proc.Executable); mark != nil {
+			return brand.Mark(mark, 14, l.value)
 		}
 		// A program without an icon of its own is a command.
 		return core.View{AccessibilityElementsHidden: hidden, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, Children: []core.Node{
