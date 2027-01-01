@@ -237,6 +237,13 @@ type Engine struct {
 	plan  *planState
 	// uninstalled holds the Windows programs whose uninstaller removed them.
 	uninstalled map[string]bool
+
+	// related holds the apps installed at the time at, for the icons of running programs.
+	related struct { //nolint:unused // Only macOS looks for the app behind a program that lies outside it.
+		sync.Mutex
+		at   time.Time
+		apps []App
+	}
 }
 
 // planState is the last Plan as Remove needs it.

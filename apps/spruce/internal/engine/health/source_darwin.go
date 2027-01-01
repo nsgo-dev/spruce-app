@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/shirou/gopsutil/v4/process"
+
+	"spruce/apps/spruce/internal/engine/program"
 )
 
 // displayName is the process name, or the name of the outermost .app bundle its executable lives in, so helpers show as the app they belong to. It is empty when the process is gone.
@@ -17,6 +19,7 @@ func displayName(ctx context.Context, p *process.Process) string {
 		if app := appBundleName(exe); app != "" {
 			return app
 		}
+		return program.Name(name, exe)
 	}
 	return name
 }

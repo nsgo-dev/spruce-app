@@ -95,9 +95,11 @@ type ProcessSample struct {
 	Created             int64
 	Parent              int32
 	Executable, Command string
-	Disk                *DiskCount
-	EnergyNJ            *uint64
-	Name                string
+	// Owner is as in ProcessUsage.
+	Owner    string
+	Disk     *DiskCount
+	EnergyNJ *uint64
+	Name     string
 	// Threads is 0 and User "" when unknown.
 	Threads int
 	User    string
@@ -241,7 +243,7 @@ func topProcesses(prev, cur []ProcessSample, secs float64, topN int) *ProcessLis
 	}
 	all := make([]ProcessUsage, 0, len(cur))
 	for _, p := range cur {
-		u := ProcessUsage{PID: p.PID, Created: p.Created, Parent: p.Parent, Name: p.Name, Executable: p.Executable, Command: p.Command, Threads: p.Threads, User: p.User, Mine: p.Mine}
+		u := ProcessUsage{PID: p.PID, Created: p.Created, Parent: p.Parent, Name: p.Name, Executable: p.Executable, Command: p.Command, Owner: p.Owner, Threads: p.Threads, User: p.User, Mine: p.Mine}
 		if p.HasCPU {
 			t := p.CPU
 			u.CPUTime = &t

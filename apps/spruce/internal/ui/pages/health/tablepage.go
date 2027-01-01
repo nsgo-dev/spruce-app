@@ -1,6 +1,7 @@
 package health
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 
+	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/kit/table"
@@ -213,6 +215,10 @@ func (i *programIcons) url(program string) string {
 	if program == "" || i.load == nil {
 		return ""
 	}
+	// An app's helpers share its icon, so it is read once for all of them.
+	if bundle, _, ok := strings.Cut(program, ".app/"); ok {
+		program = bundle + ".app"
+	}
 	if url, ok := i.found[program]; ok {
 		return url
 	}
@@ -239,21 +245,44 @@ func (i *programIcons) url(program string) string {
 	return ""
 }
 
-// icon draws the icon of the program that at names, size points wide, or a glyph for one without.
-func (i *programIcons) icon(cx *core.Scope, size core.Points, at func() (program, command string)) core.Node {
+// program is what an icon is drawn from: the program at Path run as Command, and the bundle of the app it works for (sysinfo.ProcessUsage.Owner).
+type program struct{ Path, Command, Owner string }
+
+func programOf(p sysinfo.ProcessUsage) program {
+	return program{p.Executable, p.Command, p.Owner}
+}
+
+// glyph stands for a program without an icon: what it is, a part of the system, a command or an app.
+func (p program) glyph() string {
+	switch strings.ToLower(strings.TrimSuffix(p.Command, ".exe")) {
+	case "node", "nodejs":
+		return "category/node"
+	case "claude":
+		return "category/build"
+	}
+	if !strings.HasPrefix(p.Path, "/") {
+		return "app"
+	}
+	for _, dir := range []string{"/System/", "/Library/Apple/", "/Library/Developer/PrivateFrameworks/", "/usr/libexec/", "/usr/sbin/", "/sbin/"} {
+		if strings.HasPrefix(p.Path, dir) && !strings.HasPrefix(p.Path, "/System/Applications/") {
+			return "service"
+		}
+	}
+	if strings.Contains(p.Path, ".app/") {
+		return "app"
+	}
+	return "terminal"
+}
+
+// icon draws the icon of the program at names, size points wide, or a glyph for one without.
+func (i *programIcons) icon(cx *core.Scope, size core.Points, at func() program) core.Node {
 	type look struct{ url, glyph string }
 	shown := core.NewMemo(cx, func() look {
-		program, command := at()
-		if url := i.url(program); url != "" {
+		p := at()
+		if url := i.url(cmp.Or(p.Owner, p.Path)); url != "" {
 			return look{url: url}
 		}
-		switch strings.ToLower(strings.TrimSuffix(command, ".exe")) {
-		case "node", "nodejs":
-			return look{glyph: "category/node"}
-		case "claude":
-			return look{glyph: "category/build"}
-		}
-		return look{glyph: "app"}
+		return look{glyph: p.glyph()}
 	})
 	return core.Dynamic(func(*core.Scope) core.Node {
 		l := shown.Get()
@@ -272,9 +301,9 @@ func (i *programIcons) icon(cx *core.Scope, size core.Points, at func() (program
 }
 
 // iconAndName is a cell of a program's icon before its text.
-func iconAndName[T any](cx *core.Scope, icons *programIcons, cell table.Cell[T], program func(T) (string, string)) core.Node {
+func iconAndName[T any](cx *core.Scope, icons *programIcons, cell table.Cell[T], of func(T) program) core.Node {
 	return core.HStack(core.Style{Gap: 8, AlignItems: core.AlignCenter, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)},
-		icons.icon(cx, rowIcon, func() (string, string) { return program(cell.Row()) }), cell.Text)
+		icons.icon(cx, rowIcon, func() program { return of(cell.Row()) }), cell.Text)
 }
 
 // useSearchAndReveal gives the app's menu the page's search, the selected row's program and what more the page can do.

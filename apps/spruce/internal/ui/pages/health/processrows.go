@@ -102,8 +102,11 @@ func together(list []sysinfo.ProcessUsage) sysinfo.ProcessUsage {
 			first = p
 		}
 	}
-	out := sysinfo.ProcessUsage{Name: first.Name, Command: first.Command, Executable: first.Executable, User: first.User, Mine: first.Mine}
+	out := sysinfo.ProcessUsage{Name: first.Name, Command: first.Command, Executable: first.Executable, Owner: first.Owner, User: first.User, Mine: first.Mine}
 	for _, p := range list {
+		if p.Owner != out.Owner {
+			out.Owner = ""
+		}
 		out.CPUPercent = sum(out.CPUPercent, p.CPUPercent)
 		out.Memory = sum(out.Memory, p.Memory)
 		out.Watts = sum(out.Watts, p.Watts)

@@ -1,6 +1,7 @@
 package menubar
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"spruce/apps/spruce/internal/ui/menubar/locales"
@@ -73,7 +74,7 @@ func leaderList(cx *core.Scope, st *state, l look, read func(*core.Scope) ([]lea
 		next := map[string]*core.Signal[string]{}
 		var rows []core.Node
 		for _, it := range list[:min(leaderRows, len(list))] {
-			exe := it.proc.Executable
+			exe := cmp.Or(it.proc.Owner, it.proc.Executable)
 			url := icons[exe]
 			if url == nil {
 				url = next[exe]

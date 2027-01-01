@@ -178,12 +178,11 @@ func (l *processList) inspect(cx *core.Scope, t target) core.Node {
 		}}
 	}
 	return panel{TestID: "process-inspector", Label: name, Title: func() string { return name }, Detail: detail, Close: l.aside.close,
-		Icon: l.icons.icon(cx, 32, func() (string, string) {
+		Icon: l.icons.icon(cx, 32, func() program {
 			if t.App == "" {
-				return t.Process.Executable, t.Process.Command
+				return programOf(t.Process)
 			}
-			use := now.Get()
-			return use.Executable, use.Command
+			return programOf(now.Get())
 		}),
 		Body: []core.Node{
 			core.Show{When: gone.Get, Then: func(*core.Scope) core.Node {

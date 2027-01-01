@@ -194,7 +194,7 @@ func (r ranking) row(cx *core.Scope, p kit.Palette, m locales.Messages, icons *p
 	}
 	name := app().Name
 	children := []core.Node{
-		icons.icon(cx, 18, func() (string, string) { return app().Executable, app().Command }),
+		icons.icon(cx, 18, func() program { return programOf(app().ProcessUsage) }),
 		flexible(clipped(name, p.Text)),
 		bar(p, blue, cmp.Or(r.Bar, 64), share),
 	}
