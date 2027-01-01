@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.10.0 - 2027-01-01
+
+### Features
+
+- Show the panels as cards and the readings by their icon
+
 ## 0.9.0 - 2027-01-01
 
 ### Features
