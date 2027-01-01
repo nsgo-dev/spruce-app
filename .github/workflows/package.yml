@@ -87,11 +87,11 @@ jobs:
         with:
           go-version-file: go.work
           cache: false
-      # A Go cache of each platform's own, as CI's jobs keep (see ci.yml).
+      # A Go cache of each platform's own, as CI's jobs keep (see ci.yml). The macOS row leaves the modules out: unpacking and packing their thousands of files takes an Intel Mac minutes, downloading them seconds.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/go/pkg/mod
+            ${{ matrix.name != 'macOS' && '~/go/pkg/mod' || '' }}
             ~/.cache/go-build
             ~/Library/Caches/go-build
           key: go-${{ runner.os }}-package-${{ matrix.name }}-${{ hashFiles('go.work.sum', '**/go.sum') }}
