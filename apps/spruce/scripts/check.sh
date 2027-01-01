@@ -2,7 +2,7 @@
 # check.sh runs the acceptance checks every part of the NSGo migration must pass (DESIGN.md section 6), or only the parts named as arguments, which CI runs on machines of their own:
 #
 #   static    gofmt, vet and build for macOS and Windows on arm64 and amd64 without cgo, golangci-lint for both, and nsgo check; any system can run it
-#   race      the tests of internal with the race detector
+#   race      the tests of every package but the app's own with the race detector
 #   screens   the tests of the app's own package, mostly its headless screens, with the race detector
 #   headless  every test by nsgo test, without the race detector
 #
@@ -47,7 +47,7 @@ static() {
 
 race() {
   echo "check: go test -race"
-  go test -race -timeout 25m ./internal/...
+  go list ./... | grep -vxF "$(go list .)" | xargs go test -race -timeout 25m
 }
 
 # The screen tests run one after another in one process, which took half of the whole check, so each test gets a process of its own, as many at a time as there are processors. The 3,000-row long-list one skips itself under the race detector (it alone took up to 25 minutes on a loaded machine); headless runs it. An empty list of tests fails rather than passing with nothing run.

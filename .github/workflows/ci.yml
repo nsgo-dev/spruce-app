@@ -27,11 +27,13 @@ jobs:
     timeout-minutes: 30
     env:
       GOFLAGS: -trimpath
+      # Blacksmith's Linux machines set it to a Go build cache that every branch and pull request can write, a fork's too, and a push to main that passes starts Release.
+      GOCACHEPROG: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No Go cache: building for six targets makes one of 6 GB, and the whole job takes about a minute without it.
+      # No Go cache: building for six targets makes one of several GB, most of a repository's 10 GB, and the job ends before the Intel tests do without it.
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.work
@@ -104,6 +106,7 @@ jobs:
         with:
           go-version-file: go.work
           cache: false
+      # Each job that builds keeps a Go cache of its own: setup-go's cache has one key for every job, so the first job to finish would save it for all of them.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
