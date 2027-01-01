@@ -272,17 +272,47 @@ func (e *Engine) removedNow(App) (bool, error) {
 	return false, errors.ErrUnsupported
 }
 
-// ProcessIcon resolves only installed applications in non-prompting locations.
+// ProcessIcon is the icon of the app the program at exe is in, exe being a bundle too, else of the installed app it belongs to (relatedTo); "" for none. It reads nothing in a folder macOS asks the user about.
 func (e *Engine) ProcessIcon(ctx context.Context, exe string) string {
-	prefix, _, ok := strings.Cut(exe, ".app/")
+	if !filepath.IsAbs(exe) {
+		return ""
+	}
+	if prefix, _, ok := strings.Cut(exe+"/", ".app/"); ok {
+		bundle := filepath.Clean(prefix + ".app")
+		if asksFirst(e.cfg.Home, bundle) {
+			return ""
+		}
+		info := readInfoPlist(filepath.Join(bundle, "Contents", "Info.plist"))
+		if _, url := e.bundleIconURL(ctx, App{Path: bundle, BundleID: info["CFBundleIdentifier"], iconFile: bundleIcon(bundle, info["CFBundleIconFile"], info["CFBundleIconName"])}); url != "" {
+			return url
+		}
+	}
+	a, ok := e.relatedTo(ctx, exe)
 	if !ok {
 		return ""
 	}
-	bundle := filepath.Clean(prefix + ".app")
-	if !strings.HasPrefix(bundle, "/Applications/") && !strings.HasPrefix(bundle, "/System/Applications/") && !strings.HasPrefix(bundle, "/System/Library/") {
-		return ""
-	}
-	info := readInfoPlist(filepath.Join(bundle, "Contents", "Info.plist"))
-	_, url := e.bundleIconURL(ctx, App{Path: bundle, BundleID: info["CFBundleIdentifier"], iconFile: bundleIcon(bundle, info["CFBundleIconFile"], info["CFBundleIconName"])})
+	_, url := e.bundleIconURL(ctx, a)
 	return url
+}
+
+// asksFirst reports whether reading path may make macOS ask the user for access: other volumes, and in the home folder the user's own documents, the clouds' and other apps' data.
+func asksFirst(home, path string) bool {
+	if strings.EqualFold(path, "/Volumes") || insideFold(path, "/Volumes") || insideFold(path, "/Network") {
+		return true
+	}
+	// Another user's home is not this one's to read, and where the home folder is unknown none is.
+	if home == "" || !insideFold(path, home) {
+		return insideFold(path, "/Users") && !insideFold(path, "/Users/Shared")
+	}
+	for _, dir := range []string{"Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures", "Library/Mobile Documents", "Library/CloudStorage", "Library/Containers", "Library/Group Containers"} {
+		if insideFold(path, filepath.Join(home, dir)) {
+			return true
+		}
+	}
+	return false
+}
+
+// insideFold reports whether path lies in dir, whatever their case: the system's volume ignores it.
+func insideFold(path, dir string) bool {
+	return len(path) > len(dir) && path[len(dir)] == '/' && strings.EqualFold(path[:len(dir)], dir)
 }

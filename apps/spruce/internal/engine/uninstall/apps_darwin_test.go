@@ -300,3 +300,62 @@ func TestInfoPlistBinary(t *testing.T) {
 		t.Error("a number is not read as a string")
 	}
 }
+
+// TestProcessIcon checks a running program gets its app's icon wherever the app lies, except where looking would have macOS ask the user.
+func TestProcessIcon(t *testing.T) {
+	f := newFixture(t)
+	png := "\x89PNG\r\n\x1a\nfake"
+	sipsCalls := 0
+	e := f.engine(t, Config{Runner: &sipsRouter{Fake: execxtest.New(), sips: func(_ context.Context, cmd execx.Command) (execx.Output, error) {
+		sipsCalls++
+		return execx.Output{}, os.WriteFile(cmd.Args[len(cmd.Args)-1], []byte(png), 0o600)
+	}}})
+	app := func(dir string) string {
+		bundle := filepath.Join(dir, "Foo.app")
+		writeFile(t, filepath.Join(bundle, "Contents", "Info.plist"), `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.foo</string><key>CFBundleIconFile</key><string>Foo</string></dict></plist>`)
+		writeFile(t, filepath.Join(bundle, "Contents", "Resources", "Foo.icns"), "icns")
+		return bundle
+	}
+	for _, dir := range []string{"Applications", "Library/Application Support/Foo/Versions/1", "Library/Input Methods"} {
+		bundle := app(filepath.Join(f.home, dir))
+		for _, exe := range []string{bundle, bundle + "/Contents/MacOS/Foo", bundle + "/Contents/Helpers/Bar.app/Contents/MacOS/Bar"} {
+			if got := e.ProcessIcon(t.Context(), exe); got != dataURL([]byte(png)) {
+				t.Errorf("%s: icon %q", exe, got)
+			}
+		}
+	}
+	calls := sipsCalls
+	for _, dir := range []string{"Desktop", "documents", "Downloads/Foo", "Library/Mobile Documents", "Library/Containers/com.foo"} {
+		if got := e.ProcessIcon(t.Context(), app(filepath.Join(f.home, dir))+"/Contents/MacOS/Foo"); got != "" || sipsCalls != calls {
+			t.Errorf("%s: read a folder macOS asks about", dir)
+		}
+	}
+	for _, exe := range []string{"", "/usr/bin/ssh", "Foo.app/Contents/MacOS/Foo"} {
+		if got := e.ProcessIcon(t.Context(), exe); got != "" {
+			t.Errorf("%q: icon %q", exe, got)
+		}
+	}
+}
+
+func TestAsksFirst(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/Applications/Foo.app":          false,
+		"/Library/Input Methods/Foo.app": false,
+		"/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app": false,
+		"/opt/homebrew/Cellar/python/Python.app":                               false,
+		"/Users/me/Applications/Foo.app":                                       false,
+		"/Users/Shared/Foo.app":                                                false,
+		"/Users/me/Documents/Foo.app":                                          true,
+		"/Users/me/Library/CloudStorage/Box/Foo.app":                           true,
+		"/Users/you/Applications/Foo.app":                                      true,
+		"/Volumes/USB/Foo.app":                                                 true,
+		"/Network/Foo.app":                                                     true,
+	} {
+		if got := asksFirst("/Users/me", path); got != want {
+			t.Errorf("%s: %v", path, got)
+		}
+	}
+	if !asksFirst("", "/Users/me/Applications/Foo.app") {
+		t.Error("a home that is not known is read")
+	}
+}

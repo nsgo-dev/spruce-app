@@ -75,9 +75,11 @@ const (
 // connectionRow is a connection with its app's name and program, and its throughput, nil when unknown.
 type connectionRow struct {
 	sysinfo.Connection
-	Key, Program, Command string
-	Rate                  *sysinfo.NetworkIO
+	Key, Program, Command, Owner string
+	Rate                         *sysinfo.NetworkIO
 }
+
+func (r connectionRow) program() program { return program{r.Program, r.Command, r.Owner} }
 
 // remoteHost is the address without its port, "" when the connection has none.
 func (r connectionRow) remoteHost() string {
@@ -270,7 +272,7 @@ func (l *connectionList) all(m locales.Messages) []connectionRow {
 		}
 		seen[id]++
 		p := processes[c.PID]
-		r.App, r.Program, r.Command = cmp.Or(p.Name, c.App, m.ConnectionUnknownApp()), p.Executable, cmp.Or(p.Command, c.App)
+		r.App, r.Program, r.Command, r.Owner = cmp.Or(p.Name, c.App, m.ConnectionUnknownApp()), p.Executable, cmp.Or(p.Command, c.App), p.Owner
 		if rate, ok := now.rates[id]; ok && c.Traffic != nil {
 			r.Rate = &rate
 		}
@@ -429,7 +431,7 @@ func (l *connectionList) columns(m locales.Messages) []table.Column[connectionRo
 	}
 	name := text(string(colName), m.ProcessColumn(), 146, 0, func(r connectionRow) string { return r.App }, func(r connectionRow) string { return r.App + " · " + strconv.Itoa(int(r.PID)) }, nil)
 	name.Render = func(cx *core.Scope, c table.Cell[connectionRow]) core.Node {
-		return iconAndName(cx, l.icons, c, func(r connectionRow) (string, string) { return r.Program, r.Command })
+		return iconAndName(cx, l.icons, c, connectionRow.program)
 	}
 	to := text(colRemote, m.ColumnRemote(), 0, 0, remote, func(r connectionRow) string { return r.Remote }, func(r connectionRow) table.Emphasis {
 		switch text := l.remoteText(r); {
@@ -539,7 +541,7 @@ func (l *connectionList) inspect(cx *core.Scope, held connectionRow, all func() 
 	}
 	return panel{TestID: "connection-inspector", Label: held.App, Title: func() string { return now.Get().App }, Detail: func() string { return "PID " + strconv.Itoa(int(held.PID)) },
 		Close: l.aside.close,
-		Icon:  l.icons.icon(cx, 32, func() (string, string) { r := now.Get(); return r.Program, r.Command }),
+		Icon:  l.icons.icon(cx, 32, func() program { return now.Get().program() }),
 		Body: []core.Node{
 			core.Show{When: closed.Get, Then: func(*core.Scope) core.Node {
 				return kit.Text(m.ConnectionClosed(), kit.FontSmall, kit.Medium, p.Warning)

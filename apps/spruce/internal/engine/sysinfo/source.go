@@ -18,6 +18,7 @@ import (
 	"github.com/shirou/gopsutil/v4/process"
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/health"
+	"spruce/apps/spruce/internal/engine/program"
 )
 
 // NewSource returns the gopsutil-backed Source of this platform. On macOS runner runs ioreg for the battery; Windows reads the battery driver and does not use it.
@@ -25,7 +26,7 @@ func NewSource(runner execx.Runner) Source {
 	return &systemSource{runner: runner, names: make(map[procID]processName)}
 }
 
-type processName struct{ app, exe, command string }
+type processName struct{ app, exe, command, owner string }
 
 type systemSource struct {
 	runner execx.Runner
@@ -199,12 +200,16 @@ func (s *systemSource) Processes(ctx context.Context) ([]ProcessSample, error) {
 		if !ok {
 			name.exe, _ = p.ExeWithContext(ctx)
 			name.command, _ = p.NameWithContext(ctx)
+			name.command = program.Name(name.command, name.exe)
 			if name.app = health.DisplayName(ctx, p); name.app == "" {
 				continue
 			}
+			if isHelper(name.exe) {
+				name.owner = ownerApp(ctx, p.Pid)
+			}
 		}
 		names[key] = name
-		ps.Name, ps.Executable, ps.Command = name.app, name.exe, name.command
+		ps.Name, ps.Executable, ps.Command, ps.Owner = name.app, name.exe, name.command, name.owner
 		out = append(out, ps)
 	}
 	// Keeping only this reading's processes bounds the cache by the number of running processes.

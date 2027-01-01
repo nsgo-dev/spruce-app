@@ -432,7 +432,7 @@ func (l *processList) columns(m locales.Messages) []table.Column[processRow] {
 		{Key: string(colName), Title: m.ColumnName(), Flexible: true, MinWidth: 150,
 			Text: func(r processRow) string { return r.Title }, Tooltip: func(r processRow) string { return cmp.Or(r.Executable, r.Name) },
 			Render: func(cx *core.Scope, c table.Cell[processRow]) core.Node {
-				return iconAndName(cx, l.icons, c, func(r processRow) (string, string) { return r.Executable, r.Command })
+				return iconAndName(cx, l.icons, c, func(r processRow) program { return programOf(r.ProcessUsage) })
 			}},
 		number(colCPU, "% CPU", 78, 0, func(processRow) string { return oneCoreNote(m, runtime.GOOS) }),
 		number(colMemory, m.MemoryColumn(), 82, 0, nil),

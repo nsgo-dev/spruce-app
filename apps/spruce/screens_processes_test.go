@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -56,6 +57,17 @@ func busyMac(at time.Time, n int) sysinfo.Vitals {
 	for i, name := range []string{"node", "zsh", "claude", "git", "ssh-agent"} {
 		add(name, name, "/usr/local/bin/"+name, 1, []float64{18, 0, 33, 0.2, 0}[i], []float64{640, 6, 920, 12, 4}[i])
 	}
+	// Programs outside every app: helpers that work for one, a command and parts of the system.
+	for i, p := range []struct{ name, exe, owner string }{
+		{"com.apple.WebKit.WebContent", "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent", "/System/Applications/Mail.app"},
+		{"com.apple.WebKit.Networking", "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking", "/System/Applications/Mail.app"},
+		{"ssh", "/usr/bin/ssh", ""},
+		{"mds_stores", "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores", ""},
+		{"logd", "/usr/libexec/logd", ""},
+	} {
+		add(p.name, p.name, p.exe, 1, []float64{38, 16, 12, 28, 7}[i], []float64{890, 120, 14, 310, 46}[i])
+		v.Processes.All[len(v.Processes.All)-1].Owner = p.owner
+	}
 	for i := len(v.Processes.All); i < n; i++ {
 		p := sysinfo.ProcessUsage{PID: int32(9000 + i), Parent: 1, Created: at.Add(-50 * time.Hour).Truncate(time.Hour).UnixMilli(), Name: fmt.Sprintf("systemd%03d", i), User: "root", Executable: fmt.Sprintf("/usr/libexec/systemd%03d", i)}
 		v.Processes.All = append(v.Processes.All, p)
@@ -91,7 +103,12 @@ func (n *nettop) Run(context.Context, execx.Command) (execx.Output, error) {
 
 // TestScreensProcesses shows the 进程 and 连接 pages in both appearances, with more contrast and in English: by app, one by one, with a process selected, paused, and in the smallest window.
 func TestScreensProcesses(t *testing.T) {
-	icons := uninstall.New(uninstall.Config{Runner: execx.OSRunner{}, IconCache: t.TempDir()})
+	// Without the apps installed here, the commands look the same on every machine.
+	icons := uninstall.New(uninstall.Config{Runner: execx.OSRunner{}, IconCache: t.TempDir(), AppDirs: []string{t.TempDir()}})
+	// The pictures do not wait for the icons, so they are made before.
+	for _, p := range busyMac(time.Now(), 0).Processes.All {
+		icons.ProcessIcon(t.Context(), cmp.Or(p.Owner, p.Executable))
+	}
 	for _, name := range []string{"light", "dark", "contrast", "english"} {
 		t.Run(name, func(t *testing.T) {
 			light := healthfake.Sample(time.Now())

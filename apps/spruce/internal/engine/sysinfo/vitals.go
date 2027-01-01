@@ -189,8 +189,10 @@ type ProcessUsage struct {
 	Created             int64
 	Parent              int32
 	Executable, Command string
-	Disk                *DiskIO
-	Watts               *float64
+	// Owner is the bundle of the app a helper outside every app works for, as a WebContent process does for Safari; "" when it is in an app itself, works for none or the system does not tell (only macOS does).
+	Owner string `json:"-"`
+	Disk  *DiskIO
+	Watts *float64
 	// CPUTime is the CPU time used since the process started; nil when unknown.
 	CPUTime *time.Duration
 	// Threads is 0 when unknown.
