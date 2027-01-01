@@ -190,6 +190,7 @@ const (
 	textCpuTemperature
 	textInterfaces
 	textAverageShort
+	textMetrics
 	numTexts
 )
 
@@ -283,6 +284,7 @@ var keyOfText = [numTexts]string{
 	"cpuTemperature",
 	"interfaces",
 	"averageShort",
+	"metrics",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -374,6 +376,7 @@ Cores
 CPU temperature
 Interfaces
 Average
+Metrics
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
@@ -465,6 +468,7 @@ GPUメモリの使用量
 CPU温度
 ネットワークインターフェイス
 平均
+指標
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
@@ -556,6 +560,7 @@ GPU 메모리 사용량
 CPU 온도
 네트워크 인터페이스
 평균
+지표
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -647,6 +652,7 @@ GPU 温度
 CPU 温度
 网络接口
 平均
+指标
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
@@ -738,6 +744,7 @@ GPU 記憶體用量
 CPU 溫度
 網路介面
 平均
+指標
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2404,3 +2411,12 @@ func AverageShort(cx *core.Scope) string { return textFor(cx, textAverageShort) 
 
 // AverageShort is the package's AverageShort in the language of msgs.
 func (msgs Messages) AverageShort() string { return msgs.text(textAverageShort) }
+
+// Metrics says "Metrics"
+// in the language the app shows under cx.
+//
+// Names the row of icons that switch the panel between CPU, Memory, Disk and the others, for screen readers.
+func Metrics(cx *core.Scope) string { return textFor(cx, textMetrics) }
+
+// Metrics is the package's Metrics in the language of msgs.
+func (msgs Messages) Metrics() string { return msgs.text(textMetrics) }

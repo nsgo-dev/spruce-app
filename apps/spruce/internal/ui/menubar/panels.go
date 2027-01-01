@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 
@@ -90,10 +91,10 @@ func busiestApps(all []sysinfo.ProcessUsage, rate func(sysinfo.ProcessUsage) flo
 const (
 	panelWidth     core.Points = 280
 	flyoutWidth    core.Points = 284
-	panelMaxHeight core.Points = 780
+	panelMaxHeight core.Points = 840
 )
 
-// monitorPanel is what drops down from the menu bar: every metric in short, or one of them in full.
+// monitorPanel is what drops down from the menu bar: every metric in short, or one of them in full. It opens with k, and the tabs lead to the others, which may have no icon of their own.
 func monitorPanel(cx *core.Scope, st *state, k Kind, cfg Config, owner *desktop.Window) core.Node {
 	leave := func(to func()) {
 		owner.Hide()
@@ -112,15 +113,45 @@ func monitorPanel(cx *core.Scope, st *state, k Kind, cfg Config, owner *desktop.
 	if cfg.OpenProcess != nil {
 		inspect = func(p sysinfo.ProcessUsage) { leave(func() { cfg.OpenProcess(p) }) }
 	}
-	cx.Cleanup(st.request(k))
-	b := newBoard(cx, st, inspect)
-	sections := b.detail
-	if k == KindDashboard {
-		sections = func(Kind) []section { return b.overview(open, cfg.Summary) }
+	l, active := lookOf(kit.PaletteOf(cx)), core.NewSignal(cx, k)
+	body := core.Dynamic(func(cx *core.Scope) core.Node {
+		k := active.Get()
+		cx.Cleanup(st.request(k))
+		b := newBoard(cx, st, inspect)
+		sections := b.detail
+		if k == KindDashboard {
+			sections = func(Kind) []section { return b.overview(open, cfg.Summary) }
+		}
+		return core.View{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{sheet(cx, l, newFlyout(cx, owner), sections(k)), hairline(l), panelActions(cx, l, k, open, func() { leave(cfg.OpenSettings) })}}
+	})
+	return core.View{TestID: "monitor-panel", StyleFunc: func() core.Style {
+		s := core.Style{Width: core.Pt(panelWidth), Background: l.sheet, FontFamily: kit.FontSans()}
+		// A low display leaves less than the panel's largest height between the menu bar and the Dock.
+		if room := cx.Env().Display().VisibleFrame.Size.Height; room > 0 {
+			s.MaxHeight = core.Pt(min(panelMaxHeight, room))
+		}
+		return s
+	}, Children: []core.Node{metricTabs(cx, l, active), hairline(l), body}}
+}
+
+// metricTabs lead from one metric to the others.
+func metricTabs(cx *core.Scope, l look, active *core.Signal[Kind]) core.Node {
+	p := kit.PaletteOf(cx)
+	tabs := make([]core.Node, len(panelKinds))
+	for i, k := range panelKinds {
+		info := indicatorInfo(cx, k)
+		selected := func() bool { return active.Get() == k }
+		tabs[i] = base.Tab{Label: info.name, TestID: "tab-" + string(k), Tooltip: kit.TooltipOf(p, info.name), Selected: selected, OnPress: func(core.PressEvent) { active.Set(k) }, StyleFunc: func() core.Style {
+			s := core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), Height: core.Pt(24), CornerRadius: 5, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Cursor: core.CursorPointer, FocusVisible: l.focus, Color: l.label}
+			if selected() {
+				s.Background, s.Color = l.chosen, l.title
+			} else {
+				s.Hover = &core.Style{Background: l.over}
+			}
+			return s
+		}, Children: []core.Node{kit.Glyph{Name: info.glyph, Size: 16, Color: core.CurrentColor}}}
 	}
-	return core.View{TestID: "monitor-panel", Style: core.Style{Width: core.Pt(panelWidth), Background: b.l.sheet, FontFamily: kit.FontSans()}, Children: []core.Node{
-		sheet(cx, b.l, newFlyout(cx, owner), sections(k)), hairline(b.l), panelActions(cx, b.l, k, open, func() { leave(cfg.OpenSettings) }),
-	}}
+	return base.Tabs{Label: locales.For(cx).Metrics(), Style: core.Style{Direction: core.Row, FlexShrink: core.NoShrink, Gap: 2, Padding: core.Symmetric(4, sheetMargin-6)}, Children: tabs}
 }
 
 // panelActions are the ways from the panel to the window.
@@ -145,7 +176,7 @@ func panelActions(cx *core.Scope, l look, k Kind, open func(Kind), settings func
 		icon("panel-list", listName, func() { open(list) }, listGlyph),
 		icon("panel-settings", m.TrayTitle(), settings, "page/settings"))
 	// The texts and the glyphs line up with what is over them, and the hover reaches beyond.
-	bar.Style.Padding = core.Symmetric(4, sheetMargin-6)
+	bar.Style.Padding, bar.Style.FlexShrink = core.Symmetric(4, sheetMargin-6), core.NoShrink
 	return bar
 }
 

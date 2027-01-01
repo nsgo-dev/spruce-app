@@ -14,5 +14,6 @@
 
 ### Fixed
 
+- macOS: Switch between CPU, memory, disk and the other metrics inside the menu bar panel again. (#57 by @houko)
 - macOS: See the name of the GPU in the CPU menu bar panel as soon as it is read. (#48 by @houko)
 - macOS: Read the menu bar charts also when CPU or memory is almost full. (#56 by @houko)
