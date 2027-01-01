@@ -12,8 +12,8 @@ import (
 
 // band is one layer of a chart, a value from 0 to 1 per sample. NaN marks a sample without that counter, which is not a reading of zero.
 type band struct {
-	values     []float64
-	line, fill core.Color
+	values []float64
+	tone
 }
 
 // plot places the samples: the newest ends at the right edge, and there is room for span of them.
@@ -88,9 +88,9 @@ func (p plot) stack(d *core.Drawing, bands []band, line float32) {
 	}
 }
 
-// screen is the black pane of a chart, height points high over the texts of foot.
-func screen(l look, id string, height core.Points, foot []core.Node, draw func(d *core.Drawing, width, height float32)) core.View {
-	v := core.View{Style: core.Style{Background: l.screen, CornerRadius: screenRound, Overflow: core.Hidden, FlexShrink: core.NoShrink}, Children: []core.Node{
+// screen is the pane of a chart, height points high over the texts of foot.
+func screen(h hue, id string, height core.Points, foot []core.Node, draw func(d *core.Drawing, width, height float32)) core.View {
+	v := core.View{Style: core.Style{Background: h.pane, CornerRadius: screenRound, Overflow: core.Hidden, FlexShrink: core.NoShrink}, Children: []core.Node{
 		core.Canvas{TestID: id, ElementsHidden: true, Style: core.Style{Height: core.Pt(height)}, Draw: func(d *core.Drawing, size core.Size) { draw(d, float32(size.Width), float32(size.Height)) }},
 	}}
 	if len(foot) > 0 {
@@ -101,32 +101,33 @@ func screen(l look, id string, height core.Points, foot []core.Node, draw func(d
 	return v
 }
 
-func history(l look, id string, height core.Points, bands func() []band) core.View {
-	return screen(l, id, height, nil, func(d *core.Drawing, w, h float32) {
-		plot{width: w, span: maxHistory, base: h, height: h}.stack(d, bands(), 1)
+func history(h hue, id string, height core.Points, bands func() []band) core.View {
+	return screen(h, id, height, nil, func(d *core.Drawing, width, height float32) {
+		plot{width: width, span: maxHistory, base: height, height: height}.stack(d, bands(), 1)
 	})
 }
 
 // flowChart shows what goes out over the axis and what comes in under it, each beside its own peak.
 func flowChart(l look, st *state, k Kind, id, up, down, peak string) core.Node {
+	c := l.hues[k]
 	foot := func(key core.Color, name string, first bool) core.Node {
 		read := func() string { return compactRate(flowPeak(st.samples.Get(), k, first)) }
-		v := horizontal(5, swatch(key), label(peak+" "+name, l.screenText), spacer(), figure(read, l.screenText))
+		v := horizontal(5, swatch(key), label(peak+" "+name, l.label), spacer(), figure(read, l.label))
 		v.Style.FlexGrow, v.Style.FlexBasis, v.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
 		return v
 	}
-	return screen(l, id, 77, []core.Node{foot(l.red, up, false), core.View{Style: core.Style{Width: core.Pt(4)}}, foot(l.blue, down, true)}, func(d *core.Drawing, w, h float32) {
-		drawFlows(d, st.samples.Get(), k, plot{width: w, span: maxHistory, base: h / 2, height: h/2 - 2}, 1, l)
+	return screen(c, id, 77, []core.Node{foot(c.deep.line, up, false), core.View{Style: core.Style{Width: core.Pt(4)}}, foot(c.main.line, down, true)}, func(d *core.Drawing, w, h float32) {
+		drawFlows(d, st.samples.Get(), k, plot{width: w, span: maxHistory, base: h / 2, height: h/2 - 2}, 1, l.rest, c)
 	})
 }
 
-func drawFlows(d *core.Drawing, samples []sysinfo.Vitals, k Kind, p plot, line float32, l look) {
-	d.SetFillColor(l.grey).FillRect(p.left, p.base-.5, p.width, 1)
+func drawFlows(d *core.Drawing, samples []sysinfo.Vitals, k Kind, p plot, line float32, axis core.Color, h hue) {
+	d.SetFillColor(axis).FillRect(p.left, p.base-.5, p.width, 1)
 	out, in := p, p
 	out.base, out.height = p.base-1.5, p.height-1.5
 	in.base, in.height = p.base+1.5, 1.5-p.height
-	out.stack(d, []band{{values: flowValues(samples, k, false), line: l.red, fill: l.redFill}}, line)
-	in.stack(d, []band{{values: flowValues(samples, k, true), line: l.blue, fill: l.blueFill}}, line)
+	out.stack(d, []band{{values: flowValues(samples, k, false), tone: h.deep}}, line)
+	in.stack(d, []band{{values: flowValues(samples, k, true), tone: h.main}}, line)
 }
 
 // flowValues are the rates of one direction beside the highest of them, which is at least a few kilobytes so that an idle line stays flat.
@@ -152,9 +153,10 @@ func flowPeak(samples []sysinfo.Vitals, k Kind, first bool) float64 {
 
 // loadChart shows the three averages on one scale that ends at the highest.
 func loadChart(l look, st *state, peak func(string) string) core.Node {
-	caption := kit.Tabular(kit.TextFunc(func() string { return peak(fmt.Sprintf("%.1f", loadPeak(st.samples.Get()))) }, 12, kit.Regular, l.screenText))
+	caption := kit.Tabular(kit.TextFunc(func() string { return peak(fmt.Sprintf("%.1f", loadPeak(st.samples.Get()))) }, 12, kit.Regular, l.label))
 	caption.MaxLines = 1
-	return screen(l, "load-chart", 58, []core.Node{spacer(), caption, spacer()}, func(d *core.Drawing, w, h float32) {
+	c := l.hues[KindCPU]
+	return screen(c, "load-chart", 58, []core.Node{spacer(), caption, spacer()}, func(d *core.Drawing, w, h float32) {
 		samples := st.samples.Get()
 		top := max(1, loadPeak(samples))
 		one, five, fifteen := make([]float64, len(samples)), make([]float64, len(samples)), make([]float64, len(samples))
@@ -165,9 +167,9 @@ func loadChart(l look, st *state, peak func(string) string) core.Node {
 			}
 		}
 		p := plot{width: w, span: maxHistory, base: h, height: h - 2}
-		p.stack(d, []band{{values: one, line: l.blue, fill: l.blueFill}}, 1)
-		p.stack(d, []band{{values: five, line: l.load}}, 1.75)
-		p.stack(d, []band{{values: fifteen, line: l.longLoad}}, 1.75)
+		p.stack(d, []band{{values: one, tone: c.main}}, 1)
+		p.stack(d, []band{{values: five, tone: tone{line: c.deep.line}}}, 1.5)
+		p.stack(d, []band{{values: fifteen, tone: tone{line: l.rest}}}, 1.5)
 	})
 }
 
@@ -182,7 +184,7 @@ func loadPeak(samples []sysinfo.Vitals) float64 {
 }
 
 // coreBars draws the load of every logical core as it is now, in the system's order.
-func coreBars(d *core.Drawing, perCore []float64, x, y, width, height float32, line, fill core.Color) {
+func coreBars(d *core.Drawing, perCore []float64, x, y, width, height float32, t tone) {
 	n := float32(len(perCore))
 	if n == 0 {
 		return
@@ -195,8 +197,8 @@ func coreBars(d *core.Drawing, perCore []float64, x, y, width, height float32, l
 	for i, pct := range perCore {
 		level := max(1, height*float32(clamp01(pct/100)))
 		left := x + (bar+gap)*float32(i)
-		d.SetFillColor(fill).FillRect(left, y+height-level, bar, level)
-		d.SetFillColor(line).FillRect(left, y+height-level, bar, 1)
+		d.SetFillColor(t.fill).FillRect(left, y+height-level, bar, level)
+		d.SetFillColor(t.line).FillRect(left, y+height-level, bar, 1)
 	}
 }
 

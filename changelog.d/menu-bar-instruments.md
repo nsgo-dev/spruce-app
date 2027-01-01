@@ -5,8 +5,10 @@
 
 ### Changed
 
-- macOS: Read every metric in one narrow menu bar panel with black charts instead of tabs and cards. (#47 by @houko)
+- macOS: Read every metric in one narrow menu bar panel instead of tabs and cards. (#47 by @houko)
 - macOS: Recognize menu bar readings by upright three-letter names and small framed charts. (#47 by @houko)
+- macOS: See each metric of the menu bar panels in one soft color of its own, and red only for a problem. (#50 by @houko)
+- macOS: Read menu bar charts and arrows in the same black or white as the system's own icons. (#50 by @houko)
 
 ### Fixed
 

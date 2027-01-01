@@ -87,7 +87,7 @@ func coreGroupAverages(perCore []float64, effCount, perfCount int) (effAvg, perf
 }
 
 // cpuBands are the apps' share of the processor and the system's on top of it.
-func cpuBands(samples []sysinfo.Vitals, l look) []band {
+func cpuBands(samples []sysinfo.Vitals, h hue) []band {
 	user, system := make([]float64, len(samples)), make([]float64, len(samples))
 	for i, v := range samples {
 		switch {
@@ -99,11 +99,11 @@ func cpuBands(samples []sysinfo.Vitals, l look) []band {
 			user[i] = v.CPU.Percent / 100
 		}
 	}
-	return []band{{user, l.blue, l.blueFill}, {system, l.red, l.redFill}}
+	return []band{{user, h.main}, {system, h.deep}}
 }
 
 // memoryBands are what the apps, the kernel and the compressor hold, in the order of the level beside the figure.
-func memoryBands(samples []sysinfo.Vitals, l look) []band {
+func memoryBands(samples []sysinfo.Vitals, h hue) []band {
 	app, wired, compressed := make([]float64, len(samples)), make([]float64, len(samples)), make([]float64, len(samples))
 	for i, v := range samples {
 		m := v.Memory
@@ -117,7 +117,7 @@ func memoryBands(samples []sysinfo.Vitals, l look) []band {
 			app[i] = float64(m.Used) / float64(m.Total)
 		}
 	}
-	return []band{{app, l.blue, l.blueFill}, {wired, l.red, l.redFill}, {compressed, l.violet, l.violetFill}}
+	return []band{{app, h.main}, {wired, h.deep}, {compressed, h.pale}}
 }
 
 // coreValues is the history of one logical core.
