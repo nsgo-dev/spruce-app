@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.12.1 - 2027-01-01
+
+### Fixes
+
+- Give the panels the blue of the menu bar charts and a clearer layout
+
 ## 0.12.0 - 2027-01-01
 
 ### Features
