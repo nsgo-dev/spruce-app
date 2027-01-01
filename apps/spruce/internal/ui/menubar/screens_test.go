@@ -298,6 +298,9 @@ func TestPopoverLoadingLayout(t *testing.T) {
 			footer := a.Find("id:panel-open").Frame.Origin.Y
 			a.Post(func() { st.samples.Set(ready) })
 			a.WaitFor("text:Terminal", 5*time.Second)
+			if k == KindCPU && !a.Exists("text:APPLE M4 MAX") {
+				t.Error("the graphics keep the name they had before they were read")
+			}
 			a.Settle()
 			if got := a.Find("id:monitor-panel").Frame.Size.Height; got != height {
 				t.Errorf("height changed from %v to %v", height, got)

@@ -122,7 +122,9 @@ func levelRow(l look, name string, read func() string, shares func() []share) co
 // section is a group of a panel under its title, apart from the one before by a thin line.
 type section struct {
 	title string
-	id    string
+	// titled is the title of a section whose name comes with a later sample.
+	titled func() string
+	id     string
 	// shown is whether the machine has what the section is about, always when nil.
 	shown func() bool
 	// bleed is set where the rows bring the margin of the panel themselves.
@@ -140,7 +142,10 @@ func (s section) render(cx *core.Scope, l look, fly *flyout) core.Node {
 		margin = 0
 	}
 	top := core.Points(3)
-	if s.title == "" {
+	if s.titled == nil && s.title != "" {
+		s.titled = func() string { return s.title }
+	}
+	if s.titled == nil {
 		top = 7
 	}
 	body := core.View{TestID: s.id, Style: core.Style{Padding: core.Edges{Top: top, Bottom: 7, Left: margin, Right: margin}}, Children: s.body}
@@ -164,8 +169,8 @@ func (s section) render(cx *core.Scope, l look, fly *flyout) core.Node {
 	}
 	build := func(*core.Scope) core.Node {
 		nodes := []core.Node{hairline(l)}
-		if s.title != "" {
-			nodes = append(nodes, title(l, s.title))
+		if s.titled != nil {
+			nodes = append(nodes, title(l, s.titled))
 		}
 		return core.View{Children: append(nodes, body)}
 	}
@@ -175,8 +180,8 @@ func (s section) render(cx *core.Scope, l look, fly *flyout) core.Node {
 	return core.Show{When: s.shown, Then: build}
 }
 
-func title(l look, name string) core.Node {
-	t := kit.Text(strings.ToUpper(name), 10.5, kit.Medium, l.title)
+func title(l look, name func() string) core.Node {
+	t := kit.TextFunc(func() string { return strings.ToUpper(name()) }, 10.5, kit.Medium, l.title)
 	t.Role, t.MaxLines = core.RoleHeader, 1
 	t.Style.LetterSpacing, t.Style.TextAlign = .4, core.TextAlignCenter
 	t.Style.Padding = core.Edges{Top: 7, Bottom: 2, Left: sheetMargin, Right: sheetMargin}
