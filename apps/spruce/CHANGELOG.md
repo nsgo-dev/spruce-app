@@ -2,6 +2,14 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.12.2 - 2027-01-01
+
+### Fixes
+
+- Show only the steps in the Full Disk Access guide on macOS 27.3
+- Find the icons of more programs in Processes and Connections
+- Draw the charts as a clear line over a light fill in one blue
+
 ## 0.12.1 - 2027-01-01
 
 ### Fixes
