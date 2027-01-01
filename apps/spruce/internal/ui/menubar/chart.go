@@ -171,7 +171,7 @@ func loadChart(l look, st *state, peak func(string) string) core.Node {
 		p := plot{width: w, span: maxHistory, base: h, height: h - 2}
 		// The lines over the area need a lighter one to be seen on.
 		p.stack(d, []band{{values: one, tone: tone{c.main.line, withAlpha(c.main.line, .3)}}}, 1)
-		p.stack(d, []band{{values: five, tone: tone{line: c.third.line}}}, 1.5)
+		p.stack(d, []band{{values: five, tone: tone{line: l.label}}}, 1.5)
 		p.stack(d, []band{{values: fifteen, tone: tone{line: l.rest}}}, 1.5)
 	})
 }
@@ -200,8 +200,7 @@ func coreBars(d *core.Drawing, perCore []float64, x, y, width, height float32, t
 	for i, pct := range perCore {
 		level := max(1, height*float32(clamp01(pct/100)))
 		left := x + (bar+gap)*float32(i)
-		d.SetFillColor(t.fill).FillRect(left, y+height-level, bar, level)
-		d.SetFillColor(t.line).FillRect(left, y+height-level, bar, 1)
+		d.SetFillColor(t.line).FillRect(left, y+height-level, bar, level)
 	}
 }
 

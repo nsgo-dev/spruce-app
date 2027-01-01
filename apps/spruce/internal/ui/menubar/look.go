@@ -8,10 +8,10 @@ import (
 	"spruce/apps/spruce/internal/ui/kit"
 )
 
-// tone is a colour of a chart: its line, or what is solid, and the area under the line.
+// tone is a colour of a chart: its line, or what is solid, and the area under the line, which is fainter so that a full chart keeps its shape.
 type tone struct{ line, fill core.Color }
 
-// hue is the colours of the parts of a reading, the same for every metric, and the pane behind them with its rim. Nothing but a strained reading takes another colour.
+// hue is the colours of the parts of a reading, the same for every metric, and the pane behind them with its rim. The parts are steps of one blue that fade towards the sheet. Nothing but a strained reading takes another colour.
 type hue struct {
 	main, second, third tone
 	pane, track, rim    core.Color
@@ -28,19 +28,19 @@ type look struct {
 }
 
 func lookOf(p kit.Palette) look {
-	solid := func(c uint32) tone { return tone{core.RGB(c), core.RGB(c)} }
+	part := func(c uint32) tone { return tone{core.RGB(c), withAlpha(core.RGB(c), .42)} }
 	ink := core.RGB(0x1d1d1f)
 	l := look{
 		sheet: core.RGB(0xfbfbfc), hair: withAlpha(ink, .1), over: withAlpha(ink, .06), rest: withAlpha(ink, .22),
 		title: core.RGB(0x0a66e0), label: withAlpha(ink, .64), value: ink,
 		warning: p.Warning, danger: p.Danger, focus: kit.FocusRingOf(p, 2, -2),
-		hue: hue{main: solid(0x1480ff), second: solid(0x63c3ff), third: solid(0x6a5cf0), pane: withAlpha(ink, .05), track: withAlpha(ink, .09), rim: withAlpha(ink, .14)},
+		hue: hue{main: part(0x2784f9), second: part(0x57a0fa), third: part(0x85b6f4), pane: withAlpha(ink, .05), track: withAlpha(ink, .09), rim: withAlpha(ink, .14)},
 	}
 	if p.Dark {
 		ink = core.RGB(0xffffff)
 		l.sheet, l.hair, l.over, l.rest = core.RGB(0x26272b), withAlpha(ink, .12), withAlpha(ink, .08), withAlpha(ink, .35)
 		l.title, l.label, l.value = core.RGB(0x5aa9ff), withAlpha(ink, .66), ink
-		l.hue = hue{main: solid(0x2b8cff), second: solid(0x7fd0ff), third: solid(0x9085ff), pane: core.RGBA(0x000000, .3), track: core.RGBA(0x000000, .45), rim: withAlpha(ink, .16)}
+		l.hue = hue{main: part(0x4a9dff), second: part(0x3a7bcb), third: part(0x2f5f9c), pane: core.RGBA(0x000000, .3), track: core.RGBA(0x000000, .45), rim: withAlpha(ink, .16)}
 	}
 	if p.HighContrast {
 		l.sheet, l.hair, l.over, l.rest = p.SurfaceSidebar, p.BorderCard, p.CardHover, p.BorderCard

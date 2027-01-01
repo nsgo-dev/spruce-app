@@ -168,7 +168,7 @@ func (b board) cpu() []section {
 		{titled: b.graphicsName, shown: b.has(hasGraphics), body: []core.Node{b.graphicsRow(b.m.Processor())}},
 		{title: b.m.LoadAverage(), shown: b.has(hasLoad), body: []core.Node{
 			loadChart(b.l, b.st, b.m.PeakLoad), gap(4),
-			horizontal(0, load(c.main.line, func(a *sysinfo.LoadAverage) float64 { return a.One }), load(c.third.line, func(a *sysinfo.LoadAverage) float64 { return a.Five }), load(b.l.rest, func(a *sysinfo.LoadAverage) float64 { return a.Fifteen })),
+			horizontal(0, load(c.main.line, func(a *sysinfo.LoadAverage) float64 { return a.One }), load(b.l.label, func(a *sysinfo.LoadAverage) float64 { return a.Five }), load(b.l.rest, func(a *sysinfo.LoadAverage) float64 { return a.Fifteen })),
 		}},
 		{shown: func() bool {
 			info := b.st.info.Get()

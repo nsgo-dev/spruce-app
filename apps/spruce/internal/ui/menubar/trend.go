@@ -92,7 +92,7 @@ const (
 	chartWidth  = 30
 	arrowWidth  = 6
 	partGap     = 4
-	letterPitch = 6
+	letterPitch = 6.5
 )
 
 // barLook is the colours of an indicator: the ink of the menu bar for what is read, and one blue for what is drawn. The menu bar chooses its own foreground, whatever the window's appearance is.
@@ -102,12 +102,12 @@ type barLook struct {
 }
 
 func barLookOf(p kit.Palette) barLook {
-	ink, light, rim := core.RGB(0x151518), core.RGB(0x79b4ff), float32(.2)
+	ink, main, light, rim := core.RGB(0x151518), core.RGB(0x2784f9), core.RGB(0x79b4ff), float32(.2)
 	if p.Dark {
-		ink, light, rim = core.RGB(0xffffff), core.RGB(0x8fc2ff), .24
+		ink, main, light, rim = core.RGB(0xffffff), core.RGB(0x4a9dff), core.RGB(0x8fc2ff), .24
 	}
 	solid := func(c core.Color) tone { return tone{c, c} }
-	b := barLook{ink: ink, faint: withAlpha(ink, .35), rim: withAlpha(ink, rim), alert: p.Danger, hue: hue{main: solid(core.RGB(0x1480ff)), second: solid(light), third: solid(light)}}
+	b := barLook{ink: ink, faint: withAlpha(ink, .35), rim: withAlpha(ink, rim), alert: p.Danger, hue: hue{main: solid(main), second: solid(light), third: solid(light)}}
 	if p.HighContrast {
 		b.faint, b.rim = withAlpha(ink, .6), ink
 	}
@@ -149,7 +149,7 @@ func upright(name string, b barLook) core.Node {
 	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(markWidth), Height: core.Pt(frameHeight), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, _ core.Size) {
 		d.SetLineWidth(1).SetStrokeColor(b.ink).SetLineJoin(core.JoinRound)
 		for i, r := range name {
-			d.Save().Translate(0, .5+float32(i)*letterPitch).BeginPath()
+			d.Save().Translate(0, float32(i)*letterPitch).BeginPath()
 			letters[r](d)
 			d.Stroke().Restore()
 		}
@@ -293,7 +293,8 @@ func (l statusLayout) indicator(cx *core.Scope, k Kind, st *state, style string)
 				}}
 			}
 			return frame(b, chartWidth, func(d *core.Drawing, x, y, w, h float32) {
-				plot{left: x, width: w, span: chartWidth, base: y + h, height: h}.stack(d, []band{{metricValues(st.samples.Get(), k, chartWidth), b.main}}, .5)
+				// The line stands out from what is under it and from the rim, or a chart that is almost full is but a block.
+				plot{left: x, width: w, span: chartWidth, base: y + h, height: h - 1}.stack(d, []band{{metricValues(st.samples.Get(), k, chartWidth), tone{b.main.line, withAlpha(b.main.line, .28)}}}, 1)
 			})
 		}
 		var nodes []core.Node

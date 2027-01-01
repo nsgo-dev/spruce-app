@@ -10,7 +10,9 @@
 - macOS: Start with readings only in the menu bar; turn on the Spruce icon in Settings. (#52 by @houko)
 - macOS: Read the menu bar panels in the same blue as the menu bar charts, and red only for a problem. (#53 by @houko)
 - macOS: See the total CPU use first in the CPU menu bar panel. (#53 by @houko)
+- macOS: See the parts of CPU and memory as steps of one blue, without the purple. (#56 by @houko)
 
 ### Fixed
 
 - macOS: See the name of the GPU in the CPU menu bar panel as soon as it is read. (#48 by @houko)
+- macOS: Read the menu bar charts also when CPU or memory is almost full. (#56 by @houko)
