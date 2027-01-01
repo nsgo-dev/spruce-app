@@ -90,6 +90,7 @@ func cpuMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySer
 	usrVals := make([]float64, len(samples))
 	for i, v := range samples {
 		if v.CPU == nil {
+			sysVals[i], usrVals[i] = math.NaN(), math.NaN()
 			continue
 		}
 		if v.CPU.UserPercent > 0 || v.CPU.SystemPercent > 0 {
@@ -113,6 +114,7 @@ func memoryMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []Telemetry
 	for i, v := range samples {
 		m := v.Memory
 		if m == nil || m.Total == 0 {
+			wiredVals[i], compVals[i], appVals[i] = math.NaN(), math.NaN(), math.NaN()
 			continue
 		}
 		tot := float64(m.Total)
@@ -145,6 +147,7 @@ func networkMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []Telemetr
 	downVals := make([]float64, len(samples))
 	for i, v := range samples {
 		if v.Network == nil {
+			upVals[i], downVals[i] = math.NaN(), math.NaN()
 			continue
 		}
 		upVals[i] = clamp01(v.Network.UploadPerSec / top)
@@ -170,6 +173,7 @@ func diskMatrixSeries(samples []sysinfo.Vitals, c indicatorColors) []TelemetrySe
 	readVals := make([]float64, len(samples))
 	for i, v := range samples {
 		if v.DiskIO == nil {
+			writeVals[i], readVals[i] = math.NaN(), math.NaN()
 			continue
 		}
 		writeVals[i] = clamp01(v.DiskIO.WritePerSec / top)

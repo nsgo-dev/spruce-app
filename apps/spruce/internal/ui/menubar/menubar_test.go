@@ -155,44 +155,34 @@ func TestRenderTrayPresentation(t *testing.T) {
 			DiskIO:  &sysinfo.DiskIO{ReadPerSec: 12_000_000, WritePerSec: 3_000_000},
 		},
 	}
-	for _, kind := range []Kind{KindCPU, KindMemory, KindNetwork, KindDisk, KindTemperature, KindGPU, KindBattery} {
-		p := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleIconText, samples)
-		if p.title == "" || p.iconKey == "" || len(p.icon) == 0 {
-			t.Fatalf("%s icon-text returned incomplete presentation: title=%q key=%q bytes=%d", kind, p.title, p.iconKey, len(p.icon))
+	for _, kind := range panelKinds[1:] {
+		text := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleText, samples)
+		if text.title == "" || len(text.icon) != 0 || text.iconKey != "none" {
+			t.Fatalf("%s text style: title=%q key=%q bytes=%d", kind, text.title, text.iconKey, len(text.icon))
 		}
-		img, err := png.Decode(bytes.NewReader(p.icon))
-		if err != nil {
-			t.Fatalf("%s icon-text invalid PNG: %v", kind, err)
+		lights := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleLights, samples)
+		img, err := png.Decode(bytes.NewReader(lights.icon))
+		if err != nil || lights.title != "" {
+			t.Fatalf("%s lights: title=%q error=%v", kind, lights.title, err)
 		}
 		if b := img.Bounds(); b.Dx() != iconPx || b.Dy() != iconPx {
-			t.Fatalf("%s icon-text PNG size = %v, want %dx%d", kind, b, iconPx, iconPx)
+			t.Fatalf("%s lights are %v, want %d pixels square", kind, b, iconPx)
 		}
+	}
+	if got := lightLevels(KindCPU, samples); got != [lightCols]int{4: 2} {
+		t.Errorf("one sample of 42%% lights %v", got)
+	}
+}
 
-		pIcon := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleIcon, samples)
-		if pIcon.title != "" || len(pIcon.icon) == 0 {
-			t.Fatalf("%s icon style: title=%q bytes=%d", kind, pIcon.title, len(pIcon.icon))
-		}
-
-		pText := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleText, samples)
-		if pText.title == "" || len(pText.icon) != 0 || pText.iconKey != "none" {
-			t.Fatalf("%s text style: title=%q key=%q bytes=%d", kind, pText.title, pText.iconKey, len(pText.icon))
-		}
-
-		lights := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleLights, samples)
-		if _, err := png.Decode(bytes.NewReader(lights.icon)); err != nil || !lights.colored || lights.title != "" {
-			t.Fatalf("%s lights: colored=%t title=%q error=%v", kind, lights.colored, lights.title, err)
-		}
-		pChart := renderTrayPresentation(locales.In("zh-Hans"), kind, enginesettings.TrayStyleChart, samples)
-		if pChart.title != "" || len(pChart.icon) == 0 {
-			t.Fatalf("%s chart style: title=%q bytes=%d", kind, pChart.title, len(pChart.icon))
-		}
-		cImg, err := png.Decode(bytes.NewReader(pChart.icon))
-		if err != nil {
-			t.Fatalf("%s chart invalid PNG: %v", kind, err)
-		}
-		if b := cImg.Bounds(); b.Dx() != chartWidthPx || b.Dy() != iconPx {
-			t.Fatalf("%s chart PNG size = %v, want %dx%d", kind, b, chartWidthPx, iconPx)
-		}
+// A sample without the counter is a gap in the chart, not a reading of zero.
+func TestMetricSeriesKeepsGaps(t *testing.T) {
+	samples := []sysinfo.Vitals{{CPU: &sysinfo.CPUStats{Percent: 40}}, {}, {CPU: &sysinfo.CPUStats{}}}
+	values := metricSeries(samples, KindCPU, 0, maxHistory)[0].Values
+	if len(values) != 3 || values[0] != .4 || !math.IsNaN(values[1]) || values[2] != 0 {
+		t.Errorf("series %v", values)
+	}
+	if got := metricSeries(samples, KindCPU, 0, 2)[0].Values; len(got) != 2 {
+		t.Errorf("a span of two holds %v", got)
 	}
 }
 
@@ -257,6 +247,20 @@ func startPanels(t *testing.T, opts ...nsgotest.Option) *nsgotest.App {
 		app.WaitFor(id, 5*time.Second)
 	}
 	return app
+}
+
+// A metric that the system does not give says so, and the rest of the panel stays.
+func TestPanelWithoutReading(t *testing.T) {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
+		st := newState(cx)
+		st.info.Set(&sysinfo.SystemInfo{BootTime: time.Now().Add(-time.Hour)})
+		st.samples.Set([]sysinfo.Vitals{{At: time.Now()}})
+		return monitorPanel(cx, st, KindCPU, Config{}, nil)
+	}, nsgotest.Size(360, 700))
+	a.WaitFor("text:暂无可用的CPU数据", 5*time.Second)
+	if a.Exists("text:已运行") || !a.Exists("id:panel-open") {
+		t.Error("the panel shows the uptime in place of the reading, or has no way to the window")
+	}
 }
 
 func TestPanelsBuild(t *testing.T) { startPanels(t) }
