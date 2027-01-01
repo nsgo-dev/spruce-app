@@ -12,6 +12,7 @@ import (
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/kit"
+	"spruce/apps/spruce/internal/ui/kit/brand"
 	"spruce/apps/spruce/internal/ui/kit/table"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/health/locales"
@@ -178,14 +179,16 @@ func popMenu(cx *core.Scope, items []desktop.MenuItem, at core.Point) {
 }
 
 const (
-	// iconsKept bounds the icons a page holds, and iconsAtOnce the programs read at a time.
-	iconsKept   = 256
+	// iconsKept bounds the programs whose icon is known, far beyond what a busy machine runs, and iconsAtOnce those read at a time.
+	iconsKept   = 4096
 	iconsAtOnce = 2
 )
 
 // programIcons are the icons of programs, each read once as a row first shows it. The oldest go beyond iconsKept.
 type programIcons struct {
-	cx   *core.Scope
+	cx *core.Scope
+	// ctx ends with cx. cx.Context() in url would be that of the row being drawn, which ends as soon as another icon has the row drawn again.
+	ctx  context.Context
 	load func(context.Context, string) string
 	// found holds what was read, "" for a program without an icon or one that is being read, and order how long.
 	found map[string]string
@@ -206,7 +209,7 @@ func programIconsOf(cx *core.Scope) *programIcons {
 }
 
 func newProgramIcons(cx *core.Scope) *programIcons {
-	return &programIcons{cx: cx, load: DepsKey.Use(cx).Icon, found: map[string]string{}, reads: make(chan struct{}, iconsAtOnce), changed: core.NewSignal(cx, 0)}
+	return &programIcons{cx: cx, ctx: cx.Context(), load: DepsKey.Use(cx).Icon, found: map[string]string{}, reads: make(chan struct{}, iconsAtOnce), changed: core.NewSignal(cx, 0)}
 }
 
 // url is the icon of program, "" until it is read (tracked).
@@ -228,7 +231,7 @@ func (i *programIcons) url(program string) string {
 	}
 	i.found[program] = ""
 	i.order = append(i.order, program)
-	async.Do(i.cx, i.cx.Context(), func(ctx context.Context) (string, error) {
+	async.Do(i.cx, i.ctx, func(ctx context.Context) (string, error) {
 		select {
 		case i.reads <- struct{}{}:
 			defer func() { <-i.reads }()
@@ -252,14 +255,8 @@ func programOf(p sysinfo.ProcessUsage) program {
 	return program{p.Executable, p.Command, p.Owner}
 }
 
-// glyph stands for a program without an icon: what it is, a part of the system, a command or an app.
+// glyph stands for a program without an icon or a mark: what it is, a part of the system, a command or an app.
 func (p program) glyph() string {
-	switch strings.ToLower(strings.TrimSuffix(p.Command, ".exe")) {
-	case "node", "nodejs":
-		return "category/node"
-	case "claude":
-		return "category/build"
-	}
 	if !strings.HasPrefix(p.Path, "/") {
 		return "app"
 	}
@@ -274,13 +271,19 @@ func (p program) glyph() string {
 	return "terminal"
 }
 
-// icon draws the icon of the program at names, size points wide, or a glyph for one without.
+// icon draws the icon of the program at names, size points wide, for one without the mark of its brand, else a glyph.
 func (i *programIcons) icon(cx *core.Scope, size core.Points, at func() program) core.Node {
-	type look struct{ url, glyph string }
+	type look struct {
+		url, glyph string
+		mark       *core.SVG
+	}
 	shown := core.NewMemo(cx, func() look {
 		p := at()
 		if url := i.url(cmp.Or(p.Owner, p.Path)); url != "" {
 			return look{url: url}
+		}
+		if mark := brand.Of(p.Command, p.Path); mark != nil {
+			return look{mark: mark}
 		}
 		return look{glyph: p.glyph()}
 	})
@@ -289,14 +292,10 @@ func (i *programIcons) icon(cx *core.Scope, size core.Points, at func() program)
 		if l.url != "" {
 			return core.Image{Source: core.Src(l.url), ResizeMode: core.Contain, ElementsHidden: true, Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink}}
 		}
-		tone := kit.ToneSlate
-		switch l.glyph {
-		case "category/node":
-			tone = kit.ToneGreen
-		case "category/build":
-			tone = kit.ToneOrange
+		if l.mark != nil {
+			return brand.Mark(l.mark, size, kit.PaletteOf(cx).Text)
 		}
-		return kit.IconTile{Glyph: l.glyph, Tone: tone, Size: size, GlyphSize: size * 0.7, Radius: size * 0.25}
+		return kit.IconTile{Glyph: l.glyph, Tone: kit.ToneSlate, Size: size, GlyphSize: size * 0.7, Radius: size * 0.25}
 	})
 }
 

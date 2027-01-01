@@ -7,6 +7,7 @@ require (
 	github.com/ebitengine/purego v0.11.3
 	github.com/nsgo-dev/nsgo v0.8.1-nightly.20270101.0.20270101114133-802f9d19414d
 	github.com/shirou/gopsutil/v4 v4.26.10
+	github.com/yldm-ai/ai-logo/nsgo v1.24.0
 	github.com/yusufpapurcu/wmi v1.2.4
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0

@@ -14,8 +14,6 @@ func TestProgramGlyph(t *testing.T) {
 		{"/opt/homebrew/bin/everyapi", "everyapi", "terminal"},
 		{"/usr/bin/ssh", "ssh", "terminal"},
 		{"/bin/zsh", "zsh", "terminal"},
-		{"/opt/homebrew/bin/node", "node", "category/node"},
-		{"/Users/a/.local/bin/claude", "claude", "category/build"},
 		{"/usr/libexec/logd", "logd", "service"},
 		{"/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer", "WindowServer", "service"},
 		{"/System/Library/CoreServices/WiFiAgent.app/Contents/MacOS/WiFiAgent", "WiFiAgent", "service"},
