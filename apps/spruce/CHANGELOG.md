@@ -2,6 +2,16 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.12.0 - 2027-01-01
+
+### Features
+
+- Leave the Spruce icon out of the menu bar until it is turned on
+
+### Fixes
+
+- Show CPU, memory and GPU as framed charts beside an upright name
+
 ## 0.11.3 - 2027-01-01
 
 ### Fixes
