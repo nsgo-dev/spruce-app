@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"runtime"
 	"slices"
 	"strconv"
@@ -295,6 +296,76 @@ func TestSettingsNewerSaveWaitsForTheOlder(t *testing.T) {
 	}
 	if got := st.Settings.Value().Health.CPUThreshold; got != 70 || fs.Get().Health.CPUThreshold != 70 {
 		t.Errorf("after the newer answer: value %d, stored %d", got, fs.Get().Health.CPUThreshold)
+	}
+}
+
+// heldSettings answers a Get with what it read before hold receives.
+type heldSettings struct {
+	fakeSettings
+	hold chan struct{}
+	read atomic.Int32
+}
+
+func (f *heldSettings) Get() settings.AppSettings {
+	v := f.fakeSettings.Get()
+	f.read.Add(1)
+	if f.hold != nil {
+		<-f.hold
+	}
+	return v
+}
+
+// TestSettingsReadBeforeASaveNeverUndoesIt: what the feed's announcement of an older change reads, before the user's choice is stored, is not shown over it, whether it arrives before the save has answered or after, and the settings are read once more then.
+func TestSettingsReadBeforeASaveNeverUndoesIt(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		t.Run(fmt.Sprintf("late=%t", late), func(t *testing.T) {
+			h := newHost(t)
+			fs := &heldSettings{fakeSettings: fakeSettings{release: make(chan struct{})}}
+			fs.cur.Health.CPUThreshold = 40
+			feed := fakeFeed{make(chan settings.AppSettings, 1)}
+			feed.ch <- fs.cur
+			block := make(chan struct{})
+			close(block)
+			st := newStores(t, h, fs, fakeAlerts{ch: make(chan []health.Alert), block: block}, feed, make(chan history.Run))
+			h.until(t, st.Settings.Loaded)
+			var shown []int
+			h.root.Effect(func() { shown = append(shown, st.Settings.Value().Health.CPUThreshold) })
+			h.drain()
+			shown = nil
+
+			next := st.Settings.Value()
+			next.Health.CPUThreshold = 70
+			saved := false
+			save := func() { st.Settings.Save(next, func(settings.AppSettings, error) { saved = true }) }
+			if late {
+				fs.hold = make(chan struct{})
+				feed.ch <- fs.cur
+				h.until(t, func() bool { return fs.read.Load() == 2 })
+				save()
+			} else {
+				save()
+				feed.ch <- fs.cur
+				h.until(t, func() bool { return len(feed.ch) == 0 })
+				for range 50 {
+					h.drain()
+					time.Sleep(time.Millisecond)
+				}
+			}
+			reads := fs.read.Load()
+			fs.release <- struct{}{}
+			h.until(t, func() bool { return saved })
+			if late {
+				close(fs.hold)
+			}
+			for range 50 {
+				h.drain()
+				time.Sleep(time.Millisecond)
+			}
+			if slices.ContainsFunc(shown, func(n int) bool { return n != 70 }) || len(shown) == 0 {
+				t.Errorf("the page showed %v after choosing 70", shown)
+			}
+			h.until(t, func() bool { return fs.read.Load() > reads })
+		})
 	}
 }
 
