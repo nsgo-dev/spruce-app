@@ -92,23 +92,19 @@ const (
 	partGap     = 3
 )
 
-// barLook is the colours of an indicator. The menu bar chooses its own foreground, whatever the window's appearance is.
+// barLook is the colours of an indicator: the one ink of the menu bar in a few strengths, like every other item there. The menu bar chooses its own foreground, whatever the window's appearance is.
 type barLook struct {
-	ink, faint, rim core.Color
-	look
+	ink, faint, rim, alert core.Color
+	hue
 }
 
 func barLookOf(p kit.Palette) barLook {
-	b := barLook{ink: core.RGB(0x151518), look: lookOf(p)}
-	b.rim, b.blue, b.red = withAlpha(b.ink, .28), core.RGB(0x2f86f6), core.RGB(0xe8413a)
-	b.blueFill, b.redFill = b.blue, b.red
+	ink := core.RGB(0x151518)
 	if p.Dark {
-		b.ink = core.RGB(0xffffff)
-		b.rim, b.blue, b.red = withAlpha(b.ink, .42), core.RGB(0x4b9dff), core.RGB(0xff5a50)
-		b.blueFill, b.redFill = b.blue, b.red
+		ink = core.RGB(0xffffff)
 	}
-	b.faint, b.grey = withAlpha(b.ink, .38), withAlpha(b.ink, .38)
-	return b
+	area := func(a float32) tone { return tone{withAlpha(ink, a), withAlpha(ink, a)} }
+	return barLook{ink: ink, faint: withAlpha(ink, .35), rim: withAlpha(ink, .35), alert: p.Danger, hue: hue{main: area(.85), deep: area(.45), pale: area(.25)}}
 }
 
 // standing is a name of three letters under each other, which takes the least room beside a reading.
@@ -154,7 +150,7 @@ func batteryMark(st *state, b barLook) core.Node {
 		}
 		tint := b.ink
 		if health.BatteryLevel(*v.Battery) != health.LevelNormal {
-			tint = b.red
+			tint = b.alert
 		}
 		fill := max(1, 11.5*float32(clamp01(v.Battery.Percent/100)))
 		d.SetFillColor(tint).FillRect(2, 15-fill, 5, fill)
@@ -170,8 +166,8 @@ func arrows(st *state, k Kind, b barLook) core.Node {
 			}
 			return b.faint
 		}
-		d.BeginPath().MoveTo(0, 7).LineTo(3, 2).LineTo(6, 7).ClosePath().SetFillColor(tint(false, b.red)).Fill()
-		d.BeginPath().MoveTo(0, 11).LineTo(3, 16).LineTo(6, 11).ClosePath().SetFillColor(tint(true, b.blue)).Fill()
+		d.BeginPath().MoveTo(0, 7).LineTo(3, 2).LineTo(6, 7).ClosePath().SetFillColor(tint(false, b.ink)).Fill()
+		d.BeginPath().MoveTo(0, 11).LineTo(3, 16).LineTo(6, 11).ClosePath().SetFillColor(tint(true, b.ink)).Fill()
 	}}
 }
 
@@ -242,14 +238,14 @@ func (l statusLayout) indicator(cx *core.Scope, k Kind, st *state, style string)
 			if flow {
 				return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(chartWidth), Height: core.Pt(18), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, size core.Size) {
 					list := st.samples.Get()
-					drawFlows(d, list[max(0, len(list)-chartWidth):], k, plot{width: float32(size.Width), span: chartWidth, base: float32(size.Height) / 2, height: float32(size.Height) / 2}, 1, b.look)
+					drawFlows(d, list[max(0, len(list)-chartWidth):], k, plot{width: float32(size.Width), span: chartWidth, base: float32(size.Height) / 2, height: float32(size.Height) / 2}, 1, b.faint, b.hue)
 				}}
 			}
 			return frame(b, chartWidth, func(d *core.Drawing, x, y, w, h float32) {
 				list := st.samples.Get()
-				bands := []band{{metricValues(list, k, chartWidth), b.blue, b.blue}}
+				bands := []band{{metricValues(list, k, chartWidth), b.main}}
 				if k == KindCPU {
-					bands = cpuBands(list[max(0, len(list)-chartWidth):], b.look)
+					bands = cpuBands(list[max(0, len(list)-chartWidth):], b.hue)
 				}
 				plot{left: x, width: w, span: chartWidth, base: y + h, height: h}.stack(d, bands, .75)
 			})
@@ -269,7 +265,7 @@ func (l statusLayout) indicator(cx *core.Scope, k Kind, st *state, style string)
 			case KindCPU:
 				nodes = append(nodes, frame(b, 26, func(d *core.Drawing, x, y, w, h float32) {
 					if v := st.latest(); v != nil && v.CPU != nil {
-						coreBars(d, v.CPU.PerCore, x, y, w, h, b.blue, b.blue)
+						coreBars(d, v.CPU.PerCore, x, y, w, h, b.main)
 					}
 				}))
 			case KindNetwork:
@@ -280,9 +276,9 @@ func (l statusLayout) indicator(cx *core.Scope, k Kind, st *state, style string)
 						return health.DiskUsedPercent(*v.Disk) / 100
 					}
 					return 0
-				}, func() core.Color { return b.blue }))
+				}, func() core.Color { return b.main.line }))
 			default:
-				nodes = append(nodes, gauge(b, func() float64 { return scalar(k, st.latest()) / 100 }, func() core.Color { return b.blue }))
+				nodes = append(nodes, gauge(b, func() float64 { return scalar(k, st.latest()) / 100 }, func() core.Color { return b.main.line }))
 			}
 		case settings.TrayStyleChart:
 			nodes = append(nodes, chart())

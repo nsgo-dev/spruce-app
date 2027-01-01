@@ -101,9 +101,9 @@ func leaderRow(cx *core.Scope, l look, it leader, image func() string, inspect f
 		}
 		// A program without an icon of its own is a command.
 		return core.View{AccessibilityElementsHidden: hidden, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, Children: []core.Node{
-			core.View{Style: core.Style{Width: core.Pt(12), Height: core.Pt(10), CornerRadius: 1.5, Background: l.screen, BorderWidth: .5, BorderColor: l.grey}, Children: []core.Node{
+			core.View{Style: core.Style{Width: core.Pt(12), Height: core.Pt(10), CornerRadius: 1.5, Background: l.label}, Children: []core.Node{
 				core.Canvas{Style: core.Style{Height: core.Pt(9)}, Draw: func(d *core.Drawing, _ core.Size) {
-					d.SetLineWidth(.9).SetStrokeColor(core.RGB(0xf2f2f2))
+					d.SetLineWidth(.9).SetStrokeColor(l.sheet)
 					d.BeginPath().MoveTo(2, 2).LineTo(3.6, 3.4).LineTo(2, 4.8).Stroke()
 					d.BeginPath().MoveTo(4.6, 5).LineTo(7, 5).Stroke()
 				}},

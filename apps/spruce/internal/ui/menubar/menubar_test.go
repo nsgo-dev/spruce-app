@@ -73,7 +73,7 @@ func TestCoreGroupAverages(t *testing.T) {
 }
 
 func TestChartBands(t *testing.T) {
-	l := lookOf(kit.LightPalette)
+	h := lookOf(kit.LightPalette).hues[KindCPU]
 	samples := []sysinfo.Vitals{
 		{},
 		{
@@ -93,8 +93,8 @@ func TestChartBands(t *testing.T) {
 			}
 		}
 	}
-	check("CPU", cpuBands(samples, l), .6, .2)
-	check("memory", memoryBands(samples, l), .3, .2, .2)
+	check("CPU", cpuBands(samples, h), .6, .2)
+	check("memory", memoryBands(samples, h), .3, .2, .2)
 	check("core", []band{{values: coreValues(samples, 1)}}, .9)
 	// Each direction has its own scale, and a slow one does not fill it.
 	check("network", []band{{values: flowValues(samples, KindNetwork, true)}, {values: flowValues(samples, KindNetwork, false)}}, 1, .5)

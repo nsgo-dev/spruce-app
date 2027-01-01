@@ -8,48 +8,77 @@ import (
 	"spruce/apps/spruce/internal/ui/kit"
 )
 
-// look is the colours of the panels: one quiet sheet, with the readings on black instruments that look the same on a light and a dark sheet.
+// tone is a colour of a chart: its line, or what is solid, and the area under the line.
+type tone struct{ line, fill core.Color }
+
+// hue is the colour of one metric in three steps that differ in lightness, for the parts of it, and the pane behind them. Nothing but a strained reading takes another colour.
+type hue struct {
+	main, deep, pale tone
+	pane             core.Color
+}
+
+// look is the colours of the panels.
 type look struct {
-	sheet, hair, over    core.Color
-	title, label, value  core.Color
-	screen, screenText   core.Color
-	warning, danger      core.Color
-	focus                *core.Style
-	blue, blueFill       core.Color
-	red, redFill         core.Color
-	violet, violetFill   core.Color
-	grey, load, longLoad core.Color
+	sheet, hair, over   core.Color
+	title, label, value core.Color
+	warning, danger     core.Color
+	rest                core.Color
+	focus               *core.Style
+	hues                map[Kind]hue
 }
 
 func lookOf(p kit.Palette) look {
 	l := look{
-		sheet: core.RGBA(0xfafafa, .9), hair: core.RGBA(0x000000, .12), over: core.RGBA(0x000000, .15),
-		title: core.RGB(0x1474d4), label: core.RGB(0x686868), value: core.RGB(0x2b2b2b),
-		screen: core.RGB(0x151515), screenText: core.RGB(0xa6a6a6),
-		warning: p.Warning, danger: p.Danger, focus: kit.FocusRingOf(p, 2, -2),
-		blue: core.RGB(0x5bbcf7), blueFill: core.RGB(0x265f86),
-		red: core.RGB(0xf0493d), redFill: core.RGB(0x86201b),
-		violet: core.RGB(0x9a6ae0), violetFill: core.RGB(0x4b2f78),
-		grey: core.RGB(0x979797), load: core.RGB(0xa3241d), longLoad: core.RGB(0xc2c2c2),
+		sheet: core.RGBA(0xfcfcfd, .92), hair: core.RGBA(0x1a2a44, .09), over: core.RGBA(0x1a2a44, .06),
+		title: p.TextSecondary, label: p.TextSecondary, value: p.Text,
+		warning: p.Warning, danger: p.Danger, rest: core.RGBA(0x1a2a44, .2), focus: kit.FocusRingOf(p, 2, -2),
 	}
 	if p.Dark {
-		l.sheet, l.hair, l.over = core.RGBA(0x262626, .88), core.RGBA(0xffffff, .14), core.RGBA(0xffffff, .13)
-		l.title, l.label, l.value = core.RGB(0x4da3ff), core.RGB(0xa6a6a6), core.RGB(0xe6e6e6)
-		l.screen = core.RGB(0x0f0f0f)
+		l.sheet, l.hair, l.over, l.rest = core.RGBA(0x23262c, .9), core.RGBA(0xffffff, .09), core.RGBA(0xffffff, .07), core.RGBA(0xffffff, .26)
 	}
 	if p.HighContrast {
-		l.sheet, l.hair, l.over = p.SurfaceSidebar, p.BorderCard, p.CardHover
-		l.title, l.label, l.value = p.Accent, p.TextSecondary, p.Text
-		l.screen, l.screenText = core.RGB(0x000000), core.RGB(0xffffff)
+		l.sheet, l.hair, l.over, l.rest = p.SurfaceSidebar, p.BorderCard, p.CardHover, p.BorderCard
+	}
+	cpu, memory, gpu, disk, network, battery := p.ChartCPU, p.ChartMemory, p.ChartGPU, p.ChartDiskRead, p.ChartNetDown, p.PressureNormal
+	if !p.Dark && !p.HighContrast {
+		// The window's colours are dark enough for thin lines on white; the areas and bars here take a lighter step of the same hues.
+		cpu, memory, gpu, disk, network, battery = core.RGB(0x3b82f6), core.RGB(0x8b5cf6), core.RGB(0xec5a9c), core.RGB(0x14a3c7), core.RGB(0x12ad8b), core.RGB(0x22b573)
+	}
+	l.hues = map[Kind]hue{
+		KindCPU: hueOf(p, cpu), KindMemory: hueOf(p, memory), KindGPU: hueOf(p, gpu), KindDisk: hueOf(p, disk),
+		KindNetwork: hueOf(p, network), KindTemperature: hueOf(p, cpu), KindBattery: hueOf(p, battery),
 	}
 	return l
+}
+
+func hueOf(p kit.Palette, main core.Color) hue {
+	deep, pale, pane := mix(main, core.RGB(0x000000), .34), mix(main, core.RGB(0xffffff), .5), float32(.09)
+	if p.Dark {
+		deep, pane = mix(main, core.RGB(0x000000), .3), .11
+	}
+	h := hue{main: tone{main, withAlpha(main, .32)}, deep: tone{deep, withAlpha(deep, .5)}, pale: tone{pale, withAlpha(pale, .42)}, pane: withAlpha(main, pane)}
+	if p.HighContrast {
+		h.main.fill, h.deep.fill, h.pale.fill, h.pane = main, deep, pale, p.MeterTrack
+	}
+	return h
+}
+
+// mix is a with a part of b in it.
+func mix(a, b core.Color, part float32) core.Color {
+	var c core.Color
+	for shift := 8; shift < 32; shift += 8 {
+		x, y := float32(a>>shift&0xff), float32(b>>shift&0xff)
+		c |= core.Color(uint8(x+(y-x)*part+.5)) << shift
+	}
+	return c | 0xff
 }
 
 const (
 	// sheetMargin is between the edge of the panel and its texts and charts.
 	sheetMargin core.Points = 12
 	rowHeight   core.Points = 16
-	screenRound core.Points = 3
+	screenRound core.Points = 4
+	levelHeight core.Points = 8
 )
 
 func horizontal(gap core.Points, nodes ...core.Node) core.View {
@@ -95,12 +124,12 @@ type share struct {
 }
 
 // level is a bar filled from the left by the shares, one after the other. It takes the room there is when width is 0.
-func level(l look, width core.Points, shares func() []share) core.Node {
-	style := core.Style{Height: core.Pt(11), CornerRadius: screenRound, Background: l.screen, Overflow: core.Hidden, FlexShrink: core.NoShrink}
+func level(h hue, width core.Points, shares func() []share) core.Node {
+	style := core.Style{Height: core.Pt(levelHeight), CornerRadius: levelHeight / 2, Background: h.pane, Overflow: core.Hidden, FlexShrink: core.NoShrink}
 	if width > 0 {
 		style.Width = core.Pt(width)
 	}
-	return core.View{AccessibilityElementsHidden: hidden, Style: style, Children: []core.Node{core.Canvas{Style: core.Style{Height: core.Pt(11)}, Draw: func(d *core.Drawing, size core.Size) {
+	return core.View{AccessibilityElementsHidden: hidden, Style: style, Children: []core.Node{core.Canvas{Style: core.Style{Height: core.Pt(levelHeight)}, Draw: func(d *core.Drawing, size core.Size) {
 		x := float32(0)
 		for _, s := range shares() {
 			w := float32(size.Width) * float32(clamp01(s.part))
@@ -111,10 +140,10 @@ func level(l look, width core.Points, shares func() []share) core.Node {
 }
 
 // levelRow is a reading with its level between its name and its figure.
-func levelRow(l look, name string, read func() string, shares func() []share) core.View {
+func levelRow(l look, h hue, name string, read func() string, shares func() []share) core.View {
 	value := figure(read, l.value)
 	value.Style.Width, value.Style.TextAlign = core.Pt(36), core.TextAlignEnd
-	v := horizontal(6, label(name, l.label), spacer(), level(l, 118, shares), value)
+	v := horizontal(6, label(name, l.label), spacer(), level(h, 118, shares), value)
 	v.Style.Height = core.Pt(rowHeight)
 	return v
 }
