@@ -2,7 +2,7 @@ name: CI
 
 # The checks every pull request and every push to main must pass. A push to main that passes starts the Release workflow, which releases it when its commits call for a new version.
 #
-# Every job runs on a GitHub-hosted runner, named as a literal label rather than from a variable. A fork's pull request runs the workflow file of its own branch, so this file cannot keep it off a self-hosted runner: the organization's runner groups must not allow public repositories. Pull requests run with the pull_request event only: a fork's code gets a read-only token and no secrets.
+# Every job runs on a throwaway machine, GitHub's or Blacksmith's, named as a literal label rather than from a variable. A fork's pull request runs the workflow file of its own branch, so this file cannot keep it off a self-hosted runner that outlives the job: the organization's runner groups must not offer public repositories one. Pull requests run with the pull_request event only: a fork's code gets a read-only token and no secrets.
 on:
   pull_request:
     # A draft starts no job: its skipped checks count as passed, and marking it ready for review starts them. Converting it back to a draft cancels a run in progress.
@@ -19,12 +19,43 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # apps/spruce/scripts/check.sh, the acceptance checks of the app: gofmt, vet and build for macOS and Windows on both architectures without cgo, the tests with the race detector, golangci-lint for macOS and Windows, the headless nsgo tests and nsgo check. It runs on macOS, where the app's own tests run.
-  check:
-    name: Check (macOS)
+  # apps/spruce/scripts/check.sh, the acceptance checks of the app, runs as this job and the two of test-macos, each with parts of it, side by side; run without a part it does them all, one after another. This part reads and compiles the code for every platform without cgo, so it needs no macOS: gofmt, vet and build, golangci-lint for macOS and Windows, and nsgo check.
+  static:
+    name: Static checks
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    runs-on: macos-15-intel
-    timeout-minutes: 60
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 30
+    env:
+      GOFLAGS: -trimpath
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No Go cache: building for six targets makes one of 6 GB, and the whole job takes about a minute without it.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: false
+      # golangci-lint is built with the job's Go, as one built with an older Go cannot load packages that need a newer one; the version is the one apps/spruce/.golangci.yml was written for.
+      - name: Install golangci-lint
+        run: |
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Check
+        run: apps/spruce/scripts/check.sh static
+
+  # The app's tests on macOS, on both of its architectures: with the race detector on Apple silicon, and every one again by nsgo test, without it, on Intel. Blacksmith's Apple silicon machine costs the most of all here, so it runs only the tests with the race detector, which take it two minutes and the Intel one over ten; GitHub's own Apple silicon machines are free but may take many minutes to start, or never do.
+  test-macos:
+    name: Test (${{ matrix.name }})
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: blacksmith-6vcpu-macos-15, parts: race screens }
+          - { name: "macOS, Intel", os: macos-15-intel, parts: headless }
     env:
       GOFLAGS: -trimpath
     steps:
@@ -35,23 +66,24 @@ jobs:
         with:
           go-version-file: go.work
           cache: false
-      # Each job that builds keeps a Go cache of its own: setup-go's cache has one key for every job, so the first job to finish would save it for all of them.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The build cache alone, the newest main saved for the same dependencies. Not the modules: unpacking their thousands of files takes an Intel Mac longer than downloading them does.
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-            ~/Library/Caches/go-build
-            ~/Library/Caches/golangci-lint
-          key: go-${{ runner.os }}-${{ github.job }}-${{ hashFiles('go.work.sum', '**/go.sum') }}
-          restore-keys: go-${{ runner.os }}-${{ github.job }}-
-      # golangci-lint is built with the job's Go, as one built with an older Go cannot load packages that need a newer one; the version is the one apps/spruce/.golangci.yml was written for.
-      - name: Install golangci-lint
-        run: |
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: Check
-        run: apps/spruce/scripts/check.sh
+          path: ~/Library/Caches/go-build
+          key: go-${{ runner.os }}-${{ runner.arch }}-test-${{ hashFiles('go.work.sum', '**/go.sum') }}-${{ github.sha }}
+          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-test-${{ hashFiles('go.work.sum', '**/go.sum') }}-
+      - name: Test
+        run: apps/spruce/scripts/check.sh ${{ matrix.parts }}
+      # Every push to main saves one. A pull request can read main's but shares its own with nobody, so it saves only the first for dependencies main has none for. What this run did not use goes first, or each cache would hold all before it: Go dates an entry again when it uses one dated over an hour ago.
+      - id: trim
+        if: steps.cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || steps.cache.outputs.cache-matched-key == '')
+        run: find ~/Library/Caches/go-build -type f -mmin +120 -delete
+      - if: steps.trim.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/go-build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   # The app's tests on Windows, which check.sh only vets: without the race detector, which needs cgo there.
   test-windows:

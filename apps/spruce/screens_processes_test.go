@@ -101,84 +101,93 @@ func (n *nettop) Run(context.Context, execx.Command) (execx.Output, error) {
 	return execx.Output{Stdout: []byte(out.String())}, nil
 }
 
-// TestScreensProcesses shows the 进程 and 连接 pages in both appearances, with more contrast and in English: by app, one by one, with a process selected, paused, and in the smallest window.
-func TestScreensProcesses(t *testing.T) {
+// TestScreensProcesses shows the 进程 and 连接 pages by app, one by one, with a process selected, paused, and in the smallest window. Each look is a test of its own, as 1,100 processes take the race detector a minute and check.sh runs the tests side by side.
+func TestScreensProcesses(t *testing.T) { processScreens(t, "light") }
+
+// TestScreensProcessesDark is TestScreensProcesses in the dark appearance.
+func TestScreensProcessesDark(t *testing.T) { processScreens(t, "dark") }
+
+// TestScreensProcessesContrast is TestScreensProcesses with more contrast.
+func TestScreensProcessesContrast(t *testing.T) { processScreens(t, "contrast") }
+
+// TestScreensProcessesEnglish is TestScreensProcesses in English.
+func TestScreensProcessesEnglish(t *testing.T) { processScreens(t, "english") }
+
+// processScreens takes the screenshots of TestScreensProcesses in the look name: light, dark, contrast or english.
+func processScreens(t *testing.T, name string) {
+	t.Helper()
 	// Without the apps installed here, the commands look the same on every machine.
 	icons := uninstall.New(uninstall.Config{Runner: execx.OSRunner{}, IconCache: t.TempDir(), AppDirs: []string{t.TempDir()}})
 	// The pictures do not wait for the icons, so they are made before.
 	for _, p := range busyMac(time.Now(), 0).Processes.All {
 		icons.ProcessIcon(t.Context(), cmp.Or(p.Owner, p.Executable))
 	}
-	for _, name := range []string{"light", "dark", "contrast", "english"} {
-		t.Run(name, func(t *testing.T) {
-			light := healthfake.Sample(time.Now())
-			svc := &healthfake.Service{SystemInfo: healthfake.Info(), Light: &light}
-			locale := "zh-Hans"
-			if name == "english" {
-				locale = "en"
-			}
-			a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: &nettop{}, Icon: icons.ProcessIcon,
-				Quit: func(context.Context, sysinfo.ProcessUsage, bool) error { return nil }, Reveal: func(context.Context, string) error { return nil }}},
-				nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Dark: name == "dark", IncreaseContrast: name == "contrast"}), nsgotest.Locale(locale))
-			open := func(r nav.Route, samples int) {
-				before, _ := svc.Watches()
-				a.Press("id:nav-" + string(r))
-				a.WaitFor("id:"+string(r)+"-page", 10*time.Second)
-				a.WaitUntil(10*time.Second, func() bool { n, open := svc.Watches(); return n > before && open })
-				end := time.Date(2026, 11, 14, 9, 2, 0, 0, time.UTC)
-				for i := range samples {
-					svc.Send(busyMac(end.Add(time.Duration(i+1-samples)*2*time.Second), 1100))
-				}
-			}
-			settle := func() {
-				for range 12 {
-					a.Advance(100 * time.Millisecond)
-				}
-			}
-			open(nav.Processes, 60)
-			waitSamples(a, "id:process-table-row-app-Music")
-			// The traffic takes two reads.
-			a.Advance(6 * time.Second)
-			settle()
-			a.Screenshot("processes-" + name)
-			a.Press("id:process-table-toggle-app-Music")
-			settle()
-			a.Press("id:process-table-row-" + firstProcess())
-			a.WaitFor("id:process-inspector", 10*time.Second)
-			settle()
-			a.Screenshot("processes-selected-" + name)
-			a.Resize(960, 680)
-			settle()
-			a.Screenshot("processes-small-" + name)
-			a.Press("id:quit-process")
-			a.WaitFor("id:quit-process-dialog", 10*time.Second)
-			settle()
-			a.Screenshot("processes-quit-" + name)
-			a.Press("id:confirm-cancel")
-			a.Resize(1280, 820)
-			a.Press("id:inspector-close")
-			a.Press("id:process-separate")
-			settle()
-			a.Screenshot("processes-each-" + name)
-
-			if runtime.GOOS != "darwin" {
-				// The connections there are the real machine's.
-				return
-			}
-			open(nav.Connections, 1)
-			waitSamples(a, "id:connection-table >> text:Mail")
-			a.Advance(4 * time.Second)
-			settle()
-			a.Screenshot("connections-" + name)
-			a.Press("id:connection-table >> text:/203.0.113/ >> nth=0")
-			a.WaitFor("id:connection-inspector", 10*time.Second)
-			settle()
-			a.Screenshot("connections-selected-" + name)
-			a.Resize(960, 680)
-			settle()
-			a.Screenshot("connections-small-" + name)
-		})
+	light := healthfake.Sample(time.Now())
+	svc := &healthfake.Service{SystemInfo: healthfake.Info(), Light: &light}
+	locale := "zh-Hans"
+	if name == "english" {
+		locale = "en"
 	}
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: &nettop{}, Icon: icons.ProcessIcon,
+		Quit: func(context.Context, sysinfo.ProcessUsage, bool) error { return nil }, Reveal: func(context.Context, string) error { return nil }}},
+		nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Dark: name == "dark", IncreaseContrast: name == "contrast"}), nsgotest.Locale(locale))
+	open := func(r nav.Route, samples int) {
+		before, _ := svc.Watches()
+		a.Press("id:nav-" + string(r))
+		a.WaitFor("id:"+string(r)+"-page", 10*time.Second)
+		a.WaitUntil(10*time.Second, func() bool { n, open := svc.Watches(); return n > before && open })
+		end := time.Date(2026, 11, 14, 9, 2, 0, 0, time.UTC)
+		for i := range samples {
+			svc.Send(busyMac(end.Add(time.Duration(i+1-samples)*2*time.Second), 1100))
+		}
+	}
+	settle := func() {
+		for range 12 {
+			a.Advance(100 * time.Millisecond)
+		}
+	}
+	open(nav.Processes, 60)
+	waitSamples(a, "id:process-table-row-app-Music")
+	// The traffic takes two reads.
+	a.Advance(6 * time.Second)
+	settle()
+	a.Screenshot("processes-" + name)
+	a.Press("id:process-table-toggle-app-Music")
+	settle()
+	a.Press("id:process-table-row-" + firstProcess())
+	a.WaitFor("id:process-inspector", 10*time.Second)
+	settle()
+	a.Screenshot("processes-selected-" + name)
+	a.Resize(960, 680)
+	settle()
+	a.Screenshot("processes-small-" + name)
+	a.Press("id:quit-process")
+	a.WaitFor("id:quit-process-dialog", 10*time.Second)
+	settle()
+	a.Screenshot("processes-quit-" + name)
+	a.Press("id:confirm-cancel")
+	a.Resize(1280, 820)
+	a.Press("id:inspector-close")
+	a.Press("id:process-separate")
+	settle()
+	a.Screenshot("processes-each-" + name)
+
+	if runtime.GOOS != "darwin" {
+		// The connections there are the real machine's.
+		return
+	}
+	open(nav.Connections, 1)
+	waitSamples(a, "id:connection-table >> text:Mail")
+	a.Advance(4 * time.Second)
+	settle()
+	a.Screenshot("connections-" + name)
+	a.Press("id:connection-table >> text:/203.0.113/ >> nth=0")
+	a.WaitFor("id:connection-inspector", 10*time.Second)
+	settle()
+	a.Screenshot("connections-selected-" + name)
+	a.Resize(960, 680)
+	settle()
+	a.Screenshot("connections-small-" + name)
 }
 
 // firstProcess is the key of the first process of busyMac's rows.
