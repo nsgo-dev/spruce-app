@@ -310,7 +310,7 @@ func (w *walker) done(n *node) {
 	}
 }
 
-// finalize sums a finished folder and bounds what it keeps: its MaxChildren largest children, one KindOther node for the rest (whose subtrees are dropped), and one KindFiles node for its small files.
+// finalize sums a finished folder and bounds what it keeps: its MaxChildren largest children and one KindOther node for the rest (whose subtrees are dropped).
 func (w *walker) finalize(n *node) {
 	size := n.small
 	for _, c := range n.children {
@@ -329,15 +329,10 @@ func (w *walker) finalize(n *node) {
 			other.files += c.files
 		}
 		// A fresh slice, so the folded nodes and their subtrees become garbage.
-		kept := make([]*node, keep, keep+2)
+		kept := make([]*node, keep, keep+1)
 		copy(kept, n.children[:keep])
 		n.children = append(kept, other)
 	}
-	if n.smallCount > 0 {
-		n.children = append(n.children, &node{parent: n, kind: KindFiles, size: n.small, files: n.smallCount, count: n.smallCount})
-	}
-	n.small, n.smallCount = 0, 0
-	slices.SortStableFunc(n.children, bySizeDesc)
 	n.children = slices.Clip(n.children)
 }
 

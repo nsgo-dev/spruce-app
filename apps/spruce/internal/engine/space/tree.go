@@ -40,8 +40,9 @@ type node struct {
 	// denied is set on a folder that could not be read for lack of permission.
 	denied bool
 
-	// Used by the walk only: the folder's own listing plus its sub-folders still being walked, and its files too small for a node of their own.
-	pending    atomic.Int32
+	// pending is used by the walk only: the folder's own listing plus its sub-folders still being walked.
+	pending atomic.Int32
+	// small and smallCount are the size and number of a folder's files too small for a node of their own, until Tree.groupSmall makes their group.
 	small      int64
 	smallCount int64
 }
@@ -103,7 +104,7 @@ type Stats struct {
 type Tree struct {
 	rootPath string
 	root     *node
-	// nodes holds every node by ID; a removed node's slot is nil.
+	// nodes holds every node by ID, those groupSmall made later at the end; a removed node's slot is nil.
 	nodes []*node
 	large []LargeFile
 	stats Stats
@@ -151,6 +152,7 @@ func (t *Tree) Children(id int) (children []Entry, ok bool) {
 	if n == nil || n.kind != KindDir {
 		return nil, false
 	}
+	t.groupSmall(n)
 	// Removals change sizes below the folder, so the order is checked on every read; the lists are short.
 	slices.SortStableFunc(n.children, bySizeDesc)
 	base := t.path(n)
@@ -159,6 +161,17 @@ func (t *Tree) Children(id int) (children []Entry, ok bool) {
 		out = append(out, t.entry(c, filepath.Join(base, c.name)))
 	}
 	return out, true
+}
+
+// groupSmall gives the small files of the folder n their KindFiles node. It waits until someone looks at the folder: nearly every folder has small files, few are ever opened, and a node for each would be almost half of the tree.
+func (t *Tree) groupSmall(n *node) {
+	if n.smallCount == 0 {
+		return
+	}
+	g := &node{parent: n, kind: KindFiles, size: n.small, files: n.smallCount, count: n.smallCount, id: int32(len(t.nodes))}
+	n.children = append(n.children, g)
+	t.nodes = append(t.nodes, g)
+	n.small, n.smallCount = 0, 0
 }
 
 // Ancestors returns the folders from the root down to the node with id, both included.
@@ -220,6 +233,7 @@ func (t *Tree) Remove(path string) (Entry, bool) {
 		return Entry{}, false
 	}
 	e := largeEntry(t.large[i])
+	t.groupSmall(n)
 	// The file is inside a group of n: the beyond-the-largest group when n has one (the file or the folder holding it was folded there), otherwise the small files.
 	var group *node
 	for _, c := range n.children {
