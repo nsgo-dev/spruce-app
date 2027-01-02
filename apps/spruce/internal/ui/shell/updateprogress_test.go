@@ -3,6 +3,7 @@ package shell_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -59,4 +60,30 @@ func TestSidebarShowsAnUpdate(t *testing.T) {
 	}
 	finish <- context.Canceled
 	a.WaitForGone("id:update-progress", wait)
+}
+
+// A version that was found stays in the sidebar once its window is closed and brings that window back; one the user skips goes.
+func TestSidebarOffersAFoundVersion(t *testing.T) {
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
+		updates.Provide(cx)
+		return core.View{Style: core.Style{Direction: core.Row, Width: core.Pt(1000), Height: core.Pt(700)}, Children: []core.Node{
+			shell.Sidebar{Nav: nav.NewNavigator(cx, nav.Overview), Block: storefake.Provide(cx, storefake.New(t.TempDir()).Deps()).Block},
+			core.Text{Content: "check", OnPress: func(core.PressEvent) { updates.Check(cx) }},
+		}}
+	}, nsgotest.Size(1000, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}),
+		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, ReadsManifest: true}))
+	a.Update = func(bool) core.UpdateCheck {
+		return core.UpdateCheck{App: "Spruce", Current: "0.4.0", Version: "0.5.0", Download: "https://example.com/spruce-0.5.0.dmg", Size: 1000,
+			Releases: []core.UpdateRelease{{Version: "0.5.0"}}}
+	}
+	if a.Exists("id:update-offer") {
+		t.Error("the sidebar offers a version nobody found")
+	}
+	a.Press("text:check")
+	testlang.UpdateWindow(t, a).Press("id:updater.button.remind")
+	a.WaitFor("id:update-offer >> text:更新到 0.5.0…", wait)
+	a.Advance(time.Second)
+	a.Press("id:update-offer")
+	testlang.UpdateWindow(t, a).Press("id:updater.button.skip")
+	a.WaitForGone("id:update-offer", wait)
 }

@@ -110,13 +110,17 @@ func App(d Deps) func(app *core.Scope) {
 		})
 		desktop.OnReopen(app, func() { w.show("") })
 		app.OnNotificationPress(func(id string) {
+			if id == noticeUpdate {
+				offerUpdate(app, w)
+				return
+			}
 			st := core.Untracked(app, stores.Overview.State)
 			w.pressed(id, st.Result != nil && st.Result.Headline > 0)
 		})
 		postNotices(app, ctx, stores.Overview)
 		taskProgress(app, stores.Overview)
 		alertNotices(app, stores.Alerts, w.away)
-		update := updateNotices(app, keepsRunning, w.away)
+		updateNotices(app, keepsRunning, w.away)
 		var dashboard *desktop.Window
 		if goos == "darwin" {
 			if len(d.TrayIcon) > 0 && d.Health.Sysinfo != nil {
@@ -179,7 +183,7 @@ func App(d Deps) func(app *core.Scope) {
 				})
 			}
 		}
-		trayIcon(app, d, stores, w, goos == "windows", tray, update.Get, dashboard)
+		trayIcon(app, d, stores, w, goos == "windows", tray, dashboard)
 
 		if d.Instance != nil {
 			go func() {

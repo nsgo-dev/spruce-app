@@ -159,7 +159,7 @@ const (
 	noticeUpdate  = "update"
 )
 
-// pressed opens what the notification id is about: 概览 for low space when it has something to free, else 空间透视; 概览 for the end of a check; 操作历史 on its 自动清理 filter for the weekly summary; 进程 with the busy process selected; 设置 → 关于 for a new version; just the window for anything else, and also while an overlay holds the sidebar.
+// pressed opens what the notification id is about: 概览 for low space when it has something to free, else 空间透视; 概览 for the end of a check; 操作历史 on its 自动清理 filter for the weekly summary; 进程 with the busy process selected; just the window for anything else, and also while an overlay holds the sidebar.
 func (w *windows) pressed(id string, hasRecommendations bool) {
 	switch {
 	case id == noticeLowDisk && hasRecommendations:
@@ -178,8 +178,6 @@ func (w *windows) pressed(id string, hasRecommendations bool) {
 		if !w.held() {
 			w.nav.GoProcess(w.alerted(strings.TrimPrefix(id, noticeHighCPU)))
 		}
-	case id == noticeUpdate:
-		w.settings(nav.SettingsAbout)
 	default:
 		w.show("")
 	}

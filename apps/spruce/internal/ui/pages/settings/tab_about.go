@@ -102,7 +102,7 @@ func browserError(cx *core.Scope, failed *core.Signal[bool]) func() string {
 	}
 }
 
-// versionGroup is the version running with 检查更新… and, where this copy finds its updates itself, what the updater knows, 重新启动并更新 once one is ready, and the switches of the automatic checks and downloads, which NSGo keeps. A copy that only opens a new version's page downloads nothing, so it has no switch for that.
+// versionGroup is the version running with 检查更新… and, where this copy finds its updates itself, what the updater knows, 更新… once it found a version, 重新启动并更新 once one is ready, and the switches of the automatic checks and downloads, which NSGo keeps. A copy that only opens a new version's page downloads nothing, so it has no switch for that.
 func versionGroup(cx *core.Scope, version string, deps Deps) core.Node {
 	managed := core.Untracked(cx, func() updater.Managed { return updater.CapabilityOf(cx).Managed })
 	supported := core.Untracked(cx, func() bool { return updates.Supported(cx) })
@@ -155,9 +155,19 @@ func versionGroup(cx *core.Scope, version string, deps Deps) core.Node {
 				}}
 			}})
 	}
-	actions = append(actions, kit.Button{TextFunc: text(locales.CheckForUpdates).in(cx), Variant: kit.ButtonGhost, TestID: "check-updates", Disabled: busy, OnPress: func() {
+	check := func() {
 		pageFailed.Set(false)
 		updates.Check(cx)
+	}
+	// offered is set while a version was found that nothing has been done about: looking again leads to it, so 更新… takes the place of 检查更新….
+	offered := func() bool {
+		st := updater.Status(cx)
+		return st.Available.Version != "" && st.Phase == updater.PhaseIdle
+	}
+	actions = append(actions, core.Show{When: offered, Then: func(*core.Scope) core.Node {
+		return kit.Button{TextFunc: text(locales.ShowUpdate).in(cx), Variant: kit.ButtonAccent, TestID: "show-update", Disabled: busy, OnPress: check}
+	}, Else: func(*core.Scope) core.Node {
+		return kit.Button{TextFunc: text(locales.CheckForUpdates).in(cx), Variant: kit.ButtonGhost, TestID: "check-updates", Disabled: busy, OnPress: check}
 	}})
 	rows := []core.Node{core.View{TestID: "updates", Style: core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, AlignContent: core.AlignCenter, JustifyContent: core.JustifyEnd, Gap: 16, RowGap: 12, Padding: core.Symmetric(16, 18)}, Children: []core.Node{
 		icon,

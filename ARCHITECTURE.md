@@ -46,7 +46,7 @@ Spruce is a Go desktop disk cleaner and system maintenance application for macOS
 
 **Leaving.** The window's close button, the menus, the system and an update all pass one quit gate in `internal/ui/shell`, which asks during a clean and leaves only after its current item is done or a time limit passes. Closing the window keeps the app running when it has a menu bar or notification area icon and the user chose so.
 
-**Updates.** Releases carry a manifest signed with the organization's key; the app checks it with the public key in `nsgo.yaml` through NSGo's updater. Nothing is checked, downloaded or installed until the user asks or turns it on, and an update waits for a running clean, including one from the command line.
+**Updates.** Releases carry a manifest signed with the organization's key; the app checks it with the public key in `nsgo.yaml` through NSGo's updater. The app asks for it once a day until the user turns that off, except the Linux monitor, which has no settings; nothing is downloaded or installed until the user asks or turns it on. The manifest keeps earlier releases with their notes, so a user several versions behind reads each. An update waits for a running clean, including one from the command line.
 
 **Troubleshooting.** The log goes to the system's log folder, never into the data folder. After an unexpected exit the next start offers the crash report. Crash reports and the diagnostics export stay on the computer until the user sends them, and the export writes the home folder as `~`.
 

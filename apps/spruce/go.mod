@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/distatus/battery v0.11.0
 	github.com/ebitengine/purego v0.11.3
-	github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102050019-8378a4ae0f40
+	github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102094833-f91fd0317c1c
 	github.com/shirou/gopsutil/v4 v4.26.10
 	github.com/yldm-ai/ai-logo/nsgo v1.25.0
 	github.com/yusufpapurcu/wmi v1.2.4

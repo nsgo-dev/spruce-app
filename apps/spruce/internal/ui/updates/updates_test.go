@@ -196,20 +196,21 @@ func TestCheckDuringADownload(t *testing.T) {
 	a.WaitUntil(wait, func() bool { return !a.busy })
 }
 
-func TestResetTurnsBothSwitchesOff(t *testing.T) {
+// A reset leaves what a new installation has: checking by itself, and downloading nothing by itself.
+func TestResetRestoresBothSwitches(t *testing.T) {
 	a := start(t, selfManaged, presses{
-		"on": func(cx *core.Scope, _ *core.Signal[bool]) {
-			updater.SetAutomaticChecks(cx, true)
+		"change": func(cx *core.Scope, _ *core.Signal[bool]) {
+			updater.SetAutomaticChecks(cx, false)
 			updater.SetAutomaticDownloads(cx, true)
 		},
 		"reset": func(cx *core.Scope, _ *core.Signal[bool]) { updates.Reset(cx) },
 	})
-	a.Press("text:on")
-	if !a.status.AutomaticChecks || !a.status.AutomaticDownloads {
+	a.Press("text:change")
+	if a.status.AutomaticChecks || !a.status.AutomaticDownloads {
 		t.Fatalf("status %+v", a.status)
 	}
 	a.Press("text:reset")
-	if a.status.AutomaticChecks || a.status.AutomaticDownloads {
+	if !a.status.AutomaticChecks || a.status.AutomaticDownloads {
 		t.Fatalf("status %+v after the reset", a.status)
 	}
 }

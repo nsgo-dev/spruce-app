@@ -16,9 +16,8 @@ const (
 	updateAge  = 24 * time.Hour
 )
 
-// updateNotices looks for a newer version while Spruce runs without its window, which NSGo's own schedule leaves out: it checks only while the app is active. The user must have turned automatic checks on. It returns the version found, "" for none, for the icon's menu, and notifies of each version once, if Spruce may; a failed check says nothing and the next hour tries again.
-func updateNotices(cx *core.Scope, keepsRunning, away func() bool) *core.Signal[string] {
-	found := core.NewSignal(cx, "")
+// updateNotices looks for a newer version while Spruce runs without its window, which NSGo's own schedule leaves out: it checks only while the app is active. It does so while automatic checks are on, and notifies of each version once, if Spruce may and the user has not skipped it; a failed check says nothing and the next hour tries again.
+func updateNotices(cx *core.Scope, keepsRunning, away func() bool) {
 	told, failed := "", false
 	look := func() {
 		st := updater.Status(cx)
@@ -28,14 +27,9 @@ func updateNotices(cx *core.Scope, keepsRunning, away func() bool) *core.Signal[
 		updater.Find(cx, true, func(u updater.Update) {
 			// NSGo counts a check that failed as the last one too.
 			failed = u.Err != nil
-			if failed {
+			if failed || u.Version == "" || u.Version == updater.Status(cx).Skipped {
 				return
 			}
-			if !u.Found() || u.Version == "" {
-				found.Set("")
-				return
-			}
-			found.Set(u.Version)
 			cx.NotificationPermission(func(p core.NotificationPermission) {
 				if p != core.NotificationsGranted || told == u.Version {
 					return
@@ -52,5 +46,10 @@ func updateNotices(cx *core.Scope, keepsRunning, away func() bool) *core.Signal[
 		cx.AfterFunc(updateLook, again)
 	}
 	cx.AfterFunc(updateLook, again)
-	return found
+}
+
+// offerUpdate brings the window forward and offers the newest version in NSGo's update window, with what changed, for the icon's menu and a pressed notification.
+func offerUpdate(app *core.Scope, w *windows) {
+	w.show("")
+	updates.Check(app)
 }

@@ -82,7 +82,7 @@ On Windows (PowerShell):
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-Each release includes `checksums.txt`. Check for updates in Settings → About, re-run the installer or download the new release. Automatic checks are off by default; a check asks GitHub for the latest release and sends nothing about your disk. Full Disk Access on macOS is optional and only needed for Safari/Mail/Messages database optimization, reading the Trash, some app leftovers and container size snapshots.
+Each release includes `checksums.txt`. Spruce checks for updates once a day, which Settings → About turns off, and installs one only when you ask; you can also re-run the installer or download the new release. A check asks GitHub for the latest release and sends nothing about your disk. Full Disk Access on macOS is optional and only needed for Safari/Mail/Messages database optimization, reading the Trash, some app leftovers and container size snapshots.
 
 ## Command line
 

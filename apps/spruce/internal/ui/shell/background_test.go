@@ -90,26 +90,25 @@ func TestHighCPUNotices(t *testing.T) {
 
 func TestUpdateNoticesWithoutTheWindow(t *testing.T) {
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
-	start := func(st core.UpdaterState, away bool, answer core.UpdateCheck) (*nsgotest.App, *core.Signal[string]) {
-		var found *core.Signal[string]
+	start := func(st core.UpdaterState, away bool, answer core.UpdateCheck) *nsgotest.App {
 		a := testlang.Start(t, func(cx *core.Scope) core.Node {
 			updates.Provide(cx)
-			found = updateNotices(cx, func() bool { return true }, func() bool { return away })
+			updateNotices(cx, func() bool { return true }, func() bool { return away })
 			return core.Text{Content: "Spruce"}
 		}, onMacDesktop, nsgotest.UpdaterState(st), func(a *nsgotest.App) { a.Clock.SetWallTime(now) })
 		a.NotificationPermission = core.NotificationsGranted
 		a.Update = func(bool) core.UpdateCheck { return answer }
-		return a, found
+		return a
 	}
 	old := core.UpdaterState{Managed: core.UpdaterSelf, ReadsManifest: true, AutomaticChecks: true, LastCheck: now.Add(-48 * time.Hour)}
 	newer := core.UpdateCheck{App: "Spruce", Current: "0.4.0", Version: "0.5.0", Managed: core.UpdaterSelf, Releases: []core.UpdateRelease{{Version: "0.5.0"}}}
 
-	a, found := start(old, true, newer)
+	a := start(old, true, newer)
 	if len(a.UpdateChecks) != 0 {
 		t.Fatal("checked before an hour passed")
 	}
 	a.Advance(updateLook)
-	a.WaitUntil(progressWait, func() bool { return found.GetUntracked() == "0.5.0" && len(a.Notifications) == 1 })
+	a.WaitUntil(progressWait, func() bool { return len(a.Notifications) == 1 })
 	if n := a.Notifications[0]; n.ID != "update" || n.Title != "Spruce 0.5.0 可以更新了" {
 		t.Errorf("notification %+v", n)
 	}
@@ -124,18 +123,17 @@ func TestUpdateNoticesWithoutTheWindow(t *testing.T) {
 		st   core.UpdaterState
 		away bool
 	}{"turned off": {off, true}, "checked lately": {recent, true}, "window in sight": {old, false}, "development build": {core.UpdaterState{AutomaticChecks: true, Managed: core.UpdaterDevelopment}, true}} {
-		if a, _ := start(c.st, c.away, newer); true {
-			a.Advance(updateLook)
-			if len(a.UpdateChecks) != 0 {
-				t.Errorf("%s: checked", name)
-			}
+		a := start(c.st, c.away, newer)
+		a.Advance(updateLook)
+		if len(a.UpdateChecks) != 0 {
+			t.Errorf("%s: checked", name)
 		}
 	}
 
-	a, found = start(old, true, core.UpdateCheck{Err: errors.New("offline")})
+	a = start(old, true, core.UpdateCheck{Err: errors.New("offline")})
 	a.Advance(updateLook)
 	a.WaitUntil(progressWait, func() bool { return len(a.UpdateChecks) == 1 })
-	if found.GetUntracked() != "" || len(a.Notifications) != 0 || len(a.Alerts()) != 0 {
+	if len(a.Notifications) != 0 || len(a.Alerts()) != 0 {
 		t.Errorf("a failed check said something: %v %v", ids(a), a.Alerts())
 	}
 	// It is tried again an hour later, and one that was answered a day later.
@@ -147,5 +145,30 @@ func TestUpdateNoticesWithoutTheWindow(t *testing.T) {
 	a.Advance(updateLook)
 	if len(a.UpdateChecks) != 2 {
 		t.Errorf("%d checks, want none within a day of an answer", len(a.UpdateChecks))
+	}
+}
+
+// A version the user chose to skip in the update window is not notified of.
+func TestNoNoticeOfASkippedVersion(t *testing.T) {
+	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
+		updates.Provide(cx)
+		updateNotices(cx, func() bool { return true }, func() bool { return true })
+		return core.Text{Content: "check", OnPress: func(core.PressEvent) { updates.Check(cx) }}
+	}, onMacDesktop, nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, ReadsManifest: true, AutomaticChecks: true}), func(a *nsgotest.App) { a.Clock.SetWallTime(now) })
+	a.NotificationPermission = core.NotificationsGranted
+	a.Update = func(bool) core.UpdateCheck {
+		return core.UpdateCheck{App: "Spruce", Current: "0.4.0", Version: "0.5.0", Download: "https://example.com/spruce-0.5.0.dmg", Size: 1000, Releases: []core.UpdateRelease{{Version: "0.5.0"}}}
+	}
+	a.Press("text:check")
+	testlang.UpdateWindow(t, a).Press("id:updater.button.skip")
+	checks := len(a.UpdateChecks)
+	for range int(updateAge/updateLook) + 1 {
+		a.Advance(updateLook)
+	}
+	a.WaitUntil(progressWait, func() bool { return len(a.UpdateChecks) > checks })
+	a.Settle()
+	if len(a.Notifications) != 0 {
+		t.Errorf("notified of a skipped version: %v", ids(a))
 	}
 }

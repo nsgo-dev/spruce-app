@@ -11,10 +11,10 @@ build:
   targets: [macos_arm64, macos_x64, windows_x64, windows_arm64, linux_x64, linux_arm64]
 # The repository whose GitHub releases the install scripts (install.sh, install.ps1) download from.
 release: { github: nsgo-dev/spruce-app }
-# Release builds ask that repository's latest release for nsgo-update.yaml, whose signature this public key checks; the organization's NSGO_UPDATES_KEY secret is its other half, with which release.yml signs it. Checking is left to the user, and no released version reads the older appcasts.
+# Release builds ask that repository's latest release for nsgo-update.yaml, whose signature this public key checks; the organization's NSGO_UPDATES_KEY secret is its other half, with which release.yml signs it. It is asked once a day until the user turns that off, and downloading is left to the user. No released version reads the older appcasts.
 updates:
   key: 8+lMn9ixDn7sbqoWxwRKQDGiZ6wwtfjRXos/4GQNURk=
-  automatic: false
+  automatic: true
   legacy_appcasts: false
 # Local and CI builds are signed ad hoc (-), needing no secrets. Releases are signed in .github/workflows/package.yml, which passes the Developer ID identity to nsgo build -sign, replacing this one, the App Store Connect API key in NSGO_NOTARY_KEY*, and for the Windows executables and installers a -sign-command.
 sign: { identity: "-" }

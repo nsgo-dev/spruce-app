@@ -21,7 +21,7 @@ type TrayState struct {
 	// RulesOn counts the automatic rules turned on.
 	RulesOn int
 
-	// NewVersion is a newer version found while the window was out of sight, "" for none; Update offers it.
+	// NewVersion is the newer version there is, "" for none; Update offers it.
 	NewVersion string
 
 	// Open shows the window as it was; Overview shows it on 概览; Check starts a foreground check; Auto shows 设置 → 自动清理; Quit ends Spruce.

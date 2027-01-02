@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/updater"
 
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/procaction"
@@ -23,6 +24,10 @@ func main() {
 	runner := execx.OSRunner{}
 	sampler, err := sysinfo.New(sysinfo.DefaultConfig(), sysinfo.NewSource(runner), nil)
 	if err != nil {
+		log.Fatal(err)
+	}
+	// The monitor has no settings to turn daily update checks off in.
+	if err := updater.Configure(updater.Config{Schedule: &updater.Schedule{}}); err != nil {
 		log.Fatal(err)
 	}
 	nsgo.Run(func(app *core.Scope) {

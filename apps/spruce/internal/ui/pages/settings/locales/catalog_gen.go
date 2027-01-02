@@ -257,6 +257,7 @@ const (
 	textUpdateNeverChecked
 	textUpdateInstallFailed
 	textOpenDownloadPage
+	textShowUpdate
 	textInstallUpdate
 	textAutoCheckLabel
 	textAutoCheckDescription
@@ -418,6 +419,7 @@ var keyOfText = [numTexts]string{
 	"updateNeverChecked",
 	"updateInstallFailed",
 	"openDownloadPage",
+	"showUpdate",
 	"installUpdate",
 	"autoCheckLabel",
 	"autoCheckDescription",
@@ -577,6 +579,7 @@ The update is ready
 Not checked yet
 The update wasn't installed. Go to the download page to update manually
 Open download page
+Update…
 Restart and update
 Check for updates automatically
 Asks GitHub for a new version once a day and doesn't upload any data.
@@ -736,6 +739,7 @@ Webサイト
 まだ確認していません
 アップデートはインストールされませんでした。ダウンロードページから手動でアップデートしてください
 ダウンロードページを開く
+アップデート…
 再起動してアップデート
 アップデートを自動的に確認
 新しいバージョンがあるかを1日に1回GitHubに問い合わせます。データはアップロードしません。
@@ -895,6 +899,7 @@ CPU 사용량이 높으면 알리기
 아직 확인하지 않음
 업데이트가 설치되지 않았습니다. 다운로드 페이지로 이동해 직접 업데이트하세요
 다운로드 페이지 열기
+업데이트…
 다시 시작하고 업데이트
 자동으로 업데이트 확인
 하루에 한 번 GitHub에 새 버전을 문의하며, 데이터를 업로드하지 않습니다.
@@ -1054,6 +1059,7 @@ Windows 版暂不提供自动清理。Windows 在回收站放不下某个项目�
 还没有检查过
 更新没有安装成功，请到下载页面手动更新
 打开下载页面
+更新…
 重新启动并更新
 自动检查更新
 每天向 GitHub 查询一次新版本，不会上传任何数据。
@@ -1213,6 +1219,7 @@ CPU 使用率過高時提醒我
 還沒有檢查過
 更新沒有安裝，請前往下載頁面手動更新
 打開下載頁面
+更新…
 重新啟動並更新
 自動檢查更新
 每天向 GitHub 查詢一次新版本，不會上傳任何資料。
@@ -3751,6 +3758,15 @@ func OpenDownloadPage(cx *core.Scope) string { return textFor(cx, textOpenDownlo
 
 // OpenDownloadPage is the package's OpenDownloadPage in the language of msgs.
 func (msgs Messages) OpenDownloadPage() string { return msgs.text(textOpenDownloadPage) }
+
+// ShowUpdate says "Update…"
+// in the language the app shows under cx.
+//
+// A button that opens the window with what changed in the version found, which offers to install it.
+func ShowUpdate(cx *core.Scope) string { return textFor(cx, textShowUpdate) }
+
+// ShowUpdate is the package's ShowUpdate in the language of msgs.
+func (msgs Messages) ShowUpdate() string { return msgs.text(textShowUpdate) }
 
 // InstallUpdate says "Restart and update"
 // in the language the app shows under cx.
