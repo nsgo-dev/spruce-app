@@ -111,6 +111,19 @@ func listProcesses(ctx context.Context) ([]listedProcess, error) {
 	return out, nil
 }
 
+// readProcess fills in what the list of processes does not hold.
+func readProcess(ctx context.Context, p *process.Process, s *ProcessSample) {
+	if t, err := p.TimesWithContext(ctx); err == nil {
+		s.CPU, s.HasCPU = time.Duration((t.User+t.System)*float64(time.Second)), true
+	}
+	if m, err := p.MemoryInfoWithContext(ctx); err == nil && m != nil {
+		s.Memory, s.HasMemory = m.RSS, true
+	}
+	if io, err := p.IOCountersWithContext(ctx); err == nil && io != nil {
+		s.Disk = &DiskCount{Read: io.ReadBytes, Written: io.WriteBytes}
+	}
+}
+
 func fillMemoryBreakdown(m *MemoryStats, vm *mem.VirtualMemoryStat) *PageCount {
 	m.Cached = vm.Cached
 	m.App = vm.Used

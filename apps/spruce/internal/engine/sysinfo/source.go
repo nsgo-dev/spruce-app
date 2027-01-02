@@ -191,7 +191,9 @@ func (s *systemSource) Processes(ctx context.Context) ([]ProcessSample, error) {
 		}
 		if ps.Created <= 0 {
 			if name, err := p.NameWithContext(ctx); err == nil && name != "" {
-				ps.Name, ps.Command = name, name
+				ps.Command = name
+			}
+			if ps.Name = ps.Command; ps.Name != "" {
 				out = append(out, ps)
 			}
 			continue
