@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -16,6 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"spruce/apps/spruce/internal/engine/fsx"
 )
 
 // Defaults of Options.
@@ -52,8 +53,8 @@ type Options struct {
 	// ProgressEvery is the minimum time between Progress calls; 0 means 100 ms.
 	ProgressEvery time.Duration
 
-	// devOf returns the volume of a folder; tests replace it to fake mount points.
-	devOf func(fs.FileInfo) (uint64, bool)
+	// devOf returns the volume of a folder, 0 where volumes do not matter (Windows); tests replace it to fake mount points.
+	devOf func(*fsx.Entry) uint64
 }
 
 // Progress is the running total of a scan.
@@ -71,11 +72,11 @@ func Scan(ctx context.Context, root string, opts Options) (*Tree, error) {
 		return nil, fmt.Errorf("space: root %q is not absolute", root)
 	}
 	root = filepath.Clean(root)
-	info, err := os.Lstat(root)
+	top, err := fsx.Lstat(root)
 	if err != nil {
 		return nil, fmt.Errorf("space: %w", err)
 	}
-	if !info.IsDir() {
+	if top.Type&fs.ModeDir == 0 {
 		return nil, fmt.Errorf("%w: %q", ErrNotDir, root)
 	}
 	f, err := os.Open(root)
@@ -90,14 +91,12 @@ func Scan(ctx context.Context, root string, opts Options) (*Tree, error) {
 		return slices.ContainsFunc(skipPaths, func(s string) bool { return samePath(s, p) }) || (opts.Skip != nil && opts.Skip(p))
 	}
 	w := newWalker(ctx, opts, skip)
-	if dev, ok := w.devOf(info); ok {
+	if dev := w.devOf(&top); dev != 0 {
 		w.checkDev = true
 		w.devs[dev] = true
 		for _, p := range append(same, opts.SameVolume...) {
-			if fi, err := os.Lstat(p); err == nil {
-				if d, ok := w.devOf(fi); ok {
-					w.devs[d] = true
-				}
+			if e, err := fsx.Lstat(p); err == nil {
+				w.devs[w.devOf(&e)] = true
 			}
 		}
 	}
@@ -136,7 +135,7 @@ type walker struct {
 	ctx      context.Context
 	opts     Options
 	skip     func(string) bool
-	devOf    func(fs.FileInfo) (uint64, bool)
+	devOf    func(*fsx.Entry) uint64
 	devs     map[uint64]bool
 	checkDev bool
 	sem      chan struct{}
@@ -148,7 +147,7 @@ type walker struct {
 	deniedPaths []string
 
 	seenMu sync.Mutex
-	seen   map[fileID]struct{}
+	seen   map[fsx.FileID]struct{}
 
 	large largeSet
 
@@ -178,7 +177,7 @@ func newWalker(ctx context.Context, opts Options, skip func(string) bool) *walke
 	}
 	devOf := opts.devOf
 	if devOf == nil {
-		devOf = deviceOf
+		devOf = func(e *fsx.Entry) uint64 { return e.ID.Dev }
 	}
 	return &walker{
 		ctx:      ctx,
@@ -187,7 +186,7 @@ func newWalker(ctx context.Context, opts Options, skip func(string) bool) *walke
 		devOf:    devOf,
 		devs:     make(map[uint64]bool),
 		sem:      make(chan struct{}, workers),
-		seen:     make(map[fileID]struct{}),
+		seen:     make(map[fsx.FileID]struct{}),
 		large:    largeSet{max: opts.MaxLargeFiles},
 		lastProg: time.Now(),
 	}
@@ -207,46 +206,37 @@ func (w *walker) walkDir(n *node, path string) {
 	}
 	w.dirs.Add(1)
 	var subdirs []*node
-	for {
-		entries, rerr := f.ReadDir(512)
-		for _, e := range entries {
-			// Only plain folders are descended and only regular files counted: symlinks, Windows junctions and other reparse points (ModeIrregular), devices and sockets are neither.
-			switch e.Type() {
-			case fs.ModeDir:
-				p := filepath.Join(path, e.Name())
-				if w.skip(p) {
-					continue
-				}
-				if w.checkDev {
-					info, err := e.Info()
-					if err != nil {
-						w.errs.Add(1)
-						continue
-					}
-					if dev, ok := w.devOf(info); ok && !w.devs[dev] {
-						w.mounts.Add(1)
-						continue
-					}
-				}
-				c := &node{name: e.Name(), parent: n, kind: KindDir}
-				c.pending.Store(1)
-				n.children = append(n.children, c)
-				subdirs = append(subdirs, c)
-			case 0:
-				info, err := e.Info()
-				if err != nil {
+	rerr := fsx.ReadEntries(f, func(e *fsx.Entry) {
+		// Only plain folders are descended and only regular files counted: symlinks, Windows junctions and other reparse points (ModeIrregular), devices and sockets are neither.
+		switch e.Type {
+		case fs.ModeDir:
+			if w.skip(filepath.Join(path, e.Name)) {
+				return
+			}
+			if w.checkDev {
+				if err := e.Load(); err != nil {
 					w.errs.Add(1)
-					continue
+					return
 				}
-				w.addFile(n, path, info)
+				if !w.devs[w.devOf(e)] {
+					w.mounts.Add(1)
+					return
+				}
 			}
-		}
-		if rerr != nil {
-			if !errors.Is(rerr, io.EOF) {
+			c := &node{name: e.Name, parent: n, kind: KindDir}
+			c.pending.Store(1)
+			n.children = append(n.children, c)
+			subdirs = append(subdirs, c)
+		case 0:
+			if err := e.Load(); err != nil {
 				w.errs.Add(1)
+				return
 			}
-			break
+			w.addFile(n, path, e)
 		}
+	})
+	if rerr != nil {
+		w.errs.Add(1)
 	}
 	f.Close()
 	w.report(path, false)
@@ -273,29 +263,28 @@ func (w *walker) spawn(c *node, path string) {
 	}
 }
 
-func (w *walker) addFile(n *node, dir string, info fs.FileInfo) {
-	alloc, id, linked := usage(info)
+func (w *walker) addFile(n *node, dir string, e *fsx.Entry) {
 	w.files.Add(1)
 	n.files++
-	if linked {
+	if e.Linked {
 		w.seenMu.Lock()
-		_, dup := w.seen[id]
-		w.seen[id] = struct{}{}
+		_, dup := w.seen[e.ID]
+		w.seen[e.ID] = struct{}{}
 		w.seenMu.Unlock()
 		if dup {
 			// Another link to a file already counted takes no more space.
 			return
 		}
 	}
-	w.bytes.Add(alloc)
-	if alloc >= w.opts.MinFileNode {
-		n.children = append(n.children, &node{name: info.Name(), parent: n, kind: KindFile, size: alloc, files: 1, modTime: info.ModTime().UnixNano()})
+	w.bytes.Add(e.Alloc)
+	if e.Alloc >= w.opts.MinFileNode {
+		n.children = append(n.children, &node{name: e.Name, parent: n, kind: KindFile, size: e.Alloc, files: 1, modTime: e.ModTime.UnixNano()})
 	} else {
-		n.small += alloc
+		n.small += e.Alloc
 		n.smallCount++
 	}
-	if w.opts.LargeFileMin > 0 && alloc >= w.opts.LargeFileMin {
-		w.large.offer(LargeFile{Path: filepath.Join(dir, info.Name()), Size: alloc, ModTime: info.ModTime()})
+	if w.opts.LargeFileMin > 0 && e.Alloc >= w.opts.LargeFileMin {
+		w.large.offer(LargeFile{Path: filepath.Join(dir, e.Name), Size: e.Alloc, ModTime: e.ModTime})
 	}
 }
 

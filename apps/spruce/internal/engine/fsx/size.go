@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -60,19 +59,18 @@ func DirSize(ctx context.Context, root string, opts SizeOptions) (SizeResult, er
 		return SizeResult{}, errors.New("fsx: empty root")
 	}
 	root = filepath.Clean(root)
-	info, err := os.Lstat(root)
+	top, err := Lstat(root)
 	if err != nil {
 		return SizeResult{}, fmt.Errorf("fsx: %w", err)
 	}
 	w := newWalker(ctx, opts)
-	switch info.Mode().Type() {
+	switch top.Type {
 	case 0:
-		w.addFile(info)
+		w.addFile(&top)
 	case fs.ModeDir:
-		w.seenTime(info.ModTime())
-		if dev, ok := deviceOf(info); ok && !opts.CrossDevices {
-			w.rootDev, w.checkDev = dev, true
-		}
+		w.seenTime(top.ModTime)
+		w.rootDev = top.ID.Dev
+		w.checkDev = w.rootDev != 0 && !opts.CrossDevices
 		if err := w.walkDir(root); err != nil {
 			return w.result(), fmt.Errorf("fsx: %w", err)
 		}
@@ -98,7 +96,7 @@ type walker struct {
 	newest atomic.Int64
 
 	seenMu sync.Mutex
-	seen   map[fileID]struct{}
+	seen   map[FileID]struct{}
 
 	progMu   sync.Mutex
 	lastProg time.Time
@@ -112,7 +110,7 @@ func newWalker(ctx context.Context, opts SizeOptions) *walker {
 	if opts.ProgressEvery <= 0 {
 		opts.ProgressEvery = 100 * time.Millisecond
 	}
-	return &walker{ctx: ctx, opts: opts, sem: make(chan struct{}, workers), seen: make(map[fileID]struct{}), lastProg: time.Now()}
+	return &walker{ctx: ctx, opts: opts, sem: make(chan struct{}, workers), seen: make(map[FileID]struct{}), lastProg: time.Now()}
 }
 
 func (w *walker) result() SizeResult {
@@ -150,21 +148,20 @@ func (w *walker) fail(err error) {
 	}
 }
 
-func (w *walker) addFile(info fs.FileInfo) {
-	w.seenTime(info.ModTime())
-	alloc, id, linked := usage(info)
+func (w *walker) addFile(e *Entry) {
+	w.seenTime(e.ModTime)
 	w.files.Add(1)
-	w.logical.Add(info.Size())
-	if linked {
+	w.logical.Add(e.Size)
+	if e.Linked {
 		w.seenMu.Lock()
-		_, dup := w.seen[id]
-		w.seen[id] = struct{}{}
+		_, dup := w.seen[e.ID]
+		w.seen[e.ID] = struct{}{}
 		w.seenMu.Unlock()
 		if dup {
 			return
 		}
 	}
-	w.bytes.Add(alloc)
+	w.bytes.Add(e.Alloc)
 }
 
 // walkDir reads dir, measures its files and hands its sub-folders to spare workers or walks them inline. The folder is closed before any sub-folder is read, so open descriptors stay bounded by the number of workers.
@@ -178,45 +175,36 @@ func (w *walker) walkDir(dir string) error {
 	}
 	w.dirs.Add(1)
 	var subdirs []string
-	for {
-		entries, rerr := f.ReadDir(512)
-		for _, e := range entries {
-			p := filepath.Join(dir, e.Name())
-			if w.opts.Skip != nil && w.opts.Skip(p) {
-				continue
-			}
-			// Only plain folders are descended and only regular files counted: symlinks, Windows junctions and other reparse points (ModeIrregular), devices and sockets are neither.
-			switch e.Type() {
-			case fs.ModeDir:
-				info, err := e.Info()
-				if err != nil {
-					if w.checkDev {
-						w.fail(err)
-						continue
-					}
-				} else {
-					if dev, ok := deviceOf(info); ok && w.checkDev && dev != w.rootDev {
-						w.mounts.Add(1)
-						continue
-					}
-					w.seenTime(info.ModTime())
-				}
-				subdirs = append(subdirs, p)
-			case 0:
-				info, err := e.Info()
-				if err != nil {
+	rerr := ReadEntries(f, func(e *Entry) {
+		if w.opts.Skip != nil && w.opts.Skip(filepath.Join(dir, e.Name)) {
+			return
+		}
+		// Only plain folders are descended and only regular files counted: symlinks, Windows junctions and other reparse points (ModeIrregular), devices and sockets are neither.
+		switch e.Type {
+		case fs.ModeDir:
+			if err := e.Load(); err != nil {
+				if w.checkDev {
 					w.fail(err)
-					continue
+					return
 				}
-				w.addFile(info)
+			} else {
+				if w.checkDev && e.ID.Dev != w.rootDev {
+					w.mounts.Add(1)
+					return
+				}
+				w.seenTime(e.ModTime)
 			}
-		}
-		if rerr != nil {
-			if !errors.Is(rerr, io.EOF) {
-				w.fail(rerr)
+			subdirs = append(subdirs, filepath.Join(dir, e.Name))
+		case 0:
+			if err := e.Load(); err != nil {
+				w.fail(err)
+				return
 			}
-			break
+			w.addFile(e)
 		}
+	})
+	if rerr != nil {
+		w.fail(rerr)
 	}
 	f.Close()
 	w.progress(dir, false)

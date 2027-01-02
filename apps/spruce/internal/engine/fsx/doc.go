@@ -36,5 +36,5 @@
 //	// ExcludedInside reports whether an exclusion that is an absolute path lies strictly inside dir (patterns are not looked at), so deleting dir would delete it.
 //	func ExcludedInside(dir string, exclusions []string) bool
 //
-// The walk uses the standard library (os.File.ReadDir with a bounded pool of goroutines) rather than github.com/karrick/godirwalk: godirwalk is single-threaded and has not been released since 2021, and on Go 1.16+ os.ReadDir already reads directory entries without a stat per entry where the platform allows, which was godirwalk's main advantage.
+// The walk reads folders with a bounded pool of goroutines through ReadEntries, which the walk of package space shares. On macOS that is getattrlistbulk, which brings names and sizes together where os.File.ReadDir needs an lstat with a full path for every entry; Windows lists both at once already. github.com/karrick/godirwalk was rejected: it is single-threaded, has not been released since 2021 and saves no lstat when sizes are wanted.
 package fsx
