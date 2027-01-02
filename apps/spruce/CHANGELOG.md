@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.17.2 - 2027-01-02
+
+### Fixes
+
+- Install into folders that need an administrator
+
 ## 0.17.1 - 2027-01-02
 
 ### Fixes
