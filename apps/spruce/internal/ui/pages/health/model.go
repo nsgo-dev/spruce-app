@@ -406,6 +406,25 @@ func AppendSample(samples []sysinfo.Vitals, next sysinfo.Vitals) []sysinfo.Vital
 	return append(out, next)
 }
 
+// processesKept is how long a list of processes stands in while newer samples skip them.
+const processesKept = 2 * time.Minute
+
+// LatestProcesses returns the newest of samples (oldest first) that did not skip the processes, as those taken for the sidebar and other pages do, so that a list is there while the first full sample is read. It is the newest of all, whatever that holds, when the last list is older than processesKept, and nil without samples.
+func LatestProcesses(samples []sysinfo.Vitals) *sysinfo.Vitals {
+	last := newest(samples)
+	for i := len(samples) - 1; i >= 0; i-- {
+		v := &samples[i]
+		// Wall clock time, as the monotonic one stands still while the computer sleeps.
+		if last.At.Round(0).Sub(v.At) > processesKept {
+			break
+		}
+		if v.Skipped&sysinfo.WithProcesses == 0 {
+			return v
+		}
+	}
+	return last
+}
+
 // count writes a number with the separators of the language, "" for none.
 func count(cx *core.Scope, n int) string {
 	if n <= 0 {

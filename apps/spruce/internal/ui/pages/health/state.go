@@ -62,6 +62,9 @@ type State struct {
 	cancel context.CancelFunc
 }
 
+// noSensors is what the pages without a temperature ask for: reading the sensors can take longer than all the rest of a sample.
+const noSensors = sysinfo.WithGPU | sysinfo.WithProcesses
+
 // NewState makes the controller in cx, the page's scope, reads the static facts and starts watching.
 func NewState(cx *core.Scope, svc Service) *State {
 	return newState(cx, svc, sysinfo.Full)
@@ -89,21 +92,45 @@ func newState(cx *core.Scope, svc Service, detail sysinfo.Detail) *State {
 		})
 		cx.Cleanup(func() { values.Set(nil) })
 	}
-	if w := cx.CurrentWindow(); w != nil && shared {
-		cx.Effect(func() {
-			if w.Visible() {
-				s.Failed.Set(false)
-				s.start()
-			} else if s.cancel != nil {
-				s.watch++
-				s.cancel()
-				s.cancel = nil
-			}
+	if shared {
+		whileInSight(cx, func() {
+			s.Failed.Set(false)
+			s.start()
+		}, func() {
+			s.watch++
+			s.cancel()
+			s.cancel = nil
 		})
 	} else {
 		s.start()
 	}
 	return s
+}
+
+// restAfter is how long the window is out of sight before its sampling stops: another window that passes in front must not start it anew.
+const restAfter = 5 * time.Second
+
+// whileInSight calls start once the window cx is in can be seen, and stop when it has been hidden, minimized or covered for restAfter.
+func whileInSight(cx *core.Scope, start, stop func()) {
+	w := cx.CurrentWindow()
+	// The lifecycle also changes as the user goes to another app and back, which must not run the effect.
+	seen := core.NewMemo(cx, func() bool { return onScreen(cx, w) && cx.Env().Lifecycle() != core.LifecycleBackground })
+	running := false
+	cx.Effect(func() {
+		switch {
+		case !seen.Get():
+			// The effect's next run stops the timer.
+			cx.AfterFunc(restAfter, func() {
+				if running {
+					running = false
+					stop()
+				}
+			})
+		case !running:
+			running = true
+			start()
+		}
+	})
 }
 
 // Newest returns the newest sample, nil before the first; reading it subscribes. It moves on while the page is paused.
@@ -118,6 +145,9 @@ func newest(samples []sysinfo.Vitals) *sysinfo.Vitals {
 
 // Latest returns the sample the page shows: the newest, or while it is paused the one of that moment.
 func (s *State) Latest() *sysinfo.Vitals { return newest(s.shownSamples()) }
+
+// WithProcesses returns the sample the page takes its processes from, which is Latest unless that skipped them (LatestProcesses).
+func (s *State) WithProcesses() *sysinfo.Vitals { return LatestProcesses(s.shownSamples()) }
 
 func (s *State) shownSamples() []sysinfo.Vitals {
 	if m := s.held.Get(); m != nil {
@@ -197,11 +227,11 @@ func (s *State) start() {
 			return
 		}
 		s.ring = ring
-		points := s.points.GetUntracked()
-		for _, v := range vs {
-			points = sysinfo.AppendPoint(points, sysinfo.PointOf(v))
+		points := make([]sysinfo.Point, len(vs))
+		for i, v := range vs {
+			points[i] = sysinfo.PointOf(v)
 		}
-		s.points.Set(points)
+		s.points.Set(sysinfo.AppendPoint(s.points.GetUntracked(), points...))
 		s.Samples.Set(ring)
 	})
 	async.Do(s.cx, ctx, func(ctx context.Context) (struct{}, error) {
@@ -333,14 +363,13 @@ func (n *sidebarNeeds) saw(vs []sysinfo.Vitals) {
 }
 
 // WatchSidebar keeps navigation current independently of the mounted page.
-// The shared sampler only needs counters while the window is visible.
+// The shared sampler only needs counters while the window can be seen.
 func WatchSidebar(cx *core.Scope) {
 	svc, ok := DepsKey.Use(cx).Sysinfo.(sysinfo.MetricsWatcher)
 	values := kit.HardwareValuesKey.Use(cx)
 	if !ok || values == nil {
 		return
 	}
-	w := cx.CurrentWindow()
 	var needs sidebarNeeds
 	// energy is the tile's last figure, which stays between two readings of the sensors.
 	var energy kit.HardwareReading
@@ -361,16 +390,10 @@ func WatchSidebar(cx *core.Scope) {
 		}
 		values.Set(now)
 	}
+	scope := cx.Context()
 	var stop context.CancelFunc
-	cx.Effect(func() {
-		if stop != nil {
-			stop()
-			stop = nil
-		}
-		if w != nil && !w.Visible() {
-			return
-		}
-		ctx, cancel := context.WithCancel(cx.Context())
+	whileInSight(cx, func() {
+		ctx, cancel := context.WithCancel(scope)
 		stop = cancel
 		batch := async.NewBatch(cx, sampleEvery, func(vs []sysinfo.Vitals) {
 			if ctx.Err() == nil && len(vs) > 0 {
@@ -381,5 +404,5 @@ func WatchSidebar(cx *core.Scope) {
 			defer batch.Flush()
 			svc.WatchMetrics(ctx, needs.detail, func(v sysinfo.Vitals) error { batch.Send(v); return ctx.Err() })
 		}()
-	})
+	}, func() { stop() })
 }

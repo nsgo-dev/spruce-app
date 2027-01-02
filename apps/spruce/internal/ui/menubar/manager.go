@@ -16,6 +16,7 @@ import (
 	enginesettings "spruce/apps/spruce/internal/engine/settings"
 	"spruce/apps/spruce/internal/engine/sysinfo"
 	"spruce/apps/spruce/internal/ui/async"
+	"spruce/apps/spruce/internal/ui/pages/health"
 	"spruce/apps/spruce/internal/ui/store"
 )
 
@@ -50,7 +51,8 @@ type state struct {
 	panels    atomic.Int32
 	gpuPanels atomic.Int32
 	prime     func()
-	gpu       atomic.Bool
+	// gpu and heat are whether the indicators for them show.
+	gpu, heat atomic.Bool
 }
 
 func newState(cx *core.Scope) *state {
@@ -67,6 +69,9 @@ func (s *state) latest() *sysinfo.Vitals {
 	}
 	return &list[len(list)-1]
 }
+
+// withProcesses is the sample the lists of processes come from: the latest, unless that was taken without them for the indicators alone.
+func (s *state) withProcesses() *sysinfo.Vitals { return health.LatestProcesses(s.samples.Get()) }
 
 // Kind identifies one independent menu bar performance indicator.
 type Kind string
@@ -241,7 +246,8 @@ func Mount(app *core.Scope, cfg Config) *desktop.Window {
 			return
 		}
 		tray := cfg.Settings.Value().Tray
-		st.gpu.Store(tray.GPU.Enabled || tray.Temperature.Enabled)
+		st.gpu.Store(tray.GPU.Enabled)
+		st.heat.Store(tray.Temperature.Enabled)
 		visible := dashboard.Visible()
 		app.Untrack(func() {
 			if tray.AnyIndicator() || (visible && tray.App.Enabled) {
@@ -278,7 +284,10 @@ func (s *state) detail() sysinfo.Detail {
 	if s.panels.Load() > 0 {
 		level |= sysinfo.WithProcesses
 	}
-	if s.gpu.Load() || s.gpuPanels.Load() > 0 {
+	if s.gpu.Load() {
+		level |= sysinfo.WithGPU
+	}
+	if s.heat.Load() || s.gpuPanels.Load() > 0 {
 		level |= sysinfo.WithGPU | sysinfo.WithSensors
 	}
 	return level

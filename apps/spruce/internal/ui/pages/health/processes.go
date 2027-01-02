@@ -23,7 +23,7 @@ const processTableID = "process-table"
 
 // ProcessesPage is the 进程 page.
 func ProcessesPage(cx *core.Scope) core.Node {
-	l := newProcessList(cx, NewState(cx, DepsKey.Use(cx).Sysinfo))
+	l := newProcessList(cx, newState(cx, DepsKey.Use(cx).Sysinfo, noSensors))
 	return translated(l.page)
 }
 
@@ -191,7 +191,7 @@ func (l *processList) settle(v *sysinfo.Vitals, returning bool) {
 }
 
 func (l *processList) list() shownProcesses {
-	all := allProcesses(l.s.Latest())
+	all := allProcesses(l.s.WithProcesses())
 	net := l.traffic()
 	found := matching(all, l.query.Get())
 	sort := l.sorting.Get()
@@ -273,7 +273,7 @@ func (l *processList) page(cx *core.Scope) core.Node {
 	m := locales.For(cx)
 	selectedProgram := func() string {
 		if t := l.selected.Get(); t != nil {
-			return l.program(*t, l.s.Latest())
+			return l.program(*t, l.s.WithProcesses())
 		}
 		return ""
 	}
@@ -329,7 +329,7 @@ func (l *processList) table(cx *core.Scope, apps bool) core.Node {
 		Selected: l.selectedKey, OnSelect: l.selectKey, OnPress: func(string) { l.aside.show() }, OnActivate: func(string) { l.aside.show() }, Ref: &l.aside.table,
 		OnContextMenu: func(_ string, at core.Point) { popMenu(cx, l.menu(cx, m), at) },
 		Empty: tableNote(cx, func() string {
-			switch v := l.s.Latest(); {
+			switch v := l.s.WithProcesses(); {
 			case v == nil, v.Skipped&sysinfo.WithProcesses != 0:
 				return m.Reading()
 			case v.Processes == nil:
@@ -373,7 +373,7 @@ func (l *processList) counts(m locales.Messages) string {
 	case v == nil:
 		return m.Reading()
 	case v.Counts == nil:
-		return m.ProcessCount(len(allProcesses(v)))
+		return m.ProcessCount(len(allProcesses(l.s.WithProcesses())))
 	case v.Counts.Threads == 0:
 		return m.ProcessCount(v.Counts.Processes)
 	}
@@ -473,7 +473,7 @@ func (l *processList) menu(cx *core.Scope, m locales.Messages) []desktop.MenuIte
 		return nil
 	}
 	var items []desktop.MenuItem
-	if path := core.Untracked(cx, func() string { return l.program(*t, l.s.Latest()) }); path != "" {
+	if path := core.Untracked(cx, func() string { return l.program(*t, l.s.WithProcesses()) }); path != "" {
 		if l.deps.Reveal != nil {
 			items = append(items, kit.RevealItem(cx, core.Untracked(cx, func() string { return format.For(cx).FileManager() }), func() { l.reveal(path) }))
 		}

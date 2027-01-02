@@ -161,7 +161,7 @@ func heatChart(cx *core.Scope, s *State) *core.Memo[Chart] {
 func capacity(n uint64) string { return FormatBytes(float64(n)) }
 
 func MemoryPage(cx *core.Scope) core.Node {
-	s := NewState(cx, DepsKey.Use(cx).Sysinfo)
+	s := newState(cx, DepsKey.Use(cx).Sysinfo, noSensors)
 	return translated(func(cx *core.Scope) core.Node { return memoryPage(cx, s) })
 }
 func memoryPage(cx *core.Scope, s *State) core.Node {
@@ -398,7 +398,7 @@ func hardwareNotice(p kit.Palette, icon, text string) core.Node {
 }
 
 func DiskPage(cx *core.Scope) core.Node {
-	s := NewState(cx, DepsKey.Use(cx).Sysinfo)
+	s := newState(cx, DepsKey.Use(cx).Sysinfo, noSensors)
 	return translated(func(cx *core.Scope) core.Node { return diskPage(cx, s) })
 }
 func diskPage(cx *core.Scope, s *State) core.Node {
@@ -426,7 +426,7 @@ func diskPage(cx *core.Scope, s *State) core.Node {
 }
 
 func NetworkPage(cx *core.Scope) core.Node {
-	s, all := NewState(cx, DepsKey.Use(cx).Sysinfo), core.NewSignal(cx, false)
+	s, all := newState(cx, DepsKey.Use(cx).Sysinfo, noSensors), core.NewSignal(cx, false)
 	return translated(func(cx *core.Scope) core.Node { return networkPage(cx, s, all) })
 }
 

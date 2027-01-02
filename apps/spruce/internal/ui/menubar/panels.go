@@ -26,7 +26,7 @@ func trafficLeaders(cx *core.Scope, st *state, l look, network bool, inspect fun
 			traffic = health.TrafficRates(cx, st.runner)
 		}
 		return leaderList(cx, st, l, func(cx *core.Scope) ([]leader, string, bool) {
-			v := st.latest()
+			v := st.withProcesses()
 			if v == nil || v.Skipped&sysinfo.WithProcesses != 0 {
 				return nil, locales.For(cx).ProcessesPending(), true
 			}

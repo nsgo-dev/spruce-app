@@ -165,6 +165,37 @@ func TestHistoryKeepsOneProcessTable(t *testing.T) {
 			t.Errorf("sample %d: %+v", i, v)
 		}
 	}
+	// One taken without the processes leaves the last ones there.
+	ring = appendVitals(ring, sysinfo.Vitals{At: time.Unix(3, 0), Skipped: sysinfo.WithProcesses})
+	if ring[2].Processes == nil || ring[2].Interfaces != nil || ring[3].Processes != nil {
+		t.Errorf("after a sample without processes: %+v", ring)
+	}
+	ring = appendVitals(ring, sysinfo.Vitals{At: time.Unix(4, 0), Processes: &sysinfo.ProcessLists{}})
+	if ring[2].Processes != nil || ring[4].Processes == nil {
+		t.Errorf("after the next with processes: %+v", ring)
+	}
+}
+
+// A panel opened again shows the processes read a moment ago until the next are there, but none from long before.
+func TestLeadersWhileTheNextAreRead(t *testing.T) {
+	for _, c := range []struct {
+		ago     time.Duration
+		pending bool
+	}{{10 * time.Second, false}, {3 * time.Minute, true}} {
+		testlang.Start(t, func(cx *core.Scope) core.Node {
+			now := time.Now()
+			full := fullSample()
+			full.At = now.Add(-c.ago)
+			st := newState(cx)
+			st.samples.Set(appendVitals([]sysinfo.Vitals{full}, sysinfo.Vitals{At: now, CPU: full.CPU, Skipped: sysinfo.Full}))
+			for _, k := range []Kind{KindCPU, KindMemory} {
+				if list, status, pending := leaders(cx, st, k); pending != c.pending || (len(list) == 0) != c.pending {
+					t.Errorf("%s with processes %v old: %d rows, status %q, pending %v", k, c.ago, len(list), status, pending)
+				}
+			}
+			return core.View{}
+		})
+	}
 }
 
 func TestHistoryAfterSleep(t *testing.T) {
@@ -367,12 +398,17 @@ func TestPopoverDemand(t *testing.T) {
 	st.gpu.Store(true)
 	primes = 0
 	endNetwork := st.request(KindNetwork)
-	if st.detail() != sysinfo.Full || primes != 1 {
+	if st.detail() != sysinfo.WithGPU|sysinfo.WithProcesses || primes != 1 {
 		t.Fatal("no fresh baseline on reopen")
 	}
 	endNetwork()
+	if st.detail() != sysinfo.WithGPU {
+		t.Fatal("a pinned GPU indicator should ask for the GPU alone")
+	}
+	st.gpu.Store(false)
+	st.heat.Store(true)
 	if st.detail() != sysinfo.WithGPU|sysinfo.WithSensors {
-		t.Fatal("pinned indicator lost its GPU feed")
+		t.Fatal("a pinned temperature indicator lost its sensors")
 	}
 }
 

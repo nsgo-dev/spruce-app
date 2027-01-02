@@ -159,12 +159,12 @@ func (l *processList) inspector() core.Node {
 func (l *processList) inspect(cx *core.Scope, t target) core.Node {
 	p, m := kit.PaletteOf(cx), locales.For(cx)
 	// now are the figures shown, and gone goes by the newest sample, which a paused page does not show.
-	now := core.NewMemoFunc(cx, func() sysinfo.ProcessUsage { return together(t.members(l.s.Latest())) }, nil)
+	now := core.NewMemoFunc(cx, func() sysinfo.ProcessUsage { return together(t.members(l.s.WithProcesses())) }, nil)
 	gone := core.NewMemo(cx, func() bool {
 		v := l.s.Newest()
 		return v != nil && v.Processes != nil && len(t.members(v)) == 0
 	})
-	name, detail := t.App, func() string { return m.ProcessCount(len(t.members(l.s.Latest()))) }
+	name, detail := t.App, func() string { return m.ProcessCount(len(t.members(l.s.WithProcesses()))) }
 	if t.App == "" {
 		name, detail = cmp.Or(t.Process.Command, t.Process.Name), func() string { return "PID " + strconv.Itoa(int(t.Process.PID)) }
 	}
@@ -229,9 +229,9 @@ func (l *processList) origin(cx *core.Scope, t target, now func() sysinfo.Proces
 	}})
 	children := []core.Node{core.View{Style: core.Style{Gap: 2, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, Children: lines}}
 	if l.deps.Reveal != nil {
-		children = append(children, core.Show{When: func() bool { return l.program(t, l.s.Latest()) != "" }, Then: func(cx *core.Scope) core.Node {
+		children = append(children, core.Show{When: func() bool { return l.program(t, l.s.WithProcesses()) != "" }, Then: func(cx *core.Scope) core.Node {
 			return kit.IconButton{Glyph: "reveal", TestID: "inspector-reveal", LabelFunc: func() string { return kit.RevealItem(cx, format.For(cx).FileManager(), nil).Label },
-				OnPress: func() { l.reveal(core.Untracked(cx, func() string { return l.program(t, l.s.Latest()) })) }}
+				OnPress: func() { l.reveal(core.Untracked(cx, func() string { return l.program(t, l.s.WithProcesses()) })) }}
 		}})
 	}
 	return core.Show{When: func() bool { return started != "" || program() != "" }, Then: func(*core.Scope) core.Node {
@@ -251,7 +251,7 @@ func (l *processList) facts(p kit.Palette, m locales.Messages, t target, now fun
 	}
 	net := func(pick func(sysinfo.NetworkIO) float64) func() string {
 		return func() string {
-			if sum := trafficOf(l.traffic(), t.members(l.s.Latest())...); sum != nil {
+			if sum := trafficOf(l.traffic(), t.members(l.s.WithProcesses())...); sum != nil {
 				return rateText(pick(*sum))
 			}
 			return ""
@@ -303,7 +303,7 @@ func (l *processList) family(cx *core.Scope, p kit.Palette, m locales.Messages, 
 		var order map[string]int
 		members := core.NewMemoFunc(cx, func() []relative {
 			var out []relative
-			for _, p := range t.members(l.s.Latest()) {
+			for _, p := range t.members(l.s.WithProcesses()) {
 				out = append(out, relative{ProcessUsage: p})
 			}
 			slices.SortFunc(out, func(a, b relative) int {
@@ -329,7 +329,7 @@ func (l *processList) family(cx *core.Scope, p kit.Palette, m locales.Messages, 
 	}
 	of := func(child bool) func() []relative {
 		return func() []relative {
-			list := relatives(allProcesses(l.s.Latest()), matchProcess(l.s.Latest(), t.Process))
+			list := relatives(allProcesses(l.s.WithProcesses()), matchProcess(l.s.WithProcesses(), t.Process))
 			return slices.DeleteFunc(list, func(r relative) bool { return r.child != child })
 		}
 	}

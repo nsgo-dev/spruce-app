@@ -30,7 +30,7 @@ type leader struct {
 
 // leaders are the heaviest processes in the latest sample. A status in their place says why there are none, and pending that they are on the way.
 func leaders(cx *core.Scope, st *state, k Kind) (list []leader, status string, pending bool) {
-	v := st.latest()
+	v := st.withProcesses()
 	if v == nil || v.Skipped&sysinfo.WithProcesses != 0 {
 		return nil, locales.For(cx).ProcessesPending(), true
 	}
