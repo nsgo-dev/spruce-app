@@ -442,6 +442,3 @@ displayMain:
 displayOther:
   message: "Display {number, number}"
   description: "A further display, counted from 2."
-displayScale:
-  message: "{percent} scale"
-  description: "How large the display shows things, such as 200%."
