@@ -2,6 +2,14 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.17.3 - 2027-01-02
+
+### Performance
+
+- Read macOS folders with getattrlistbulk
+- List the running programs on macOS straight from the kernel
+- Group a folder's small files only when it is opened
+
 ## 0.17.2 - 2027-01-02
 
 ### Fixes
