@@ -143,9 +143,6 @@ trayHidden: "All indicators hidden"
 trayTitle: "Menu bar settings"
 previewTitle: "Menu bar preview"
 loading: "Loading"
-cpuIdle:
-  message: "Idle"
-  description: "The share of the processor that nothing uses."
 loadAverage: "Load average"
 peakLoad:
   message: "Peak load {load}"
@@ -158,7 +155,6 @@ processes: "Processes"
 cores: "Cores"
 cpuTemperature: "CPU temperature"
 interfaces: "Interfaces"
-averageShort: "Average"
 metrics:
   message: "Metrics"
   description: "Names the row of icons that switch the panel between CPU, Memory, Disk and the others, for screen readers."

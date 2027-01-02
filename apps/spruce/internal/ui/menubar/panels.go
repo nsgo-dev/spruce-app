@@ -96,6 +96,7 @@ const (
 
 // monitorPanel is what drops down from the menu bar: every metric in short, or one of them in full. It opens with k, and the tabs lead to the others, which may have no icon of their own.
 func monitorPanel(cx *core.Scope, st *state, k Kind, cfg Config, owner *desktop.Window) core.Node {
+	cx.SetSubtreeAppearance(core.AppearanceDark)
 	leave := func(to func()) {
 		owner.Hide()
 		if to != nil {

@@ -74,6 +74,7 @@ func (f *flyout) show(id string, beside *core.Ref, content func(*core.Scope) cor
 	if f.panel == nil {
 		f.panel = desktop.OpenPanel(f.cx, desktop.PanelOptions{Width: flyoutWidth, Height: panelMaxHeight, FitContent: true, NoActivate: true, NoAnimation: true, Material: core.WindowMaterialPopover}, func(cx *core.Scope) core.Node {
 			return followAppearance(func(cx *core.Scope) core.Node {
+				cx.SetSubtreeAppearance(core.AppearanceDark)
 				return core.Dynamic(func(cx *core.Scope) core.Node {
 					build := f.content.Get()
 					if build == nil {

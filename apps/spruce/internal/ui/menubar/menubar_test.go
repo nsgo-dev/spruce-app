@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image/png"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -72,8 +73,8 @@ func TestCoreGroupAverages(t *testing.T) {
 	}
 }
 
-func TestChartBands(t *testing.T) {
-	h := lookOf(kit.LightPalette).hue
+func TestChartParts(t *testing.T) {
+	l := lookOf(kit.DarkPalette)
 	samples := []sysinfo.Vitals{
 		{},
 		{
@@ -82,22 +83,62 @@ func TestChartBands(t *testing.T) {
 			Network: &sysinfo.NetworkIO{DownloadPerSec: 6000, UploadPerSec: 2048},
 		},
 	}
-	check := func(name string, bands []band, want ...float64) {
+	check := func(name string, parts []part, want ...float64) {
 		t.Helper()
-		if len(bands) != len(want) {
-			t.Fatalf("%s has %d bands", name, len(bands))
+		if len(parts) != len(want) {
+			t.Fatalf("%s has %d parts", name, len(parts))
 		}
-		for i, b := range bands {
+		for i, b := range parts {
 			if !math.IsNaN(b.values[0]) || math.Abs(b.values[1]-want[i]) > 1e-9 {
-				t.Errorf("%s band %d is %v, want a gap and %v", name, i, b.values, want[i])
+				t.Errorf("%s part %d is %v, want a gap and %v", name, i, b.values, want[i])
 			}
 		}
 	}
-	check("CPU", cpuBands(samples, h), .6, .2)
-	check("memory", memoryBands(samples, h), .3, .2, .2)
-	check("core", []band{{values: coreValues(samples, 1)}}, .9)
+	check("CPU", cpuParts(samples, l), .6, .2)
+	check("memory", memoryParts(samples, l), .3, .2, .2)
+	check("core", []part{{values: coreValues(samples, 1)}}, .9)
 	// Each direction has its own scale, and a slow one does not fill it.
-	check("network", []band{{values: flowValues(samples, KindNetwork, true)}, {values: flowValues(samples, KindNetwork, false)}}, 1, .5)
+	check("network", []part{{values: flowValues(samples, KindNetwork, true)}, {values: flowValues(samples, KindNetwork, false)}}, 1, .5)
+}
+
+// The bars cover the whole history, and a sample that comes only adds to the last one or moves them along.
+func TestPerBar(t *testing.T) {
+	const n = 71
+	var samples []sysinfo.Vitals
+	p := part{}
+	add := func(value float64) {
+		samples = append(samples, sysinfo.Vitals{At: time.Unix(1_800_000_000+int64(2*len(samples)), 0)})
+		p.values = append(p.values, value)
+	}
+	for i := range maxHistory {
+		add(float64(i % 7))
+	}
+	before := perBar(samples, p, n)
+	missing := 0
+	for _, v := range before {
+		if math.IsNaN(v) {
+			missing++
+		}
+	}
+	if missing > 4 {
+		t.Errorf("%d of %d bars are empty with a full history", missing, n)
+	}
+	add(3)
+	after := perBar(samples, p, n)
+	if !slices.Equal(before[10:n-1], after[10:n-1]) && !slices.Equal(before[10:n-1], after[9:n-2]) {
+		t.Error("a new sample changes the bars before it")
+	}
+	// A reading holds over the bars until the next, and a peak is not averaged away.
+	start := time.UnixMilli((historySpan / n).Milliseconds() * 500_000_000)
+	samples = []sysinfo.Vitals{{At: start}, {At: start.Add(time.Second)}, {At: start.Add(time.Minute)}}
+	p = part{values: []float64{.2, .8, .4}, peak: true}
+	got := perBar(samples, p, n)
+	if got[n-1] != .4 || got[n-2] != .8 {
+		t.Errorf("the last bars are %v", got[n-3:])
+	}
+	if p.peak = false; perBar(samples, p, n)[n-2] != .5 {
+		t.Errorf("the mean is %v", perBar(samples, p, n)[n-2])
+	}
 }
 
 func TestAppendVitalsCapsHistory(t *testing.T) {
