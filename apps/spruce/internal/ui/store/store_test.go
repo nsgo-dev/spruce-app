@@ -235,6 +235,26 @@ func TestSettingsSaveKeepsOnlyTheLatestAnswer(t *testing.T) {
 	}
 }
 
+// TestSettingsChangeKeepsTheRest: a choice made in passing stores it alone, over what the service holds then and not over what the store last showed.
+func TestSettingsChangeKeepsTheRest(t *testing.T) {
+	h := newHost(t)
+	fs := &fakeSettings{}
+	feed := fakeFeed{make(chan settings.AppSettings, 1)}
+	feed.ch <- settings.AppSettings{}
+	block := make(chan struct{})
+	close(block)
+	st := newStores(t, h, fs, fakeAlerts{ch: make(chan []health.Alert), block: block}, feed, make(chan history.Run))
+	h.until(t, st.Settings.Loaded)
+	fs.mu.Lock()
+	fs.cur.Health.CPUThreshold = 70
+	fs.mu.Unlock()
+	st.Settings.Change(func(s *settings.AppSettings) { s.General.AskTool = "codex" })
+	h.until(t, func() bool { return st.Settings.Value().General.AskTool == "codex" })
+	if got := fs.Get(); got.General.AskTool != "codex" || got.Health.CPUThreshold != 70 || st.Settings.Value().Health.CPUThreshold != 70 {
+		t.Errorf("stored %+v %+v", got.General, got.Health)
+	}
+}
+
 // orderedSettings answers each Update when its value's channel is closed, so a test decides when each answers; a value in fail fails. got records the values in the order they reached it.
 type orderedSettings struct {
 	fakeSettings

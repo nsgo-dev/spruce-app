@@ -106,6 +106,16 @@ var Parameters = map[string][]string{
 	"PreviewFailed":    {"name"},
 	"DeniedFolders":    {"count"},
 	"DeniedExample":    {"path"},
+	"WhatIsItem":       {"name"},
+	"AskModified":      {"when"},
+	"AskPrivacy":       {"tool"},
+	"AskSend":          {"tool"},
+	"AskCaveat":        {"tool"},
+	"AskTimeout":       {"tool"},
+	"AskFailed":        {"tool", "command"},
+	"AskOutdated":      {"tool"},
+	"AskMissing":       {"tool"},
+	"AskProblem":       {"tool"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -164,6 +174,16 @@ type Translation struct {
 	PreviewFailed    func(name string) string
 	DeniedFolders    func(count int) string
 	DeniedExample    func(path string) string
+	WhatIsItem       func(name string) string
+	AskModified      func(when string) string
+	AskPrivacy       func(tool string) string
+	AskSend          func(tool string) string
+	AskCaveat        func(tool string) string
+	AskTimeout       func(tool string) string
+	AskFailed        func(tool string, command string) string
+	AskOutdated      func(tool string) string
+	AskMissing       func(tool string) string
+	AskProblem       func(tool string) string
 }
 
 var supplyMu sync.Mutex
@@ -224,6 +244,16 @@ const (
 	textDeniedGrant
 	textDeniedGranted
 	textSettingsFailed
+	textWhatIsThis
+	textAskFolder
+	textAskFile
+	textAskTool
+	textAskClose
+	textAskBusy
+	textAskWait
+	textAskRebuilt
+	textAskLost
+	textAskUnknown
 	numTexts
 )
 
@@ -282,6 +312,16 @@ var keyOfText = [numTexts]string{
 	"deniedGrant",
 	"deniedGranted",
 	"settingsFailed",
+	"whatIsThis",
+	"askFolder",
+	"askFile",
+	"askTool",
+	"askClose",
+	"askBusy",
+	"askWait",
+	"askRebuilt",
+	"askLost",
+	"askUnknown",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -338,6 +378,16 @@ The sizes of these folders aren't counted in the results
 Turn on Full Disk Access and scan again to count these folders
 Full Disk Access is on. Scan again to count these folders
 Couldn't open System Settings
+What is this?
+Folder
+File
+AI tool
+Close
+Asking…
+This can take half a minute
+Can likely be made again
+Deleting it for good loses data
+Not clear if it can be recovered
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
@@ -394,6 +444,16 @@ Spruceに読み取る権限がないため、このフォルダのサイズは�
 「フルディスクアクセス」をオンにして再スキャンすると、これらのフォルダも集計できます
 フルディスクアクセスはオンです。再スキャンすると、これらのフォルダも集計できます
 システム設定を開けませんでした
+これは何？
+フォルダ
+ファイル
+AIツール
+閉じる
+問い合わせ中…
+30秒ほどかかることがあります
+たぶん作り直せます
+完全に削除すると失われる内容があります
+元に戻せるか不明です
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
@@ -450,6 +510,16 @@ Spruce에 읽을 권한이 없어 이 폴더의 크기는 결과에 포함되지
 이 폴더도 포함하려면 전체 디스크 접근 권한을 켜고 다시 스캔하세요
 전체 디스크 접근 권한이 켜져 있습니다. 이 폴더도 포함하려면 다시 스캔하세요
 시스템 설정을 열 수 없습니다
+이게 무엇인가요?
+폴더
+파일
+AI 도구
+닫기
+묻는 중…
+30초쯤 걸릴 수 있습니다
+아마 다시 만들 수 있음
+영구 삭제하면 잃는 내용이 있음
+복구할 수 있는지 확실하지 않음
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -506,6 +576,16 @@ Spruce 没有读取它的权限，它的大小没有算进结果
 开启「完全磁盘访问权限」后重新扫描，就能算进这些文件夹
 已获得完全磁盘访问权限，重新扫描即可算进这些文件夹
 无法打开系统设置
+这是什么？
+文件夹
+文件
+AI 工具
+关闭
+正在询问…
+可能需要半分钟
+多半能重新生成
+永久删除会丢失内容
+不确定能否恢复
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
@@ -562,6 +642,16 @@ Spruce 沒有讀取它的權限，因此結果不包含它的大小
 開啟「完全取用磁碟」權限後重新掃描，就能計入這些資料夾
 已開啟「完全取用磁碟」權限，重新掃描即可計入這些資料夾
 無法打開系統設定
+這是什麼？
+資料夾
+檔案
+AI 工具
+關閉
+正在詢問…
+可能需要半分鐘
+多半能重新產生
+永久刪除會遺失內容
+不確定能否復原
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -690,6 +780,16 @@ func init() {
 		i18n.MessageSpec{Key: "previewFailed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deniedFolders", Params: []i18n.Param{{Name: "count", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "deniedExample", Params: []i18n.Param{{Name: "path", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "whatIsItem", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "askModified", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "askPrivacy", Params: []i18n.Param{{Name: "tool", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "askSend", Params: []i18n.Param{{Name: "tool", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "askCaveat", Params: []i18n.Param{{Name: "tool", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "askTimeout", Params: []i18n.Param{{Name: "tool", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "askFailed", Params: []i18n.Param{{Name: "tool", Kind: i18n.ParamString}, {Name: "command", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "askOutdated", Params: []i18n.Param{{Name: "tool", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "askMissing", Params: []i18n.Param{{Name: "tool", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "askProblem", Params: []i18n.Param{{Name: "tool", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -872,6 +972,36 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeniedExample != nil {
 		s.DeniedExample = t.DeniedExample
+	}
+	if t.WhatIsItem != nil {
+		s.WhatIsItem = t.WhatIsItem
+	}
+	if t.AskModified != nil {
+		s.AskModified = t.AskModified
+	}
+	if t.AskPrivacy != nil {
+		s.AskPrivacy = t.AskPrivacy
+	}
+	if t.AskSend != nil {
+		s.AskSend = t.AskSend
+	}
+	if t.AskCaveat != nil {
+		s.AskCaveat = t.AskCaveat
+	}
+	if t.AskTimeout != nil {
+		s.AskTimeout = t.AskTimeout
+	}
+	if t.AskFailed != nil {
+		s.AskFailed = t.AskFailed
+	}
+	if t.AskOutdated != nil {
+		s.AskOutdated = t.AskOutdated
+	}
+	if t.AskMissing != nil {
+		s.AskMissing = t.AskMissing
+	}
+	if t.AskProblem != nil {
+		s.AskProblem = t.AskProblem
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -3973,6 +4103,586 @@ func SettingsFailed(cx *core.Scope) string { return textFor(cx, textSettingsFail
 
 // SettingsFailed is the package's SettingsFailed in the language of msgs.
 func (msgs Messages) SettingsFailed() string { return msgs.text(textSettingsFailed) }
+
+// WhatIsThis says "What is this?"
+// in the language the app shows under cx.
+//
+// A menu item, a button's tooltip and the title of the dialog in which an AI tool explains a folder or file.
+func WhatIsThis(cx *core.Scope) string { return textFor(cx, textWhatIsThis) }
+
+// WhatIsThis is the package's WhatIsThis in the language of msgs.
+func (msgs Messages) WhatIsThis() string { return msgs.text(textWhatIsThis) }
+
+// WhatIsItem says "What is {name}?"
+// in the language the app shows under cx.
+//
+// A button's name for assistive technology.
+func WhatIsItem(cx *core.Scope, name string) string { return For(cx).WhatIsItem(name) }
+
+// WhatIsItem is the package's WhatIsItem in the language of msgs.
+func (msgs Messages) WhatIsItem(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WhatIsItem(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "whatIsItem", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].WhatIsItem; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "whatIsItem", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].WhatIsItem; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "What is " + msgs.arg(name) + "?"
+		case "ja":
+			return name + "とは？"
+		case "ko":
+			return "‘" + name + "’ 항목은 무엇인가요?"
+		case "zh-Hans":
+			return name + " 是什么？"
+		case "zh-Hant":
+			return name + " 是什麼？"
+		}
+	}
+}
+
+// AskFolder says "Folder"
+// in the language the app shows under cx.
+func AskFolder(cx *core.Scope) string { return textFor(cx, textAskFolder) }
+
+// AskFolder is the package's AskFolder in the language of msgs.
+func (msgs Messages) AskFolder() string { return msgs.text(textAskFolder) }
+
+// AskFile says "File"
+// in the language the app shows under cx.
+func AskFile(cx *core.Scope) string { return textFor(cx, textAskFile) }
+
+// AskFile is the package's AskFile in the language of msgs.
+func (msgs Messages) AskFile() string { return msgs.text(textAskFile) }
+
+// AskModified says "changed {when}"
+// in the language the app shows under cx.
+//
+// After the kind and size of an item. {when} is a date.
+func AskModified(cx *core.Scope, when string) string { return For(cx).AskModified(when) }
+
+// AskModified is the package's AskModified in the language of msgs.
+func (msgs Messages) AskModified(when string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AskModified(when))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "askModified", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AskModified; f != nil {
+					return f(when)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "askModified", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AskModified; f != nil {
+					return f(when)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "changed " + msgs.arg(when)
+		case "ja":
+			return "変更: " + when
+		case "ko":
+			return when + " 변경"
+		case "zh-Hans":
+			return when + " 修改"
+		case "zh-Hant":
+			return when + " 修改"
+		}
+	}
+}
+
+// AskTool says "AI tool"
+// in the language the app shows under cx.
+//
+// The name of the choice between the AI tools for assistive technology.
+func AskTool(cx *core.Scope) string { return textFor(cx, textAskTool) }
+
+// AskTool is the package's AskTool in the language of msgs.
+func (msgs Messages) AskTool() string { return msgs.text(textAskTool) }
+
+// AskPrivacy says "This goes to {tool}. What's inside this item is never sent."
+// in the language the app shows under cx.
+//
+// Under the path, size and date of an item. {tool} is a product name, such as Claude.
+func AskPrivacy(cx *core.Scope, tool string) string { return For(cx).AskPrivacy(tool) }
+
+// AskPrivacy is the package's AskPrivacy in the language of msgs.
+func (msgs Messages) AskPrivacy(tool string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AskPrivacy(tool))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "askPrivacy", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AskPrivacy; f != nil {
+					return f(tool)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "askPrivacy", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AskPrivacy; f != nil {
+					return f(tool)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "This goes to " + msgs.arg(tool) + ". What's inside this item is never sent."
+		case "ja":
+			return "上の情報を" + tool + "に送信します。この項目の中身は送信しません。"
+		case "ko":
+			return "위 정보는 " + tool + "에 보내지만 이 항목의 내용은 보내지 않습니다."
+		case "zh-Hans":
+			return "以上信息会发送给 " + tool + "，这个项目里的内容不会。"
+		case "zh-Hant":
+			return "以上資訊會傳送給 " + tool + "，這個項目裡的內容不會。"
+		}
+	}
+}
+
+// AskClose says "Close"
+// in the language the app shows under cx.
+func AskClose(cx *core.Scope) string { return textFor(cx, textAskClose) }
+
+// AskClose is the package's AskClose in the language of msgs.
+func (msgs Messages) AskClose() string { return msgs.text(textAskClose) }
+
+// AskSend says "Ask {tool}"
+// in the language the app shows under cx.
+func AskSend(cx *core.Scope, tool string) string { return For(cx).AskSend(tool) }
+
+// AskSend is the package's AskSend in the language of msgs.
+func (msgs Messages) AskSend(tool string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AskSend(tool))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "askSend", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AskSend; f != nil {
+					return f(tool)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "askSend", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AskSend; f != nil {
+					return f(tool)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Ask " + msgs.arg(tool)
+		case "ja":
+			return tool + "に聞く"
+		case "ko":
+			return tool + "에 묻기"
+		case "zh-Hans":
+			return "询问 " + tool
+		case "zh-Hant":
+			return "詢問 " + tool
+		}
+	}
+}
+
+// AskBusy says "Asking…"
+// in the language the app shows under cx.
+func AskBusy(cx *core.Scope) string { return textFor(cx, textAskBusy) }
+
+// AskBusy is the package's AskBusy in the language of msgs.
+func (msgs Messages) AskBusy() string { return msgs.text(textAskBusy) }
+
+// AskWait says "This can take half a minute"
+// in the language the app shows under cx.
+func AskWait(cx *core.Scope) string { return textFor(cx, textAskWait) }
+
+// AskWait is the package's AskWait in the language of msgs.
+func (msgs Messages) AskWait() string { return msgs.text(textAskWait) }
+
+// AskRebuilt says "Can likely be made again"
+// in the language the app shows under cx.
+//
+// Beside the name of the program in an answer: what was deleted is created or downloaded again.
+func AskRebuilt(cx *core.Scope) string { return textFor(cx, textAskRebuilt) }
+
+// AskRebuilt is the package's AskRebuilt in the language of msgs.
+func (msgs Messages) AskRebuilt() string { return msgs.text(textAskRebuilt) }
+
+// AskLost says "Deleting it for good loses data"
+// in the language the app shows under cx.
+//
+// Beside the name of the program in an answer.
+func AskLost(cx *core.Scope) string { return textFor(cx, textAskLost) }
+
+// AskLost is the package's AskLost in the language of msgs.
+func (msgs Messages) AskLost() string { return msgs.text(textAskLost) }
+
+// AskUnknown says "Not clear if it can be recovered"
+// in the language the app shows under cx.
+//
+// Beside the name of the program in an answer: the tool is not sure.
+func AskUnknown(cx *core.Scope) string { return textFor(cx, textAskUnknown) }
+
+// AskUnknown is the package's AskUnknown in the language of msgs.
+func (msgs Messages) AskUnknown() string { return msgs.text(textAskUnknown) }
+
+// AskCaveat says "{tool} can be wrong. Check before you delete anything."
+// in the language the app shows under cx.
+func AskCaveat(cx *core.Scope, tool string) string { return For(cx).AskCaveat(tool) }
+
+// AskCaveat is the package's AskCaveat in the language of msgs.
+func (msgs Messages) AskCaveat(tool string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AskCaveat(tool))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "askCaveat", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AskCaveat; f != nil {
+					return f(tool)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "askCaveat", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AskCaveat; f != nil {
+					return f(tool)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(tool) + " can be wrong. Check before you delete anything."
+		case "ja":
+			return tool + "の回答は間違っていることがあります。削除する前に確認してください。"
+		case "ko":
+			return tool + "의 답은 틀릴 수 있습니다. 삭제하기 전에 확인하세요."
+		case "zh-Hans":
+			return tool + " 的回答可能有误，删除前请自行确认。"
+		case "zh-Hant":
+			return tool + " 的回答可能有誤，刪除前請自行確認。"
+		}
+	}
+}
+
+// AskTimeout says "{tool} didn't answer in time. Try again in a moment."
+// in the language the app shows under cx.
+func AskTimeout(cx *core.Scope, tool string) string { return For(cx).AskTimeout(tool) }
+
+// AskTimeout is the package's AskTimeout in the language of msgs.
+func (msgs Messages) AskTimeout(tool string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AskTimeout(tool))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "askTimeout", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AskTimeout; f != nil {
+					return f(tool)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "askTimeout", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AskTimeout; f != nil {
+					return f(tool)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(tool) + " didn't answer in time. Try again in a moment."
+		case "ja":
+			return tool + "から時間内に回答がありませんでした。しばらくしてからもう一度お試しください。"
+		case "ko":
+			return tool + "에서 제시간에 답이 오지 않았습니다. 잠시 후 다시 시도하세요."
+		case "zh-Hans":
+			return tool + " 没有及时回答，请稍后再试。"
+		case "zh-Hant":
+			return tool + " 沒有及時回答，請稍後再試。"
+		}
+	}
+}
+
+// AskFailed says "{tool} gave no answer. Check your connection, or run “{command}” in a terminal to see whether you are signed in."
+// in the language the app shows under cx.
+//
+// {command} is the name of a program.
+func AskFailed(cx *core.Scope, tool string, command string) string {
+	return For(cx).AskFailed(tool, command)
+}
+
+// AskFailed is the package's AskFailed in the language of msgs.
+func (msgs Messages) AskFailed(tool string, command string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AskFailed(tool, command))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "askFailed", tool, command); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AskFailed; f != nil {
+					return f(tool, command)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "askFailed", tool, command); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AskFailed; f != nil {
+					return f(tool, command)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(tool) + " gave no answer. Check your connection, or run “" + msgs.arg(command) + "” in a terminal to see whether you are signed in."
+		case "ja":
+			return tool + "から回答がありませんでした。ネットワーク接続を確認するか、ターミナルで「" + command + "」を実行してサインインしているか確認してください。"
+		case "ko":
+			return tool + "에서 답이 오지 않았습니다. 네트워크 연결을 확인하거나 터미널에서 ‘" + command + "’ 명령을 실행하여 로그인되어 있는지 확인하세요."
+		case "zh-Hans":
+			return tool + " 没有给出回答。请检查网络，或在终端里运行「" + command + "」，确认已经登录。"
+		case "zh-Hant":
+			return tool + " 沒有給出回答。請檢查網路，或在終端機執行「" + command + "」，確認已經登入。"
+		}
+	}
+}
+
+// AskOutdated says "This version of {tool} is too old. Update it and ask again."
+// in the language the app shows under cx.
+func AskOutdated(cx *core.Scope, tool string) string { return For(cx).AskOutdated(tool) }
+
+// AskOutdated is the package's AskOutdated in the language of msgs.
+func (msgs Messages) AskOutdated(tool string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AskOutdated(tool))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "askOutdated", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AskOutdated; f != nil {
+					return f(tool)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "askOutdated", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AskOutdated; f != nil {
+					return f(tool)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "This version of " + msgs.arg(tool) + " is too old. Update it and ask again."
+		case "ja":
+			return "この" + tool + "はバージョンが古すぎます。アップデートしてからもう一度お試しください。"
+		case "ko":
+			return "이 " + tool + " 버전은 너무 오래되었습니다. 업데이트한 뒤 다시 시도하세요."
+		case "zh-Hans":
+			return "这个版本的 " + tool + " 太旧，请更新后再试。"
+		case "zh-Hant":
+			return "這個版本的 " + tool + " 太舊，請更新後再試。"
+		}
+	}
+}
+
+// AskMissing says "{tool} is no longer installed"
+// in the language the app shows under cx.
+func AskMissing(cx *core.Scope, tool string) string { return For(cx).AskMissing(tool) }
+
+// AskMissing is the package's AskMissing in the language of msgs.
+func (msgs Messages) AskMissing(tool string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AskMissing(tool))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "askMissing", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AskMissing; f != nil {
+					return f(tool)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "askMissing", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AskMissing; f != nil {
+					return f(tool)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(tool) + " is no longer installed"
+		case "ja":
+			return tool + "はもうインストールされていません"
+		case "ko":
+			return tool + " 도구가 더 이상 설치되어 있지 않습니다"
+		case "zh-Hans":
+			return tool + " 已经不在这台电脑上了"
+		case "zh-Hant":
+			return tool + " 已經不在這台電腦上了"
+		}
+	}
+}
+
+// AskProblem says "Couldn't start {tool}. Check that the disk isn't full."
+// in the language the app shows under cx.
+func AskProblem(cx *core.Scope, tool string) string { return For(cx).AskProblem(tool) }
+
+// AskProblem is the package's AskProblem in the language of msgs.
+func (msgs Messages) AskProblem(tool string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AskProblem(tool))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "askProblem", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AskProblem; f != nil {
+					return f(tool)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "askProblem", tool); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AskProblem; f != nil {
+					return f(tool)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Couldn't start " + msgs.arg(tool) + ". Check that the disk isn't full."
+		case "ja":
+			return tool + "を起動できません。ディスクに空きがあるか確認してください。"
+		case "ko":
+			return tool + " 도구를 시작할 수 없습니다. 디스크가 가득 차지 않았는지 확인하세요."
+		case "zh-Hans":
+			return "无法启动 " + tool + "，请检查磁盘是否已满。"
+		case "zh-Hant":
+			return "無法啟動 " + tool + "，請檢查磁碟是否已滿。"
+		}
+	}
+}
 
 // dated is lang with the hour cycle the user set, which times take.
 func (msgs Messages) dated(lang string) string {

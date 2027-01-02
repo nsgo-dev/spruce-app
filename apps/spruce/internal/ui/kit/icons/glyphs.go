@@ -102,6 +102,8 @@ var glyphs = map[string]glyph{
 	"lock": {paths: `<rect x="5" y="10.8" width="14" height="9.4" rx="2.4" fill="currentColor" fill-opacity="0.22"/><path d="M8 10.8V7.8a4 4 0 0 1 8 0v3M12 14.8v1.8"/>`},
 	// About / consequence info.
 	"info": {paths: `<circle cx="12" cy="12" r="8.8" fill="currentColor" fill-opacity="0.18"/><path d="M12 11.2v4.8M12 8.2h.01"/>`},
+	// What is this?
+	"question": {paths: `<circle cx="12" cy="12" r="8.8" fill="currentColor" fill-opacity="0.18"/><path d="M9.5 9.7a2.5 2.5 0 1 1 3.9 2.1c-.9.6-1.4 1-1.4 1.9M12 16.5h.01"/>`},
 	// CPU card.
 	"cpu": {paths: `<rect x="6.2" y="6.2" width="11.6" height="11.6" rx="2.4" fill="currentColor" fill-opacity="0.22"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1" fill="currentColor" fill-opacity="0.3"/><path d="M9.5 2.8v3.4M14.5 2.8v3.4M9.5 17.8v3.4M14.5 17.8v3.4M2.8 9.5h3.4M2.8 14.5h3.4M17.8 9.5h3.4M17.8 14.5h3.4"/>`},
 	// Memory card.

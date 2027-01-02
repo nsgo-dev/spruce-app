@@ -22,7 +22,7 @@ import (
 const largeList = `role:group "大文件"`
 
 // allCommands are the commands about what is chosen.
-var allCommands = []nav.Command{nav.CommandOpen, nav.CommandReveal, nav.CommandPreview, nav.CommandTrash, nav.CommandUp, nav.CommandCopy, nav.CommandSelectAll}
+var allCommands = []nav.Command{nav.CommandOpen, nav.CommandReveal, nav.CommandPreview, nav.CommandAsk, nav.CommandTrash, nav.CommandUp, nav.CommandCopy, nav.CommandSelectAll}
 
 // wantCommands checks that exactly the commands want can run.
 func (p *page) wantCommands(t *testing.T, when string, want ...nav.Command) {

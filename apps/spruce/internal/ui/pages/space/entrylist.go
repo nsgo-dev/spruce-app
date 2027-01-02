@@ -14,6 +14,9 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/space/locales"
 )
 
+// askWidth is the least width of a row with the 这是什么？ button; narrower ones have it in their menu alone.
+const askWidth = 380
+
 // rowHeight is a row's height, for the list's estimate.
 const rowHeight = 52
 
@@ -35,10 +38,13 @@ type EntryActions struct {
 	OnReveal     func(app.SpaceEntry)
 	OnTrash      func(e app.SpaceEntry, opener *core.Ref)
 	OnOpenParent func(app.SpaceEntry)
-	Menu         func(cx *core.Scope, e app.SpaceEntry) []desktop.MenuItem
+	// OnAsk opens 这是什么？, whose button the rows with the room for it have while Asks, for entries that can be moved.
+	OnAsk func(app.SpaceEntry)
+	Asks  func() bool
+	Menu  func(cx *core.Scope, e app.SpaceEntry) []desktop.MenuItem
 }
 
-// EntryList lists entries largest first, each with what it holds and its actions: 打开 for folders, 在访达中显示 (资源管理器) and 移到废纸篓 (回收站). An entry the page may not move keeps its button, which then says why. It is one keyboard list (base.List) that builds only the rows near the view: the arrows, Home, End and typeahead move through Selection, Return opens a folder, and the rows' buttons take no Tab stop of their own. With Checks (大文件) Selection holds any number of rows and every row that can be moved shows a checkbox for it.
+// EntryList lists entries largest first, each with what it holds and its actions: 打开 for folders, 这是什么？ where a tool can say, 在访达中显示 (资源管理器) and 移到废纸篓 (回收站). An entry the page may not move keeps its button, which then says why. It is one keyboard list (base.List) that builds only the rows near the view: the arrows, Home, End and typeahead move through Selection, Return opens a folder, and the rows' buttons take no Tab stop of their own. With Checks (大文件) Selection holds any number of rows and every row that can be moved shows a checkbox for it.
 type EntryList struct {
 	// Lang is the language of its texts.
 	Lang    string
@@ -120,6 +126,7 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 	}
 	// textWidth is the width of the column of the name and what is under it, 0 before the first layout.
 	textWidth := core.NewSignal(cx, core.Points(0))
+	rowWidth := core.NewSignal(cx, core.Points(0))
 	sub := func() string {
 		e := entry()
 		switch {
@@ -211,17 +218,29 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 			}}}})
 	}
 
-	// The two buttons stand apart, so aiming at one does not hit the other.
-	actions := core.View{Style: core.Style{Width: core.Pt(70), FlexShrink: core.NoShrink, Direction: core.Row, JustifyContent: core.JustifyEnd, Gap: 10}}
+	// 移到废纸篓 stands apart, so aiming at another button does not hit it. The column is as wide in every row, so the sizes line up.
+	asks := core.NewMemo(cx, func() bool { return l.Actions.Asks != nil && rowWidth.Get() >= askWidth && l.Actions.Asks() })
+	actions := core.View{StyleFunc: func() core.Style {
+		st := core.Style{Width: core.Pt(70), FlexShrink: core.NoShrink, Direction: core.Row, JustifyContent: core.JustifyEnd, Gap: 10}
+		if asks.Get() {
+			st.Width = core.Pt(104)
+		}
+		return st
+	}}
 	if !group {
 		trashRef := new(core.Ref)
 		names := format.In(l.Lang)
 		busy := func() bool { return l.Busy != nil && l.Busy() }
 		actions.Children = []core.Node{
-			rowButton{Glyph: "reveal", Ref: new(core.Ref),
-				Label:   func() string { return t.ShowItemIn(name(), names.FileManager()) },
-				Tip:     func() string { return t.ShowIn(names.FileManager()) },
-				OnPress: func() { l.Actions.OnReveal(entry()) }},
+			core.View{Style: core.Style{Direction: core.Row, Gap: 4}, Children: []core.Node{
+				core.Show{When: func() bool { return asks.Get() && entry().Locked.IsZero() }, Then: func(*core.Scope) core.Node {
+					return rowButton{Glyph: "question", Ref: new(core.Ref), TestID: "ask-entry", Label: func() string { return t.WhatIsItem(name()) }, Tip: t.WhatIsThis, OnPress: func() { l.Actions.OnAsk(entry()) }}
+				}},
+				rowButton{Glyph: "reveal", Ref: new(core.Ref),
+					Label:   func() string { return t.ShowItemIn(name(), names.FileManager()) },
+					Tip:     func() string { return t.ShowIn(names.FileManager()) },
+					OnPress: func() { l.Actions.OnReveal(entry()) }},
+			}},
 			rowButton{Glyph: "trash", Ref: trashRef,
 				Label: func() string { return t.MoveItemToTrash(name(), names.Trash()) },
 				Tip: func() string {
@@ -253,7 +272,7 @@ func entryRowOf(cx *core.Scope, kind app.SpaceKind, entry func() app.SpaceEntry,
 			Style: core.Style{FlexShrink: core.NoShrink, MinWidth: core.Pt(76), TextAlign: core.TextAlignRight, FontFamily: kit.FontSans(), FontSize: kit.FontSmall,
 				FontVariant: core.FontTabularNums, Color: pal.TextMuted}}
 	}
-	row := core.View{OnContextMenu: menu, Tooltip: core.Dynamic(func(*core.Scope) core.Node {
+	row := core.View{OnContextMenu: menu, OnLayout: func(b core.Bounds) { rowWidth.Set(b.Size.Width) }, Tooltip: core.Dynamic(func(*core.Scope) core.Node {
 		if p := entry().Path; p != "" {
 			return kit.TooltipOf(pal, p)
 		}
@@ -322,12 +341,13 @@ type rowButton struct {
 	Dimmed  func() bool
 	OnPress func()
 	Ref     *core.Ref
+	TestID  string
 }
 
 // Render implements core.Node.
 func (b rowButton) Render(cx *core.Scope) core.Node {
 	pal := kit.PaletteOf(cx)
-	return core.View{Role: core.RoleButton, LabelFunc: b.Label, Ref: b.Ref, NoFocus: true,
+	return core.View{Role: core.RoleButton, LabelFunc: b.Label, Ref: b.Ref, TestID: b.TestID, NoFocus: true,
 		Tooltip: core.Dynamic(func(*core.Scope) core.Node { return kit.TooltipOf(pal, b.Tip()) }),
 		StyleFunc: func() core.Style {
 			st := core.Style{Width: core.Pt(30), Height: core.Pt(30), FlexShrink: core.NoShrink, CornerRadius: 15, AlignItems: core.AlignCenter,

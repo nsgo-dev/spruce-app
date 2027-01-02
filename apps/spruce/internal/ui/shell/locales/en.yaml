@@ -23,6 +23,9 @@ menuOpen: "Open"
 menuPreview:
   message: "Quick Look"
   description: "Shows a file in macOS's Quick Look."
+menuAsk:
+  message: "What is this?"
+  description: "Opens the dialog in which an AI tool explains the folder or file chosen."
 menuUp:
   message: "Enclosing folder"
   description: "Goes to the folder that holds the one shown, as Finder names it."

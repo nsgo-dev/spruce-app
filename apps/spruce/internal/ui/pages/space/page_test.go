@@ -36,6 +36,8 @@ type page struct {
 	shown  *core.Signal[bool]
 	// root is the test root's scope, for calls a store needs one for (an undo the shell's toast would start).
 	root *core.Scope
+	// ask is nil where nothing can be asked.
+	ask space.Asker
 }
 
 // start mounts the page on svc and store fakes holding the fixture's disks and folders. The page sits behind a switch (shown), so a test can leave it.
@@ -54,7 +56,7 @@ func mount(t *testing.T, p *page, shown bool, opts ...nsgotest.Option) *page {
 		p.stores = storefake.Provide(cx, p.fakes.Deps())
 		p.nav = nav.NewNavigator(cx, nav.Space)
 		nav.Key.Provide(cx, p.nav)
-		space.Provide(cx, space.Deps{Space: p.svc, Files: p.files})
+		space.Provide(cx, space.Deps{Space: p.svc, Files: p.files, Ask: p.ask})
 		// The shell's toast raises a page's footer.
 		kit.ToastShownKey.Provide(cx, func() bool { return p.stores.Toasts.Current() != nil })
 		p.shown = core.NewSignal(cx, shown)

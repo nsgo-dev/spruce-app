@@ -126,6 +126,7 @@ const (
 	textMenuQuit
 	textMenuOpen
 	textMenuPreview
+	textMenuAsk
 	textMenuUp
 	textMenuTrash
 	textMenuQuitProcess
@@ -194,6 +195,7 @@ var keyOfText = [numTexts]string{
 	"menuQuit",
 	"menuOpen",
 	"menuPreview",
+	"menuAsk",
 	"menuUp",
 	"menuTrash",
 	"menuQuitProcess",
@@ -260,6 +262,7 @@ Settings…
 Quit Spruce
 Open
 Quick Look
+What is this?
 Enclosing folder
 Move to Trash
 Quit process…
@@ -326,6 +329,7 @@ var textsJa = i18n.NewTextLines(`
 Spruceを終了
 開く
 クイックルック
+これは何？
 内包しているフォルダ
 ゴミ箱に移動
 プロセスを終了…
@@ -392,6 +396,7 @@ var textsKo = i18n.NewTextLines(`
 Spruce 종료
 열기
 훑어보기
+이게 무엇인가요?
 상위 폴더
 휴지통으로 옮기기
 프로세스 종료…
@@ -458,6 +463,7 @@ var textsZhHans = i18n.NewTextLines(`
 退出 Spruce
 打开
 快速查看
+这是什么？
 上层文件夹
 移到废纸篓
 退出进程…
@@ -524,6 +530,7 @@ var textsZhHant = i18n.NewTextLines(`
 結束 Spruce
 打開
 快速查看
+這是什麼？
 上層資料夾
 移到垃圾桶
 結束處理程序…
@@ -878,6 +885,15 @@ func MenuPreview(cx *core.Scope) string { return textFor(cx, textMenuPreview) }
 
 // MenuPreview is the package's MenuPreview in the language of msgs.
 func (msgs Messages) MenuPreview() string { return msgs.text(textMenuPreview) }
+
+// MenuAsk says "What is this?"
+// in the language the app shows under cx.
+//
+// Opens the dialog in which an AI tool explains the folder or file chosen.
+func MenuAsk(cx *core.Scope) string { return textFor(cx, textMenuAsk) }
+
+// MenuAsk is the package's MenuAsk in the language of msgs.
+func (msgs Messages) MenuAsk() string { return msgs.text(textMenuAsk) }
 
 // MenuUp says "Enclosing folder"
 // in the language the app shows under cx.

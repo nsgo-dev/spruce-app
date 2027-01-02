@@ -8,8 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
 	"spruce/apps/spruce/internal/app"
 	"spruce/apps/spruce/internal/engine/advice"
+	"spruce/apps/spruce/internal/engine/askai"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/growth"
 	"spruce/apps/spruce/internal/engine/maintenance"
@@ -19,6 +23,7 @@ import (
 	"spruce/apps/spruce/internal/ui/pages/space/spacefake"
 	"spruce/apps/spruce/internal/ui/shell"
 	"spruce/apps/spruce/internal/ui/store/storefake"
+	"spruce/apps/spruce/internal/ui/testlang"
 )
 
 // TestScreensSpace shows the 空间透视 page before a scan, scanning a disk and a folder, with the results of a home folder of 302 cells, the list searched, a row and its cell marked, scanning them again in place, on the 大文件 tab with files chosen and searched, and asking before a move to the Trash, for comparison with the design.
@@ -138,6 +143,87 @@ func TestScreensSpace(t *testing.T) {
 	a.Screenshot("space-confirm")
 	a.Press("id:confirm-cancel")
 	a.WaitForGone("id:trash-confirm", wait)
+}
+
+// TestScreensSpaceAsk shows 这是什么？ on the 大文件 tab: what is sent, the wait, an answer and a failure, and in words a third longer in the smallest window.
+func TestScreensSpaceAsk(t *testing.T) {
+	const wait = 10 * time.Second
+	docker := spacefake.ISO
+	docker.Path, docker.Name, docker.Size = spacefake.Home+"/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw", "Docker.raw", 62e9
+	docker.ModTime = time.Now().Add(-3 * 24 * time.Hour)
+	release := make(chan error)
+	asker := &spacefake.Asker{Installed: []askai.Tool{{ID: "claude", Name: "Claude"}, {ID: "codex", Name: "Codex"}, {ID: "agy", Name: "Antigravity"}},
+		OnAsk: func(string, askai.Question) (askai.Answer, error) {
+			return askai.Answer{Owner: "Docker Desktop", What: "Docker 的虚拟磁盘，存放所有镜像、容器、数据卷和构建缓存。", Consequence: "镜像可以重新下载，容器和数据卷里的数据会永久丢失。", Verdict: askai.VerdictLost}, <-release
+		}}
+	open := func(a *nsgotest.App) {
+		a.WaitFor("id:tab-large", wait)
+		a.Press("id:tab-large")
+		a.WaitFor(`id:space-large >> text:"Docker.raw"`, wait)
+		a.Settle()
+	}
+	service := func(large ...app.SpaceEntry) *spacefake.Service {
+		svc := spacefake.Crowded(time.Now().Add(-3 * time.Minute))
+		svc.Large = large
+		return svc
+	}
+	fakes := storefake.New(t.TempDir())
+	a := screensApp(t, fakes, shell.Deps{Space: space.Deps{Space: service(docker, spacefake.ISO, spacefake.Data), Files: &spacefake.Files{}, Ask: asker}}, "space")
+	a.WaitFor("id:ask-entry >> nth=0", wait)
+	a.Settle()
+	a.Screenshot("space-ask-map")
+	open(a)
+	a.Screenshot("space-ask-row")
+	a.Press(`role:button "Docker.raw 是什么？"`)
+	a.WaitFor("id:ask-dialog", wait)
+	a.Advance(time.Second)
+	a.Settle()
+	a.Screenshot("space-ask")
+	a.Press("id:ask-send")
+	a.WaitUntil(wait, func() bool { return a.Find("id:ask-send").Props.Busy })
+	a.Screenshot("space-ask-busy")
+	release <- nil
+	a.WaitFor("id:ask-answer", wait)
+	a.Advance(time.Second)
+	a.Settle()
+	a.Screenshot("space-ask-answer")
+	a.Press("id:ask-tool-codex")
+	a.WaitFor("id:ask-send", wait)
+	a.Press("id:ask-send")
+	release <- askai.ErrNoAnswer
+	a.WaitFor("text:/Codex 没有给出回答/", wait)
+	a.Screenshot("space-ask-failed")
+
+	deps := shell.Deps{Stores: storefake.New(t.TempDir()).Deps(), Space: space.Deps{Space: service(docker), Files: &spacefake.Files{}, Ask: asker}}
+	dark := testlang.StartApp(t, shell.App(deps), nsgotest.Size(1280, 820), wallNow, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Dark: true}))
+	dark.WaitFor("id:nav-space", wait)
+	dark.Press("id:nav-space")
+	open(dark)
+	dark.Press("id:ask-entry")
+	dark.WaitFor("id:ask-send", wait)
+	dark.Press("id:ask-send")
+	release <- nil
+	dark.WaitFor("id:ask-answer", wait)
+	dark.Advance(time.Second)
+	dark.Settle()
+	dark.Screenshot("space-ask-dark")
+
+	for _, lang := range []string{"en", "en-XA"} {
+		b := smallestApp(t, lang, storefake.New(t.TempDir()), shell.Deps{Space: space.Deps{Space: service(docker), Files: &spacefake.Files{}, Ask: asker}}, "space")
+		b.WaitFor("id:space-list", wait)
+		wantTextsInside(t, b, lang+" the folders")
+		b.Screenshot("space-ask-map-" + lang)
+		open(b)
+		wantTextsInside(t, b, lang+" the large files")
+		b.Press("id:ask-entry")
+		b.WaitFor("id:ask-send", wait)
+		wantTextsInside(t, b, lang+" the question")
+		b.Press("id:ask-send")
+		release <- nil
+		b.WaitFor("id:ask-answer", wait)
+		wantTextsInside(t, b, lang+" the answer")
+		b.Screenshot("space-ask-" + lang)
+	}
 }
 
 // TestScreensSpaceDenied shows the results of a scan that could not read some folders, without Full Disk Access.

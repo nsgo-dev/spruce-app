@@ -21,7 +21,7 @@ func (p *page) wantCommands(t *testing.T, when string, want ...nav.Command) {
 	t.Helper()
 	p.Settle()
 	var can []nav.Command
-	for _, c := range []nav.Command{nav.CommandOpen, nav.CommandReveal, nav.CommandPreview, nav.CommandTrash, nav.CommandUp, nav.CommandCopy, nav.CommandSelectAll} {
+	for _, c := range []nav.Command{nav.CommandOpen, nav.CommandReveal, nav.CommandPreview, nav.CommandAsk, nav.CommandTrash, nav.CommandUp, nav.CommandCopy, nav.CommandSelectAll} {
 		if p.nav.Commands().Can(c) {
 			can = append(can, c)
 		}

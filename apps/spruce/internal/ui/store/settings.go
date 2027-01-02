@@ -80,6 +80,25 @@ func (s *Settings) Save(next settings.AppSettings, done func(saved settings.AppS
 		})
 }
 
+// Change stores what edit makes of the settings the service holds when its turn comes, for a choice made in passing on another page: a Save from Value there would put back what it does not show, such as a login item changed in System Settings since. Value follows once it is stored; a choice that cannot be stored is dropped.
+func (s *Settings) Change(edit func(*settings.AppSettings)) {
+	s.seq++
+	seq := s.seq
+	s.write(nil, func() (settings.AppSettings, error) {
+		next := s.svc.Get()
+		edit(&next)
+		return s.svc.Update(next)
+	}, func(saved settings.AppSettings, err error) {
+		if errors.Is(err, app.ErrSettingsReloaded) {
+			s.reloads++
+			s.stale = saved
+		}
+		if seq == s.seq {
+			s.value.Set(saved)
+		}
+	})
+}
+
 // Reload reads the settings again, as they were stored or changed outside Spruce (the login item, which the user may allow in System Settings). What is read while a Save or a Reset is on its way may be older than the user's choice and would undo it on the page for a moment, so it is not shown: the settings are read again once the writes have answered.
 func (s *Settings) Reload() {
 	if s.writing || s.reading {

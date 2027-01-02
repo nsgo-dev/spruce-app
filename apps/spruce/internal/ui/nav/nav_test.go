@@ -242,19 +242,19 @@ func TestSelectionCommandsAreTheNewestPagesOwn(t *testing.T) {
 	var did []Command
 	run := func(c Command) func() { return func() { did = append(did, c) } }
 	first := root.Child()
-	UseCommands(first, Commands{Open: run(CommandOpen), Reveal: run(CommandReveal), Preview: run(CommandPreview), Trash: run(CommandTrash),
+	UseCommands(first, Commands{Open: run(CommandOpen), Reveal: run(CommandReveal), Preview: run(CommandPreview), Ask: run(CommandAsk), Trash: run(CommandTrash),
 		Up: run(CommandUp), Copy: run(CommandCopy), SelectAll: run(CommandSelectAll), Can: func(c Command) bool { return c != CommandTrash }})
 	second := root.Child()
 	UseCommands(second, Commands{Reveal: func() {}})
-	if c := n.Commands(); c.Reveal == nil || c.Open != nil || c.Preview != nil || c.Trash != nil || c.Up != nil || c.Copy != nil || c.SelectAll != nil || c.Can != nil {
+	if c := n.Commands(); c.Reveal == nil || c.Open != nil || c.Preview != nil || c.Ask != nil || c.Trash != nil || c.Up != nil || c.Copy != nil || c.SelectAll != nil || c.Can != nil {
 		t.Errorf("the newest page has only Reveal, got %+v", c)
 	}
 	second.Dispose()
 	c := n.Commands()
-	for _, f := range []func(){c.Open, c.Reveal, c.Preview, c.Trash, c.Up, c.Copy, c.SelectAll} {
+	for _, f := range []func(){c.Open, c.Reveal, c.Preview, c.Ask, c.Trash, c.Up, c.Copy, c.SelectAll} {
 		f()
 	}
-	if want := []Command{CommandOpen, CommandReveal, CommandPreview, CommandTrash, CommandUp, CommandCopy, CommandSelectAll}; !slices.Equal(did, want) {
+	if want := []Command{CommandOpen, CommandReveal, CommandPreview, CommandAsk, CommandTrash, CommandUp, CommandCopy, CommandSelectAll}; !slices.Equal(did, want) {
 		t.Errorf("ran %v, want %v", did, want)
 	}
 	if c.Can(CommandTrash) || !c.Can(CommandOpen) {

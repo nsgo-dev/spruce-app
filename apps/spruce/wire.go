@@ -16,6 +16,7 @@ import (
 	"github.com/shirou/gopsutil/v4/disk"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/askai"
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/devjunk"
 	"spruce/apps/spruce/internal/engine/elevate"
@@ -226,6 +227,7 @@ func wire(e env) (shell.Deps, error) {
 	app.SetUninstallLedger(uninstaller, ledger)
 	spaceSvc := app.NewSpace(e.home, settingsStore.Get, trash.System(), historyStore, e.log, activity)
 	app.SetSpaceLedger(spaceSvc, ledger)
+	asker := askai.New(e.runner, e.home, e.log)
 	version := appVersion()
 	settingsSvc := app.NewSettings(settingsStore, loginitem.New(appID), e.log, version, e.dataDir)
 
@@ -291,7 +293,7 @@ func wire(e env) (shell.Deps, error) {
 		DevJunk:     uidevjunk.Deps{Files: files},
 		Installers:  uiinstallers.Deps{Files: files},
 		Uninstall:   uiuninstall.Deps{Uninstall: uninstaller, Files: files, Home: e.home},
-		Space:       uispace.Deps{Space: spaceSvc, Files: files},
+		Space:       uispace.Deps{Space: spaceSvc, Files: files, Ask: asker},
 		Maintenance: uimaintenance.Deps{Maintenance: maint},
 		Health:      uihealth.Deps{Sysinfo: vitalsSvc, Runner: e.runner, Quit: procaction.Quit, Icon: installedApps.ProcessIcon, Reveal: files.Reveal},
 		History:     uihistory.Deps{Catalog: maint, Files: files, Home: e.home},
@@ -307,6 +309,11 @@ func wire(e env) (shell.Deps, error) {
 				app.FollowSettings(ctx, settingsStore, monitor, historyStore, ledger, e.log)
 			},
 			overview.Run,
+			// A question still running ends with the page that asked it; its tool is given the time to stop.
+			func(ctx context.Context) {
+				<-ctx.Done()
+				asker.Wait()
+			},
 		},
 		DataDir:  e.dataDir,
 		LogsDir:  e.logsDir,

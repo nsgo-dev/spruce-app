@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"spruce/apps/spruce/internal/app"
+	"spruce/apps/spruce/internal/engine/askai"
 	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/ui/async"
 	"spruce/apps/spruce/internal/ui/format"
@@ -95,6 +96,8 @@ type State struct {
 	done chan struct{}
 	// place is where the results were left (the open folder and the tab), so the next showing of a scan of the same location opens there.
 	place place
+	// answers are what the tools said since the app started (Ask); only the engine goroutine touches them.
+	answers map[askKey]askai.Answer
 	// undo is what of the page's moves to the Trash outlives the page, kept with the service (undoWatchFor).
 	undo *undoWatch
 }
@@ -145,7 +148,7 @@ func undoWatchFor(svc Service) *undoWatch {
 
 // NewState makes the controller in cx and asks the service for the scan it keeps. A scan lives as long as cx: the app's scope through Provide, the page's when the page has no State provided.
 func NewState(cx *core.Scope, svc Service) *State {
-	s := &State{cx: cx, ctx: cx.Context(), svc: svc,
+	s := &State{cx: cx, ctx: cx.Context(), svc: svc, answers: map[askKey]askai.Answer{},
 		Loaded:   core.NewSignal(cx, false),
 		Current:  core.NewSignalFunc[*app.SpaceSummary](cx, nil, nil),
 		Picking:  core.NewSignal(cx, false),

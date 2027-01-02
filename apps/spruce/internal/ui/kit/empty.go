@@ -54,7 +54,9 @@ type ErrorLine struct {
 // Render implements core.Node.
 func (e ErrorLine) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
-	return core.Show{When: func() bool { return e.Text != nil && e.Text() != "" }, Then: func(*core.Scope) core.Node {
+	return core.Show{When: func() bool { return e.Text != nil && e.Text() != "" }, Then: func(cx *core.Scope) core.Node {
+		// A live region speaks when its text changes, not as it mounts with it.
+		cx.Announce(core.Untracked(cx, e.Text))
 		return Appear{Entrance: EnterFade, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: []core.Node{
 			core.Text{ContentFunc: e.Text, LiveRegion: core.LiveRegionPolite, TestID: e.TestID, Role: core.RoleAlert,
 				Style: core.Style{FontFamily: FontSans(), FontSize: FontBody, LineHeightMultiple: 1.5, Color: p.Warning}}}}
