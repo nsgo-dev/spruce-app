@@ -95,6 +95,22 @@ func TestCommandLineDetection(t *testing.T) {
 	}
 }
 
+func TestEnsureWorkingDirFallsBackToExecutableDir(t *testing.T) {
+	exeDir := t.TempDir()
+	var got string
+	getwd := func() (string, error) { return "", errors.New("working directory was removed") }
+	chdir := func(path string) error {
+		got = path
+		return nil
+	}
+	if err := ensureWorkingDirWith(filepath.Join(exeDir, "Spruce.exe"), getwd, chdir); err != nil {
+		t.Fatal(err)
+	}
+	if got != exeDir {
+		t.Fatalf("working directory = %q, want %q", got, exeDir)
+	}
+}
+
 // interruptChildEnv makes TestInterruptChild act as the command line's process for TestInterruptContext.
 const interruptChildEnv = "SPRUCE_TEST_INTERRUPT_CHILD"
 

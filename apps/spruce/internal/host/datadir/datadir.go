@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 // name is the folder's name under the user's config folder.
@@ -14,7 +15,14 @@ const name = "Spruce"
 func Path() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("datadir: %w", err)
+		if runtime.GOOS != "windows" {
+			return "", fmt.Errorf("datadir: find configuration root: %w", err)
+		}
+		home, homeErr := os.UserHomeDir()
+		if homeErr != nil {
+			return "", fmt.Errorf("datadir: find configuration root (AppData): %w; find home directory: %v", err, homeErr)
+		}
+		base = filepath.Join(home, "AppData", "Roaming")
 	}
 	return filepath.Join(base, name), nil
 }
@@ -26,7 +34,7 @@ func Ensure() (string, error) {
 		return "", err
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("datadir: %w", err)
+		return "", fmt.Errorf("datadir: create %q: %w", dir, err)
 	}
 	return dir, nil
 }

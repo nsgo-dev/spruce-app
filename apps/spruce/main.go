@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -126,7 +127,16 @@ func main() {
 
 // runApp runs the app until it quits. Everything it logs goes to the log file and to stderr.
 func runApp(runner execx.Runner, tasks []maintenance.TaskImpl) {
+	e, err := locate()
+	if err != nil {
+		// There is no logger yet because its directory is one of the paths being located.
+		nsgo.Run(shell.StartupFailure(err, ""), nsgo.Fonts(fonts...), nsgo.WindowSize(shell.FailureWidth, shell.FailureHeight))
+		return
+	}
 	logsDir := core.AppDirs(appID).Logs
+	if logsDir == "" {
+		logsDir = filepath.Join(e.dataDir, "logs")
+	}
 	file := logfile.New(logsDir, os.Stderr)
 	defer file.Close()
 	// The file goes first: io.MultiWriter ends at the first writer that fails, and Spruce.exe, a GUI program, has no stderr.
@@ -144,11 +154,6 @@ func runApp(runner execx.Runner, tasks []maintenance.TaskImpl) {
 		nsgo.Run(s.failure(err, dir), append(base, nsgo.WindowSize(shell.FailureWidth, shell.FailureHeight))...)
 	}
 
-	e, err := locate()
-	if err != nil {
-		fail(err, "")
-		return
-	}
 	e.logsDir, e.runner, e.tasks, e.log = logsDir, runner, tasks, logger
 
 	opts := append(base, nsgo.WindowSize(1280, 820), nsgo.WindowConstraints(core.WindowConstraints{MinWidth: 960, MinHeight: 680}))
@@ -211,15 +216,34 @@ func locate() (env, error) {
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
 		return env{}, err
 	}
+	if err := ensureWorkingDir(exe); err != nil {
+		return env{}, err
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return env{}, err
+		return env{}, fmt.Errorf("locate user home directory: %w", err)
 	}
 	dataDir, err := datadir.Path()
 	if err != nil {
-		return env{}, err
+		return env{}, fmt.Errorf("locate data directory: %w", err)
 	}
 	return env{home: home, dataDir: dataDir, exe: exe}, nil
+}
+
+// ensureWorkingDir repairs a stale working directory before NSGo starts. Explorer, a login entry or an installer can launch Spruce with a working directory that was removed during an upgrade. NSGo touches the working directory before it calls the app function, so waiting for s.open would leave the user with only Windows' generic path error.
+func ensureWorkingDir(exe string) error {
+	return ensureWorkingDirWith(exe, os.Getwd, os.Chdir)
+}
+
+func ensureWorkingDirWith(exe string, getwd func() (string, error), chdir func(string) error) error {
+	if _, err := getwd(); err == nil {
+		return nil
+	}
+	fallback := filepath.Dir(exe)
+	if err := chdir(fallback); err != nil {
+		return fmt.Errorf("working directory is unavailable; could not use executable directory %q: %w", fallback, err)
+	}
+	return nil
 }
 
 // wireApp is wire with what only the app itself has.
@@ -263,7 +287,7 @@ func (s *session) open(e env) func(app *core.Scope) {
 		}
 		deps, err := wireApp(e)
 		if err != nil {
-			nsgo.SetMainView(app, s.failure(err, ""))
+			nsgo.SetMainView(app, s.failure(fmt.Errorf("wire app using data directory %q: %w", e.dataDir, err), ""))
 			return
 		}
 		refreshLoginItem(s.log)

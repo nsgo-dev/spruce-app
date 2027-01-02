@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -65,5 +66,24 @@ func TestEnsureFailsWhereNoFolderFits(t *testing.T) {
 	}
 	if dir, err := Ensure(); err == nil {
 		t.Errorf("Ensure = %q over a file", dir)
+	}
+}
+
+func TestPathFallsBackToUserProfileWhenAppDataIsUnset(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows environment fallback")
+	}
+	base := t.TempDir()
+	t.Setenv("AppData", "")
+	t.Setenv("USERPROFILE", base)
+	t.Setenv("HOME", "")
+
+	dir, err := Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(base, "AppData", "Roaming", "Spruce")
+	if dir != want {
+		t.Fatalf("Path = %q, want %q", dir, want)
 	}
 }
