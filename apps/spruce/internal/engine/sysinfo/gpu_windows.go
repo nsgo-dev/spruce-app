@@ -154,7 +154,7 @@ func (q *gpuQuery) open() error {
 			err = pdhCall(pdhAddEnglishCounter, query, uintptr(unsafe.Pointer(name)), 0, uintptr(unsafe.Pointer(counter)))
 		}
 		if err != nil {
-			pdhCloseQuery.Call(query)
+			_ = pdhCall(pdhCloseQuery, query)
 			return err
 		}
 	}
