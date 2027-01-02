@@ -53,6 +53,7 @@ func TestReadGPU(t *testing.T) {
 	if g.UtilizationPercent < 0 || g.UtilizationPercent > 100 || len(g.Engines) == 0 {
 		t.Errorf("reading %+v", g)
 	}
+	t.Logf("graphics card %q", g.Model)
 }
 
 func TestGPUUse(t *testing.T) {
@@ -71,5 +72,13 @@ func TestGPUUse(t *testing.T) {
 	}
 	if gpuUse(nil) != nil {
 		t.Error("no instances read as an idle GPU")
+	}
+}
+
+func TestHardwareBus(t *testing.T) {
+	for device, want := range map[string]bool{`PCI\VEN_1002&DEV_73BF`: true, `pci\ven_8086&dev_a780`: true, `ACPI\VEN_QCOM&DEV_0C36`: true, "RdpIdd_IndirectDisplay": false, `ROOT\BasicDisplay`: false, "": false} {
+		if got := hardwareBus(device); got != want {
+			t.Errorf("%q on a hardware bus: %v, want %v", device, got, want)
+		}
 	}
 }

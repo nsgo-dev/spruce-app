@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/msg"
@@ -120,6 +121,7 @@ func (q *gpuQuery) read(ctx context.Context) (*GPUStats, error) {
 	if g == nil {
 		return nil, pdhNoData
 	}
+	g.Model = gpuModel()
 	for counter, total := range map[uintptr]*uint64{q.dedicated: &g.MemoryInUse, q.share: &g.SharedMemory} {
 		adapters, err := counterValues(counter)
 		if err != nil {
@@ -170,6 +172,41 @@ func (q *gpuQuery) collect() error {
 	return nil
 }
 
+// gpuModel names the graphics card, and is empty with several: the use is that of whichever is busiest, so no single name fits.
+var gpuModel = sync.OnceValue(func() string {
+	const class = `SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}`
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, class, registry.ENUMERATE_SUB_KEYS)
+	if err != nil {
+		return ""
+	}
+	defer k.Close()
+	adapters, _ := k.ReadSubKeyNames(-1)
+	var cards []string
+	for _, adapter := range adapters {
+		a, err := registry.OpenKey(k, adapter, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		name, _, _ := a.GetStringValue("DriverDesc")
+		device, _, _ := a.GetStringValue("MatchingDeviceId")
+		a.Close()
+		// Remote desktops and virtual screens have an adapter too, on no hardware bus.
+		if name = strings.TrimSpace(name); name != "" && hardwareBus(device) && !slices.Contains(cards, name) {
+			cards = append(cards, name)
+		}
+	}
+	if len(cards) != 1 {
+		return ""
+	}
+	return cards[0]
+})
+
+func hardwareBus(device string) bool {
+	bus, _, _ := strings.Cut(strings.ToUpper(device), `\`)
+	// The graphics of a Snapdragon are on the firmware's list of devices.
+	return bus == "PCI" || bus == "ACPI"
+}
+
 type counterValue struct {
 	instance string
 	value    float64
@@ -211,7 +248,7 @@ func gpuUse(instances []counterValue) *GPUStats {
 	if len(engines) == 0 {
 		return nil
 	}
-	g := &GPUStats{Model: "Windows GPU"}
+	g := &GPUStats{}
 	byType := map[string]float64{}
 	for id, v := range engines {
 		_, name, ok := strings.Cut(id, "engtype_")
