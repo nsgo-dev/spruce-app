@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.16.2 - 2027-01-02
+
+### Fixes
+
+- Let the bars of the panels reach the left edge
+
 ## 0.16.1 - 2027-01-02
 
 ### Fixes
