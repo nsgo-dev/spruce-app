@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.19.2 - 2027-01-02
+
+### Fixes
+
+- Name the graphics card on Windows
+
 ## 0.19.1 - 2027-01-02
 
 ### Fixes
