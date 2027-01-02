@@ -50,7 +50,7 @@ func TestApplicationMenu(t *testing.T) {
 		}
 	}
 	// The commands on the page's items have their keys too, none of which another item of the menu takes.
-	for label, key := range map[string]string{"打开": "mod+o", "在访达中显示": "mod+shift+r", "快速查看": "mod+y"} {
+	for label, key := range map[string]string{"打开": "mod+o", "在访达中显示": "mod+shift+r", "快速查看": "mod+y", "这是什么？": "mod+i"} {
 		if it := item(t, menu, "操作", label); it.Shortcut != key || it.When != core.MenuNotEditing {
 			t.Errorf("%s: %+v", label, it)
 		}
@@ -202,7 +202,7 @@ func TestApplicationMenuOnWindowsHasOnlyItsOwnShortcuts(t *testing.T) {
 		}
 	}
 	walk(applicationMenu("zh-Hans", menuState{nav: nav.NewNavigator(root, nav.Overview), away: inSight}))
-	want := []string{"mod+,", "mod+q", "mod+o", "mod+shift+r", "mod+up", "mod+backspace", "mod+r", "mod+f", "mod+1", "mod+2", "mod+3", "mod+4", "mod+5", "mod+6", "mod+7", "mod+8", "mod+9", "mod+shift+h", "mod+["}
+	want := []string{"mod+,", "mod+q", "mod+o", "mod+shift+r", "mod+i", "mod+up", "mod+backspace", "mod+r", "mod+f", "mod+1", "mod+2", "mod+3", "mod+4", "mod+5", "mod+6", "mod+7", "mod+8", "mod+9", "mod+shift+h", "mod+["}
 	if !slices.Equal(keys, want) {
 		t.Errorf("shortcuts on Windows %v, want %v", keys, want)
 	}
@@ -247,7 +247,7 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 		can = core.NewSignal(app, true)
 		run := func(name string) func() { return func() { ran = append(ran, name) } }
 		app.SetMainView(func(cx *core.Scope) core.Node {
-			nav.UseCommands(cx, nav.Commands{Open: run("open"), Reveal: run("reveal"), Up: run("up"), Trash: run("trash"), Quit: run("quit"), Copy: run("copy"), SelectAll: run("all"),
+			nav.UseCommands(cx, nav.Commands{Open: run("open"), Reveal: run("reveal"), Ask: run("ask"), Up: run("up"), Trash: run("trash"), Quit: run("quit"), Copy: run("copy"), SelectAll: run("all"),
 				Can: func(nav.Command) bool { return can.Get() }})
 			return core.Text{Content: "页面"}
 		})
@@ -264,7 +264,7 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 		return
 	}
 	free := menuState{nav: n, show: n.Go, away: inSight, mac: true}
-	for _, label := range []string{"打开", "在访达中显示", "上层文件夹", "移到废纸篓", "退出进程…"} {
+	for _, label := range []string{"打开", "在访达中显示", "这是什么？", "上层文件夹", "移到废纸篓", "退出进程…"} {
 		it := item(t, applicationMenu("zh-Hans", free), "操作", label)
 		if it.Disabled || it.When != core.MenuNotEditing {
 			t.Errorf("%s: %+v", label, it)
@@ -275,7 +275,7 @@ func TestMenuActsOnThePagesSelection(t *testing.T) {
 	copied, all := roles(free)
 	copied.OnSelect()
 	all.OnSelect()
-	if want := []string{"open", "reveal", "up", "trash", "quit", "copy", "all"}; !slices.Equal(ran, want) {
+	if want := []string{"open", "reveal", "ask", "up", "trash", "quit", "copy", "all"}; !slices.Equal(ran, want) {
 		t.Errorf("ran %q, want %q", ran, want)
 	}
 	if !item(t, applicationMenu("zh-Hans", free), "操作", "快速查看").Disabled {

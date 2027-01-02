@@ -107,7 +107,8 @@ func applicationMenu(lang string, m menuState) []desktop.MenuItem {
 		{Label: msgs.MenuActions(), Items: []desktop.MenuItem{
 			action(nav.CommandOpen, msgs.MenuOpen(), "mod+o", cmds.Open),
 			action(nav.CommandReveal, sharedlocales.In(lang).RevealIn(fileManager), "mod+shift+r", cmds.Reveal),
-			action(nav.CommandPreview, msgs.MenuPreview(), quickLook, cmds.Preview), sep,
+			action(nav.CommandPreview, msgs.MenuPreview(), quickLook, cmds.Preview),
+			action(nav.CommandAsk, msgs.MenuAsk(), "mod+i", cmds.Ask), sep,
 			action(nav.CommandUp, msgs.MenuUp(), "mod+up", cmds.Up), sep,
 			action(nav.CommandTrash, msgs.MenuTrash(), "mod+backspace", cmds.Trash),
 			action(nav.CommandQuit, msgs.MenuQuitProcess(), "", cmds.Quit),

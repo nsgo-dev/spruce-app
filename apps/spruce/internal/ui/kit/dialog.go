@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -27,8 +28,8 @@ type layer struct {
 	sidebarTip  func() string
 	label       string
 	role        core.Role
-	description string
-	initial     *core.Ref
+	description func() string
+	initial     func() *core.Ref
 	returnFocus *core.Ref
 	popup       core.Style
 	children    []core.Node
@@ -98,7 +99,9 @@ func (l layer) render(cx *core.Scope) core.Node {
 			// On macOS Ref.Focus cannot move the keyboard to a button (https://github.com/nsgo-dev/nsgo/issues/348: ItemFocus only focuses text fields on macOS), so a search field the user typed in would keep it under the layer.
 			cx.DismissKeyboard()
 			if l.initial != nil {
-				l.initial.Focus()
+				if ref := core.Untracked(cx, l.initial); ref != nil {
+					ref.Focus()
+				}
 			}
 		},
 		OnClose: func() {
@@ -112,13 +115,13 @@ func (l layer) render(cx *core.Scope) core.Node {
 			core.View{Style: sidebar, OnPress: absorb, NoFocus: true, Tooltip: tip, TestID: "sidebar-absorber"},
 			scrimView,
 		},
-		PopupStyle:               popup,
-		StartingStyle:            popupHidden,
-		Label:                    l.label,
-		Role:                     l.role,
-		AccessibilityDescription: l.description,
-		TestID:                   l.testID,
-		Children:                 append(children, l.children...),
+		PopupStyle:                   popup,
+		StartingStyle:                popupHidden,
+		Label:                        l.label,
+		Role:                         l.role,
+		AccessibilityDescriptionFunc: l.description,
+		TestID:                       l.testID,
+		Children:                     append(children, l.children...),
 	}
 }
 
@@ -162,19 +165,24 @@ func title(p Palette, s string) core.Node {
 
 // DialogAction is one of a Dialog's buttons.
 type DialogAction struct {
-	Text           string
+	Text string
+	// TextFunc, when set, replaces Text as it changes.
+	TextFunc       func() string
 	Variant        ButtonVariant
 	OnPress        func()
 	Busy, Disabled func() bool
-	// Initial takes the keyboard's focus as the dialog opens.
+	// Hidden takes the button away while it has nothing to do.
+	Hidden func() bool
+	// Initial takes the keyboard's focus as the dialog opens, and again after Busy, which took it. Of several the last one that shows does.
 	Initial bool
 	TestID  string
 }
 
-// Dialog is the app's modal card (GlassDialog): Title, Children and a row of Actions over the blurred main area. OnClose, when set, is what Escape does; without it Escape does nothing. Return presses the action marked Initial unless it is disabled or busy, except in a Danger dialog, where neither initial focus nor Return fires it so a destructive action never runs from Return. ReturnFocus takes the focus back as it closes.
+// Dialog is the app's modal card (GlassDialog): Title, Children and a row of Actions over the blurred main area. OnClose, when set, is what Escape does; without it Escape does nothing. Return presses the action Initial then unless it is disabled or busy, except in a Danger dialog, where neither initial focus nor Return fires it so a destructive action never runs from Return. Description, when set, is what a screen reader says after the title. ReturnFocus takes the focus back as it closes.
 type Dialog struct {
 	Open        func() bool
 	Title       string
+	Description func() string
 	Danger      bool
 	Children    []core.Node
 	Actions     []DialogAction
@@ -186,29 +194,50 @@ type Dialog struct {
 // Render implements core.Node.
 func (d Dialog) Render(cx *core.Scope) core.Node {
 	p := PaletteOf(cx)
-	var initial *core.Ref
-	var onReturn func()
+	refs := make([]*core.Ref, len(d.Actions))
+	first := func() (DialogAction, *core.Ref) {
+		for i, a := range slices.Backward(d.Actions) {
+			if a.Initial && !d.Danger && !is(a.Hidden) {
+				return a, refs[i]
+			}
+		}
+		return DialogAction{}, nil
+	}
+	initial := func() *core.Ref { _, ref := first(); return ref }
 	children := []core.Node{title(p, d.Title)}
 	children = append(children, d.Children...)
 	if len(d.Actions) > 0 {
 		row := make([]core.Node, len(d.Actions))
 		for i, a := range d.Actions {
-			ref := new(core.Ref)
-			if a.Initial && !d.Danger {
-				initial = ref
-				if a.OnPress != nil {
-					onReturn = func() {
-						if !is(a.Disabled) && !is(a.Busy) {
-							a.OnPress()
-						}
+			refs[i] = new(core.Ref)
+			if a.Initial && a.Busy != nil {
+				was := false
+				cx.Effect(func() {
+					busy := a.Busy()
+					if was && !busy {
+						cx.Post(func() {
+							if ref := core.Untracked(cx, initial); ref != nil && core.Untracked(cx, d.Open) {
+								ref.Focus()
+							}
+						})
 					}
-				}
+					was = busy
+				})
 			}
-			row[i] = Button{Text: a.Text, Variant: a.Variant, OnPress: a.OnPress, Busy: a.Busy, Disabled: a.Disabled, Ref: ref, Large: true, TestID: a.TestID}
+			button := Button{Text: a.Text, TextFunc: a.TextFunc, Variant: a.Variant, OnPress: a.OnPress, Busy: a.Busy, Disabled: a.Disabled, Ref: refs[i], Large: true, TestID: a.TestID}
+			row[i] = button
+			if a.Hidden != nil {
+				row[i] = core.Show{When: func() bool { return !a.Hidden() }, Then: func(*core.Scope) core.Node { return button }}
+			}
 		}
 		children = append(children, buttonRow(row...))
 	}
-	return layer{open: d.Open, onClose: d.OnClose, onReturn: onReturn, label: d.Title, initial: initial, returnFocus: d.ReturnFocus, testID: d.TestID,
+	onReturn := func() {
+		if a, _ := first(); a.OnPress != nil && !is(a.Disabled) && !is(a.Busy) {
+			a.OnPress()
+		}
+	}
+	return layer{open: d.Open, onClose: d.OnClose, onReturn: onReturn, label: d.Title, description: d.Description, initial: initial, returnFocus: d.ReturnFocus, testID: d.TestID,
 		popup: cardStyle(p, core.Symmetric(32, 40)), children: children}.render(cx)
 }
 
@@ -281,7 +310,7 @@ func (c ConfirmDialog) Render(cx *core.Scope) core.Node {
 		core.View{Style: core.Style{MaxWidth: core.Pt(380), FontSize: FontSubheading, LineHeightMultiple: 1.6, Color: p.TextNavFooter}, Children: []core.Node{message}},
 		buttons,
 	}
-	return layer{open: c.Open, onClose: onClose, onReturn: onReturn, label: c.Title, initial: initial, returnFocus: c.ReturnFocus, testID: c.TestID,
+	return layer{open: c.Open, onClose: onClose, onReturn: onReturn, label: c.Title, initial: func() *core.Ref { return initial }, returnFocus: c.ReturnFocus, testID: c.TestID,
 		popup: cardStyle(p, core.Symmetric(32, 40)), children: children}.render(cx)
 }
 
@@ -326,6 +355,7 @@ func (d DoneDialog) Render(cx *core.Scope) core.Node {
 	}
 	children = append(children, d.Children...)
 	children = append(children, buttonRow(d.Action, Button{TextFunc: textOr(cx, d.CloseLabel, locales.Messages.DialogDone), Variant: ButtonLight, Ref: closeRef, OnPress: d.OnClose, TestID: "done-close"}))
-	return layer{open: d.Open, onReturn: d.OnClose, label: d.Title, description: strings.TrimSpace(d.Big + "\n" + strings.Join(d.Lines, "\n")), initial: closeRef,
+	return layer{open: d.Open, onReturn: d.OnClose, label: d.Title, initial: func() *core.Ref { return closeRef },
+		description: func() string { return strings.TrimSpace(d.Big + "\n" + strings.Join(d.Lines, "\n")) },
 		returnFocus: d.ReturnFocus, testID: d.TestID, popup: cardStyle(p, core.Symmetric(40, 52)), children: children}.render(cx)
 }

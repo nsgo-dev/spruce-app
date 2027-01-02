@@ -203,3 +203,43 @@ deniedGrant:
   description: "Full Disk Access is the macOS permission, as System Settings names it."
 deniedGranted: "Full Disk Access is on. Scan again to count these folders"
 settingsFailed: "Couldn't open System Settings"
+
+# Asking an AI tool what an entry is.
+whatIsThis:
+  message: "What is this?"
+  description: "A menu item, a button's tooltip and the title of the dialog in which an AI tool explains a folder or file."
+whatIsItem:
+  message: "What is {name}?"
+  description: "A button's name for assistive technology."
+askFolder: "Folder"
+askFile: "File"
+askModified:
+  message: "changed {when}"
+  description: "After the kind and size of an item. {when} is a date."
+askTool:
+  message: "AI tool"
+  description: "The name of the choice between the AI tools for assistive technology."
+askPrivacy:
+  message: "This goes to {tool}. What's inside this item is never sent."
+  description: "Under the path, size and date of an item. {tool} is a product name, such as Claude."
+askClose: "Close"
+askSend: "Ask {tool}"
+askBusy: "Asking…"
+askWait: "This can take half a minute"
+askRebuilt:
+  message: "Can likely be made again"
+  description: "Beside the name of the program in an answer: what was deleted is created or downloaded again."
+askLost:
+  message: "Deleting it for good loses data"
+  description: "Beside the name of the program in an answer."
+askUnknown:
+  message: "Not clear if it can be recovered"
+  description: "Beside the name of the program in an answer: the tool is not sure."
+askCaveat: "{tool} can be wrong. Check before you delete anything."
+askTimeout: "{tool} didn't answer in time. Try again in a moment."
+askFailed:
+  message: "{tool} gave no answer. Check your connection, or run “{command}” in a terminal to see whether you are signed in."
+  description: "{command} is the name of a program."
+askOutdated: "This version of {tool} is too old. Update it and ask again."
+askMissing: "{tool} is no longer installed"
+askProblem: "Couldn't start {tool}. Check that the disk isn't full."

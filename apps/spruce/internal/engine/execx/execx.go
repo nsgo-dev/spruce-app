@@ -28,6 +28,8 @@ type Command struct {
 	Dir string
 	// Timeout, when positive, bounds this command in addition to the context passed to Run.
 	Timeout time.Duration
+	// Tree also ends the programs cmd started: when the context or Timeout stops it, for a tool that is a script around another program, and except on Windows those it leaves running when it exits by itself.
+	Tree bool
 }
 
 // String renders the command for logs and Result.Detail, e.g. "/usr/bin/qlmanage -r cache".
@@ -96,8 +98,14 @@ func (OSRunner) Run(ctx context.Context, c Command) (Output, error) {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	configure(cmd)
+	if c.Tree {
+		endTree(cmd)
+	}
 
 	err := cmd.Run()
+	if c.Tree {
+		endRest(cmd)
+	}
 	out := Output{Stdout: stdout.Bytes(), Stderr: stderr.Bytes(), ExitCode: -1}
 	if cmd.ProcessState != nil {
 		out.ExitCode = cmd.ProcessState.ExitCode()

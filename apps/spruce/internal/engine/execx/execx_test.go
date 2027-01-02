@@ -7,9 +7,11 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -37,6 +39,24 @@ func TestMain(m *testing.M) {
 				fmt.Fprintf(os.Stdout, "%s!\n", name)
 			}
 		}
+		os.Exit(0)
+	case "parent":
+		// A program around another one that holds its output open.
+		child := exec.Command(os.Args[0])
+		child.Env = append(os.Environ(), "SPRUCE_EXECX_HELPER=sleep")
+		child.Stdout = os.Stdout
+		if err := child.Run(); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	case "leave":
+		// A program that exits with another one left running, which does not hold its output.
+		child := exec.Command(os.Args[0])
+		child.Env = append(os.Environ(), "SPRUCE_EXECX_HELPER=sleep")
+		if err := child.Start(); err != nil {
+			os.Exit(1)
+		}
+		fmt.Fprint(os.Stdout, child.Process.Pid)
 		os.Exit(0)
 	case "sleep":
 		time.Sleep(time.Minute)
@@ -91,6 +111,48 @@ func TestOSRunnerTimeout(t *testing.T) {
 	if time.Since(start) > 30*time.Second {
 		t.Errorf("timeout took %v", time.Since(start))
 	}
+}
+
+// TestOSRunnerTree: with Tree the timeout ends what the program started too; a child left running would hold the output open until waitDelay.
+func TestOSRunnerTree(t *testing.T) {
+	cmd := helper(t, "parent")
+	cmd.Timeout, cmd.Tree = time.Second, true
+	start := time.Now()
+	if _, err := (OSRunner{}).Run(t.Context(), cmd); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v", err)
+	}
+	if took := time.Since(start); took >= cmd.Timeout+waitDelay {
+		t.Errorf("ending the tree took %v", took)
+	}
+}
+
+// TestOSRunnerTreeLeavesNothing: with Tree what the program leaves running ends once it has exited.
+func TestOSRunnerTreeLeavesNothing(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no group of programs")
+	}
+	cmd := helper(t, "leave")
+	cmd.Tree = true
+	out, err := OSRunner{}.Run(t.Context(), cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(string(out.Stdout))
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := os.FindProcess(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 100 {
+		if child.Signal(syscall.Signal(0)) != nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	_ = child.Kill()
+	t.Error("the program left running did not end")
 }
 
 func TestOSRunnerNotFound(t *testing.T) {

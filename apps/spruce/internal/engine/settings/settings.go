@@ -114,6 +114,8 @@ type GeneralSettings struct {
 	LowDiskAlert bool `json:"lowDiskAlert"`
 	// LowDiskGB is the low-disk threshold in GB, MinLowDiskGB to MaxLowDiskGB (default 20).
 	LowDiskGB int `json:"lowDiskGB"`
+	// AskTool is the ID of the AI tool asked what a folder is (package askai), "" for the first installed.
+	AskTool string `json:"askTool,omitempty"`
 }
 
 // HasTrayIcon reports whether the settings show an icon of Spruce in the menu bar (goos darwin) or the notification area (windows, which has the Spruce icon but no performance indicators). Other systems have none.

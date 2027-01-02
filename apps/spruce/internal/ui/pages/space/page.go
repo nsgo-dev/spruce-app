@@ -98,7 +98,7 @@ func Page(cx *core.Scope) core.Node {
 		case PhaseScanning:
 			return inLanguage(func(cx *core.Scope, lang string) core.Node { return scanningView(cx, lang, s) })
 		case PhaseResults:
-			return core.Func(func(cx *core.Scope) core.Node { return resultsPhase(cx, s, deps.Files) })
+			return core.Func(func(cx *core.Scope) core.Node { return resultsPhase(cx, s, deps) })
 		}
 		return core.Group{}
 	})
@@ -233,7 +233,7 @@ func scanningOf(cx *core.Scope, lang string, s *State, name string) core.Node {
 }
 
 // resultsPhase is the page after a scan: why a scan failed, if one did, and the scan's results. One controller shows the location's results while the page does; a newer scan of the location moves it onto that scan where it was (Results.Rescanned), and while that scan runs the results stay.
-func resultsPhase(cx *core.Scope, s *State, files Files) core.Node {
+func resultsPhase(cx *core.Scope, s *State, deps Deps) core.Node {
 	stores := store.Use(cx)
 	moves := Moves{Undo: func() bool { return stores.Overview.State().CanUndo }, Bump: stores.Trash.Bump, Toast: stores.Toasts.Show}
 	scanID := core.NewMemo(cx, func() string {
@@ -251,7 +251,7 @@ func resultsPhase(cx *core.Scope, s *State, files Files) core.Node {
 				return core.Group{}
 			}
 			return core.Func(func(cx *core.Scope) core.Node {
-				r := NewResults(cx, s, core.Untracked(cx, summary), files, moves)
+				r := NewResults(cx, s, core.Untracked(cx, summary), deps.Files, moves, newAsk(cx, deps.Ask, stores.Settings, s.answers))
 				s.results.Set(r)
 				cx.Cleanup(func() { s.results.Set(nil) })
 				cx.Effect(func() {
@@ -308,6 +308,8 @@ func resultsView(cx *core.Scope, lang string, r *Results, summary func() app.Spa
 			r.RequestTrash(e)
 		},
 		OnOpenParent: r.OpenParent,
+		OnAsk:        r.AskAbout,
+		Asks:         r.Ask.Installed,
 		Menu: func(cx *core.Scope, e app.SpaceEntry) []desktop.MenuItem {
 			*opener = core.Ref{}
 			return r.Menu(cx, e)
@@ -353,6 +355,7 @@ func resultsView(cx *core.Scope, lang string, r *Results, summary func() app.Spa
 	}
 	cmds.Open, cmds.Reveal, cmds.Up, cmds.Trash, cmds.SelectAll = run(r.OpenChosen), run(r.RevealChosen), up, trashChosen, run(r.SelectAll)
 	cmds.Preview = run(func() { r.Preview(r.ChosenRows()...) })
+	cmds.Ask = run(r.AskChosen)
 	cmds.Copy = run(func() { r.Copy(r.ChosenRows()...) })
 	cmds.Can = func(c nav.Command) bool { return free() && r.Can(c) }
 	nav.UseCommands(cx, cmds)
@@ -363,7 +366,14 @@ func resultsView(cx *core.Scope, lang string, r *Results, summary func() app.Spa
 		}
 		return ""
 	}}
-	revealErr := kit.ErrorLine{Text: func() string { return r.RevealErr.Get().in(lang) }, TestID: "space-reveal-error"}
+	revealFailed := func() string { return r.RevealErr.Get().in(lang) }
+	revealErr := kit.ErrorLine{Text: func() string {
+		// 这是什么？ shows its own.
+		if r.Ask.Entry.Get() != nil {
+			return ""
+		}
+		return revealFailed()
+	}, TestID: "space-reveal-error"}
 
 	// A tab's panel fades in as it shows and takes the height the page leaves it.
 	panel := core.Style{FlexGrow: 1, FlexShrink: core.NoShrink}
@@ -390,11 +400,23 @@ func resultsView(cx *core.Scope, lang string, r *Results, summary func() app.Spa
 			return r.ConfirmMessage(lang, entries, time.Now())
 		}}}
 
+	ask := askDialog(cx, lang, r.Ask, askActions{
+		Reveal:    r.Reveal,
+		RevealErr: revealFailed,
+		CanTrash:  func(e app.SpaceEntry) bool { return e.Locked.IsZero() && e.Path != r.folder() },
+		Busy:      r.Busy,
+		Close:     r.CloseAsk,
+		Trash: func(e app.SpaceEntry) {
+			*opener = core.Ref{}
+			r.RequestTrash(e)
+		},
+	})
+
 	return dropToScan(cx, lang, r.page, r.Trashing.Get).On(cx, core.View{TestID: "space-results", Ref: r.View, Busy: func() bool { return r.Trashing.Get() || r.page.InPlace() },
 		Style: core.Style{FlexGrow: 1, FlexShrink: core.NoShrink, Gap: 14},
 		Children: []core.Node{
 			core.Show{When: func() bool { return summary().Denied > 0 }, Then: func(cx *core.Scope) core.Node { return deniedBanner(cx, lang, summary, r.page.Rescan) }},
-			noticeErr, revealErr, mapPanel, largePanel, confirm,
+			noticeErr, revealErr, mapPanel, largePanel, confirm, ask,
 		}})
 }
 

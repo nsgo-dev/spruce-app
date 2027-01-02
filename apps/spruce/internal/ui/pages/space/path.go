@@ -32,7 +32,7 @@ func hiddenCrumbs(widths []float32, more, room float32) int {
 	return hidden
 }
 
-// breadcrumb is the path from the scanned location to the open folder on one line, each folder above it a link, after a button that goes up one: what of a long path has no room is in a menu after its first folder, so it never wraps and the map under it stays where it is. The folder's size follows its name; the scanned location's is in the header.
+// breadcrumb is the path from the scanned location to the open folder on one line, each folder above it a link, after a button that goes up one: what of a long path has no room is in a menu after its first folder, so it never wraps and the map under it stays where it is. The folder's size follows its name; the scanned location's is in the header. At the end 这是什么？ asks about the open folder.
 func breadcrumb(cx *core.Scope, lang string, r *Results, listing func() app.SpaceListing) core.Node {
 	pal, t := kit.PaletteOf(cx), locales.In(lang)
 	atRoot := func() bool { return len(listing().Ancestors) < 2 }
@@ -96,6 +96,9 @@ func breadcrumb(cx *core.Scope, lang string, r *Results, listing func() app.Spac
 			core.View{Style: core.Style{Margin: core.Edges{Left: -6}}, Children: []core.Node{
 				kit.IconButton{Glyph: "chevron-up", Label: t.GoUp(), Disabled: atRoot, TestID: "space-up", OnPress: func() { r.Up() }}}},
 			core.View{OnLayout: func(b core.Bounds) { room.Set(b.Size.Width) }, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, Children: []core.Node{crumbs}},
+			core.Show{When: func() bool { return !atRoot() && listing().Entry.Locked.IsZero() && r.Ask.Can(listing().Entry) }, Then: func(*core.Scope) core.Node {
+				return kit.IconButton{Glyph: "question", Label: t.WhatIsThis(), TestID: "ask-open-folder", OnPress: func() { r.AskAbout(listing().Entry) }}
+			}},
 		}}
 }
 

@@ -477,6 +477,7 @@ const (
 	CommandOpen      Command = "open"
 	CommandReveal    Command = "reveal"
 	CommandPreview   Command = "preview"
+	CommandAsk       Command = "ask"
 	CommandTrash     Command = "trash"
 	CommandQuit      Command = "quit"
 	CommandUp        Command = "up"
@@ -489,8 +490,8 @@ type Commands struct {
 	Refresh, Find func()
 	Busy          func() bool
 
-	// Open, Reveal (in Finder or Explorer), Preview (Quick Look), Trash, Quit (a process, once confirmed) and Copy act on the page's selection, SelectAll selects every item it can and Up goes to the parent folder.
-	Open, Reveal, Preview, Trash, Quit, Up, Copy, SelectAll func()
+	// Open, Reveal (in Finder or Explorer), Preview (Quick Look), Ask (what it is), Trash, Quit (a process, once confirmed) and Copy act on the page's selection, SelectAll selects every item it can and Up goes to the parent folder.
+	Open, Reveal, Preview, Ask, Trash, Quit, Up, Copy, SelectAll func()
 	// Can reports whether a command the page has can run now (something is selected, nothing holds the page); nil means each of them always can. Reading it subscribes.
 	Can func(Command) bool
 }

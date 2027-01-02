@@ -90,6 +90,9 @@ type Results struct {
 	Notice    *core.Signal[Notice]
 	RevealErr *core.Signal[sentence]
 
+	// Ask is the dialog 这是什么？.
+	Ask *Ask
+
 	// children and large are the open folder's entries and the large files that the searches leave, as the lists show them.
 	children, large *core.Memo[[]app.SpaceEntry]
 
@@ -115,13 +118,13 @@ type Moves struct {
 }
 
 // NewResults makes the controller of the scan sum in cx and opens where the page left the results of its location, at its root the first time.
-func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, moves Moves) *Results {
+func NewResults(cx *core.Scope, page *State, sum app.SpaceSummary, files Files, moves Moves, ask *Ask) *Results {
 	at := place{root: sum.Root.Path}
 	if page.place.root == sum.Root.Path {
 		at = page.place
 	}
 	page.place = at
-	r := &Results{cx: cx, ctx: cx.Context(), page: page, svc: page.svc, files: files, moves: moves, scanID: sum.ScanID, root: sum.Root.Path,
+	r := &Results{cx: cx, ctx: cx.Context(), page: page, svc: page.svc, files: files, moves: moves, Ask: ask, scanID: sum.ScanID, root: sum.Root.Path,
 		Tab:        core.NewSignal(cx, at.tab),
 		Listing:    core.NewSignalFunc[*app.SpaceListing](cx, nil, nil),
 		ListingErr: core.NewSignalFunc[sentence](cx, nil, nil),
@@ -441,6 +444,8 @@ func (r *Results) Can(c nav.Command) bool {
 		return len(chosen) == 1
 	case nav.CommandPreview:
 		return r.CanPreview(chosen...)
+	case nav.CommandAsk:
+		return len(chosen) == 1 && r.Ask.Can(chosen[0])
 	case nav.CommandTrash:
 		return !r.Busy() && slices.ContainsFunc(chosen, movable)
 	case nav.CommandUp:
@@ -465,6 +470,25 @@ func (r *Results) OpenChosen() {
 func (r *Results) RevealChosen() {
 	if chosen := r.ChosenRows(); len(chosen) == 1 {
 		r.Reveal(chosen[0])
+	}
+}
+
+// AskAbout opens 这是什么？ for e, without what an earlier Reveal said, which the dialog shows too.
+func (r *Results) AskAbout(e app.SpaceEntry) {
+	r.RevealErr.Set(nil)
+	r.Ask.Open(e)
+}
+
+// CloseAsk closes 这是什么？, and with it what its Reveal said.
+func (r *Results) CloseAsk() {
+	r.RevealErr.Set(nil)
+	r.Ask.Close()
+}
+
+// AskChosen opens 这是什么？ for the entry chosen.
+func (r *Results) AskChosen() {
+	if chosen := r.ChosenRows(); len(chosen) == 1 {
+		r.AskAbout(chosen[0])
 	}
 }
 
@@ -513,7 +537,7 @@ func (r *Results) chosen() []app.SpaceEntry {
 // ChosenRows are the rows chosen in the list that shows, those that cannot be moved included, without subscribing.
 func (r *Results) ChosenRows() []app.SpaceEntry { return core.Untracked(r.cx, r.chosen) }
 
-// Menu is the context menu of e, a cell or a row: 打开 for a folder, 快速查看 for a file where the system has a preview, 在访达中显示, 拷贝路径 and 移到废纸篓, which goes through RequestTrash; for an entry that cannot be moved the item is disabled and the reason follows it.
+// Menu is the context menu of e, a cell or a row: 打开 for a folder, 快速查看 for a file where the system has a preview, 在访达中显示, 拷贝路径, 这是什么？ where a tool can say, and 移到废纸篓, which goes through RequestTrash; for an entry that cannot be moved the item is disabled and the reason follows it.
 func (r *Results) Menu(cx *core.Scope, e app.SpaceEntry) []desktop.MenuItem {
 	if IsGroup(e) {
 		return nil
@@ -527,7 +551,11 @@ func (r *Results) Menu(cx *core.Scope, e app.SpaceEntry) []desktop.MenuItem {
 	if core.Untracked(cx, func() bool { return r.CanPreview(e) }) {
 		items = append(items, desktop.MenuItem{Label: t.QuickLook(), OnSelect: func() { r.Preview(e) }})
 	}
-	items = append(items, desktop.MenuItem{Label: t.ShowIn(names.FileManager()), OnSelect: func() { r.Reveal(e) }}, kit.CopyPathItem(cx, e.Path), desktop.MenuItem{Separator: true})
+	items = append(items, desktop.MenuItem{Label: t.ShowIn(names.FileManager()), OnSelect: func() { r.Reveal(e) }}, kit.CopyPathItem(cx, e.Path))
+	if core.Untracked(cx, func() bool { return r.Ask.Can(e) }) {
+		items = append(items, desktop.MenuItem{Label: t.WhatIsThis(), OnSelect: func() { r.AskAbout(e) }})
+	}
+	items = append(items, desktop.MenuItem{Separator: true})
 	trash := desktop.MenuItem{Label: t.MoveToTrash(names.Trash()), Disabled: !e.Locked.IsZero() || r.busy(), OnSelect: func() { r.RequestTrash(e) }}
 	items = append(items, trash)
 	if !e.Locked.IsZero() {
