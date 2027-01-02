@@ -1,4 +1,4 @@
-// Package program names a program by where it lies.
+// Package program names a program by where it lies and, on macOS, lists the ones that run.
 package program
 
 import (

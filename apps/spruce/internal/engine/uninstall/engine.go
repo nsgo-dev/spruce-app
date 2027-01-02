@@ -212,7 +212,7 @@ type Config struct {
 	Deleter cleanup.Deleter
 	// Exclusions returns the user's exclusions (settings.Cleanup.Exclusions); nil means none.
 	Exclusions func() []string
-	// Processes returns the executable paths of the running processes; nil means every process gopsutil can see.
+	// Processes returns the executable paths of the running processes; nil means every process the system tells this user about.
 	Processes func(ctx context.Context) ([]string, error)
 	// Session asks open apps to quit (macOS); nil means the user's own.
 	Session Session

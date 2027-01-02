@@ -13,25 +13,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/shirou/gopsutil/v4/process"
-
 	"spruce/apps/spruce/internal/engine/fsx"
 )
-
-// systemProcesses returns the executable path of every process this user may inspect.
-func systemProcesses(ctx context.Context) ([]string, error) {
-	procs, err := process.ProcessesWithContext(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("uninstall: list processes: %w", err)
-	}
-	exes := make([]string, 0, len(procs))
-	for _, p := range procs {
-		if exe, err := p.ExeWithContext(ctx); err == nil && exe != "" {
-			exes = append(exes, exe)
-		}
-	}
-	return exes, nil
-}
 
 // maxIconBytes bounds a cached icon read back from disk.
 const maxIconBytes = 1 << 20
