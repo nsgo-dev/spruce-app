@@ -108,7 +108,8 @@ func TestAboutCopiesTheFactsAndNamesNoOne(t *testing.T) {
 	p.fill(sample(0, func(v *sysinfo.Vitals) {
 		v.Battery.FullChargeMAh, v.Battery.DesignMAh, v.Battery.AdapterWatts = new(5574), new(6249), new(94.0)
 	}))
-	p.has("about-computer", "Apple M4 Max")
+	// The facts are read beside the samples.
+	p.WaitFor(`id:about-computer >> text:"Apple M4 Max"`, wait)
 	// Windows counts a gigabyte in powers of two.
 	total, free := health.FormatBytes(494e9), health.FormatBytes(245e9)
 	for _, text := range []string{"12 核", "8 性能核 + 4 能效核", "48 GB", total, free + " 可用"} {
