@@ -154,6 +154,33 @@ func TestReadEntriesMatchesReadDir(t *testing.T) {
 	}
 }
 
+// TestReadBulkAnswers fails when the kernel refuses the call, which ReadEntries would hide by reading every folder the slow way.
+func TestReadBulkAnswers(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "a.txt"), 10)
+	write(t, filepath.Join(root, "b", "c.txt"), 10)
+	f, err := os.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	buf := make([]byte, 4<<10)
+	n, err := readBulk(f, buf)
+	if err != nil || n != 2 {
+		t.Fatalf("%d entries and %v, want 2", n, err)
+	}
+	if err := parseBulk(root, buf, n, func(e *Entry) {
+		if e.stat != nil {
+			t.Errorf("%q still needs an lstat", e.Name)
+		}
+	}); err != nil {
+		t.Error(err)
+	}
+	if n, err := readBulk(f, buf); n != 0 || err != nil {
+		t.Errorf("%d entries and %v after the last, want none", n, err)
+	}
+}
+
 // TestReadEntriesOverSeveralReads lists a folder whose names alone are more than one buffer holds, and one that fails between two reads.
 func TestReadEntriesOverSeveralReads(t *testing.T) {
 	root := resolve(t, t.TempDir())
