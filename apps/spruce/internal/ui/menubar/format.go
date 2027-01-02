@@ -16,6 +16,8 @@ const (
 	// maxHistory is how many samples the charts span, about four minutes, and historySpan is how old one may be.
 	maxHistory  = 120
 	historySpan = 4*time.Minute + 10*time.Second
+	// barsSpan is the time the bars of a panel cover, a little less than the history so that a full one reaches the left edge.
+	barsSpan = 236 * time.Second
 )
 
 // splitBytes splits format.Bytes output ("23.8 GB") into its number ("23.8") and unit ("GB").

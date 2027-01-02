@@ -104,7 +104,7 @@ type part struct {
 	peak bool
 }
 
-// perBar parts the time the history covers into n spans and is the value of each, the latest last; NaN where nothing was read. The spans stand still while time goes on, so a bar moves along but keeps its height.
+// perBar parts barsSpan into n spans and is the value of each, the latest last; NaN where nothing was read. The spans stand still while time goes on, so a bar moves along but keeps its height.
 func perBar(samples []sysinfo.Vitals, p part, n int) []float64 {
 	out := make([]float64, n)
 	counts := make([]int, n)
@@ -114,7 +114,7 @@ func perBar(samples []sysinfo.Vitals, p part, n int) []float64 {
 	if len(samples) == 0 {
 		return out
 	}
-	span := (historySpan / time.Duration(n)).Milliseconds()
+	span := (barsSpan / time.Duration(n)).Milliseconds()
 	at := func(v sysinfo.Vitals) int64 { return v.At.UnixMilli() / span }
 	newest := at(samples[len(samples)-1])
 	last := -1

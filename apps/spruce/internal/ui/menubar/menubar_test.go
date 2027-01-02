@@ -120,16 +120,16 @@ func TestPerBar(t *testing.T) {
 			missing++
 		}
 	}
-	if missing > 4 {
+	if missing > 0 {
 		t.Errorf("%d of %d bars are empty with a full history", missing, n)
 	}
 	add(3)
 	after := perBar(samples, p, n)
-	if !slices.Equal(before[10:n-1], after[10:n-1]) && !slices.Equal(before[10:n-1], after[9:n-2]) {
+	if !slices.Equal(before[2:n-1], after[2:n-1]) && !slices.Equal(before[2:n-1], after[1:n-2]) {
 		t.Error("a new sample changes the bars before it")
 	}
 	// A reading holds over the bars until the next, and a peak is not averaged away.
-	start := time.UnixMilli((historySpan / n).Milliseconds() * 500_000_000)
+	start := time.UnixMilli((barsSpan / n).Milliseconds() * 500_000_000)
 	samples = []sysinfo.Vitals{{At: start}, {At: start.Add(time.Second)}, {At: start.Add(time.Minute)}}
 	p = part{values: []float64{.2, .8, .4}, peak: true}
 	got := perBar(samples, p, n)
