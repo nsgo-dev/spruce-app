@@ -5,7 +5,6 @@ package sysinfo
 import (
 	"context"
 	"strings"
-	"time"
 
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/net"
@@ -15,24 +14,18 @@ import (
 	"spruce/apps/spruce/internal/engine/program"
 )
 
-// nameProcess names p the way the alerts do, and the program it runs. app is empty when the process is gone.
-func nameProcess(ctx context.Context, p *process.Process, _ string) processName {
+// nameProcess names p the way the alerts do, and the program it runs. listed is the name the list has for it, "" on Linux: an update can rename the file of a running program, and some parts of Windows that run as a process have none. app is empty when the process is gone.
+func nameProcess(ctx context.Context, p *process.Process, listed string) processName {
 	exe, _ := p.ExeWithContext(ctx)
-	command, _ := p.NameWithContext(ctx)
-	return processName{app: health.DisplayName(ctx, p), exe: exe, command: program.Name(command, exe)}
-}
-
-// readProcess fills in what the list of processes does not hold.
-func readProcess(ctx context.Context, p *process.Process, s *ProcessSample) {
-	if t, err := p.TimesWithContext(ctx); err == nil {
-		s.CPU, s.HasCPU = time.Duration((t.User+t.System)*float64(time.Second)), true
+	command := listed
+	if command == "" {
+		command, _ = p.NameWithContext(ctx)
 	}
-	if m, err := p.MemoryInfoWithContext(ctx); err == nil && m != nil {
-		s.Memory, s.HasMemory = m.RSS, true
+	app := health.DisplayName(ctx, p)
+	if app == "" {
+		app = strings.TrimSuffix(listed, ".exe")
 	}
-	if io, err := p.IOCountersWithContext(ctx); err == nil && io != nil {
-		s.Disk = &DiskCount{Read: io.ReadBytes, Written: io.WriteBytes}
-	}
+	return processName{app: app, exe: exe, command: program.Name(command, exe)}
 }
 
 func interfaceCounters(ctx context.Context) (map[string]NetCount, error) {

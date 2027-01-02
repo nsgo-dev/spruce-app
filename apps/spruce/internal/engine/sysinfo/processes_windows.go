@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 	"unsafe"
 
 	"github.com/shirou/gopsutil/v4/process"
@@ -33,59 +34,108 @@ func readCounts() (Counts, error) {
 	return Counts{Processes: int(info.Processes), Threads: int(info.Threads)}, nil
 }
 
-func listProcesses(ctx context.Context) ([]listedProcess, error) {
-	procs, err := process.ProcessesWithContext(ctx)
+// listProcesses takes everything a sample needs from the one list the system keeps. Opening each process for its times, memory and traffic instead costs several calls per process and sample.
+func listProcesses(context.Context) ([]listedProcess, error) {
+	list, err := systemProcesses()
 	if err != nil {
 		return nil, err
 	}
-	threads := threadCounts()
-	me, _ := windows.GetCurrentProcessToken().GetTokenUser()
-	out := make([]listedProcess, len(procs))
-	for i, p := range procs {
-		out[i] = listedProcess{p, ProcessSample{PID: p.Pid, Threads: threads[uint32(p.Pid)]}}
-		s := &out[i].ProcessSample
-		s.Created, _ = p.CreateTimeWithContext(ctx)
-		s.Parent, _ = p.PpidWithContext(ctx)
-		if sid := ownerOf(uint32(p.Pid)); sid != nil {
-			s.User = accountName(sid)
-			s.Mine = me != nil && sid.Equals(me.User.Sid)
+	accounts.Lock()
+	defer accounts.Unlock()
+	known := make(map[procID]processAccount, len(list))
+	out := make([]listedProcess, 0, len(list))
+	for _, info := range list {
+		pid := int32(info.UniqueProcessID)
+		key := procID{pid, unixMilli(info.CreateTime)}
+		account, ok := accounts.known[key]
+		if !ok {
+			account = accountOf(uint32(pid))
 		}
+		known[key] = account
+		s := ProcessSample{PID: pid, Parent: int32(info.InheritedFromUniqueProcessID), Command: info.ImageName.String(), Threads: int(info.NumberOfThreads)}
+		// What this user may not open stays a name, as a process without a start time.
+		if account.readable {
+			s.Created, s.User, s.Mine = key.created, account.user, account.mine
+			s.CPU, s.HasCPU = time.Duration(info.UserTime+info.KernelTime)*100, true
+			s.Memory, s.HasMemory = uint64(info.WorkingSetSize), true
+			s.Disk = &DiskCount{Read: uint64(info.ReadTransferCount), Written: uint64(info.WriteTransferCount)}
+		}
+		out = append(out, listedProcess{&process.Process{Pid: pid}, s})
 	}
+	accounts.known = known
 	return out, nil
 }
 
-// threadCounts reads the thread count of every process from one snapshot. gopsutil has them from its own but only gives them out by taking a new snapshot for each process.
-func threadCounts() map[uint32]int {
-	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
-	if err != nil {
-		return nil
-	}
-	defer windows.CloseHandle(snapshot)
-	out := map[uint32]int{}
-	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	for err := windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
-		out[entry.ProcessID] = int(entry.Threads)
-	}
-	return out
+// readProcess has nothing to add: the list holds it all.
+func readProcess(context.Context, *process.Process, *ProcessSample) {}
+
+// unixMilli converts a FILETIME, the 100 ns intervals since 1601, the way gopsutil does, so a process has the same start time wherever it is read.
+func unixMilli(filetime int64) int64 {
+	t := windows.Filetime{LowDateTime: uint32(filetime), HighDateTime: uint32(filetime >> 32)}
+	return t.Nanoseconds() / int64(time.Millisecond)
 }
 
-// ownerOf returns the user a process runs as, nil when this user may not ask.
-func ownerOf(pid uint32) *windows.SID {
+// systemProcesses returns the system's list of processes. Each names itself through a pointer into the list's own memory, which it keeps alive.
+func systemProcesses() ([]*windows.SYSTEM_PROCESS_INFORMATION, error) {
+	size := uint32(1 << 20)
+	for {
+		// Of 64-bit words, for the alignment of the entries.
+		buffer := make([]uint64, size/8+1)
+		var need uint32
+		err := windows.NtQuerySystemInformation(windows.SystemProcessInformation, unsafe.Pointer(&buffer[0]), uint32(len(buffer)*8), &need)
+		if err == windows.STATUS_INFO_LENGTH_MISMATCH {
+			// More processes may start before the next try.
+			size = max(size, need) + 64<<10
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("sysinfo: NtQuerySystemInformation: %w", err)
+		}
+		var out []*windows.SYSTEM_PROCESS_INFORMATION
+		for at := uintptr(0); ; {
+			info := (*windows.SYSTEM_PROCESS_INFORMATION)(unsafe.Add(unsafe.Pointer(&buffer[0]), at))
+			out = append(out, info)
+			if info.NextEntryOffset == 0 {
+				return out, nil
+			}
+			at += uintptr(info.NextEntryOffset)
+		}
+	}
+}
+
+// processAccount is who runs a process. readable is false when this user may not open it.
+type processAccount struct {
+	user           string
+	mine, readable bool
+}
+
+// accounts keeps the account of every process of the last list, which does not change while the process runs.
+var accounts struct {
+	sync.Mutex
+	known map[procID]processAccount
+}
+
+func accountOf(pid uint32) processAccount {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 	if err != nil {
-		return nil
+		return processAccount{}
 	}
 	defer windows.CloseHandle(h)
+	account := processAccount{readable: true}
 	var token windows.Token
 	if windows.OpenProcessToken(h, windows.TOKEN_QUERY, &token) != nil {
-		return nil
+		return account
 	}
 	defer token.Close()
 	owner, err := token.GetTokenUser()
 	if err != nil {
-		return nil
+		return account
 	}
-	return owner.User.Sid
+	account.user = accountName(owner.User.Sid)
+	if me, err := windows.GetCurrentProcessToken().GetTokenUser(); err == nil {
+		account.mine = owner.User.Sid.Equals(me.User.Sid)
+	}
+	return account
 }
 
 // accountNames caches account names by SID, because looking up a domain account may ask a server.
