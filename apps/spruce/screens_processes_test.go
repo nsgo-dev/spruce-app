@@ -81,21 +81,21 @@ type nettop struct{ reads int }
 func (n *nettop) Run(context.Context, execx.Command) (execx.Output, error) {
 	n.reads++
 	var out strings.Builder
-	out.WriteString(",interface,state,bytes_in,bytes_out,rtt_avg,\n")
+	out.WriteString(",state,bytes_in,bytes_out,rtt_avg,\n")
 	for i, p := range busyMac(time.Unix(0, 0), 60).Processes.All {
 		if i%2 == 1 && i > 6 {
 			continue
 		}
 		in, sent := 81234*(i%9)*n.reads+1200*i, 9120*(i%5)*n.reads+300*i
-		fmt.Fprintf(&out, "%s.%d,,,%d,%d,,\n", p.Command, p.PID, in, sent)
-		fmt.Fprintf(&out, "tcp4 192.0.2.10:%d<->203.0.113.%d:443,en0,Established,%d,%d,%d.4 ms,\n", 50100+i, 10+i, in, sent, 8+i*3)
+		fmt.Fprintf(&out, "%s.%d,,%d,%d,,\n", p.Command, p.PID, in, sent)
+		fmt.Fprintf(&out, "tcp4 192.0.2.10:%d<->203.0.113.%d:443,Established,%d,%d,%d.4 ms,\n", 50100+i, 10+i, in, sent, 8+i*3)
 		switch i % 4 {
 		case 0:
-			fmt.Fprintf(&out, "tcp6 2001:db8::10.%d<->2001:db8:4860:4802:32::%d.443,en0,%s,%d,%d,21.0 ms,\n", 51100+i, i, []string{"Established", "CloseWait", "SynSent"}[i/4%3], in/3, sent/3)
+			fmt.Fprintf(&out, "tcp6 2001:db8::10.%d<->2001:db8:4860:4802:32::%d.443,%s,%d,%d,21.0 ms,\n", 51100+i, i, []string{"Established", "CloseWait", "SynSent"}[i/4%3], in/3, sent/3)
 		case 2:
-			fmt.Fprintf(&out, "udp4 *:%d<->*:*,,,,,,\n", 5353)
+			fmt.Fprintf(&out, "udp4 *:%d<->*:*,,,,,\n", 5353)
 		case 3:
-			fmt.Fprintf(&out, "tcp4 127.0.0.1:%d<->*:*,,Listen,,,,\n", 3000+i)
+			fmt.Fprintf(&out, "tcp4 127.0.0.1:%d<->*:*,Listen,,,,\n", 3000+i)
 		}
 	}
 	return execx.Output{Stdout: []byte(out.String())}, nil

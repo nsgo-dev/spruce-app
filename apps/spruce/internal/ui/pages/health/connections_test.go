@@ -160,7 +160,7 @@ func TestConnectionsOfTheSystem(t *testing.T) {
 			if fail.Load() {
 				return execx.Output{}, context.DeadlineExceeded
 			}
-			return execx.Output{Stdout: []byte(",interface,state,bytes_in,bytes_out,rtt_avg,\nEditor.71,,,200,100,,\ntcp4 192.0.2.10:5042<->192.0.2.1:443,en0,Established,102,80,2.3 ms,\n")}, nil
+			return execx.Output{Stdout: []byte(",state,bytes_in,bytes_out,rtt_avg,\nEditor.71,,200,100,,\ntcp4 192.0.2.10:5042<->192.0.2.1:443,Established,102,80,2.3 ms,\n")}, nil
 		})})
 		return ConnectionsPage(cx)
 	}, nsgotest.Size(1052, 820))

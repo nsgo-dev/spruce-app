@@ -12,7 +12,7 @@ import (
 	"spruce/apps/spruce/internal/ui/async"
 )
 
-// How long the feed waits between two reads: each costs the system's tool about a third of a second of a core, so a page that shows the traffic beside other figures reads it less often.
+// How long the feed waits between two reads: each starts a tool of the system, so a page that shows the traffic beside other figures reads it less often.
 const (
 	trafficEvery      = 2 * time.Second
 	trafficEverySlow  = 5 * time.Second
