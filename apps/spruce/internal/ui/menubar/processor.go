@@ -62,6 +62,8 @@ func leaders(cx *core.Scope, st *state, k Kind) (list []leader, status string, p
 // leaderList keeps the height of its five rows whatever it shows, so the panel doesn't move under the pointer.
 func leaderList(cx *core.Scope, st *state, l look, read func(*core.Scope) ([]leader, string, bool), inspect func(sysinfo.ProcessUsage)) core.Node {
 	p := kit.PaletteOf(cx)
+	// The blocks that stand for rows still to come are made for a card, which is lighter than the sheet.
+	p.SurfaceBanner = withAlpha(l.value, .1)
 	// Only resolve icons while this panel is visible. Retain those of the rows on show across updates.
 	icons := map[string]*core.Signal[string]{}
 	// The context of the rows would end with the next sample, and an icon that is still being read then with it.

@@ -16,7 +16,7 @@ import (
 
 func TestPanelsInEnglish(t *testing.T) {
 	a := startPanels(t, nsgotest.Locale("en"))
-	for _, text := range []string{"User", "System", "Idle", "LOAD AVERAGE", "Uptime", "PROCESSES", "Pressure", "Peak ↑", "Peak Read", "System disk"} {
+	for _, text := range []string{"User", "System", "LOAD AVERAGE", "Uptime", "PROCESSES", "PRESSURE", "Peak ↑", "Peak Read", "System disk"} {
 		if !a.Exists("text:" + text) {
 			t.Errorf("the panels do not say %q", text)
 		}

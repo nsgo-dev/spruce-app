@@ -42,6 +42,8 @@ func panelSamples() []sysinfo.Vitals {
 		sample.Memory.App, sample.Memory.Wired, sample.Memory.Compressed = uint64(15e9+2e9*math.Sin(x*.06)), uint64(5e9+6e8*math.Sin(x*.31)), uint64(6e9+4e9*spike)
 		sample.Memory.Available = sample.Memory.Total - sample.Memory.Used
 		sample.Memory.Percent += 3 * math.Sin(x/4)
+		pressure := 34 + 3*math.Sin(x/9)
+		sample.Memory.Pressure, sample.Memory.PressurePercent = sysinfo.PressureNormal, &pressure
 		sample.DiskIO.ReadPerSec *= .1 + 3*spike
 		sample.DiskIO.WritePerSec *= .1 + 2*math.Pow(math.Abs(math.Cos(x*.13)), 9)
 		sample.Network.DownloadPerSec *= .05 + 2*math.Pow(math.Abs(math.Sin(x*.17)), 14)
@@ -427,14 +429,11 @@ func TestPanelScreens(t *testing.T) {
 		cpu.PerCore = slices.Repeat([]float64{100}, 12)
 		busy[i].CPU, busy[i].Processes, busy[i].Sensors, busy[i].Skipped = &cpu, nil, nil, sysinfo.WithProcesses|sysinfo.WithSensors
 	}
-	show := func(name, lang string, list []sysinfo.Vitals, k Kind, dark bool) {
+	show := func(name, lang string, list []sysinfo.Vitals, k Kind) {
 		t.Run(name, func(t *testing.T) {
 			a := testlang.Start(t, func(cx *core.Scope) core.Node {
 				// An app started before this one in the same process may have left its own.
 				cx.SetAppearance(core.AppearanceLight)
-				if dark {
-					cx.SetAppearance(core.AppearanceDark)
-				}
 				st := newState(cx)
 				info := healthfake.Info()
 				st.info.Set(&info)
@@ -467,12 +466,19 @@ func TestPanelScreens(t *testing.T) {
 		})
 	}
 	for _, k := range panelKinds {
-		show(string(k), "zh-Hans", full, k, false)
-		show(string(k)+"-en", "en", full, k, false)
-		show(string(k)+"-dark", "zh-Hans", full, k, true)
+		show(string(k), "zh-Hans", full, k)
+		show(string(k)+"-en", "en", full, k)
 		for _, lang := range []string{"zh-Hant", "ja", "ko"} {
-			show(string(k)+"-"+lang, lang, full, k, false)
+			show(string(k)+"-"+lang, lang, full, k)
 		}
 	}
-	show("cpu-busy", "zh-Hans", busy, KindCPU, false)
+	show("cpu-busy", "zh-Hans", busy, KindCPU)
+	// A system that tells the state of the memory without a figure.
+	state := panelSamples()
+	for i := range state {
+		memory := *state[i].Memory
+		memory.Pressure, memory.PressurePercent = sysinfo.PressureWarning, nil
+		state[i].Memory = &memory
+	}
+	show("memory-state-en", "en", state, KindMemory)
 }

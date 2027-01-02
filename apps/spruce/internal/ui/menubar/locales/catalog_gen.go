@@ -181,7 +181,6 @@ const (
 	textTrayTitle
 	textPreviewTitle
 	textLoading
-	textCpuIdle
 	textLoadAverage
 	textPeakShort
 	textSensors
@@ -189,7 +188,6 @@ const (
 	textCores
 	textCpuTemperature
 	textInterfaces
-	textAverageShort
 	textMetrics
 	numTexts
 )
@@ -275,7 +273,6 @@ var keyOfText = [numTexts]string{
 	"trayTitle",
 	"previewTitle",
 	"loading",
-	"cpuIdle",
 	"loadAverage",
 	"peakShort",
 	"sensors",
@@ -283,7 +280,6 @@ var keyOfText = [numTexts]string{
 	"cores",
 	"cpuTemperature",
 	"interfaces",
-	"averageShort",
 	"metrics",
 }
 
@@ -367,7 +363,6 @@ All indicators hidden
 Menu bar settings
 Menu bar preview
 Loading
-Idle
 Load average
 Peak
 Sensors
@@ -375,7 +370,6 @@ Processes
 Cores
 CPU temperature
 Interfaces
-Average
 Metrics
 `)
 
@@ -438,7 +432,7 @@ GPUメモリの空き
 ファンの回転数
 すべてのプロセス
 共有メモリ
-メモリプレッシャー
+プレッシャー
 割り当て済みのメモリ
 使用中  /  合計
 充放電回数
@@ -459,7 +453,6 @@ GPUメモリの使用量
 メニューバーの設定
 メニューバーのプレビュー
 読み込み中
-アイドル
 平均負荷
 最大
 センサー
@@ -467,7 +460,6 @@ GPUメモリの使用量
 コア
 CPU温度
 ネットワークインターフェイス
-平均
 指標
 `)
 
@@ -551,7 +543,6 @@ GPU 메모리 사용량
 메뉴 막대 설정
 메뉴 막대 미리보기
 불러오는 중
-유휴
 평균 부하
 최대
 센서
@@ -559,7 +550,6 @@ GPU 메모리 사용량
 코어
 CPU 온도
 네트워크 인터페이스
-평균
 지표
 `)
 
@@ -643,7 +633,6 @@ GPU 温度
 菜单栏设置
 菜单栏预览
 读取中
-空闲
 系统负载
 峰值
 传感器
@@ -651,7 +640,6 @@ GPU 温度
 核心
 CPU 温度
 网络接口
-平均
 指标
 `)
 
@@ -735,7 +723,6 @@ GPU 記憶體用量
 選單列設定
 選單列預覽
 正在讀取
-閒置
 系統負載
 峰值
 感測器
@@ -743,7 +730,6 @@ GPU 記憶體用量
 核心
 CPU 溫度
 網路介面
-平均
 指標
 `)
 
@@ -2294,15 +2280,6 @@ func Loading(cx *core.Scope) string { return textFor(cx, textLoading) }
 // Loading is the package's Loading in the language of msgs.
 func (msgs Messages) Loading() string { return msgs.text(textLoading) }
 
-// CpuIdle says "Idle"
-// in the language the app shows under cx.
-//
-// The share of the processor that nothing uses.
-func CpuIdle(cx *core.Scope) string { return textFor(cx, textCpuIdle) }
-
-// CpuIdle is the package's CpuIdle in the language of msgs.
-func (msgs Messages) CpuIdle() string { return msgs.text(textCpuIdle) }
-
 // LoadAverage says "Load average"
 // in the language the app shows under cx.
 func LoadAverage(cx *core.Scope) string { return textFor(cx, textLoadAverage) }
@@ -2404,13 +2381,6 @@ func Interfaces(cx *core.Scope) string { return textFor(cx, textInterfaces) }
 
 // Interfaces is the package's Interfaces in the language of msgs.
 func (msgs Messages) Interfaces() string { return msgs.text(textInterfaces) }
-
-// AverageShort says "Average"
-// in the language the app shows under cx.
-func AverageShort(cx *core.Scope) string { return textFor(cx, textAverageShort) }
-
-// AverageShort is the package's AverageShort in the language of msgs.
-func (msgs Messages) AverageShort() string { return msgs.text(textAverageShort) }
 
 // Metrics says "Metrics"
 // in the language the app shows under cx.
