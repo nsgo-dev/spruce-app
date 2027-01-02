@@ -9,7 +9,7 @@
 //
 // # Not reused from fsx
 //
-// fsx.DirSize measures one total and keeps no tree; its walker, allocation size and device helpers are unexported, so this package has its own copies of usage and deviceOf (usage_darwin.go, usage_windows.go) that count exactly as fsx does.
+// fsx.DirSize measures one total and keeps no tree; this package has a walker of its own over fsx.ReadEntries, so both count alike.
 //
 // fsx.CheckTrashable needs an allowed root strictly above the path and refuses the home folder and volume roots as roots, so Guard checks each path against its own parent folder after its own containment check, and refuses items directly in the home folder or in a volume root (ErrTopLevel): fsx has no way to vouch for them.
 package space

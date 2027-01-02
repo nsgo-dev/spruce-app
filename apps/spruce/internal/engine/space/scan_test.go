@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+
+	"spruce/apps/spruce/internal/engine/fsx"
 )
 
 // write creates the file at path (and its folders) with n bytes and returns the space it takes as the walk counts it.
@@ -21,12 +23,11 @@ func write(t testing.TB, path string, n int) int64 {
 	if err := os.WriteFile(path, make([]byte, n), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Lstat(path)
+	e, err := fsx.Lstat(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	alloc, _, _ := usage(info)
-	return alloc
+	return e.Alloc
 }
 
 func symlink(t *testing.T, target, link string) {
@@ -247,11 +248,11 @@ func TestScanCountsUnreadableFolders(t *testing.T) {
 }
 
 // fakeDevices puts every folder named "mnt" on volume 2 and everything else on volume 1.
-func fakeDevices(fi fs.FileInfo) (uint64, bool) {
-	if fi.Name() == "mnt" {
-		return 2, true
+func fakeDevices(e *fsx.Entry) uint64 {
+	if e.Name == "mnt" {
+		return 2
 	}
-	return 1, true
+	return 1
 }
 
 func TestScanStaysOnTheRootsVolume(t *testing.T) {
