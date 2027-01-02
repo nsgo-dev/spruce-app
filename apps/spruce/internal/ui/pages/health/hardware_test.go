@@ -123,7 +123,7 @@ func TestAboutCopiesTheFactsAndNamesNoOne(t *testing.T) {
 	for _, text := range []string{"89%", "213", "5,574 mAh", "6,249 mAh", "94 W"} {
 		p.has("about-battery", text)
 	}
-	main, other := "3456 × 2234 · 缩放 200% · 120 Hz · HDR", "2560 × 1440 · 60 Hz"
+	main, other := "3456 × 2234 · 120 Hz · HDR", "2560 × 1440 · 60 Hz"
 	p.has("about-displays", "主显示器")
 	p.has("about-displays", main)
 	p.has("about-displays", other)

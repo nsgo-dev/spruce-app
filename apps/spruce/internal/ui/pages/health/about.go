@@ -26,17 +26,14 @@ func AboutPage(cx *core.Scope) core.Node {
 // copiedFor is how long the copy button says that it copied.
 const copiedFor = 2 * time.Second
 
-// displayFact is what tells a display from another: its pixels, scale, refresh rate and whether it can show HDR.
-func displayFact(m locales.Messages, d core.DisplayInfo) string {
+// displayFact is what tells a display from another: its pixels, refresh rate and whether it can show HDR.
+func displayFact(d core.DisplayInfo) string {
 	scale := float64(d.Scale)
 	if scale <= 0 {
 		scale = 1
 	}
 	pixels := func(n core.Points) int { return int(math.Round(float64(n) * scale)) }
 	parts := []string{fmt.Sprintf("%d × %d", pixels(d.Frame.Size.Width), pixels(d.Frame.Size.Height))}
-	if scale != 1 {
-		parts = append(parts, m.DisplayScale(FormatPercent(scale*100)))
-	}
 	if d.RefreshRate > 0 {
 		parts = append(parts, fmt.Sprintf("%.0f Hz", d.RefreshRate))
 	}
@@ -67,7 +64,7 @@ func displayFacts(m locales.Messages, displays []core.DisplayInfo) []knownFact {
 		if i > 0 {
 			label = m.DisplayOther(i + 1)
 		}
-		out[i] = knownFact{label, displayFact(m, d)}
+		out[i] = knownFact{label, displayFact(d)}
 	}
 	return out
 }

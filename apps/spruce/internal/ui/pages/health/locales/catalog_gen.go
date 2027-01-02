@@ -104,7 +104,6 @@ var Parameters = map[string][]string{
 	"AboutCoreKinds":       {"performance", "efficiency"},
 	"AboutFree":            {"size"},
 	"DisplayOther":         {"number"},
-	"DisplayScale":         {"percent"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -161,7 +160,6 @@ type Translation struct {
 	AboutCoreKinds       func(performance int, efficiency int) string
 	AboutFree            func(size string) string
 	DisplayOther         func(number int) string
-	DisplayScale         func(percent string) string
 }
 
 var supplyMu sync.Mutex
@@ -1764,7 +1762,6 @@ func init() {
 		i18n.MessageSpec{Key: "aboutCoreKinds", Params: []i18n.Param{{Name: "performance", Kind: i18n.ParamInt}, {Name: "efficiency", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "aboutFree", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "displayOther", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "displayScale", Params: []i18n.Param{{Name: "percent", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1941,9 +1938,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DisplayOther != nil {
 		s.DisplayOther = t.DisplayOther
-	}
-	if t.DisplayScale != nil {
-		s.DisplayScale = t.DisplayScale
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -6143,57 +6137,6 @@ func (msgs Messages) DisplayOther(number int) string {
 			return "显示器 " + i18n.FormatNumber("zh-Hans", float64(number))
 		case "zh-Hant":
 			return "顯示器 " + i18n.FormatNumber("zh-Hant", float64(number))
-		}
-	}
-}
-
-// DisplayScale says "{percent} scale"
-// in the language the app shows under cx.
-//
-// How large the display shows things, such as 200%.
-func DisplayScale(cx *core.Scope, percent string) string { return For(cx).DisplayScale(percent) }
-
-// DisplayScale is the package's DisplayScale in the language of msgs.
-func (msgs Messages) DisplayScale(percent string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DisplayScale(percent))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "displayScale", percent); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].DisplayScale; f != nil {
-					return f(percent)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "displayScale", percent); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].DisplayScale; f != nil {
-					return f(percent)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(percent) + " scale"
-		case "ja":
-			return "拡大率 " + percent
-		case "ko":
-			return "배율 " + percent
-		case "zh-Hans":
-			return "缩放 " + percent
-		case "zh-Hant":
-			return "縮放 " + percent
 		}
 	}
 }

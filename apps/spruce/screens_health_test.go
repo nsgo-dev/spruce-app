@@ -15,6 +15,7 @@ import (
 	"spruce/apps/spruce/internal/engine/execx"
 	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/kit/kittest"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/health"
 	"spruce/apps/spruce/internal/ui/pages/health/healthfake"
@@ -403,9 +404,25 @@ func TestScreensAboutThisMac(t *testing.T) {
 	a.Settle()
 	a.Screenshot("about-small")
 	a.Resize(1280, 820)
+	// Another look makes the page anew, and its watch starts again.
+	look := func(name, cores string) {
+		n, _ := svc.Watches()
+		a.SetEnvironment(env)
+		a.WaitUntil(10*time.Second, func() bool {
+			a.Advance(50 * time.Millisecond)
+			m, ok := svc.Watches()
+			return m > n && ok
+		})
+		svc.Send(samples...)
+		waitSamples(a, `id:about-parts >> text:"`+cores+`"`)
+		a.Advance(300 * time.Millisecond)
+		a.Settle()
+		a.Screenshot(name)
+	}
 	env.Dark = true
-	a.SetEnvironment(env)
-	a.Advance(300 * time.Millisecond)
-	a.Settle()
-	a.Screenshot("about-dark")
+	look("about-dark", "20 核")
+	a.Resize(960, 680)
+	env.Dark, env.Locale = false, "en"
+	look("about-english", "20 cores")
+	kittest.Fits(t, a, "id:about-page", 960)
 }
