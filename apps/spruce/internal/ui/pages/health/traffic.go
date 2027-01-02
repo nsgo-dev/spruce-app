@@ -14,8 +14,10 @@ import (
 
 // How long the feed waits between two reads: each starts a tool of the system, so a page that shows the traffic beside other figures reads it less often.
 const (
-	trafficEvery      = 2 * time.Second
-	trafficEverySlow  = 5 * time.Second
+	trafficEvery     = 2 * time.Second
+	trafficEverySlow = 5 * time.Second
+	// trafficFirst is the wait after the first read, whose rates only the second gives.
+	trafficFirst      = 500 * time.Millisecond
 	trafficGapOverrun = MaxSampleGap - trafficEvery
 )
 
@@ -53,7 +55,7 @@ func newTrafficFeed(cx *core.Scope, runner execx.Runner) *trafficFeed {
 		scope := cx.Child()
 		ctx := scope.Context()
 		var prev sysinfo.TrafficSnapshot
-		wait := trafficEvery
+		wait, first := trafficEvery, true
 		var sample func()
 		sample = func() {
 			async.Do(scope, ctx, func(ctx context.Context) (sysinfo.TrafficSnapshot, error) {
@@ -66,7 +68,7 @@ func newTrafficFeed(cx *core.Scope, runner execx.Runner) *trafficFeed {
 					prev = sysinfo.TrafficSnapshot{}
 				} else {
 					f.status.Set(pollDone)
-					if !prev.At.IsZero() && s.At.Sub(prev.At) <= wait+trafficGapOverrun {
+					if !prev.At.IsZero() && s.At.Sub(prev.At) <= max(wait, trafficEvery)+trafficGapOverrun {
 						f.rates.Set(s.Rates(prev))
 						f.links.Set(s.ConnectionRates(prev))
 					} else {
@@ -76,8 +78,13 @@ func newTrafficFeed(cx *core.Scope, runner execx.Runner) *trafficFeed {
 					prev = s
 				}
 				f.snapshot.Set(s)
-				if wait = trafficEverySlow; f.eager > 0 || f.rates.GetUntracked() == nil {
+				switch {
+				case err == nil && first:
+					wait, first = trafficFirst, false
+				case f.eager > 0 || f.rates.GetUntracked() == nil:
 					wait = trafficEvery
+				default:
+					wait = trafficEverySlow
 				}
 				scope.AfterFunc(wait, sample)
 			})

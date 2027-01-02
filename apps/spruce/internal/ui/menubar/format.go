@@ -134,7 +134,7 @@ func coreValues(samples []sysinfo.Vitals, core int) []float64 {
 	return values
 }
 
-// appendVitals drops what is older than the charts show, also after sleep or a pause in the sampling, so that their peaks stay true. Only the latest sample keeps its processes and interfaces, which nothing reads from the others.
+// appendVitals drops what is older than the charts show, also after sleep or a pause in the sampling, so that their peaks stay true. Only the latest sample keeps its interfaces, and only the latest that did not skip them its processes, which nothing reads from the others.
 func appendVitals(ring []sysinfo.Vitals, v sysinfo.Vitals) []sysinfo.Vitals {
 	for len(ring) > 0 && (len(ring) >= maxHistory || v.At.Sub(ring[0].At) >= historySpan) {
 		ring = ring[1:]
@@ -142,7 +142,12 @@ func appendVitals(ring []sysinfo.Vitals, v sysinfo.Vitals) []sysinfo.Vitals {
 	out := make([]sysinfo.Vitals, len(ring)+1)
 	copy(out, ring)
 	if n := len(ring); n > 0 {
-		out[n-1].Processes, out[n-1].Interfaces = nil, nil
+		out[n-1].Interfaces = nil
+	}
+	if v.Skipped&sysinfo.WithProcesses == 0 {
+		for i := range ring {
+			out[i].Processes = nil
+		}
 	}
 	out[len(ring)] = v
 	return out

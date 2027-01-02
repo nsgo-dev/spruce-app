@@ -24,7 +24,7 @@
 //	// Points returns the figures of the last hour's samples for charts (oldest first); PointOf and AppendPoint continue them with live samples.
 //	func (s *Sampler) Points() []Point
 //	func PointOf(v Vitals) Point
-//	func AppendPoint(points []Point, p Point) []Point
+//	func AppendPoint(points []Point, next ...Point) []Point
 //
 //	// Info returns the static facts (OS, kernel, host name, model, architecture, CPU model, cores, memory, boot time), read once and then cached.
 //	func (s *Sampler) Info(ctx context.Context) SystemInfo

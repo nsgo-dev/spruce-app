@@ -1,6 +1,7 @@
 package sysinfo
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -70,6 +71,33 @@ func TestAppendPoint(t *testing.T) {
 	check("an hour later", add(kept, time.Hour+2*time.Second), pointsAt(2*time.Second, 4*time.Second, time.Hour+2*time.Second))
 	check("after a long gap", add(kept, 5*time.Hour), pointsAt(5*time.Hour))
 	check("the first", add(nil, 0), pointsAt(0))
+
+	// Several at once are the same as one after the other.
+	for _, next := range [][]Point{
+		pointsAt(2*time.Second, 4*time.Second, 6*time.Second, 8*time.Second),
+		pointsAt(6*time.Second, 3*time.Second, 5*time.Second),
+		pointsAt(6*time.Second, time.Hour+3*time.Second),
+		nil,
+	} {
+		want := kept
+		for _, p := range next {
+			want = AppendPoint(want, p)
+		}
+		check("a batch", AppendPoint(kept, next...), want)
+		check("the input stays after a batch", kept, pointsAt(0, 2*time.Second, 4*time.Second))
+	}
+}
+
+// A page opens with the points of an hour and the samples of the last two minutes, whose points are all there.
+func TestAppendPointCopiesOnce(t *testing.T) {
+	var hour []Point
+	for i := range 1800 {
+		hour = append(hour, Point{At: t0.Add(time.Duration(i) * 2 * time.Second)})
+	}
+	kept := slices.Clone(hour[len(hour)-60:])
+	if n := testing.AllocsPerRun(10, func() { AppendPoint(hour, kept...) }); n != 1 {
+		t.Errorf("%v allocations, want the one copy", n)
+	}
 }
 
 func TestSamplerKeepsPointsAcrossStops(t *testing.T) {

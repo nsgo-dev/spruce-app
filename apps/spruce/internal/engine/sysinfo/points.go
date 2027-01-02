@@ -83,12 +83,16 @@ func PointOf(v Vitals) Point {
 	return p
 }
 
-// AppendPoint returns a new slice of points (oldest first) with p at its end and without the ones more than PointSpan older than it. A point already there changes nothing, so a page can start with Sampler.Points and append every sample it is sent, the kept ones it gets first included. Points later than a new p were taken before the clock was set back, and are dropped.
-func AppendPoint(points []Point, p Point) []Point {
-	return addPoint(slices.Clone(points), p)
+// AppendPoint returns a new slice of points (oldest first) with each of next in turn at its end and without the ones more than PointSpan older than it. A point already there changes nothing, so a page can start with Sampler.Points and append every sample it is sent, the kept ones it gets first included. Points later than a new one were taken before the clock was set back, and are dropped.
+func AppendPoint(points []Point, next ...Point) []Point {
+	out := slices.Clone(points)
+	for _, p := range next {
+		out = addPoint(out, p)
+	}
+	return out
 }
 
-// addPoint is AppendPoint changing points in place.
+// addPoint is AppendPoint of one point changing points in place.
 func addPoint(points []Point, p Point) []Point {
 	i, found := slices.BinarySearchFunc(points, p, func(a, b Point) int { return a.At.Compare(b.At) })
 	if found {

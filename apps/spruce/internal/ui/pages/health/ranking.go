@@ -53,10 +53,10 @@ type ranking struct {
 // appRanking ranks the apps of the sample s shows by a column of the processes.
 func appRanking(cx *core.Scope, s *State, id, title string, count int, by column, columns ...column) ranking {
 	rows := core.NewMemoFunc(cx, func() []processRow {
-		return ranked(byApp(allProcesses(s.Latest()), nil, nil, processOrder{by: by, descending: true}), by, count)
+		return ranked(byApp(allProcesses(s.WithProcesses()), nil, nil, processOrder{by: by, descending: true}), by, count)
 	}, nil)
 	return ranking{TestID: id, Title: title, By: by, Columns: columns, Count: count, Rows: rows.Get, State: func() listState {
-		v := s.Latest()
+		v := s.WithProcesses()
 		switch {
 		case v == nil || v.Skipped&sysinfo.WithProcesses != 0:
 			return listPending

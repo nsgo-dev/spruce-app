@@ -193,7 +193,7 @@ type connections struct {
 func ConnectionsPage(cx *core.Scope) core.Node {
 	deps := DepsKey.Use(cx)
 	feed := watchTraffic(cx, deps.Runner, true)
-	l := newConnectionList(cx, NewState(cx, deps.Sysinfo), func() connections {
+	l := newConnectionList(cx, newState(cx, deps.Sysinfo, noSensors), func() connections {
 		return connections{feed.snapshot.Get().Rows, feed.links.Get(), feed.status.Get()}
 	}, net.DefaultResolver.LookupAddr)
 	return translated(l.page)
@@ -258,7 +258,7 @@ func (l *connectionList) lookUp(address string) {
 func (l *connectionList) all(m locales.Messages) []connectionRow {
 	now := l.get()
 	processes := map[int32]sysinfo.ProcessUsage{}
-	for _, p := range allProcesses(l.s.Latest()) {
+	for _, p := range allProcesses(l.s.WithProcesses()) {
 		processes[p.PID] = p
 	}
 	rows := make([]connectionRow, len(now.rows))

@@ -462,11 +462,11 @@ func appTraffic(cx *core.Scope, s *State) core.Node {
 	m := locales.For(cx)
 	feed := watchTraffic(cx, DepsKey.Use(cx).Runner, true)
 	rows := core.NewMemoFunc(cx, func() []processRow {
-		return ranked(byApp(allProcesses(s.Latest()), feed.rates.Get(), nil, processOrder{by: colNetwork, descending: true}), colNetwork, pageRanks)
+		return ranked(byApp(allProcesses(s.WithProcesses()), feed.rates.Get(), nil, processOrder{by: colNetwork, descending: true}), colNetwork, pageRanks)
 	}, nil)
 	return ranking{TestID: "network-page-top", Title: m.AppTraffic(), By: colNetwork, Columns: []column{colDown, colUp}, Count: pageRanks, Bar: wideBar, Rows: rows.Get, Failed: m.PollFailed(), More: connectionsLink(cx, m),
 		State: func() listState {
-			v := s.Latest()
+			v := s.WithProcesses()
 			switch status := feed.status.Get(); {
 			case status == pollNone, status == pollFailed:
 				return listUnreadable
