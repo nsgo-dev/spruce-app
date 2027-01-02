@@ -2,6 +2,7 @@ package menubar
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -87,30 +88,36 @@ func metricValue(k Kind, v *sysinfo.Vitals) string { return reading(k, scalar(k,
 const (
 	markWidth   = 6
 	glyphWidth  = 14
-	frameHeight = 18
-	gaugeWidth  = 9
-	chartWidth  = 30
+	markHeight  = 18
+	ringWidth   = 16
+	chartWidth  = 29
+	chartHeight = 16
 	arrowWidth  = 6
 	partGap     = 4
 	letterPitch = 6.5
+	// statusSpan is the time of a chart, a minute, so that it follows what happens now.
+	statusSpan = time.Minute
 )
 
-// barLook is the colours of an indicator: the ink of the menu bar for what is read, and one blue for what is drawn. The menu bar chooses its own foreground, whatever the window's appearance is.
+// barLook is the colours of an indicator: the ink of the menu bar for what is read, and for what is drawn those of the panel that it opens, so that both are one instrument. The menu bar chooses its own foreground, whatever the window's appearance is.
 type barLook struct {
-	ink, faint, rim, alert core.Color
-	hue
+	look
+	ink core.Color
 }
 
 func barLookOf(p kit.Palette) barLook {
-	ink, main, light, rim := core.RGB(0x151518), core.RGB(0x2784f9), core.RGB(0x79b4ff), float32(.2)
-	if p.Dark {
-		ink, main, light, rim = core.RGB(0xffffff), core.RGB(0x4a9dff), core.RGB(0x8fc2ff), .24
+	b := barLook{look: lookOf(p), ink: core.RGB(0xffffff)}
+	rest := float32(.28)
+	if !p.Dark {
+		// The same hues, deep enough for a light menu bar.
+		b.ink = core.RGB(0x151518)
+		b.main, b.second, b.third, b.warning = core.RGB(0x0098bd), core.RGB(0xe0302f), core.RGB(0x6a42e6), core.RGB(0xc97700)
+		rest = .2
 	}
-	solid := func(c core.Color) tone { return tone{c, c} }
-	b := barLook{ink: ink, faint: withAlpha(ink, .35), rim: withAlpha(ink, rim), alert: p.Danger, hue: hue{main: solid(main), second: solid(light), third: solid(light)}}
 	if p.HighContrast {
-		b.faint, b.rim = withAlpha(ink, .6), ink
+		rest = .6
 	}
+	b.rest = withAlpha(b.ink, rest)
 	return b
 }
 
@@ -144,9 +151,9 @@ var letters = map[rune]func(d *core.Drawing){
 	},
 }
 
-// upright is a name of three letters under each other, as high as the instrument that it stands beside.
+// upright is a name of three letters under each other, as high as the instruments beside it.
 func upright(name string, b barLook) core.Node {
-	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(markWidth), Height: core.Pt(frameHeight), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, _ core.Size) {
+	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(markWidth), Height: core.Pt(markHeight), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, _ core.Size) {
 		d.SetLineWidth(1).SetStrokeColor(b.ink).SetLineJoin(core.JoinRound)
 		for i, r := range name {
 			d.Save().Translate(0, float32(i)*letterPitch).BeginPath()
@@ -156,25 +163,57 @@ func upright(name string, b barLook) core.Node {
 	}}
 }
 
-// frame is a small instrument with a rim, and draw fills its inside.
-func frame(b barLook, width core.Points, draw func(d *core.Drawing, x, y, w, h float32)) core.Node {
-	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(width), Height: core.Pt(frameHeight), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, size core.Size) {
-		w, h := float32(size.Width), float32(size.Height)
-		d.Save().BeginPath().RoundRect(1, 1, w-2, h-2, 1).Clip()
-		draw(d, 1.5, 1.5, w-3, h-3)
-		d.Restore()
-		d.SetLineWidth(1).SetStrokeColor(b.rim).BeginPath().RoundRect(.5, .5, w-1, h-1, 2).Stroke()
+// strip is a small chart as the panels draw theirs, without a ground of its own.
+func strip(draw func(d *core.Drawing, w, h float32)) core.Node {
+	return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(chartWidth), Height: core.Pt(chartHeight), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, size core.Size) {
+		draw(d, float32(size.Width), float32(size.Height))
 	}}
 }
 
-// gauge is a frame filled from the bottom to level.
-func gauge(b barLook, level func() float64) core.Node {
-	return frame(b, gaugeWidth, func(d *core.Drawing, x, y, w, h float32) {
-		if n := float32(clamp01(level())); n > 0 {
-			fill := max(1, h*n)
-			d.SetFillColor(b.main.fill).FillRect(x, y+h-fill, w, fill)
+// trail is the last minute of k in bars of the parts that its panel shows, over a dotted line where nothing was read yet.
+func trail(st *state, k Kind, b barLook) core.Node {
+	const pitch = 3
+	return strip(func(d *core.Drawing, w, h float32) {
+		samples := st.samples.Get()
+		if k == KindNetwork || k == KindDisk {
+			d.SetFillColor(b.rest).FillRect(0, h/2-.5, w, 1)
+			flowBars(d, b.look, samples, k, w, h, pitch, statusSpan)
+			return
 		}
+		d.SetFillColor(b.rest)
+		for x := float32(0); x < w; x += pitch {
+			d.FillRect(x, h-1, pitch-1, 1)
+		}
+		var parts []part
+		switch k {
+		case KindCPU:
+			parts = cpuParts(samples, b.look)
+		case KindMemory:
+			parts = memoryParts(samples, b.look)
+		default:
+			parts = []part{{values: metricValues(samples, k, len(samples)), tint: b.main}}
+		}
+		bars(d, samples, parts, w, h, h, pitch, statusSpan)
 	})
+}
+
+// shares are the parts of the ring of k.
+func (b barLook) shares(k Kind, v *sysinfo.Vitals) []share {
+	switch {
+	case v == nil:
+		return nil
+	case k == KindMemory:
+		var list []share
+		for _, p := range memoryParts([]sysinfo.Vitals{*v}, b.look) {
+			list = append(list, share{p.values[0], p.tint})
+		}
+		return list
+	case k == KindDisk && v.Disk != nil:
+		return []share{{health.DiskUsedPercent(*v.Disk) / 100, b.main}}
+	case k == KindDisk:
+		return nil
+	}
+	return []share{{scalar(k, v) / 100, b.main}}
 }
 
 // batteryMark is a battery on end, filled to its charge.
@@ -186,9 +225,9 @@ func batteryMark(st *state, b barLook) core.Node {
 		if v == nil || !hasBattery(v) {
 			return
 		}
-		tint := b.ink
+		tint := b.main
 		if health.BatteryLevel(*v.Battery) != health.LevelNormal {
-			tint = b.alert
+			tint = b.warning
 		}
 		fill := max(1, 11.5*float32(clamp01(v.Battery.Percent/100)))
 		d.SetFillColor(tint).FillRect(2, 15-fill, 5, fill)
@@ -202,10 +241,10 @@ func arrows(st *state, k Kind, b barLook) core.Node {
 			if flowRate(k, st.latest(), first) >= 1000 {
 				return active
 			}
-			return b.faint
+			return b.rest
 		}
-		d.BeginPath().MoveTo(0, 7).LineTo(3, 2).LineTo(6, 7).ClosePath().SetFillColor(tint(false, b.ink)).Fill()
-		d.BeginPath().MoveTo(0, 11).LineTo(3, 16).LineTo(6, 11).ClosePath().SetFillColor(tint(true, b.ink)).Fill()
+		d.BeginPath().MoveTo(0, 7).LineTo(3, 2).LineTo(6, 7).ClosePath().SetFillColor(tint(false, b.second)).Fill()
+		d.BeginPath().MoveTo(0, 11).LineTo(3, 16).LineTo(6, 11).ClosePath().SetFillColor(tint(true, b.main)).Fill()
 	}}
 }
 
@@ -241,7 +280,7 @@ func (l statusLayout) width(k Kind, style string) core.Points {
 		case KindCPU:
 			add(chartWidth)
 		default:
-			add(gaugeWidth)
+			add(ringWidth)
 		}
 	case settings.TrayStyleChart:
 		add(chartWidth)
@@ -285,18 +324,6 @@ func (l statusLayout) indicator(cx *core.Scope, k Kind, st *state, style string)
 			}, 13+l.font, kit.Medium)}
 			return box
 		}
-		chart := func() core.Node {
-			if flow {
-				return core.Canvas{ElementsHidden: true, Style: core.Style{Width: core.Pt(chartWidth), Height: core.Pt(frameHeight), FlexShrink: core.NoShrink}, Draw: func(d *core.Drawing, size core.Size) {
-					list := st.samples.Get()
-					drawFlows(d, list[max(0, len(list)-chartWidth):], k, plot{width: float32(size.Width), span: chartWidth, base: float32(size.Height) / 2, height: float32(size.Height) / 2}, .5, b.faint, b.hue)
-				}}
-			}
-			return frame(b, chartWidth, func(d *core.Drawing, x, y, w, h float32) {
-				// The line stands out from what is under it and from the rim, or a chart that is almost full is but a block.
-				plot{left: x, width: w, span: chartWidth, base: y + h, height: h - 1}.stack(d, []band{{metricValues(st.samples.Get(), k, chartWidth), tone{b.main.line, withAlpha(b.main.line, .28)}}}, 1)
-			})
-		}
 		var nodes []core.Node
 		switch k {
 		case KindBattery:
@@ -311,28 +338,21 @@ func (l statusLayout) indicator(cx *core.Scope, k Kind, st *state, style string)
 			switch k {
 			case KindBattery:
 			case KindCPU:
-				nodes = append(nodes, frame(b, chartWidth, func(d *core.Drawing, x, y, w, h float32) {
+				nodes = append(nodes, strip(func(d *core.Drawing, w, h float32) {
 					if v := st.latest(); v != nil && v.CPU != nil {
-						coreBars(d, v.CPU.PerCore, x, y, w, h, b.main)
+						coreBars(d, v.CPU.PerCore, 0, 0, w, h, b.main)
 					}
 				}))
 			case KindNetwork:
 				nodes = append(nodes, arrows(st, k, b))
-			case KindDisk:
-				nodes = append(nodes, gauge(b, func() float64 {
-					if v := st.latest(); v != nil && v.Disk != nil {
-						return health.DiskUsedPercent(*v.Disk) / 100
-					}
-					return 0
-				}))
 			default:
-				nodes = append(nodes, gauge(b, func() float64 { return scalar(k, st.latest()) / 100 }))
+				nodes = append(nodes, ring(b.look, ringWidth, 3, func() []share { return b.shares(k, st.latest()) }))
 			}
 		case settings.TrayStyleChart:
-			nodes = append(nodes, chart())
+			nodes = append(nodes, trail(st, k, b))
 		default:
 			if style == settings.TrayStyleTrend {
-				nodes = append(nodes, chart())
+				nodes = append(nodes, trail(st, k, b))
 			}
 			if flow {
 				nodes = append(nodes, arrows(st, k, b))

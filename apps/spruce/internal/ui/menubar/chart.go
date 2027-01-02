@@ -104,8 +104,8 @@ type part struct {
 	peak bool
 }
 
-// perBar parts barsSpan into n spans and is the value of each, the latest last; NaN where nothing was read. The spans stand still while time goes on, so a bar moves along but keeps its height.
-func perBar(samples []sysinfo.Vitals, p part, n int) []float64 {
+// perBar parts the time total into n spans and is the value of each, the latest last; NaN where nothing was read. The spans stand still while time goes on, so a bar moves along but keeps its height.
+func perBar(samples []sysinfo.Vitals, p part, n int, total time.Duration) []float64 {
 	out := make([]float64, n)
 	counts := make([]int, n)
 	for i := range out {
@@ -114,7 +114,7 @@ func perBar(samples []sysinfo.Vitals, p part, n int) []float64 {
 	if len(samples) == 0 {
 		return out
 	}
-	span := (barsSpan / time.Duration(n)).Milliseconds()
+	span := (total / time.Duration(n)).Milliseconds()
 	at := func(v sysinfo.Vitals) int64 { return v.At.UnixMilli() / span }
 	newest := at(samples[len(samples)-1])
 	last := -1
@@ -142,12 +142,12 @@ func perBar(samples []sysinfo.Vitals, p part, n int) []float64 {
 	return out
 }
 
-// bars draws the parts on each other as bars, the newest at the right edge, pitch points from one to the next. They stand on base, or hang from it when height is negative.
-func bars(d *core.Drawing, samples []sysinfo.Vitals, parts []part, width, base, height, pitch float32) {
+// bars draws the parts of the time total on each other as bars, the newest at the right edge, pitch points from one to the next. They stand on base, or hang from it when height is negative.
+func bars(d *core.Drawing, samples []sysinfo.Vitals, parts []part, width, base, height, pitch float32, total time.Duration) {
 	n := int((width + 1) / pitch)
 	feet := make([]float32, n)
 	for at, p := range parts {
-		for i, value := range perBar(samples, p, n) {
+		for i, value := range perBar(samples, p, n, total) {
 			if math.IsNaN(value) {
 				continue
 			}
@@ -170,7 +170,7 @@ func bars(d *core.Drawing, samples []sysinfo.Vitals, parts []part, width, base, 
 func history(st *state, id string, height core.Points, parts func(samples []sysinfo.Vitals) []part) core.View {
 	return canvas(id, height, func(d *core.Drawing, w, h float32) {
 		samples := st.samples.Get()
-		bars(d, samples, parts(samples), w, h, h, 4)
+		bars(d, samples, parts(samples), w, h, h, 4, barsSpan)
 	})
 }
 
@@ -185,20 +185,16 @@ func flowChart(l look, st *state, k Kind, id, up, down, peak string) core.Node {
 		canvas(id, 64, func(d *core.Drawing, w, h float32) {
 			samples := st.samples.Get()
 			d.SetFillColor(l.rest).FillRect(0, h/2-.5, w, 1)
-			bars(d, samples, []part{{flowValues(samples, k, false), l.second, true}}, w, h/2-1.5, h/2-2, 4)
-			bars(d, samples, []part{{flowValues(samples, k, true), l.main, true}}, w, h/2+1.5, 2-h/2, 4)
+			flowBars(d, l, samples, k, w, h, 4, barsSpan)
 		}),
 		gap(3), pair(foot(up, false), foot(down, true)),
 	}}
 }
 
-func drawFlows(d *core.Drawing, samples []sysinfo.Vitals, k Kind, p plot, line float32, axis core.Color, h hue) {
-	d.SetFillColor(axis).FillRect(p.left, p.base-.5, p.width, 1)
-	out, in := p, p
-	out.base, out.height = p.base-1.5, p.height-1.5
-	in.base, in.height = p.base+1.5, 1.5-p.height
-	out.stack(d, []band{{values: flowValues(samples, k, false), tone: h.second}}, line)
-	in.stack(d, []band{{values: flowValues(samples, k, true), tone: h.main}}, line)
+// flowBars draws what goes out up from the middle of the height and what comes in down from there.
+func flowBars(d *core.Drawing, l look, samples []sysinfo.Vitals, k Kind, w, h, pitch float32, total time.Duration) {
+	bars(d, samples, []part{{flowValues(samples, k, false), l.second, true}}, w, h/2-1.5, h/2-2, pitch, total)
+	bars(d, samples, []part{{flowValues(samples, k, true), l.main, true}}, w, h/2+1.5, 2-h/2, pitch, total)
 }
 
 // flowValues are the rates of one direction beside the highest of them, which is at least a few kilobytes so that an idle line stays flat.
@@ -252,7 +248,7 @@ func loadPeak(samples []sysinfo.Vitals) float64 {
 }
 
 // coreBars draws the load of every logical core as it is now, in the system's order.
-func coreBars(d *core.Drawing, perCore []float64, x, y, width, height float32, t tone) {
+func coreBars(d *core.Drawing, perCore []float64, x, y, width, height float32, tint core.Color) {
 	n := float32(len(perCore))
 	if n == 0 {
 		return
@@ -265,7 +261,7 @@ func coreBars(d *core.Drawing, perCore []float64, x, y, width, height float32, t
 	for i, pct := range perCore {
 		level := max(1, height*float32(clamp01(pct/100)))
 		left := x + (bar+gap)*float32(i)
-		d.SetFillColor(t.line).FillRect(left, y+height-level, bar, level)
+		d.SetFillColor(tint).FillRect(left, y+height-level, bar, level)
 	}
 }
 

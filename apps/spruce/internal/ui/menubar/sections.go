@@ -274,7 +274,7 @@ func (b board) cores(cx *core.Scope) core.Node {
 				chart := canvas(fmt.Sprintf("core-%d", j), height, func(d *core.Drawing, w, h float32) {
 					d.SetFillColor(b.l.rest).FillRect(0, h-1, w, 1)
 					samples := b.st.samples.Get()
-					bars(d, samples, []part{{values: coreValues(samples, j), tint: tint}}, w, h-1, h-1, 3)
+					bars(d, samples, []part{{values: coreValues(samples, j), tint: tint}}, w, h-1, h-1, 3, barsSpan)
 				})
 				chart.Style.FlexGrow, chart.Style.FlexBasis, chart.Style.MinWidth = 1, core.Pt(0), core.Pt(0)
 				line.Children = append(line.Children, chart)

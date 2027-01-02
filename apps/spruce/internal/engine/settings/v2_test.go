@@ -127,7 +127,7 @@ func TestEqualSeesEveryNewSwitch(t *testing.T) {
 		func(s *AppSettings) { s.Tray.App.Style = TrayAppIconSpace },
 		func(s *AppSettings) { s.Tray.CPU.Enabled = false },
 		func(s *AppSettings) { s.Tray.CPU.Style = TrayStyleTrend },
-		func(s *AppSettings) { s.Tray.Memory.Style = TrayStyleIcon },
+		func(s *AppSettings) { s.Tray.Memory.Style = TrayStyleChart },
 		func(s *AppSettings) { s.Tray.Network.Enabled = true },
 		func(s *AppSettings) { s.Tray.Disk.Style = TrayStyleText },
 	}

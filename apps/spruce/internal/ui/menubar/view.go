@@ -30,7 +30,7 @@ type trayPresentation struct {
 func renderTrayPresentation(msgs locales.Messages, kind Kind, style string, samples []sysinfo.Vitals) trayPresentation {
 	if style == enginesettings.TrayStyleLights {
 		levels := lightLevels(kind, samples)
-		return trayPresentation{iconKey: fmt.Sprintf("lights:%s:%v", kind, levels), icon: encodePNG(drawLights(kind, levels))}
+		return trayPresentation{iconKey: fmt.Sprintf("lights:%s:%v", kind, levels), icon: encodePNG(drawLights(levels))}
 	}
 	return trayPresentation{iconKey: "none", title: renderTextOnlyTitle(msgs, kind, samples)}
 }
@@ -119,17 +119,9 @@ func lightLevels(kind Kind, samples []sysinfo.Vitals) (levels [lightCols]int) {
 	return levels
 }
 
-// Each column shows one sample. A dark rim keeps active lights visible on a bright menu bar.
-func drawLights(kind Kind, levels [lightCols]int) *image.NRGBA {
-	accent := map[Kind]color.NRGBA{
-		KindCPU:         {60, 138, 255, 255},
-		KindGPU:         {255, 92, 158, 255},
-		KindBattery:     {31, 205, 117, 255},
-		KindMemory:      {174, 120, 255, 255},
-		KindNetwork:     {66, 166, 255, 255},
-		KindTemperature: {255, 91, 99, 255},
-		KindDisk:        {33, 218, 159, 255},
-	}[kind]
+// drawLights shows one sample in each column, in the first colour of the panels. A dark rim keeps active lights visible on a bright menu bar.
+func drawLights(levels [lightCols]int) *image.NRGBA {
+	accent := color.NRGBA{24, 190, 220, 255}
 	img := image.NewNRGBA(image.Rect(0, 0, iconPx, iconPx))
 	for column, level := range levels {
 		for row := 0; row < 5; row++ {
