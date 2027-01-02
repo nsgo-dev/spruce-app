@@ -433,10 +433,16 @@ func (c cards) Network() core.Node {
 		}}
 }
 
-// Battery says 无法读取 when the battery could not be read.
+// Battery says 无法读取 when the battery could not be read, which takes longer to find out than the first samples do.
 func (c cards) Battery() core.Node {
 	return vitalCard{Title: c.m.CardBattery(), Route: nav.Energy, Tone: kit.ToneGreen, Glyph: "battery", Order: 5, TestID: "card-battery",
-		State: func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Battery != nil) },
+		State: func() cardState {
+			l := c.s.Latest()
+			if l != nil && l.BatteryPending {
+				return cardPending
+			}
+			return stateOf(l, l != nil && l.Battery != nil)
+		},
 		Value: func() string { return FormatPercent(c.battery().Percent) },
 		Caption: func() string {
 			b := c.battery()

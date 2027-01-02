@@ -186,6 +186,11 @@ func TestSidebarFigures(t *testing.T) {
 	v := healthfake.Sample(time.Now())
 	testlang.Start(t, func(cx *core.Scope) core.Node {
 		all := hardwareValues(cx, []sysinfo.Vitals{v})
+		slow := v
+		slow.Battery, slow.BatteryPending, slow.Sensors = nil, true, []sysinfo.Sensor{{Name: "cpu", Celsius: 48}}
+		if got, ok := hardwareValues(cx, []sysinfo.Vitals{slow})[nav.Energy]; ok || needsHeat(&slow) {
+			t.Errorf("before the battery answered its tile shows %+v", got)
+		}
 		if got := all[nav.Network]; got.Value != FormatRate(v.Network.DownloadPerSec+v.Network.UploadPerSec) || got.Hint == "" {
 			t.Errorf("network %+v", got)
 		}

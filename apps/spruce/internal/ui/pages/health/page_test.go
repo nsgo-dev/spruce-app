@@ -243,7 +243,9 @@ func TestBreaksTheLineAcrossAGap(t *testing.T) {
 
 func TestShowsUnreadableMetricsAndKeepsTheOthers(t *testing.T) {
 	p := start(t, newService(), newFakes(t))
-	p.send(sample(0, func(v *sysinfo.Vitals) { v.Network, v.Disk, v.Battery, v.Processes = nil, nil, nil, nil }))
+	p.send(sample(0, func(v *sysinfo.Vitals) { v.CPU.Percent, v.Battery, v.BatteryPending = 12, nil, true }))
+	p.has("card-battery", "正在读取…")
+	p.send(sample(1, func(v *sysinfo.Vitals) { v.Network, v.Disk, v.Battery, v.Processes = nil, nil, nil, nil }))
 	p.has("card-network", "无法读取")
 	p.has("card-disk", "无法读取")
 	// The battery could not be read: its card says so rather than disappearing.

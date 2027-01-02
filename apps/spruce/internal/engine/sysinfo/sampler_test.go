@@ -660,8 +660,8 @@ func TestSamplerDoesNotWaitForTheBattery(t *testing.T) {
 			if waited := time.Since(began); waited != at {
 				t.Fatalf("sample %d came after %v", i, waited)
 			}
-			if answered := at > src.takes; answered != (v.Battery != nil) {
-				t.Errorf("after %v: battery %+v", at, v.Battery)
+			if answered := at > src.takes; answered != (v.Battery != nil) || answered == v.BatteryPending {
+				t.Errorf("after %v: battery %+v, pending %v", at, v.Battery, v.BatteryPending)
 			}
 			// The next reading begins with the sample that holds the last, 44 s after the last one began.
 			want := 1 + int((at-time.Second)/(44*time.Second))
