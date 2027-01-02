@@ -244,6 +244,22 @@ jobs:
           .github/scripts/changelog.sh notes "$TAG" > "$RUNNER_TEMP/notes.md"
           go tool nsgo sign updates -o "$releases/nsgo-update.yaml" -release-notes "$RUNNER_TEMP/notes.md" "${parts[@]}"
           rm -- "${parts[@]}"
+      # The manifest also keeps the releases before this one, with their notes, so that a user several versions behind reads what changed in each. They come from the manifest of the latest published release, which this one's draft is not yet. Going without them only shortens the notes, so it does not hold up a release.
+      - name: Keep the notes of earlier releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          previous=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName || true)
+          if [ -z "$previous" ] || [ "$previous" = "$TAG" ]; then
+            exit 0
+          fi
+          if ! gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern nsgo-update.yaml --dir "$RUNNER_TEMP/previous" ||
+            ! go tool nsgo sign feed -keep 20 -o "$RUNNER_TEMP/packages/releases/nsgo-update.yaml" \
+              "$RUNNER_TEMP/previous/nsgo-update.yaml=https://github.com/$GITHUB_REPOSITORY/releases/download/$previous/nsgo-update.yaml"; then
+            echo "::warning::The update manifest lists $TAG alone: the releases of $previous's could not be added."
+          fi
       # As an installed copy would: the signature against updates.key, the version, and that every target of nsgo.yaml's build.targets has its installer, with the size and SHA-256 the manifest lists.
       - name: Check the update manifest
         run: go tool nsgo publish preflight updates -output "$RUNNER_TEMP/packages" -channel direct -installers apps/spruce
