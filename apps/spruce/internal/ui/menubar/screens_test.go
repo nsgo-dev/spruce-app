@@ -308,6 +308,8 @@ func TestStatusIndicators(t *testing.T) {
 		cpu, memory := *busy[i].CPU, *busy[i].Memory
 		cpu.Percent = 97 - 24*math.Pow(math.Abs(math.Sin(float64(i)*.37)), 7) + 3*math.Sin(float64(i)*1.9)
 		memory.Percent = 74 + 2*math.Sin(float64(i)*.3)
+		cpu.UserPercent, cpu.SystemPercent = cpu.Percent*.7, cpu.Percent*.3
+		memory.App, memory.Wired, memory.Compressed = memory.Total*45/100, memory.Total*14/100, memory.Total*15/100
 		busy[i].CPU, busy[i].Memory = &cpu, &memory
 	}
 	a.Post(func() { state.samples.Set(busy) })

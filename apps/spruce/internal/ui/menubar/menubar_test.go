@@ -113,7 +113,7 @@ func TestPerBar(t *testing.T) {
 	for i := range maxHistory {
 		add(float64(i % 7))
 	}
-	before := perBar(samples, p, n)
+	before := perBar(samples, p, n, barsSpan)
 	missing := 0
 	for _, v := range before {
 		if math.IsNaN(v) {
@@ -124,7 +124,7 @@ func TestPerBar(t *testing.T) {
 		t.Errorf("%d of %d bars are empty with a full history", missing, n)
 	}
 	add(3)
-	after := perBar(samples, p, n)
+	after := perBar(samples, p, n, barsSpan)
 	if !slices.Equal(before[2:n-1], after[2:n-1]) && !slices.Equal(before[2:n-1], after[1:n-2]) {
 		t.Error("a new sample changes the bars before it")
 	}
@@ -132,12 +132,12 @@ func TestPerBar(t *testing.T) {
 	start := time.UnixMilli((barsSpan / n).Milliseconds() * 500_000_000)
 	samples = []sysinfo.Vitals{{At: start}, {At: start.Add(time.Second)}, {At: start.Add(time.Minute)}}
 	p = part{values: []float64{.2, .8, .4}, peak: true}
-	got := perBar(samples, p, n)
+	got := perBar(samples, p, n, barsSpan)
 	if got[n-1] != .4 || got[n-2] != .8 {
 		t.Errorf("the last bars are %v", got[n-3:])
 	}
-	if p.peak = false; perBar(samples, p, n)[n-2] != .5 {
-		t.Errorf("the mean is %v", perBar(samples, p, n)[n-2])
+	if p.peak = false; perBar(samples, p, n, barsSpan)[n-2] != .5 {
+		t.Errorf("the mean is %v", perBar(samples, p, n, barsSpan)[n-2])
 	}
 }
 

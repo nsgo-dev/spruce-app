@@ -10,11 +10,8 @@ import (
 	"spruce/apps/spruce/internal/ui/kit"
 )
 
-// tone is a colour of a chart in the menu bar: its line, or what is solid, and the area under the line, which is fainter so that a full chart keeps its shape.
+// tone is a colour of a chart: its line, and the area under it if that is filled.
 type tone struct{ line, fill core.Color }
-
-// hue is the colours of the parts of an indicator in the menu bar.
-type hue struct{ main, second, third tone }
 
 // look is the colours of the panels, which are dark whatever the system shows: instruments that glow on a near-black sheet. Each part of a reading has its own colour, the same in the chart, the ring and the dot of its row, so a strained reading takes an amber that no part has.
 type look struct {
