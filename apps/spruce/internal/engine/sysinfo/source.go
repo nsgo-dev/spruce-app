@@ -24,13 +24,14 @@ func NewSource(runner execx.Runner) Source {
 	return &systemSource{runner: runner, names: make(map[procID]processName)}
 }
 
-type processName struct{ app, exe, command, owner string }
+// processName is what a process is called. listed is the short name the list had for it then: a process that starts another program in its own place, as a shell does with exec, keeps its PID and start time but not that.
+type processName struct{ app, exe, command, owner, listed string }
 
 type systemSource struct {
 	runner execx.Runner
 
 	mu sync.Mutex
-	// names caches display names by process, so the executable path (and on Windows its version resource) is read once per process rather than once per sample.
+	// names caches display names by process, so the executable path (and on Windows its version resource) is read once per program a process runs rather than once per sample.
 	names map[procID]processName
 }
 
@@ -198,10 +199,11 @@ func (s *systemSource) Processes(ctx context.Context) ([]ProcessSample, error) {
 		readProcess(ctx, p, &ps)
 		key := procID{p.Pid, ps.Created}
 		name, ok := s.names[key]
-		if !ok {
+		if !ok || name.listed != ps.Command {
 			if name = nameProcess(ctx, p, ps.Command); name.app == "" {
 				continue
 			}
+			name.listed = ps.Command
 			if isHelper(name.exe) {
 				name.owner = ownerApp(ctx, p.Pid)
 			}

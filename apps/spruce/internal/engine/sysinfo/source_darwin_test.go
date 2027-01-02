@@ -5,6 +5,7 @@ package sysinfo
 import (
 	"encoding/binary"
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 	"unsafe"
@@ -12,6 +13,7 @@ import (
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/mem"
 	"github.com/shirou/gopsutil/v4/net"
+	"golang.org/x/sys/unix"
 
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
 )
@@ -181,13 +183,56 @@ func TestNamesEveryProcessOnce(t *testing.T) {
 			t.Errorf("process %d has no name", key.pid)
 		}
 	}
-	for key, name := range src.names {
+	// Every reading puts a new map in place of this one.
+	first := src.names
+	for key, name := range first {
 		name.app = "named before"
-		src.names[key] = name
+		first[key] = name
 	}
-	for key, name := range processes() {
-		if named[key] != "" && name != "named before" {
-			t.Errorf("%q was named again", name)
+	processes()
+	for key, name := range src.names {
+		if old, ok := first[key]; ok && old.listed == name.listed && name.app != old.app {
+			t.Errorf("%q was named again", name.app)
 		}
+	}
+}
+
+// TestNamesTheProgramThatTookOver follows a shell that runs another program in its own place, under the same PID and start time.
+func TestNamesTheProgramThatTookOver(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", "read go; exec /bin/sleep 600")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	src := NewSource(execxtest.New()).(*systemSource)
+	sample := func() (out ProcessSample) {
+		t.Helper()
+		list, err := src.Processes(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range list {
+			if int(p.PID) == cmd.Process.Pid {
+				out = p
+			}
+		}
+		return out
+	}
+	if p := sample(); p.Command == "" || p.Command == "sleep" {
+		t.Fatalf("the shell is listed as %+v", p)
+	}
+	if _, err := stdin.Write([]byte("\n")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the other program", func() bool {
+		k, err := unix.SysctlKinfoProc("kern.proc.pid", cmd.Process.Pid)
+		return err == nil && unix.ByteSliceToString(k.Proc.P_comm[:]) == "sleep"
+	})
+	if p := sample(); p.Name != "sleep" || p.Command != "sleep" || p.Executable != "/bin/sleep" {
+		t.Errorf("still called %q (%q at %s)", p.Name, p.Command, p.Executable)
 	}
 }
