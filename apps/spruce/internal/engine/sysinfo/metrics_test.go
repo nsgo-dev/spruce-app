@@ -2,6 +2,7 @@ package sysinfo
 
 import (
 	"maps"
+	"net/netip"
 	"testing"
 	"time"
 )
@@ -25,14 +26,30 @@ func TestInterfaceRatesAndProcessIdentity(t *testing.T) {
 }
 
 func TestNumericConnections(t *testing.T) {
-	s := parseNettop([]byte(",interface,state,bytes_in,bytes_out,rtt_avg,\napp.helper.71,,,200,100,,\ntcp4 127.0.0.1:5042<->192.0.2.1:443,en0,Established,102,80,2.3 ms,\ntcp6 ::1.22<->*.*,,Listen,,,,\ninvalid,,,0,0,,\ntcp4 *:80<->*:*,,Listen,,,,\n"))
-	if len(s.Rows) != 2 || s.Rows[0].App != "app.helper" || s.Rows[0].PID != 71 || s.Rows[0].Latency != "2.3 ms" || s.Rows[0].Traffic.Sent != 80 || s.Rows[0].Service != "HTTPS" || s.Rows[1].Local != "[::1]:22" || s.Rows[1].Service != "SSH" || s.Rows[1].Traffic != nil {
+	s := parseNettop([]byte(",state,bytes_in,bytes_out,rtt_avg,\napp.helper.71,,200,100,,\ntcp4 192.0.2.10:5042<->192.0.2.1:443,Established,102,80,2.3 ms,\ntcp6 ::1.22<->*.*,Listen,,,,\ninvalid,,0,0,,\ntcp4 *:80<->*:*,Listen,,,,\n"), map[netip.Addr]string{netip.MustParseAddr("192.0.2.10"): "en0", netip.MustParseAddr("127.0.0.1"): "lo0"})
+	if len(s.Rows) != 2 || s.Rows[0].App != "app.helper" || s.Rows[0].PID != 71 || s.Rows[0].Latency != "2.3 ms" || s.Rows[0].Traffic.Sent != 80 || s.Rows[0].Service != "HTTPS" || s.Rows[1].Local != "[::1]:22" || s.Rows[1].Service != "SSH" || s.Rows[0].State != "Established" || s.Rows[0].Interface != "en0" || s.Rows[1].Interface != "lo0" || s.Rows[1].Traffic != nil {
 		t.Fatalf("connections %+v", s.Rows)
 	}
 	s.At = t0.Add(2 * time.Second)
 	prev := TrafficSnapshot{At: t0, Totals: map[int32]NetCount{71: {20, 10}}}
 	if r := s.Rates(prev)[71]; r.DownloadPerSec != 90 || r.UploadPerSec != 45 {
 		t.Fatalf("rates %+v", r)
+	}
+}
+
+// The socket's own address names its interface, as nettop takes seconds to.
+func TestInterfaceOf(t *testing.T) {
+	names := map[netip.Addr]string{netip.MustParseAddr("192.0.2.10"): "en0", netip.MustParseAddr("2001:db8::10"): "en0", netip.MustParseAddr("127.0.0.1"): "lo0", netip.MustParseAddr("fe80::1"): ""}
+	for endpoint, want := range map[string]string{
+		"192.0.2.10:5042": "en0", "[2001:db8::10]:443": "en0", "[::ffff:192.0.2.10]:443": "en0", "127.0.0.53:53": "lo0", "[::1]:22": "lo0",
+		"[fe80::7%utun4]:5353": "utun4", "[fe80::1]:5353": "", "198.51.100.9:80": "", "*:80": "", "[*]:*": "", "": "",
+	} {
+		if got := interfaceOf(endpoint, names); got != want {
+			t.Errorf("%q is on %q, want %q", endpoint, got, want)
+		}
+	}
+	if got := interfaceOf("127.0.0.1:80", localInterfaces()); got == "" {
+		t.Error("this machine has no loopback interface")
 	}
 }
 

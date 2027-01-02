@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -108,9 +109,56 @@ func nettopEndpoint(s string, ipv6 bool) string {
 	return s
 }
 
+// localInterfaces are the names of this machine's interfaces by address. An address that several have, as link-local ones may, names none.
+func localInterfaces() map[netip.Addr]string {
+	out := map[netip.Addr]string{}
+	list, err := net.Interfaces()
+	if err != nil {
+		return out
+	}
+	for _, i := range list {
+		addrs, err := i.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			prefix, err := netip.ParsePrefix(a.String())
+			if err != nil {
+				continue
+			}
+			addr := prefix.Addr().Unmap()
+			if name, taken := out[addr]; taken && name != i.Name {
+				out[addr] = ""
+				continue
+			}
+			out[addr] = i.Name
+		}
+	}
+	return out
+}
+
+// interfaceOf is the interface that a socket's own address belongs to, "" for a socket open on all of them.
+func interfaceOf(endpoint string, names map[netip.Addr]string) string {
+	host, _, err := net.SplitHostPort(endpoint)
+	if err != nil {
+		return ""
+	}
+	addr, err := netip.ParseAddr(host)
+	switch {
+	case err != nil:
+		return ""
+	case addr.Zone() != "":
+		return addr.Zone()
+	case addr.IsLoopback():
+		// All of 127.0.0.0/8 is the loopback interface's, which lists one address of it.
+		addr = netip.AddrFrom4([4]byte{127, 0, 0, 1})
+	}
+	return names[addr.Unmap()]
+}
+
 // nettop in numeric CSV mode emits a process summary before its sockets.
 // Empty byte columns mean unknown, as on listening sockets.
-func parseNettop(data []byte) TrafficSnapshot {
+func parseNettop(data []byte, interfaces map[netip.Addr]string) TrafficSnapshot {
 	out := TrafficSnapshot{Totals: map[int32]NetCount{}}
 	r := csv.NewReader(bytes.NewReader(data))
 	r.FieldsPerRecord = -1
@@ -122,13 +170,13 @@ func parseNettop(data []byte) TrafficSnapshot {
 		if err != nil {
 			break
 		}
-		if len(f) < 6 {
+		if len(f) < 5 {
 			pid = 0
 			continue
 		}
 		label := strings.TrimSpace(f[0])
-		received, e1 := strconv.ParseUint(f[3], 10, 64)
-		sent, e2 := strconv.ParseUint(f[4], 10, 64)
+		received, e1 := strconv.ParseUint(f[2], 10, 64)
+		sent, e2 := strconv.ParseUint(f[3], 10, 64)
 		var count *NetCount
 		if e1 == nil && e2 == nil {
 			count = &NetCount{Received: received, Sent: sent}
@@ -155,8 +203,8 @@ func parseNettop(data []byte) TrafficSnapshot {
 			continue
 		}
 		v6 := strings.HasSuffix(proto, "6")
-		c := Connection{PID: pid, App: name, Protocol: strings.ToUpper(proto), Local: nettopEndpoint(strings.TrimSpace(local), v6), Remote: nettopEndpoint(strings.TrimSpace(remote), v6), State: f[2], Interface: f[1], Latency: f[5], Traffic: count}
-		c.Service = service(c)
+		c := Connection{PID: pid, App: name, Protocol: strings.ToUpper(proto), Local: nettopEndpoint(strings.TrimSpace(local), v6), Remote: nettopEndpoint(strings.TrimSpace(remote), v6), State: f[1], Latency: f[4], Traffic: count}
+		c.Service, c.Interface = service(c), interfaceOf(c.Local, interfaces)
 		out.Rows = append(out.Rows, c)
 	}
 	return out

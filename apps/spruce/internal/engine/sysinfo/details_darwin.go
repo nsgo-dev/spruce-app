@@ -8,12 +8,13 @@ import (
 	"spruce/apps/spruce/internal/engine/execx"
 )
 
+// Connections asks nettop for the sockets. Its interface column is left alone: it makes the command look every socket's interface up by name, which takes it seconds on a busy machine and milliseconds without. The address tells the interface as well.
 func Connections(ctx context.Context, r execx.Runner) (TrafficSnapshot, error) {
-	out, err := r.Run(ctx, execx.Command{Name: "/usr/bin/nettop", Args: []string{"-n", "-L", "1", "-x", "-J", "interface,state,bytes_in,bytes_out,rtt_avg"}, Timeout: 4 * time.Second})
+	out, err := r.Run(ctx, execx.Command{Name: "/usr/bin/nettop", Args: []string{"-n", "-L", "1", "-x", "-J", "state,bytes_in,bytes_out,rtt_avg"}, Timeout: 4 * time.Second})
 	if err != nil {
 		return TrafficSnapshot{}, err
 	}
-	snap := parseNettop(out.Stdout)
+	snap := parseNettop(out.Stdout, localInterfaces())
 	snap.At = time.Now()
 	return snap, nil
 }
