@@ -2,6 +2,16 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.19.0 - 2027-01-02
+
+### Features
+
+- Draw the indicators as their panels draw them
+
+### Fixes
+
+- Color the cards and the pages' figures at their limits
+
 ## 0.18.0 - 2027-01-02
 
 ### Features
