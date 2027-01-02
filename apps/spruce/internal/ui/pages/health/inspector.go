@@ -172,7 +172,7 @@ func (l *processList) inspect(cx *core.Scope, t target) core.Node {
 		return core.View{Style: core.Style{Gap: 5, FlexShrink: core.NoShrink}, Children: []core.Node{
 			core.HStack(core.Style{JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignBaseline, Gap: 12},
 				kit.Text(title, kit.FontBody, kit.Medium, p.TextSecondary), kit.Tabular(kit.TextFunc(func() string { return value(now.Get()) }, kit.FontCardTitle, kit.Semibold, tint))),
-			Sparkline{Series: []chartSeries{{tint, withAlpha(tint, 0.14)}}, MinTop: least, Chart: func() Chart {
+			Sparkline{Series: func() []chartSeries { return []chartSeries{{tint, withAlpha(tint, 0.14)}} }, MinTop: least, Chart: func() Chart {
 				return ChartData(l.s.shownSamples(), func(v sysinfo.Vitals) (float64, bool) { return of(together(t.members(&v))) })
 			}},
 		}}

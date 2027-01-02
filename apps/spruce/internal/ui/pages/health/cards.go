@@ -51,6 +51,8 @@ type vitalCard struct {
 	Tone  kit.Tone
 	Glyph string
 	State func() cardState
+	// Level colors the card's sign and its figure, as it does in the sidebar.
+	Level func() kit.Level
 	// Value is the headline figure and Caption what it is a part of, "" for none.
 	Value, Caption func() string
 	Visual         core.Node
@@ -74,7 +76,7 @@ func always(s string) func() string { return func() string { return s } }
 // Render implements core.Node.
 func (c vitalCard) Render(cx *core.Scope) core.Node {
 	p, m := kit.PaletteOf(cx), locales.For(cx)
-	state := core.NewMemo(cx, c.State)
+	state, level := core.NewMemo(cx, c.State), core.NewMemo(cx, c.Level)
 	headline := func() string {
 		switch state.Get() {
 		case cardPending:
@@ -86,12 +88,14 @@ func (c vitalCard) Render(cx *core.Scope) core.Node {
 	}
 	title := kit.Text(c.Title, kit.FontCardTitle, kit.Semibold, p.Text)
 	title.Role = core.RoleHeader
-	head := line(kit.Glyph{Name: c.Glyph, Size: 18, Color: kit.TileColor(p, c.Tone)}, flexible(title), kit.Glyph{Name: "chevron-right", Size: 14, Color: p.TextMuted})
+	head := line(core.Dynamic(func(*core.Scope) core.Node {
+		return kit.Glyph{Name: c.Glyph, Size: 18, Color: levelColor(p, level.Get(), kit.TileColor(p, c.Tone))}
+	}), flexible(title), kit.Glyph{Name: "chevron-right", Size: 14, Color: p.TextMuted})
 	body := core.Dynamic(func(*core.Scope) core.Node {
 		if state.Get() != cardReady {
 			return kit.TextFunc(headline, kit.FontCardTitle, kit.Medium, p.TextMuted)
 		}
-		value := kit.Tabular(kit.TextFunc(c.Value, kit.FontStat, kit.Bold, p.Text))
+		value := kit.Tabular(kit.TextFunc(c.Value, kit.FontStat, kit.Bold, levelColor(p, level.Get(), p.Text)))
 		value.Style.LetterSpacingEm, value.Style.FlexShrink = kit.LetterSpacingStat, core.NoShrink
 		row := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, Gap: 10}, Children: []core.Node{value}}
 		if c.Caption != nil {
@@ -312,6 +316,7 @@ func (c cards) CPU() core.Node {
 	load := func() *sysinfo.LoadAverage { return c.cpuStats().Load }
 	p := c.p
 	return vitalCard{Title: "CPU", Route: nav.CPU, Tone: kit.ToneBlue, Glyph: "cpu", Order: 0, TestID: "card-cpu",
+		Level: c.s.level(nav.CPU),
 		State: func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.CPU != nil) },
 		Value: func() string { return FormatPercent(c.cpuStats().Percent) },
 		Caption: func() string {
@@ -321,7 +326,7 @@ func (c cards) CPU() core.Node {
 			}
 			return ""
 		},
-		Visual: Sparkline{Height: visualHeight, Chart: c.cpu.Get, Series: filled(p), Max: 100, TestID: "chart-cpu"},
+		Visual: Sparkline{Height: visualHeight, Chart: c.cpu.Get, Series: filled(p, c.s.level(nav.CPU)), Max: 100, TestID: "chart-cpu"},
 		Facts: []cardFact{{Label: func() string {
 			if _, ok := heat(); ok {
 				return c.m.HeatShort()
@@ -342,10 +347,11 @@ func (c cards) Memory() core.Node {
 	p := c.p
 	pressure := func() sysinfo.MemoryPressure { return c.memoryStats().Pressure }
 	return vitalCard{Title: c.m.CardMemory(), Route: nav.Memory, Tone: kit.ToneViolet, Glyph: "memory", Order: 1, TestID: "card-memory",
+		Level:   c.s.level(nav.Memory),
 		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Memory != nil) },
 		Value:   func() string { return FormatPercent(c.memoryStats().Percent) },
 		Caption: func() string { m := c.memoryStats(); return FormatMemory(m.Used) + " / " + FormatMemory(m.Total) },
-		Visual:  Sparkline{Height: visualHeight, Chart: c.memory.Get, Series: filled(p), Max: 100, TestID: "chart-memory"},
+		Visual:  Sparkline{Height: visualHeight, Chart: c.memory.Get, Series: filled(p, c.s.level(nav.Memory)), Max: 100, TestID: "chart-memory"},
 		Facts: []cardFact{{Label: func() string {
 			if pressure() != "" {
 				return c.m.MemoryPressure()
@@ -359,18 +365,18 @@ func (c cards) Memory() core.Node {
 				return FormatMemory(sw.Used)
 			}
 			return ""
-		}, Color: func() core.Color { return levelColor(p, PressureLevel(pressure())) }}}}
+		}, Color: func() core.Color { return levelColor(p, kitLevel(PressureLevel(pressure())), p.Text) }}}}
 }
 
-// levelColor is the color of a figure at a level the system names.
-func levelColor(p kit.Palette, l Level) core.Color {
+// levelColor is the color of what shows a figure at a level: normal while nothing is wrong.
+func levelColor(p kit.Palette, l kit.Level, normal core.Color) core.Color {
 	switch l {
-	case LevelCritical:
+	case kit.LevelCritical:
 		return p.Danger
-	case LevelWarning:
+	case kit.LevelWarning:
 		return p.Warning
 	}
-	return p.Text
+	return normal
 }
 
 func (c cards) GPU() core.Node {
@@ -381,10 +387,11 @@ func (c cards) GPU() core.Node {
 		return sysinfo.GPUStats{}
 	}
 	return vitalCard{Title: "GPU", Route: nav.GPU, Tone: kit.ToneBlue, Glyph: "gpu", Order: 2, TestID: "card-gpu",
+		Level:   c.s.level(nav.GPU),
 		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.GPU != nil) },
 		Value:   func() string { return FormatPercent(gpu().UtilizationPercent) },
 		Caption: func() string { return gpu().Model },
-		Visual: Sparkline{Height: visualHeight, TestID: "chart-gpu", Series: filled(c.p), Max: 100, Chart: func() Chart {
+		Visual: Sparkline{Height: visualHeight, TestID: "chart-gpu", Series: filled(c.p, c.s.level(nav.GPU)), Max: 100, Chart: func() Chart {
 			return ChartData(c.s.Samples.Get(), func(v sysinfo.Vitals) (float64, bool) {
 				if v.GPU == nil {
 					return 0, false
@@ -411,6 +418,7 @@ func (c cards) Disk() core.Node {
 		}
 	}
 	return vitalCard{Title: c.m.CardDisk(), Route: nav.Disk, Tone: kit.ToneCyan, Glyph: "disk", Order: 3, TestID: "card-disk",
+		Level:   c.s.level(nav.Disk),
 		State:   func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Disk != nil) },
 		Value:   func() string { return capacity(c.diskUsage().Free) },
 		Caption: func() string { return c.m.AvailableOf(capacity(c.diskUsage().Total)) },
@@ -424,9 +432,10 @@ func (c cards) Disk() core.Node {
 func (c cards) Network() core.Node {
 	series := paired(c.p)
 	return vitalCard{Title: c.m.CardNetwork(), Route: nav.Network, Tone: kit.ToneBlue, Glyph: "network", Order: 4, TestID: "card-network",
+		Level:  c.s.level(nav.Network),
 		State:  func() cardState { l := c.s.Latest(); return stateOf(l, l != nil && l.Network != nil) },
 		Value:  func() string { return FormatRate(c.network().DownloadPerSec + c.network().UploadPerSec) },
-		Visual: Sparkline{Height: visualHeight, Chart: c.net.Get, Series: series, MinTop: minRateTop, TestID: "chart-network"},
+		Visual: Sparkline{Height: visualHeight, Chart: c.net.Get, Series: func() []chartSeries { return series }, MinTop: minRateTop, TestID: "chart-network"},
 		Facts: []cardFact{
 			{Series: series[0].stroke, Sign: "↓", Label: c.m.Download, Value: func() string { return FormatRate(c.network().DownloadPerSec) }},
 			{Series: series[1].stroke, Sign: "↑", Label: c.m.Upload, Value: func() string { return FormatRate(c.network().UploadPerSec) }},
@@ -436,6 +445,7 @@ func (c cards) Network() core.Node {
 // Battery says 无法读取 when the battery could not be read, which takes longer to find out than the first samples do.
 func (c cards) Battery() core.Node {
 	return vitalCard{Title: c.m.CardBattery(), Route: nav.Energy, Tone: kit.ToneGreen, Glyph: "battery", Order: 5, TestID: "card-battery",
+		Level: c.s.level(nav.Energy),
 		State: func() cardState {
 			l := c.s.Latest()
 			if l != nil && l.BatteryPending {
@@ -469,9 +479,10 @@ func (c cards) Heat() core.Node {
 
 func (c cards) gauge(title, glyph string, read func(*sysinfo.Vitals) (float64, bool), text func(float64) string, top float64) core.Node {
 	return vitalCard{Title: title, Route: nav.Energy, Tone: kit.ToneGreen, Glyph: glyph, Order: 5, TestID: "card-energy",
+		Level: c.s.level(nav.Energy),
 		State: func() cardState { l := c.s.Latest(); _, ok := read(l); return stateOf(l, ok) },
 		Value: func() string { v, _ := read(c.s.Latest()); return text(v) },
-		Visual: Sparkline{Height: visualHeight, TestID: "chart-energy", Series: filled(c.p), MinTop: top, Chart: func() Chart {
+		Visual: Sparkline{Height: visualHeight, TestID: "chart-energy", Series: filled(c.p, c.s.level(nav.Energy)), MinTop: top, Chart: func() Chart {
 			return ChartData(c.s.Samples.Get(), func(v sysinfo.Vitals) (float64, bool) { return read(&v) })
 		}}}
 }

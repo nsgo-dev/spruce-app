@@ -166,6 +166,30 @@ func TestShowsEveryCardFromASample(t *testing.T) {
 	p.has("page-header", "更新于 "+t0.Local().Format("15:04:05"))
 }
 
+// A figure at its limit has the color that its tile in the sidebar has, on its card and on its page.
+func TestTheCardsColorAFigureAtItsLimit(t *testing.T) {
+	p := start(t, newService(), newFakes(t))
+	busy := func(sec int) sysinfo.Vitals {
+		return sample(sec, func(v *sysinfo.Vitals) { v.CPU.Percent, v.Memory.Pressure = 100, sysinfo.PressureNormal })
+	}
+	color := func(scope, text string) core.Color {
+		t.Helper()
+		return p.Find("id:" + scope + ` >> text:"` + text + `"`).TextStyle.Color
+	}
+	p.send(busy(0), busy(2))
+	calm := color("card-cpu", "100%")
+	if got := color("card-memory", "68%"); got != calm {
+		t.Errorf("two busy samples color the CPU %v beside %v", calm, got)
+	}
+	p.send(busy(4))
+	p.waitTicking(func() bool { return color("card-cpu", "100%") != calm })
+	if got := color("card-memory", "68%"); got != calm {
+		t.Errorf("memory without pressure is %v", got)
+	}
+	p.send(sample(6, nil))
+	p.waitTicking(func() bool { return color("card-cpu", "23%") == calm })
+}
+
 // The temperature takes the last line of the CPU's card where it is known, and the load of the last minute goes up.
 func TestTheCPUCardPutsTheTemperatureFirst(t *testing.T) {
 	p := start(t, newService(), newFakes(t))

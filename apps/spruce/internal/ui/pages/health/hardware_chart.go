@@ -296,8 +296,8 @@ func chartCard(cx *core.Scope, plot, lead core.Node, below ...core.Node) core.No
 	return kit.Card{Padding: core.Symmetric(18, 20), Gap: 17, Children: nodes}
 }
 
-func mainReading(p kit.Palette, label string, value, caption func() string) core.Node {
-	return reading(p, leadLabel(p, label), value, caption)
+func mainReading(p kit.Palette, label string, level func() kit.Level, value, caption func() string) core.Node {
+	return reading(p, leadLabel(p, label), level, value, caption)
 }
 
 // leadLabel names a chart's figure.
@@ -305,11 +305,15 @@ func leadLabel(p kit.Palette, label string) core.Node {
 	return kit.Text(label, 13, kit.Medium, p.TextSecondary)
 }
 
-// reading is a chart's figure under head, which says what it is.
-func reading(p kit.Palette, head core.Node, value, caption func() string) core.Node {
+// reading is a chart's figure under head, which says what it is, in the color of its level (nil for a figure without one).
+func reading(p kit.Palette, head core.Node, level func() kit.Level, value, caption func() string) core.Node {
+	figure := kit.Tabular(kit.TextFunc(value, 38, kit.Bold, p.Text))
+	if level != nil {
+		figure.StyleFunc = func() core.Style { return core.Style{Color: levelColor(p, level(), p.Text)} }
+	}
 	return core.View{Style: core.Style{Gap: 5}, Children: []core.Node{
 		head,
-		kit.Tabular(kit.TextFunc(value, 38, kit.Bold, p.Text)),
+		figure,
 		kit.TextFunc(caption, 13, kit.Regular, p.TextSecondary),
 	}}
 }

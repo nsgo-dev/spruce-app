@@ -152,6 +152,35 @@ func TestScreensHealth(t *testing.T) {
 	a.Screenshot("health-no-battery")
 }
 
+// TestScreensHealthAtTheLimit shows the overview and the CPU's page of a machine whose CPU and disk are at their limits while the system finds its memory fine.
+func TestScreensHealthAtTheLimit(t *testing.T) {
+	for name, dark := range map[string]bool{"light": false, "dark": true} {
+		t.Run(name, func(t *testing.T) {
+			svc := &healthfake.Service{SystemInfo: healthfake.Info()}
+			a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc}}, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Dark: dark}))
+			a.WaitUntil(10*time.Second, func() bool { _, open := svc.Watches(); return open })
+			samples := screenSamples(time.Date(2026, 11, 14, 9, 2, 0, 0, time.UTC))
+			for i := range samples {
+				v := &samples[i]
+				v.CPU.Percent = min(100, 98+3*math.Sin(float64(i)*.9))
+				v.CPU.UserPercent, v.CPU.SystemPercent = v.CPU.Percent*.72, v.CPU.Percent*.28
+				v.Memory.Pressure, v.Memory.Percent = sysinfo.PressureNormal, 79+math.Sin(float64(i)/3)
+				v.Disk.Used = v.Disk.Total / 100 * 96
+				v.Disk.Free = v.Disk.Total - v.Disk.Used
+			}
+			samples[len(samples)-1].CPU.Percent = 100
+			svc.Send(samples...)
+			waitSamples(a, `id:card-cpu >> text:"100%"`)
+			a.Screenshot("health-limit-" + name)
+			a.Press("id:detail-cpu")
+			a.WaitFor("id:cpu-page", 10*time.Second)
+			a.WaitUntil(10*time.Second, func() bool { return svc.Send(samples...) })
+			waitSamples(a, `id:cpu-page >> text:"100%"`)
+			a.Screenshot("cpu-limit-" + name)
+		})
+	}
+}
+
 func TestScreensProcessInspector(t *testing.T) {
 	svc := &healthfake.Service{SystemInfo: healthfake.Info()}
 	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc}})
