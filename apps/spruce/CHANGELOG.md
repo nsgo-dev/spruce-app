@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.16.0 - 2027-01-02
+
+### Features
+
+- Draw the panels as rings and colored bars on a dark ground
+
 ## 0.15.0 - 2027-01-02
 
 ### Features
