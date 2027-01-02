@@ -378,21 +378,33 @@ func TestScreensAboutThisMac(t *testing.T) {
 	info.CPUModel, info.ModelName, info.KernelVersion, info.Architecture = "Apple M4 Pro", "MacBook Pro", "25.1.0", "arm64"
 	info.TotalMemory = 36 << 30
 	svc := &healthfake.Service{SystemInfo: info}
-	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: new(sampleConnections), Volumes: sampleVolumes}})
+	displays := []core.DisplayInfo{
+		{ID: "builtin", Main: true, Scale: 2, RefreshRate: 120, HDRSupported: true, Frame: core.Bounds{Size: core.Size{Width: 1728, Height: 1117}}},
+		{ID: "studio", Scale: 2, RefreshRate: 60, Frame: core.Bounds{Origin: core.Point{X: 1728}, Size: core.Size{Width: 2560, Height: 1440}}},
+	}
+	env := core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans", Displays: displays, DisplayID: "builtin"}
+	a := healthScreensApp(t, storefake.New(t.TempDir()), shell.Deps{Health: health.Deps{Sysinfo: svc, Runner: new(sampleConnections), Volumes: sampleVolumes}}, nsgotest.Environment(env))
 	n, _ := svc.Watches()
 	a.Press("id:nav-about")
 	a.WaitFor("id:about-page", 10*time.Second)
 	a.WaitUntil(10*time.Second, func() bool { m, ok := svc.Watches(); return m > n && ok })
 	samples := screenSamples(time.Now())
-	samples[len(samples)-1].GPU.Cores = 20
+	// The CPU at its limit and a full disk in red, the memory under pressure in amber, the rest as usual.
+	for i := range samples[len(samples)-3:] {
+		v := &samples[len(samples)-3+i]
+		v.CPU.Percent, v.GPU.Cores = 98, 20
+		v.Disk.Used, v.Disk.Free = 474e9, 20e9
+		v.Battery.FullChargeMAh, v.Battery.DesignMAh, v.Battery.AdapterWatts = new(5574), new(6249), new(94.0)
+	}
 	svc.Send(samples...)
-	waitSamples(a, "id:about-hardware >> text:20")
+	waitSamples(a, `id:about-parts >> text:"20 核"`)
 	a.Screenshot("about-light")
 	a.Resize(960, 680)
 	a.Settle()
 	a.Screenshot("about-small")
 	a.Resize(1280, 820)
-	a.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Dark: true})
+	env.Dark = true
+	a.SetEnvironment(env)
 	a.Advance(300 * time.Millisecond)
 	a.Settle()
 	a.Screenshot("about-dark")

@@ -142,8 +142,11 @@ func (s Navigation) item(cx *core.Scope, p Palette, r nav.Route, compact func() 
 		Children: []core.Node{icon, core.Text{ContentFunc: func() string { return r.Title(cx) }, Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}}}}
 }
 
-// HardwareReading is the current figure of a page's tile in the sidebar. Glyph takes the place of the page's own where the figure is of another kind, such as a temperature on 能耗, and Hint is the tile's tooltip, for a figure that needs one.
-type HardwareReading struct{ Value, Glyph, Hint string }
+// HardwareReading is the current figure of a page's tile in the sidebar. Glyph takes the place of the page's own where the figure is of another kind, such as a temperature on 能耗, Hint is the tile's tooltip, for a figure that needs one, and Level colors the figure.
+type HardwareReading struct {
+	Value, Glyph, Hint string
+	Level              Level
+}
 
 // HardwareValues are the figures of the tiles that have one.
 type HardwareValues map[nav.Route]HardwareReading
@@ -178,16 +181,25 @@ func (s Navigation) readings(cx *core.Scope, p Palette, compact func() bool) cor
 			return r.Meta().Glyph
 		})
 		hint := core.NewMemo(cx, func() string { return reading().Hint })
+		level := core.NewMemo(cx, func() Level { return reading().Level })
 		content := core.Dynamic(func(*core.Scope) core.Node {
 			tint, ink := p.TextSecondary, p.Text
 			if selected() {
 				tint, ink = p.Accent, p.Accent
 			}
+			// The level colors the page's sign with its figure; the caption stays as quiet as its neighbors'.
+			sign := tint
+			switch level.Get() {
+			case LevelWarning:
+				sign, ink = p.Warning, p.Warning
+			case LevelCritical:
+				sign, ink = p.Danger, p.Danger
+			}
 			caption := TextFunc(func() string { return r.TileTitle(cx) }, FontSmall, Medium, tint)
 			caption.MaxLines = 1
 			caption.Style.MinWidth, caption.Style.FlexShrink = core.Pt(0), core.Shrink(1)
 			caption.AdjustsFontSizeToFit, caption.MinimumFontScale = true, .8
-			head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5, MinHeight: core.Pt(16)}, Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node { return Glyph{Name: glyph.Get(), Size: 15, Color: tint} }), caption}}
+			head := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5, MinHeight: core.Pt(16)}, Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node { return Glyph{Name: glyph.Get(), Size: 15, Color: sign} }), caption}}
 			if values == nil {
 				return head
 			}
@@ -205,7 +217,7 @@ func (s Navigation) readings(cx *core.Scope, p Palette, compact func() bool) cor
 			text.MaxLines = 1
 			return core.View{Style: core.Style{Gap: 1}, Children: []core.Node{head, core.View{Style: core.Style{MinHeight: core.Pt(18), JustifyContent: core.JustifyCenter}, Children: []core.Node{text}}}}
 		})
-		return core.View{TestID: "nav-" + string(r), Role: core.RoleLink, LabelFunc: label, Selected: selected, Disabled: s.Blocked, OnPress: func(core.PressEvent) { s.Nav.Go(r) },
+		return core.View{TestID: "nav-" + string(r), Role: core.RoleLink, LabelFunc: label, AccessibilityDescriptionFunc: hint.Get, Selected: selected, Disabled: s.Blocked, OnPress: func(core.PressEvent) { s.Nav.Go(r) },
 			Tooltip: core.Show{When: func() bool { return hint.Get() != "" }, Then: func(*core.Scope) core.Node { return TooltipFunc(p, hint.Get) }},
 			StyleFunc: func() core.Style {
 				h := core.Points(58)

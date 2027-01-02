@@ -98,20 +98,42 @@ func TestAboutCopiesTheFactsAndNamesNoOne(t *testing.T) {
 	info := &svc.SystemInfo
 	info.ModelName, info.TotalMemory, info.Architecture, info.KernelVersion, info.HostName = "MacBook Pro", 48<<30, "arm64", "25.1.0", "somebodys-computer"
 	p := openHardware(t, nav.About, svc, health.Deps{Runner: execxtest.New()})
-	p.fill(sample(0, nil))
-	p.has("about-computer", "Apple M4 Max · 48 GB")
-	for _, text := range []string{"MacBook Pro", "Mac16,8", "12 核（8 性能核 + 4 能效核）", "48 GB", "arm64"} {
+	display := func(id string, w, h core.Points, scale float32, rate float64) core.DisplayInfo {
+		return core.DisplayInfo{ID: id, Frame: core.Bounds{Size: core.Size{Width: w, Height: h}}, Scale: scale, RefreshRate: rate}
+	}
+	side, builtin := display("side", 2560, 1440, 1, 60), display("builtin", 1728, 1117, 2, 120)
+	builtin.Main, builtin.HDRSupported = true, true
+	env := core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans", Displays: []core.DisplayInfo{side, builtin}, DisplayID: side.ID}
+	p.SetEnvironment(env)
+	p.fill(sample(0, func(v *sysinfo.Vitals) {
+		v.Battery.FullChargeMAh, v.Battery.DesignMAh, v.Battery.AdapterWatts = new(5574), new(6249), new(94.0)
+	}))
+	p.has("about-computer", "Apple M4 Max")
+	// Windows counts a gigabyte in powers of two.
+	total, free := health.FormatBytes(494e9), health.FormatBytes(245e9)
+	for _, text := range []string{"12 核", "8 性能核 + 4 能效核", "48 GB", total, free + " 可用"} {
+		p.has("about-parts", text)
+	}
+	for _, text := range []string{"MacBook Pro", "Mac16,8", "arm64"} {
 		p.has("about-hardware", text)
 	}
 	for _, text := range []string{"macOS 26.1", "25B78", "3 天"} {
 		p.has("about-software", text)
 	}
+	for _, text := range []string{"89%", "213", "5,574 mAh", "6,249 mAh", "94 W"} {
+		p.has("about-battery", text)
+	}
+	main, other := "3456 × 2234 · 缩放 200% · 120 Hz · HDR", "2560 × 1440 · 60 Hz"
+	p.has("about-displays", "主显示器")
+	p.has("about-displays", main)
+	p.has("about-displays", other)
 	if p.Exists("text:/somebodys-computer/") {
 		t.Error("the page shows the computer's name")
 	}
 	p.Press("id:about-copy")
 	copied := p.Clipboard
-	for _, line := range []string{"型号：MacBook Pro", "芯片：Apple M4 Max", "内存：48 GB", "系统：macOS 26.1", "版本号：25B78"} {
+	for _, line := range []string{"型号：MacBook Pro", "芯片：Apple M4 Max", "内存：48 GB", "系统：macOS 26.1", "版本号：25B78", "CPU 核心：12 核（8 性能核 + 4 能效核）", "系统盘：" + free + " 可用  /  " + total,
+		"主显示器：" + main, "显示器 2：" + other, "循环次数：213"} {
 		if !strings.Contains("\n"+copied+"\n", "\n"+line+"\n") {
 			t.Errorf("the copy lacks %q:\n%s", line, copied)
 		}
@@ -122,6 +144,27 @@ func TestAboutCopiesTheFactsAndNamesNoOne(t *testing.T) {
 	p.has("about-copy", "已拷贝")
 	p.Advance(3 * time.Second)
 	p.has("about-copy", "拷贝信息")
+	// A display that goes takes its line along.
+	env.Displays = env.Displays[:1]
+	p.SetEnvironment(env)
+	p.Settle()
+	if p.Exists(`id:about-displays >> text:"`+main+`"`) || !p.Exists(`id:about-displays >> text:"`+other+`"`) {
+		t.Error("the page still shows the display that went")
+	}
+}
+
+// A computer without a battery has no card about one, and each tile leads to the page that watches its part.
+func TestAboutLeadsToThePartsAndOmitsAMissingBattery(t *testing.T) {
+	p := openHardware(t, nav.About, newService(), health.Deps{Runner: execxtest.New()})
+	p.fill(sample(0, func(v *sysinfo.Vitals) { v.Battery, v.GPU = nil, &sysinfo.GPUStats{Model: "Radeon Pro"} }))
+	p.has("about-parts", "Radeon Pro")
+	if p.Exists("id:about-battery") {
+		t.Error("a card about a battery that is not there")
+	}
+	p.Press("id:about-disk")
+	if got := p.nav.Current(); got != nav.Disk {
+		t.Errorf("the disk's tile leads to %q", got)
+	}
 }
 
 func TestTheEnergyPageNamesWhatKeepsTheComputerAwake(t *testing.T) {

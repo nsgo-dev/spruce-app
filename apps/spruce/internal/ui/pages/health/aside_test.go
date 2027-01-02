@@ -185,10 +185,95 @@ func TestSidebarKeepsTheTemperatureWithoutABattery(t *testing.T) {
 func TestSidebarFigures(t *testing.T) {
 	v := healthfake.Sample(time.Now())
 	testlang.Start(t, func(cx *core.Scope) core.Node {
-		all := hardwareValues(cx, &v)
+		all := hardwareValues(cx, []sysinfo.Vitals{v})
 		if got := all[nav.Network]; got.Value != FormatRate(v.Network.DownloadPerSec+v.Network.UploadPerSec) || got.Hint == "" {
 			t.Errorf("network %+v", got)
 		}
 		return core.View{}
 	})
+}
+
+// The sidebar colors a figure by what its level means for that part: a moment of work is none, a full memory is the system's to judge.
+func TestSidebarLevels(t *testing.T) {
+	sample := func(change func(*sysinfo.Vitals)) sysinfo.Vitals {
+		v := healthfake.Sample(time.Now())
+		v.GPU = &sysinfo.GPUStats{UtilizationPercent: 10}
+		v.Memory.Pressure = sysinfo.PressureNormal
+		change(&v)
+		return v
+	}
+	cpu := func(percents ...float64) []sysinfo.Vitals {
+		var out []sysinfo.Vitals
+		for _, percent := range percents {
+			out = append(out, sample(func(v *sysinfo.Vitals) { v.CPU.Percent = percent }))
+		}
+		return out
+	}
+	one := func(change func(*sysinfo.Vitals)) []sysinfo.Vitals { return []sysinfo.Vitals{sample(change)} }
+	testlang.Start(t, func(cx *core.Scope) core.Node {
+		for _, c := range []struct {
+			name   string
+			recent []sysinfo.Vitals
+			route  nav.Route
+			want   kit.Level
+		}{
+			{"a momentary peak", cpu(20, 30, 100), nav.CPU, kit.LevelNormal},
+			{"too few samples", cpu(100, 100), nav.CPU, kit.LevelNormal},
+			{"a busy CPU", cpu(20, 88, 99, 91), nav.CPU, kit.LevelWarning},
+			{"a CPU at its limit", cpu(100, 97, 99), nav.CPU, kit.LevelCritical},
+			{"a CPU that calms down", cpu(100, 100, 100, 40), nav.CPU, kit.LevelNormal},
+			{"a CPU unread between", append(append(cpu(100), one(func(v *sysinfo.Vitals) { v.CPU = nil })...), cpu(100)...), nav.CPU, kit.LevelNormal},
+			{"an idle GPU", cpu(100, 100, 100), nav.GPU, kit.LevelNormal},
+			{"much memory in use and no pressure", one(func(v *sysinfo.Vitals) { v.Memory.Percent = 97 }), nav.Memory, kit.LevelNormal},
+			{"little memory in use under pressure", one(func(v *sysinfo.Vitals) { v.Memory.Percent, v.Memory.Pressure = 60, sysinfo.PressureCritical }), nav.Memory, kit.LevelCritical},
+			{"full memory where no pressure is known", one(func(v *sysinfo.Vitals) { v.Memory.Percent, v.Memory.Pressure = 90, "" }), nav.Memory, kit.LevelWarning},
+			{"room on the disk", one(func(*sysinfo.Vitals) {}), nav.Disk, kit.LevelNormal},
+			{"a full disk", one(func(v *sysinfo.Vitals) { v.Disk.Used = v.Disk.Total * 96 / 100 }), nav.Disk, kit.LevelCritical},
+			{"an empty battery in use", one(func(v *sysinfo.Vitals) { v.Battery.Percent, v.Battery.State = 8, sysinfo.BatteryDischarging }), nav.Energy, kit.LevelCritical},
+			{"an empty battery on power", one(func(v *sysinfo.Vitals) { v.Battery.Percent = 8 }), nav.Energy, kit.LevelNormal},
+			{"much traffic", one(func(v *sysinfo.Vitals) { v.Network.DownloadPerSec = 1e9 }), nav.Network, kit.LevelNormal},
+		} {
+			if got := hardwareValues(cx, c.recent)[c.route]; got.Level != c.want {
+				t.Errorf("%s: level %v, want %v", c.name, got.Level, c.want)
+			}
+		}
+		// The share in use does not tell why the figure is colored.
+		pressed := one(func(v *sysinfo.Vitals) { v.Memory.Pressure = sysinfo.PressureWarning })
+		if got := hardwareValues(cx, pressed)[nav.Memory].Hint; got != "内存压力：偏高" {
+			t.Errorf("memory under pressure says %q", got)
+		}
+		if got := hardwareValues(cx, one(func(*sysinfo.Vitals) {}))[nav.Memory].Hint; got != "" {
+			t.Errorf("memory without pressure says %q", got)
+		}
+		return core.View{}
+	})
+}
+
+// The watch keeps enough of the samples before the newest to tell a lasting use.
+func TestSidebarLevelHoldsAcrossSamples(t *testing.T) {
+	svc := &sampled{}
+	var values *core.Signal[kit.HardwareValues]
+	a := testlang.Start(t, func(cx *core.Scope) core.Node {
+		Provide(cx, Deps{Sysinfo: svc})
+		values = kit.HardwareValuesKey.Use(cx)
+		WatchSidebar(cx)
+		return core.View{}
+	})
+	a.WaitUntil(5*time.Second, func() bool { svc.mu.Lock(); defer svc.mu.Unlock(); return svc.send != nil })
+	at := time.Now()
+	for i, c := range []struct {
+		percent float64
+		want    kit.Level
+	}{{96, kit.LevelNormal}, {97, kit.LevelNormal}, {98, kit.LevelCritical}, {90, kit.LevelWarning}, {30, kit.LevelNormal}, {99, kit.LevelNormal}} {
+		v := healthfake.Sample(at.Add(time.Duration(i) * time.Second))
+		v.CPU.Percent = c.percent
+		svc.next(v, 48)
+		a.WaitUntil(5*time.Second, func() bool {
+			a.Advance(50 * time.Millisecond)
+			return values.GetUntracked()[nav.CPU].Value == FormatPercent(c.percent)
+		})
+		if got := values.GetUntracked()[nav.CPU].Level; got != c.want {
+			t.Errorf("sample %d at %v%%: level %v, want %v", i, c.percent, got, c.want)
+		}
+	}
 }

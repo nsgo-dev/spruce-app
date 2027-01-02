@@ -174,15 +174,18 @@ func legend(p kit.Palette, items ...legendItem) core.Node {
 func meter(label string, percent func() float64, level func() Level, testID string) core.Node {
 	return kit.Meter{Height: 6, Label: label, TestID: testID,
 		Value: func() float64 { return percent() / 100 },
-		Level: func() kit.Level {
-			switch level() {
-			case LevelCritical:
-				return kit.LevelCritical
-			case LevelWarning:
-				return kit.LevelWarning
-			}
-			return kit.LevelNormal
-		}}
+		Level: func() kit.Level { return kitLevel(level()) }}
+}
+
+// kitLevel is l as the shared controls know it.
+func kitLevel(l Level) kit.Level {
+	switch l {
+	case LevelCritical:
+		return kit.LevelCritical
+	case LevelWarning:
+		return kit.LevelWarning
+	}
+	return kit.LevelNormal
 }
 
 // cards are the page's overview cards, their texts in the language of the scope they were made in.

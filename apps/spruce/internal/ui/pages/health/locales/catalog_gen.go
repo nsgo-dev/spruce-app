@@ -101,6 +101,10 @@ var Parameters = map[string][]string{
 	"ListeningOn":          {"address"},
 	"QuitApp":              {"app"},
 	"QuitAppTitle":         {"app"},
+	"AboutCoreKinds":       {"performance", "efficiency"},
+	"AboutFree":            {"size"},
+	"DisplayOther":         {"number"},
+	"DisplayScale":         {"percent"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -154,6 +158,10 @@ type Translation struct {
 	ListeningOn          func(address string) string
 	QuitApp              func(app string) string
 	QuitAppTitle         func(app string) string
+	AboutCoreKinds       func(performance int, efficiency int) string
+	AboutFree            func(size string) string
+	DisplayOther         func(number int) string
+	DisplayScale         func(percent string) string
 }
 
 var supplyMu sync.Mutex
@@ -366,6 +374,8 @@ const (
 	textIdle
 	textInterfacesLess
 	textQuitAppMessage
+	textAboutDisplays
+	textDisplayMain
 	numTexts
 )
 
@@ -576,6 +586,8 @@ var keyOfText = [numTexts]string{
 	"idle",
 	"interfacesLess",
 	"quitAppMessage",
+	"aboutDisplays",
+	"displayMain",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -784,6 +796,8 @@ Most written
 No activity
 Show fewer
 This quits the app’s main process. Unsaved work may be lost.
+Displays
+Main display
 `)
 
 // textsJa are the messages without arguments in ja, one a line.
@@ -992,6 +1006,8 @@ GPUコア
 アクティビティはありません
 折りたたむ
 アプリのメインプロセスを終了します。保存していない作業は失われる可能性があります。
+ディスプレイ
+メインディスプレイ
 `)
 
 // textsKo are the messages without arguments in ko, one a line.
@@ -1200,6 +1216,8 @@ GPU 코어
 활동 없음
 접기
 앱의 기본 프로세스를 종료합니다. 저장하지 않은 작업이 손실될 수 있습니다.
+디스플레이
+주 디스플레이
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1408,6 +1426,8 @@ GPU 核心
 暂无活动
 收起
 会退出它的主进程。未保存的工作可能会丢失。
+显示器
+主显示器
 `)
 
 // textsZhHant are the messages without arguments in zh-Hant, one a line.
@@ -1616,6 +1636,8 @@ GPU 核心
 目前沒有活動
 收合
 會結束它的主要處理程序。尚未儲存的工作可能會遺失。
+顯示器
+主顯示器
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1739,6 +1761,10 @@ func init() {
 		i18n.MessageSpec{Key: "listeningOn", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "quitApp", Params: []i18n.Param{{Name: "app", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "quitAppTitle", Params: []i18n.Param{{Name: "app", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "aboutCoreKinds", Params: []i18n.Param{{Name: "performance", Kind: i18n.ParamInt}, {Name: "efficiency", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "aboutFree", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "displayOther", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "displayScale", Params: []i18n.Param{{Name: "percent", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1906,6 +1932,18 @@ func Supply(lang string, t Translation) {
 	}
 	if t.QuitAppTitle != nil {
 		s.QuitAppTitle = t.QuitAppTitle
+	}
+	if t.AboutCoreKinds != nil {
+		s.AboutCoreKinds = t.AboutCoreKinds
+	}
+	if t.AboutFree != nil {
+		s.AboutFree = t.AboutFree
+	}
+	if t.DisplayOther != nil {
+		s.DisplayOther = t.DisplayOther
+	}
+	if t.DisplayScale != nil {
+		s.DisplayScale = t.DisplayScale
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -5935,6 +5973,230 @@ func QuitAppMessage(cx *core.Scope) string { return textFor(cx, textQuitAppMessa
 
 // QuitAppMessage is the package's QuitAppMessage in the language of msgs.
 func (msgs Messages) QuitAppMessage() string { return msgs.text(textQuitAppMessage) }
+
+// AboutCoreKinds says "{performance, number} performance + {efficiency, number} efficiency"
+// in the language the app shows under cx.
+//
+// The kinds of CPU cores, under their total number.
+func AboutCoreKinds(cx *core.Scope, performance int, efficiency int) string {
+	return For(cx).AboutCoreKinds(performance, efficiency)
+}
+
+// AboutCoreKinds is the package's AboutCoreKinds in the language of msgs.
+func (msgs Messages) AboutCoreKinds(performance int, efficiency int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AboutCoreKinds(performance, efficiency))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "aboutCoreKinds", performance, efficiency); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AboutCoreKinds; f != nil {
+					return f(performance, efficiency)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "aboutCoreKinds", performance, efficiency); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AboutCoreKinds; f != nil {
+					return f(performance, efficiency)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(i18n.FormatNumber("en", float64(performance))) + " performance + " + msgs.arg(i18n.FormatNumber("en", float64(efficiency))) + " efficiency"
+		case "ja":
+			return "高性能" + i18n.FormatNumberSkeleton("ja", float64(performance), "group-off") + " + 高効率" + i18n.FormatNumberSkeleton("ja", float64(efficiency), "group-off")
+		case "ko":
+			return "성능 " + i18n.FormatNumberSkeleton("ko", float64(performance), "group-off") + "개 + 효율 " + i18n.FormatNumberSkeleton("ko", float64(efficiency), "group-off") + "개"
+		case "zh-Hans":
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(performance), "group-off") + " 性能核 + " + i18n.FormatNumberSkeleton("zh-Hans", float64(efficiency), "group-off") + " 能效核"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(performance), "group-off") + " 效能 + " + i18n.FormatNumberSkeleton("zh-Hant", float64(efficiency), "group-off") + " 節能"
+		}
+	}
+}
+
+// AboutDisplays says "Displays"
+// in the language the app shows under cx.
+//
+// The title of the list of displays.
+func AboutDisplays(cx *core.Scope) string { return textFor(cx, textAboutDisplays) }
+
+// AboutDisplays is the package's AboutDisplays in the language of msgs.
+func (msgs Messages) AboutDisplays() string { return msgs.text(textAboutDisplays) }
+
+// AboutFree says "{size} available"
+// in the language the app shows under cx.
+//
+// The free space, under the disk's size.
+func AboutFree(cx *core.Scope, size string) string { return For(cx).AboutFree(size) }
+
+// AboutFree is the package's AboutFree in the language of msgs.
+func (msgs Messages) AboutFree(size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AboutFree(size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "aboutFree", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AboutFree; f != nil {
+					return f(size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "aboutFree", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AboutFree; f != nil {
+					return f(size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(size) + " available"
+		case "ja":
+			return "空き " + size
+		case "ko":
+			return size + " 남음"
+		case "zh-Hans":
+			return size + " 可用"
+		case "zh-Hant":
+			return size + " 可用"
+		}
+	}
+}
+
+// DisplayMain says "Main display"
+// in the language the app shows under cx.
+//
+// The display with the menu bar or the main taskbar.
+func DisplayMain(cx *core.Scope) string { return textFor(cx, textDisplayMain) }
+
+// DisplayMain is the package's DisplayMain in the language of msgs.
+func (msgs Messages) DisplayMain() string { return msgs.text(textDisplayMain) }
+
+// DisplayOther says "Display {number, number}"
+// in the language the app shows under cx.
+//
+// A further display, counted from 2.
+func DisplayOther(cx *core.Scope, number int) string { return For(cx).DisplayOther(number) }
+
+// DisplayOther is the package's DisplayOther in the language of msgs.
+func (msgs Messages) DisplayOther(number int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DisplayOther(number))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "displayOther", number); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DisplayOther; f != nil {
+					return f(number)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "displayOther", number); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DisplayOther; f != nil {
+					return f(number)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Display " + msgs.arg(i18n.FormatNumber("en", float64(number)))
+		case "ja":
+			return "ディスプレイ " + i18n.FormatNumber("ja", float64(number))
+		case "ko":
+			return "디스플레이 " + i18n.FormatNumber("ko", float64(number))
+		case "zh-Hans":
+			return "显示器 " + i18n.FormatNumber("zh-Hans", float64(number))
+		case "zh-Hant":
+			return "顯示器 " + i18n.FormatNumber("zh-Hant", float64(number))
+		}
+	}
+}
+
+// DisplayScale says "{percent} scale"
+// in the language the app shows under cx.
+//
+// How large the display shows things, such as 200%.
+func DisplayScale(cx *core.Scope, percent string) string { return For(cx).DisplayScale(percent) }
+
+// DisplayScale is the package's DisplayScale in the language of msgs.
+func (msgs Messages) DisplayScale(percent string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DisplayScale(percent))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "displayScale", percent); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DisplayScale; f != nil {
+					return f(percent)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "displayScale", percent); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DisplayScale; f != nil {
+					return f(percent)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(percent) + " scale"
+		case "ja":
+			return "拡大率 " + percent
+		case "ko":
+			return "배율 " + percent
+		case "zh-Hans":
+			return "缩放 " + percent
+		case "zh-Hant":
+			return "縮放 " + percent
+		}
+	}
+}
 
 // dated is lang with the hour cycle the user set, which times take.
 func (msgs Messages) dated(lang string) string {

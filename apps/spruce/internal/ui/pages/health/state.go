@@ -3,6 +3,7 @@ package health
 import (
 	"context"
 	"fmt"
+	"slices"
 	"spruce/apps/spruce/internal/ui/pages/health/locales"
 	"sync/atomic"
 	"time"
@@ -82,8 +83,8 @@ func newState(cx *core.Scope, svc Service, detail sysinfo.Detail) *State {
 	_, shared := svc.(sysinfo.MetricsWatcher)
 	if values := kit.HardwareValuesKey.Use(cx); values != nil && !shared {
 		cx.Effect(func() {
-			if v := s.Newest(); v != nil {
-				values.Set(hardwareValues(cx, v))
+			if samples := s.Samples.Get(); len(samples) > 0 {
+				values.Set(hardwareValues(cx, samples))
 			}
 		})
 		cx.Cleanup(func() { values.Set(nil) })
@@ -220,25 +221,72 @@ func (s *State) start() {
 	})
 }
 
-func hardwareValues(cx *core.Scope, v *sysinfo.Vitals) kit.HardwareValues {
+// levelSamples is how many samples in a row the CPU or the GPU must be busy for before its figure says so: every program that starts has a moment of it.
+const levelSamples = 3
+
+// steadyLevel is the level that a use held through the last samples, normal before there are levelSamples of them.
+func steadyLevel(recent []sysinfo.Vitals, use func(*sysinfo.Vitals) (float64, bool)) kit.Level {
+	if len(recent) < levelSamples {
+		return kit.LevelNormal
+	}
+	least, last := 100.0, recent[len(recent)-levelSamples:]
+	for i := range last {
+		percent, ok := use(&last[i])
+		if !ok {
+			return kit.LevelNormal
+		}
+		least = min(least, percent)
+	}
+	return kitLevel(UsageLevel(least))
+}
+
+// memoryLevel is the system's own judgment of the memory where it has one, since a healthy system fills most of it, and otherwise the level of the share in use.
+func memoryLevel(s sysinfo.MemoryStats) Level {
+	if s.Pressure == "" {
+		return UsageLevel(s.Percent)
+	}
+	return PressureLevel(s.Pressure)
+}
+
+// hardwareValues are the figures of the sidebar's tiles from the newest samples, oldest first.
+func hardwareValues(cx *core.Scope, recent []sysinfo.Vitals) kit.HardwareValues {
 	out := kit.HardwareValues{}
+	if len(recent) == 0 {
+		return out
+	}
+	v, m := newest(recent), locales.For(cx)
 	if v.CPU != nil {
-		out[nav.CPU] = kit.HardwareReading{Value: FormatPercent(v.CPU.Percent)}
+		out[nav.CPU] = kit.HardwareReading{Value: FormatPercent(v.CPU.Percent), Level: steadyLevel(recent, func(v *sysinfo.Vitals) (float64, bool) {
+			if v.CPU == nil {
+				return 0, false
+			}
+			return v.CPU.Percent, true
+		})}
 	}
 	if v.GPU != nil {
-		out[nav.GPU] = kit.HardwareReading{Value: FormatPercent(v.GPU.UtilizationPercent)}
+		out[nav.GPU] = kit.HardwareReading{Value: FormatPercent(v.GPU.UtilizationPercent), Level: steadyLevel(recent, func(v *sysinfo.Vitals) (float64, bool) {
+			if v.GPU == nil {
+				return 0, false
+			}
+			return v.GPU.UtilizationPercent, true
+		})}
 	}
 	if v.Memory != nil {
-		out[nav.Memory] = kit.HardwareReading{Value: FormatPercent(v.Memory.Percent)}
+		r := kit.HardwareReading{Value: FormatPercent(v.Memory.Percent), Level: kitLevel(memoryLevel(*v.Memory))}
+		if r.Level != kit.LevelNormal && v.Memory.Pressure != "" {
+			r.Hint = m.AboutLine(m.MemoryPressure(), PressureText(m, v.Memory.Pressure))
+		}
+		out[nav.Memory] = r
 	}
 	if v.Disk != nil && v.Disk.Total > 0 {
-		out[nav.Disk] = kit.HardwareReading{Value: FormatPercent(DiskUsedPercent(*v.Disk))}
+		used := DiskUsedPercent(*v.Disk)
+		out[nav.Disk] = kit.HardwareReading{Value: FormatPercent(used), Level: kitLevel(UsageLevel(used))}
 	}
 	if v.Network != nil {
-		out[nav.Network] = kit.HardwareReading{Value: FormatRate(v.Network.DownloadPerSec + v.Network.UploadPerSec), Hint: locales.For(cx).NetworkCombined()}
+		out[nav.Network] = kit.HardwareReading{Value: FormatRate(v.Network.DownloadPerSec + v.Network.UploadPerSec), Hint: m.NetworkCombined()}
 	}
 	if b := v.Battery; b != nil && b.Present {
-		out[nav.Energy] = kit.HardwareReading{Value: FormatPercent(b.Percent)}
+		out[nav.Energy] = kit.HardwareReading{Value: FormatPercent(b.Percent), Level: kitLevel(BatteryLevel(*b))}
 	} else if b != nil && b.SystemWatts != nil {
 		out[nav.Energy] = kit.HardwareReading{Value: fmt.Sprintf("%.0f W", *b.SystemWatts)}
 	} else if temp, ok := v.CPUHeat(); ok {
@@ -296,15 +344,18 @@ func WatchSidebar(cx *core.Scope) {
 	var needs sidebarNeeds
 	// energy is the tile's last figure, which stays between two readings of the sensors.
 	var energy kit.HardwareReading
+	// recent are the last samples, as many as a level takes.
+	var recent []sysinfo.Vitals
 	show := func(vs []sysinfo.Vitals) {
-		last := &vs[len(vs)-1]
 		needs.saw(vs)
 		for i := range vs {
-			if e, ok := hardwareValues(cx, &vs[i])[nav.Energy]; ok {
+			if e, ok := hardwareValues(cx, vs[i:i+1])[nav.Energy]; ok {
 				energy = e
 			}
 		}
-		now := hardwareValues(cx, last)
+		recent = append(recent, vs...)
+		recent = slices.Clone(recent[max(0, len(recent)-levelSamples):])
+		now := hardwareValues(cx, recent)
 		if energy.Value != "" {
 			now[nav.Energy] = energy
 		}
