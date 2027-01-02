@@ -160,6 +160,8 @@ func TestScreensSpaceAsk(t *testing.T) {
 		a.WaitFor("id:tab-large", wait)
 		a.Press("id:tab-large")
 		a.WaitFor(`id:space-large >> text:"Docker.raw"`, wait)
+		// The list does not wait for the tools, which are looked up beside it.
+		a.WaitFor("id:space-large >> id:ask-entry >> nth=0", wait)
 		a.Settle()
 	}
 	service := func(large ...app.SpaceEntry) *spacefake.Service {
