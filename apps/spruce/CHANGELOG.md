@@ -2,6 +2,13 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.19.1 - 2027-01-02
+
+### Fixes
+
+- Read the GPU on Windows and sample at a fraction of the cost
+- Close a failed GPU query through the checked call
+
 ## 0.19.0 - 2027-01-02
 
 ### Features
