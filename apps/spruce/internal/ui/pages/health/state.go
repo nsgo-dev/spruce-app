@@ -289,7 +289,7 @@ func hardwareValues(cx *core.Scope, recent []sysinfo.Vitals) kit.HardwareValues 
 		out[nav.Energy] = kit.HardwareReading{Value: FormatPercent(b.Percent), Level: kitLevel(BatteryLevel(*b))}
 	} else if b != nil && b.SystemWatts != nil {
 		out[nav.Energy] = kit.HardwareReading{Value: fmt.Sprintf("%.0f W", *b.SystemWatts)}
-	} else if temp, ok := v.CPUHeat(); ok {
+	} else if temp, ok := v.CPUHeat(); ok && !v.BatteryPending {
 		out[nav.Energy] = kit.HardwareReading{Glyph: "thermometer", Value: fmt.Sprintf("%.0f °C", temp)}
 	}
 	return out
@@ -297,7 +297,7 @@ func hardwareValues(cx *core.Scope, recent []sysinfo.Vitals) kit.HardwareValues 
 
 // needsHeat reports whether the sidebar's 能耗 tile can only show the processor's temperature: v tells of no battery and of no power drawn.
 func needsHeat(v *sysinfo.Vitals) bool {
-	return v.Battery == nil || !v.Battery.Present && v.Battery.SystemWatts == nil
+	return !v.BatteryPending && (v.Battery == nil || !v.Battery.Present && v.Battery.SystemWatts == nil)
 }
 
 // heatEvery is how many samples share one reading of the sensors for the sidebar: they cost more than all the other figures beside a page together, and a temperature moves slowly.

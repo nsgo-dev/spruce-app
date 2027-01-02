@@ -24,10 +24,12 @@ type Vitals struct {
 	Network *NetworkIO `json:"network"`
 	// NetworkTotals is what the interfaces Network sums have received and sent since the system started, or since they came up.
 	NetworkTotals *NetCount
-	// Battery is nil when it could not be read or has not been yet; Present is false on a machine without one.
-	Battery   *BatteryStats `json:"battery"`
-	GPU       *GPUStats     `json:"gpu,omitempty"`
-	Processes *ProcessLists `json:"processes"`
+	// Battery is nil when it could not be read, or BatteryPending; Present is false on a machine without one.
+	Battery *BatteryStats `json:"battery"`
+	// BatteryPending marks a sample taken before the battery answered for the first time.
+	BatteryPending bool          `json:"-"`
+	GPU            *GPUStats     `json:"gpu,omitempty"`
+	Processes      *ProcessLists `json:"processes"`
 }
 
 // Counts is how many processes and threads the system runs, including the ones it does not describe to this user, so Processes can be more than the length of ProcessLists.All.

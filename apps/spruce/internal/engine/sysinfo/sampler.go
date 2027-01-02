@@ -302,7 +302,7 @@ func (s *Sampler) run(ctx context.Context, gen uint64) {
 			battery = s.startBattery(ctx, cur.At)
 		}
 		s.mu.Lock()
-		v.Battery = withSensorHeat(s.battery, v.Sensors)
+		v.Battery, v.BatteryPending = withSensorHeat(s.battery, v.Sensors), s.batteryAt.IsZero()
 		s.mu.Unlock()
 		s.noteErrors(cur.Skipped, errs, answered)
 		prev = cur
