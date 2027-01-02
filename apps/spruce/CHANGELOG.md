@@ -2,6 +2,12 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.17.0 - 2027-01-02
+
+### Features
+
+- Fill About This Computer and color the sidebar by state
+
 ## 0.16.2 - 2027-01-02
 
 ### Fixes
