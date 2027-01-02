@@ -229,6 +229,7 @@ func TestScreensAbout(t *testing.T) {
 				t.Run(appearance, func(t *testing.T) {
 					a, shot := about(t, core.UpdaterState{Managed: core.UpdaterSelf, ReadsManifest: true, Releases: found}, appearance)
 					shot("updates-" + appearance)
+					a.Find("id:update-offer >> text:更新到 0.5.0…")
 					a.Press("role:switch 自动检查更新")
 					a.Find("text:发现新版本 0.5.0")
 					shot("automatic-" + appearance)

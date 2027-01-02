@@ -147,7 +147,7 @@
   "faqLinuxQ": "Question.",
   "faqLinuxA": "Answer: no Linux build.",
   "faqUpdateQ": "Question.",
-  "faqUpdateA": "Answer: there is no updater in the app.",
+  "faqUpdateA": "Answer: the app checks once a day by default, shows the version found in the sidebar and installs only when asked.",
   "faqPriceQ": "Question.",
   "faqPriceA": "Answer: free and open source under the MIT license.",
   "ctaTitle": "Heading of the closing call to download.",

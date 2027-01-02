@@ -147,7 +147,7 @@
   "faqLinuxQ": "支援 Linux 嗎？",
   "faqLinuxA": "不支援。Spruce 只支援 macOS 和 Windows。",
   "faqUpdateQ": "要怎麼更新？",
-  "faqUpdateA": "在「設定 › 關於」中檢查更新，或從這個頁面或 GitHub Releases 下載新版本。也可以讓 Spruce 每天檢查一次，並在結束時安裝更新，這兩項預設關閉。檢查時只向 GitHub 查詢最新版本。",
+  "faqUpdateA": "Spruce 每天檢查一次，有新版本時顯示在側邊欄，何時安裝由你決定。可以在「設定 › 關於」中關閉檢查，或改為結束時自動安裝。也可以從這個頁面或 GitHub Releases 下載新版本。檢查時只向 GitHub 查詢最新版本。",
   "faqPriceQ": "要付費嗎？",
   "faqPriceA": "不用。Spruce 免費開源，採用 MIT 授權。",
   "ctaTitle": "看看今天能清出多少空間",

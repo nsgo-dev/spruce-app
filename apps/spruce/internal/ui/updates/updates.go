@@ -46,6 +46,15 @@ func Busy(cx *core.Scope) bool {
 	return Checking(cx) || Updating(cx)
 }
 
+// Available is the newer version the last check found, for the sidebar, the menus and the notices to offer with Check: "" for none, while it is being downloaded or installed, and for one the user chose to skip in NSGo's update window. Reading it subscribes.
+func Available(cx *core.Scope) string {
+	st := updater.Status(cx)
+	if Updating(cx) || st.Available.Version == st.Skipped {
+		return ""
+	}
+	return st.Available.Version
+}
+
 // Check looks for a newer version now, whether or not automatic checks are on, and NSGo's update window says what it found. A copy that cannot (see Supported) opens the download page instead. While Busy it does nothing, so a second click never brings a second window.
 func Check(cx *core.Scope) {
 	c := key.Use(cx)
@@ -88,8 +97,8 @@ func ReleasePage(version string) string {
 	return links.Release(version)
 }
 
-// Reset turns off the automatic checks and downloads, as a new installation has them (updates.automatic: false in nsgo.yaml). NSGo keeps both choices itself, outside settings.json.
+// Reset turns the automatic checks on and the automatic downloads off, as a new installation has them (updates in nsgo.yaml). NSGo keeps both choices itself, outside settings.json.
 func Reset(cx *core.Scope) {
-	updater.SetAutomaticChecks(cx, false)
+	updater.SetAutomaticChecks(cx, true)
 	updater.SetAutomaticDownloads(cx, false)
 }

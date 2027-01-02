@@ -147,7 +147,7 @@
   "faqLinuxQ": "Does it work on Linux?",
   "faqLinuxA": "No. Spruce is for macOS and Windows.",
   "faqUpdateQ": "How do I update?",
-  "faqUpdateA": "Check in Settings › About, or download the new version from this page or GitHub Releases. Spruce can also check once a day and install updates when you quit; both are off until you turn them on. A check only asks GitHub for the latest version.",
+  "faqUpdateA": "Spruce checks once a day and shows the new version in its sidebar; you choose when to install it. You can turn the check off in Settings › About, or have updates install when you quit. You can also download the new version from this page or GitHub Releases. A check only asks GitHub for the latest version.",
   "faqPriceQ": "Does it cost anything?",
   "faqPriceA": "No. Spruce is free and open source under the MIT license.",
   "ctaTitle": "See how much space you can free today",

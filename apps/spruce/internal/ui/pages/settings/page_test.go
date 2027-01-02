@@ -979,6 +979,13 @@ func TestUpdateDownloadInstallAndFailure(t *testing.T) {
 			if p.Exists("id:install-update") {
 				t.Error("重新启动并更新 shows before the update is here")
 			}
+			// 更新… takes the place of 检查更新… and brings the window back once it was closed.
+			testlang.UpdateWindow(t, p.App).Press("id:updater.button.remind")
+			if p.Exists("id:check-updates") {
+				t.Error("检查更新… shows beside 更新…")
+			}
+			p.Advance(time.Second)
+			p.Press("id:show-update")
 			testlang.UpdateWindow(t, p.App).Press("id:updater.button.install")
 			p.status("正在下载 42%")
 			if !p.Exists("id:update-meter") {
@@ -1127,14 +1134,15 @@ func TestLicenceTexts(t *testing.T) {
 	p.WaitForGone("id:notices-dialog", wait)
 }
 
-// 恢复默认设置 turns the automatic checks and downloads off once the settings are reset, and leaves them when that failed.
-func TestResetTurnsAutomaticUpdatesOff(t *testing.T) {
+// 恢复默认设置 turns the automatic checks on and the downloads off once the settings are reset, and leaves them when that failed.
+func TestResetRestoresAutomaticUpdates(t *testing.T) {
 	svc := settingsfake.New(dataDir)
 	svc.ResetErr = errors.New("无法恢复默认设置，详情已记录到日志")
 	p := start(t, options{svc: svc, updater: selfManaged})
 	p.tab("about")
 	p.Press("role:switch 自动检查更新")
 	p.Press("role:switch 自动下载并在退出时安装")
+	p.Press("role:switch 自动检查更新")
 	reset := func() {
 		p.tab("general")
 		p.Press("id:reset")
@@ -1146,15 +1154,15 @@ func TestResetTurnsAutomaticUpdatesOff(t *testing.T) {
 	p.Press("id:confirm-cancel")
 	p.WaitForGone("id:reset-dialog", wait)
 	p.tab("about")
-	if !p.checked("自动检查更新") || !p.checked("自动下载并在退出时安装") {
-		t.Fatal("a failed reset turned a switch off")
+	if p.checked("自动检查更新") || !p.checked("自动下载并在退出时安装") {
+		t.Fatal("a failed reset changed a switch")
 	}
 	svc.ResetErr = nil
 	reset()
 	p.WaitForGone("id:reset-dialog", wait)
 	p.tab("about")
-	if p.checked("自动检查更新") || p.checked("自动下载并在退出时安装") {
-		t.Error("a switch is still on after the reset")
+	if !p.checked("自动检查更新") || p.checked("自动下载并在退出时安装") {
+		t.Error("the switches are not as a new installation has them after the reset")
 	}
 }
 

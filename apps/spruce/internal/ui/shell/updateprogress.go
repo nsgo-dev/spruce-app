@@ -12,7 +12,7 @@ import (
 	"spruce/apps/spruce/internal/ui/updates"
 )
 
-// updateProgress is how far an update has come, in the sidebar so it shows on every page: the check that led to it can be asked for from the menu on any of them. It is there while one downloads or installs, and leads to 设置 → 关于.
+// updateProgress is the update there is, in the sidebar so it shows on every page: the newer version a check found, as its window may have been closed since (updateOffer), then how far it has come while it downloads or installs, which leads to 设置 → 关于.
 func updateProgress(s Sidebar) core.Node {
 	return core.Func(func(cx *core.Scope) core.Node {
 		p := kit.PaletteOf(cx)
@@ -51,6 +51,23 @@ func updateProgress(s Sidebar) core.Node {
 						return updates.Meter(cx, locales.For(cx).UpdateDownloading(), "update-progress-meter")
 					}),
 				}}
+		}, Else: func(*core.Scope) core.Node {
+			return core.Show{When: func() bool { return updates.Available(cx) != "" }, Then: func(cx *core.Scope) core.Node { return updateOffer(cx, p, s) }}
 		}}
 	})
+}
+
+// updateOffer is the entry of a newer version that was found, which opens NSGo's update window with what changed.
+func updateOffer(cx *core.Scope, p kit.Palette, s Sidebar) core.Node {
+	label := func() string { return locales.For(cx).TrayUpdate(updates.Available(cx)) }
+	caption := kit.TextFunc(label, kit.FontSmall, kit.Semibold, p.Accent)
+	caption.MaxLines = 1
+	caption.Style.FlexShrink, caption.Style.MinWidth = core.Shrink(1), core.Pt(0)
+	return core.View{TestID: "update-offer", Role: core.RoleButton, Disabled: s.Block.Blocked, LabelFunc: label,
+		OnPress: func(core.PressEvent) { updates.Check(cx) },
+		StyleFunc: func() core.Style {
+			return kit.Pressable(core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexShrink: core.NoShrink, Gap: 8, MinHeight: core.Pt(34), Padding: core.Symmetric(0, 10),
+				CornerRadius: kit.RadiusNavItem, Cursor: core.CursorPointer, Hover: kit.HoverEntryOf(p), FocusVisible: kit.FocusRingOf(p, 2, 2), Disabled: &core.Style{Cursor: core.CursorDefault}}, .98)
+		},
+		Children: []core.Node{kit.Glyph{Name: "downloads", Size: 16, StrokeWidth: 1.75, Color: p.Accent}, caption}}
 }

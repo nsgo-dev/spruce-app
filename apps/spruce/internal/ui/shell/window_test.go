@@ -186,7 +186,6 @@ func TestNotificationPressRoutes(t *testing.T) {
 		{"auto-summary:2026-W46", true, nav.History, true},
 		{"check-done", false, nav.Overview, false},
 		{"high-cpu:Xcode", false, nav.Processes, false},
-		{"update", false, nav.Settings, false},
 		{"something-else", true, nav.Maintenance, false},
 	} {
 		w, h := newWindows(t, nav.Maintenance, true)

@@ -220,6 +220,9 @@ updateLastChecked:
   description: "when is a time such as 3 hours ago."
 updateInstallFailed: "The update wasn't installed. Go to the download page to update manually"
 openDownloadPage: "Open download page"
+showUpdate:
+  message: "Update…"
+  description: "A button that opens the window with what changed in the version found, which offers to install it."
 installUpdate: "Restart and update"
 autoCheckLabel: "Check for updates automatically"
 autoCheckDescription: "Asks GitHub for a new version once a day and doesn't upload any data."

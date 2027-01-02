@@ -14,7 +14,7 @@ import (
 )
 
 // trayIcon keeps the Spruce icon in the menu bar or, on Windows, in the notification area mounted according to Tray.App settings: its tooltip follows the free space and says when a check runs, its icon and title follow Tray.App.Style and low-space state, and its menu (TrayMenu) is made each time it opens; its 立即检查 tells how the check ended while the window is hidden (trayCheck). On Windows a click opens the window, the menu is the secondary click's, and there is no title. shown holds the icon while there is one; without the icons (tests) or a platform that has none there is none.
-func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows bool, shown *core.Signal[*desktop.Tray], update func() string, dashboard *desktop.Window) {
+func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows bool, shown *core.Signal[*desktop.Tray], dashboard *desktop.Window) {
 	if len(d.TrayIcon) == 0 {
 		return
 	}
@@ -29,10 +29,10 @@ func trayIcon(app *core.Scope, d Deps, stores *store.Stores, w *windows, windows
 			Check:    check,
 			Auto:     w.automation,
 			Quit:     w.quit,
-			Update:   func() { w.show(""); updates.Check(app) },
+			Update:   func() { offerUpdate(app, w) },
 		}
 		if !core.Untracked(app, func() bool { return updates.Busy(app) }) {
-			s.NewVersion = core.Untracked(app, update)
+			s.NewVersion = core.Untracked(app, func() string { return updates.Available(app) })
 		}
 		if st.Result != nil {
 			s.Headline = st.Result.Headline

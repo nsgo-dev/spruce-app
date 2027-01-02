@@ -82,7 +82,7 @@ Windows（PowerShell）：
 irm https://github.com/nsgo-dev/spruce-app/releases/latest/download/install.ps1 | iex
 ```
 
-每個版本皆附 `checksums.txt`。可在「設定 → 關於」檢查更新，也可重新執行安裝腳本或下載新版。自動檢查預設關閉；檢查時只向 GitHub 查詢最新版本，不傳送任何磁碟資訊。macOS 的完全磁碟存取權限為選用，僅在最佳化 Safari/郵件/訊息資料庫、讀取垃圾桶、尋找部分應用殘留及容器大小快照時需要。
+每個版本皆附 `checksums.txt`。Spruce 每天檢查一次更新，可在「設定 → 關於」關閉，只在你確認後安裝；也可重新執行安裝腳本或下載新版。檢查時只向 GitHub 查詢最新版本，不傳送任何磁碟資訊。macOS 的完全磁碟存取權限為選用，僅在最佳化 Safari/郵件/訊息資料庫、讀取垃圾桶、尋找部分應用殘留及容器大小快照時需要。
 
 ## 命令列
 
