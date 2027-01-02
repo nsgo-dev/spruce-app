@@ -427,3 +427,21 @@ quitApp:
   description: "A button and the button of its confirmation: quits an app."
 quitAppTitle: "Quit “{app}”?"
 quitAppMessage: "This quits the app’s main process. Unsaved work may be lost."
+aboutCoreKinds:
+  message: "{performance, number} performance + {efficiency, number} efficiency"
+  description: "The kinds of CPU cores, under their total number."
+aboutDisplays:
+  message: "Displays"
+  description: "The title of the list of displays."
+aboutFree:
+  message: "{size} available"
+  description: "The free space, under the disk's size."
+displayMain:
+  message: "Main display"
+  description: "The display with the menu bar or the main taskbar."
+displayOther:
+  message: "Display {number, number}"
+  description: "A further display, counted from 2."
+displayScale:
+  message: "{percent} scale"
+  description: "How large the display shows things, such as 200%."

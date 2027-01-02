@@ -27,8 +27,8 @@ func watchErrorBanner(s *State) core.Node {
 }
 
 // Each column needs space for an app's name, its bar and a column of figures.
-func tablePair(left, right core.Node) core.Node {
-	return core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(316px, 1fr))", Gap: 14}, Children: []core.Node{left, right}}
+func tablePair(tables ...core.Node) core.Node {
+	return core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(316px, 1fr))", Gap: 14}, Children: tables}
 }
 
 // usageLead is a chart's newest figure under head, with the average and the peak of what the chart shows.
