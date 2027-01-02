@@ -108,6 +108,56 @@ func TestRemoveFoldedLargeFile(t *testing.T) {
 	}
 }
 
+// TestSmallFilesGroup checks the group of a folder's small files, which is only made when the folder is looked at.
+func TestSmallFilesGroup(t *testing.T) {
+	root := filepath.Join(tempRoot(t), "root")
+	small := write(t, filepath.Join(root, "a.txt"), 100) + write(t, filepath.Join(root, "b.txt"), 3000)
+	write(t, filepath.Join(root, "big.bin"), 64*kb)
+	tree, err := Scan(t.Context(), root, testOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tree.nodes) != 2 {
+		t.Errorf("%d nodes before anyone looked, want the root and big.bin", len(tree.nodes))
+	}
+	first, _ := tree.Children(0)
+	g, ok := childOfKind(first, KindFiles)
+	if !ok || g.Size != small || g.Files != 2 || g.Count != 2 {
+		t.Fatalf("group %+v, want 2 files of %d", g, small)
+	}
+	if again, _ := tree.Children(0); !slices.Equal(again, first) {
+		t.Errorf("listed again: %+v, first %+v", again, first)
+	}
+	if e, ok := tree.Entry(g.ID); !ok || e != g {
+		t.Errorf("Entry(%d) = %+v, %v, want %+v", g.ID, e, ok, g)
+	}
+}
+
+// TestRemoveLargeFileFromSmallFiles removes a file that is listed as large but too small for a node, from a folder nobody has looked at.
+func TestRemoveLargeFileFromSmallFiles(t *testing.T) {
+	root := filepath.Join(tempRoot(t), "root")
+	listed := write(t, filepath.Join(root, "d", "listed.bin"), 48*kb)
+	rest := write(t, filepath.Join(root, "d", "rest.txt"), 100)
+	opts := testOptions()
+	opts.LargeFileMin = 32 * kb
+	tree, err := Scan(t.Context(), root, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "d", "listed.bin")
+	if e, ok := tree.Remove(path); !ok || e.Size != listed {
+		t.Fatalf("Remove = %+v, %v", e, ok)
+	}
+	d := childByName(t, tree, 0, "d")
+	if d.Size != rest || d.Files != 1 {
+		t.Errorf("d %+v, want %d bytes in 1 file", d, rest)
+	}
+	children, _ := tree.Children(d.ID)
+	if g, ok := childOfKind(children, KindFiles); len(children) != 1 || !ok || g.Size != rest || g.Files != 1 || g.Count != 1 {
+		t.Errorf("d lists %+v, want 1 small file of %d", children, rest)
+	}
+}
+
 func TestFindOnlyKnowsTheScan(t *testing.T) {
 	root := filepath.Join(tempRoot(t), "root")
 	write(t, filepath.Join(root, "a.bin"), 64*kb)
