@@ -17,8 +17,6 @@ import (
 	"github.com/shirou/gopsutil/v4/mem"
 	"github.com/shirou/gopsutil/v4/process"
 	"spruce/apps/spruce/internal/engine/execx"
-	"spruce/apps/spruce/internal/engine/health"
-	"spruce/apps/spruce/internal/engine/program"
 )
 
 // NewSource returns the gopsutil-backed Source of this platform. On macOS runner runs ioreg for the battery; Windows reads the battery driver and does not use it.
@@ -122,8 +120,10 @@ func (s *systemSource) Read(ctx context.Context, detail Detail) Readings {
 		r.Counts = &counts
 	}
 
+	// The sensors take about as long as the processes, so a sample that needs both reads them side by side.
+	var sensors sync.WaitGroup
 	if detail&WithSensors != 0 {
-		r.Sensors = readSensors(ctx)
+		sensors.Go(func() { r.Sensors = readSensors(ctx) })
 	}
 	if detail&WithProcesses != 0 {
 		r.processTime = time.Now()
@@ -133,6 +133,7 @@ func (s *systemSource) Read(ctx context.Context, detail Detail) Readings {
 			r.Processes = procs
 		}
 	}
+	sensors.Wait()
 	if gpu, err := readGPU(ctx, s.runner, &r); err != nil {
 		fail(MetricGPU, err)
 	} else if gpu != nil {
@@ -163,7 +164,7 @@ func isLoopbackName(name string) bool {
 	return name == "lo" || name == "lo0" || strings.HasPrefix(name, "Loopback Pseudo-Interface")
 }
 
-// listedProcess is a process as the platform's list describes it: the sample has its PID, start time (0 when this user may not read it) and parent, and its owner and threads where the list holds them.
+// listedProcess is a process as the platform's list describes it: the sample has its PID, start time (0 when this user may not read it) and parent, and its owner, threads and short name (as Command) where the list holds them.
 type listedProcess struct {
 	proc *process.Process
 	ProcessSample
@@ -198,10 +199,7 @@ func (s *systemSource) Processes(ctx context.Context) ([]ProcessSample, error) {
 		key := procID{p.Pid, ps.Created}
 		name, ok := s.names[key]
 		if !ok {
-			name.exe, _ = p.ExeWithContext(ctx)
-			name.command, _ = p.NameWithContext(ctx)
-			name.command = program.Name(name.command, name.exe)
-			if name.app = health.DisplayName(ctx, p); name.app == "" {
+			if name = nameProcess(ctx, p, ps.Command); name.app == "" {
 				continue
 			}
 			if isHelper(name.exe) {

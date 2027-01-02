@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -152,9 +153,6 @@ func TestSamplerLifecycle(t *testing.T) {
 	if v.CPU == nil || v.CPU.Percent != 25 || v.DiskIO == nil || v.DiskIO.ReadPerSec != 500 || v.Network == nil || v.Network.DownloadPerSec != 1000 {
 		t.Fatalf("first sample %+v", v)
 	}
-	if v.Battery == nil || !v.Battery.Present {
-		t.Fatalf("battery %+v", v.Battery)
-	}
 
 	// A second subscriber shares the run and gets the history so far.
 	history2, ch2, unsubscribe2 := s.Subscribe()
@@ -171,6 +169,7 @@ func TestSamplerLifecycle(t *testing.T) {
 	for range 6 {
 		receive(t, ch)
 	}
+	waitFor(t, "the battery", func() bool { b := receive(t, ch).Battery; return b != nil && b.Present })
 
 	unsubscribe()
 	waitStopped(t, s)
@@ -276,65 +275,73 @@ func drain(ch <-chan Vitals) []Vitals {
 }
 
 func TestSamplerBatteryCached(t *testing.T) {
-	src := newFakeSource()
-	s := testSampler(t, src, nil)
-	_, ch, unsubscribe := s.Subscribe()
-	for range 5 {
-		if v := receive(t, ch); v.Battery == nil || v.Battery.Percent != 80 {
-			t.Fatalf("battery %+v", v.Battery)
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		s := testSampler(t, src, nil)
+		_, ch, unsubscribe := s.Subscribe()
+		for range 5 {
+			if v := receive(t, ch); v.Battery == nil || v.Battery.Percent != 80 {
+				t.Fatalf("battery %+v", v.Battery)
+			}
 		}
-	}
-	unsubscribe()
-	waitStopped(t, s)
-	// The fake clock advances 2 s per reading and BatteryEvery is a minute: one battery read for all five samples.
-	if _, batteries := src.counts(); batteries != 1 {
-		t.Fatalf("battery read %d times", batteries)
-	}
+		unsubscribe()
+		waitStopped(t, s)
+		// The fake clock advances 2 s per reading and BatteryEvery is a minute: one battery read for all five samples.
+		if _, batteries := src.counts(); batteries != 1 {
+			t.Fatalf("battery read %d times", batteries)
+		}
 
-	// With a 10 s step, the reading is refreshed every 6 samples or so.
-	src.mu.Lock()
-	src.step = 10 * time.Second
-	src.mu.Unlock()
-	_, ch, unsubscribe = s.Subscribe()
-	for range 14 {
-		receive(t, ch)
-	}
-	unsubscribe()
-	waitStopped(t, s)
-	if _, batteries := src.counts(); batteries < 3 || batteries > 4 {
-		t.Fatalf("battery read %d times in total, want 3 or 4", batteries)
-	}
+		// With a 10 s step, the reading is refreshed every 6 samples or so.
+		src.mu.Lock()
+		src.step = 10 * time.Second
+		src.mu.Unlock()
+		_, ch, unsubscribe = s.Subscribe()
+		for range 14 {
+			receive(t, ch)
+		}
+		unsubscribe()
+		waitStopped(t, s)
+		if _, batteries := src.counts(); batteries < 3 || batteries > 4 {
+			t.Fatalf("battery read %d times in total, want 3 or 4", batteries)
+		}
+	})
 }
 
 func TestSamplerMetricErrorsAreIndependentAndLoggedOnce(t *testing.T) {
-	src := newFakeSource()
-	src.failNetwork = true
-	src.batteryErr = errors.New("ioreg failed")
-	var buf bytes.Buffer
-	var mu sync.Mutex
-	log := slog.New(slog.NewTextHandler(&lockedWriter{w: &buf, mu: &mu}, nil))
-	s := testSampler(t, src, log)
-	_, ch, unsubscribe := s.Subscribe()
-	for range 5 {
-		v := receive(t, ch)
-		if v.Network != nil || v.Battery != nil {
-			t.Fatalf("failed metrics present: %+v", v)
+	synctest.Test(t, func(t *testing.T) {
+		src := newFakeSource()
+		src.failNetwork = true
+		src.step = 20 * time.Second // the battery is read again every three samples
+		src.batteryErr = errors.New("ioreg failed")
+		var buf bytes.Buffer
+		var mu sync.Mutex
+		log := slog.New(slog.NewTextHandler(&lockedWriter{w: &buf, mu: &mu}, nil))
+		s := testSampler(t, src, log)
+		_, ch, unsubscribe := s.Subscribe()
+		for range 9 {
+			v := receive(t, ch)
+			if v.Network != nil || v.Battery != nil {
+				t.Fatalf("failed metrics present: %+v", v)
+			}
+			if v.CPU == nil || v.Memory == nil || v.DiskIO == nil {
+				t.Fatalf("working metrics missing: %+v", v)
+			}
 		}
-		if v.CPU == nil || v.Memory == nil || v.DiskIO == nil {
-			t.Fatalf("working metrics missing: %+v", v)
+		unsubscribe()
+		waitStopped(t, s)
+		mu.Lock()
+		out := buf.String()
+		mu.Unlock()
+		if n := strings.Count(out, "metric=network"); n != 1 {
+			t.Errorf("network failure logged %d times:\n%s", n, out)
 		}
-	}
-	unsubscribe()
-	waitStopped(t, s)
-	mu.Lock()
-	out := buf.String()
-	mu.Unlock()
-	if n := strings.Count(out, "metric=network"); n != 1 {
-		t.Errorf("network failure logged %d times:\n%s", n, out)
-	}
-	if n := strings.Count(out, "metric=battery"); n != 1 {
-		t.Errorf("battery failure logged %d times:\n%s", n, out)
-	}
+		if _, batteries := src.counts(); batteries < 3 {
+			t.Errorf("battery read %d times", batteries)
+		}
+		if n := strings.Count(out, "metric=battery"); n != 1 {
+			t.Errorf("battery failure logged %d times:\n%s", n, out)
+		}
+	})
 }
 
 type lockedWriter struct {
@@ -441,6 +448,7 @@ func TestSamplerPageJoinsIndicators(t *testing.T) {
 	src := newFakeSource()
 	s := testSampler(t, src, nil)
 	_, other, leave := s.subscribe(func() Detail { return Indicators })
+	waitFor(t, "the battery", func() bool { return receive(t, other).Battery != nil })
 	for range 3 {
 		if v := receive(t, other); v.Skipped != Full || v.Processes != nil || v.CPU == nil || v.Network == nil || v.Battery == nil {
 			t.Fatalf("sample without details %+v", v)
@@ -610,16 +618,61 @@ func TestSamplerStoppedBatteryReadIsNoFailure(t *testing.T) {
 	leave()
 	_, full, unsubscribe := s.Subscribe()
 	defer unsubscribe()
-	for range 3 {
-		if v := receive(t, full); v.Battery == nil {
-			t.Fatal("the stopped read left the next run without a battery")
-		}
-	}
+	// The stopped read does not leave the next run without a battery.
+	waitFor(t, "the battery", func() bool { return receive(t, full).Battery != nil })
 	mu.Lock()
 	defer mu.Unlock()
 	if buf.Len() != 0 {
 		t.Errorf("logged %s", buf.String())
 	}
+}
+
+// slowBattery takes its time to answer.
+type slowBattery struct {
+	*fakeSource
+	takes time.Duration
+}
+
+func (s *slowBattery) Battery(ctx context.Context) (BatteryStats, error) {
+	b, err := s.fakeSource.Battery(ctx)
+	select {
+	case <-time.After(s.takes):
+		return b, err
+	case <-ctx.Done():
+		return BatteryStats{}, ctx.Err()
+	}
+}
+
+func TestSamplerDoesNotWaitForTheBattery(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := DefaultConfig()
+		// Longer than BatteryEvery, so a second reading would be due while the first one runs.
+		src := &slowBattery{newFakeSource(), 43500 * time.Millisecond}
+		s, err := New(cfg, src, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, ch, unsubscribe := s.Subscribe()
+		began := time.Now()
+		for i := range 60 {
+			v := <-ch
+			at := cfg.Interval/2 + time.Duration(i)*cfg.Interval
+			if waited := time.Since(began); waited != at {
+				t.Fatalf("sample %d came after %v", i, waited)
+			}
+			if answered := at > src.takes; answered != (v.Battery != nil) {
+				t.Errorf("after %v: battery %+v", at, v.Battery)
+			}
+			// The next reading begins with the sample that holds the last, 44 s after the last one began.
+			want := 1 + int((at-time.Second)/(44*time.Second))
+			synctest.Wait()
+			if _, batteries := src.counts(); batteries != want {
+				t.Errorf("after %v: %d readings, want %d", at, batteries, want)
+			}
+		}
+		unsubscribe()
+		s.runs.Wait()
+	})
 }
 
 func TestSamplerLogsAMetricOnceAcrossDetails(t *testing.T) {
@@ -712,8 +765,43 @@ func TestSamplingFollowsVisibleConsumers(t *testing.T) {
 	stop()
 	waitStopped(t, sampler)
 	sampler.processAt = time.Now().Add(-time.Minute)
-	if _, err := alerts.Sample(t.Context()); err != nil || fallback.calls != 1 {
-		t.Fatal("stale snapshot prevented the alert monitor from sampling")
+	listed := src.primes
+	if _, err := alerts.Sample(t.Context()); err != nil || src.primes-listed+fallback.calls != 1 {
+		t.Fatalf("a stale reading led to %d own readings and %d of the fallback: %v", src.primes-listed, fallback.calls, err)
+	}
+	if mac := runtime.GOOS == "darwin"; mac != (fallback.calls == 0) {
+		t.Errorf("the fallback was asked %d times", fallback.calls)
+	}
+}
+
+// listSource has nothing but a list of processes.
+type listSource struct {
+	Source
+	procs []ProcessSample
+	err   error
+}
+
+func (s listSource) Processes(context.Context) ([]ProcessSample, error) { return s.procs, s.err }
+
+func TestAlertsListProcessesWithTheSamplersSource(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("the fallback lists them here")
+	}
+	sample := func(src Source) (health.Snapshot, error) {
+		return testSampler(t, src, nil).Alerts(&fallbackSource{}).Sample(t.Context())
+	}
+	before := time.Now()
+	snap, err := sample(listSource{procs: []ProcessSample{
+		{PID: 42, Created: 123, Name: "Test", HasCPU: true, CPU: time.Second},
+		{PID: 100, Created: 123, Name: "another user's"},
+		{PID: 101, Name: "without a start time", HasCPU: true},
+	}})
+	if err != nil || len(snap.Processes) != 1 || snap.Processes[0].PID != 42 || snap.At.Before(before) {
+		t.Errorf("snapshot %+v, %v", snap, err)
+	}
+	failure := errors.New("no list")
+	if _, err := sample(listSource{err: failure}); !errors.Is(err, failure) {
+		t.Errorf("error %v", err)
 	}
 }
 

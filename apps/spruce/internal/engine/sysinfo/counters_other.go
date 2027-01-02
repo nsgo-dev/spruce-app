@@ -10,7 +10,17 @@ import (
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/net"
 	"github.com/shirou/gopsutil/v4/process"
+
+	"spruce/apps/spruce/internal/engine/health"
+	"spruce/apps/spruce/internal/engine/program"
 )
+
+// nameProcess names p the way the alerts do, and the program it runs. app is empty when the process is gone.
+func nameProcess(ctx context.Context, p *process.Process, _ string) processName {
+	exe, _ := p.ExeWithContext(ctx)
+	command, _ := p.NameWithContext(ctx)
+	return processName{app: health.DisplayName(ctx, p), exe: exe, command: program.Name(command, exe)}
+}
 
 // readProcess fills in what the list of processes does not hold.
 func readProcess(ctx context.Context, p *process.Process, s *ProcessSample) {

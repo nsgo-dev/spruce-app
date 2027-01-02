@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -72,7 +73,7 @@ type Sampler struct {
 	// gen counts sampling runs; a run publishes only while it is the current one, so a run that is still finishing a read after it was stopped never adds to the history of the next.
 	gen  uint64
 	stop context.CancelFunc
-	// The battery reading samples reuse until it is BatteryEvery old.
+	// The last battery reading, nil when it failed, and when it began. Samples reuse it until the next one has answered.
 	battery   *BatteryStats
 	batteryAt time.Time
 	// failing holds the error text of each metric that failed in the latest reading, so a persistent failure is logged once.
@@ -191,7 +192,7 @@ func (s *Sampler) read(ctx context.Context, gen uint64) Readings {
 	return r
 }
 
-// Alerts reuses complete process readings at their original timestamp. The alert monitor keeps its own schedule even with every window closed.
+// Alerts reuses complete process readings at their original timestamp, and without a recent one lists the processes again: on macOS with the sampler's own source, which takes a fraction of the calls fallback does, elsewhere with fallback. The alert monitor keeps its own schedule even with every window closed.
 func (s *Sampler) Alerts(fallback health.ProcessSource) health.ProcessSource {
 	return &alertSource{sampler: s, fallback: fallback}
 }
@@ -207,7 +208,14 @@ func (a *alertSource) Sample(ctx context.Context) (health.Snapshot, error) {
 	at, procs := s.processAt, s.processes
 	s.mu.Unlock()
 	if age := time.Since(at); age < 0 || age > s.cfg.Interval+500*time.Millisecond || procs == nil {
-		return a.fallback.Sample(ctx)
+		if runtime.GOOS != "darwin" {
+			return a.fallback.Sample(ctx)
+		}
+		var err error
+		at = time.Now()
+		if procs, err = s.src.Processes(ctx); err != nil {
+			return health.Snapshot{}, err
+		}
 	}
 	snap := health.Snapshot{At: at, Processes: make([]health.ProcessSample, 0, len(procs))}
 	for _, p := range procs {
@@ -248,6 +256,8 @@ func (s *Sampler) run(ctx context.Context, gen uint64) {
 		return
 	}
 	s.noteErrors(prev.Skipped, prev.Errors, false)
+	// Begun with the baseline, the reading has normally answered by the first sample.
+	battery := s.startBattery(ctx, prev.At)
 	wait := s.cfg.Interval / 2
 	timer, next := time.NewTimer(wait), time.Now().Add(wait)
 	defer timer.Stop()
@@ -275,12 +285,26 @@ func (s *Sampler) run(ctx context.Context, gen uint64) {
 		}
 		v := derive(&prev, cur, s.cfg.TopN)
 		errs := cur.Errors
-		v.Battery, errs = s.readBattery(ctx, cur.At, errs)
+		answered := false
+		select {
+		case b := <-battery:
+			battery, answered = nil, true
+			s.keepBattery(ctx, b)
+			if b.err != nil {
+				errs = withError(errs, MetricBattery, b.err)
+			}
+		default:
+		}
 		if ctx.Err() != nil {
 			return
 		}
-		v.Battery = withSensorHeat(v.Battery, v.Sensors)
-		s.noteErrors(cur.Skipped, errs, true)
+		if battery == nil {
+			battery = s.startBattery(ctx, cur.At)
+		}
+		s.mu.Lock()
+		v.Battery = withSensorHeat(s.battery, v.Sensors)
+		s.mu.Unlock()
+		s.noteErrors(cur.Skipped, errs, answered)
 		prev = cur
 		s.publish(gen, v)
 	}
@@ -301,36 +325,42 @@ func withSensorHeat(b *BatteryStats, sensors []Sensor) *BatteryStats {
 	return b
 }
 
-// readBattery returns the battery reading for a sample taken at now, reading it again when the cached one is BatteryEvery old; a failure is added to errs.
-func (s *Sampler) readBattery(ctx context.Context, now time.Time, errs map[string]error) (*BatteryStats, map[string]error) {
+// batteryReading is the answer to a reading of the battery that began at at.
+type batteryReading struct {
+	at    time.Time
+	stats BatteryStats
+	err   error
+}
+
+// startBattery begins to read the battery when the last reading is BatteryEvery old at now, and returns nil when it is not. The reading runs beside the samples because the tool it takes can need seconds to answer.
+func (s *Sampler) startBattery(ctx context.Context, now time.Time) <-chan batteryReading {
 	s.mu.Lock()
-	cached, at := s.battery, s.batteryAt
+	at := s.batteryAt
 	s.mu.Unlock()
-	if !at.IsZero() && now.Sub(at) < s.cfg.BatteryEvery && now.Sub(at) >= 0 {
-		if cached == nil {
-			// Still failing as of the last read: keep it logged as failing.
-			errs = withError(errs, MetricBattery, errBatteryStale)
-		}
-		return cached, errs
+	if age := now.Sub(at); !at.IsZero() && age >= 0 && age < s.cfg.BatteryEvery {
+		return nil
 	}
-	b, err := s.src.Battery(ctx)
-	var out *BatteryStats
-	if err != nil {
-		errs = withError(errs, MetricBattery, err)
-	} else {
-		out = &b
-	}
+	answer := make(chan batteryReading, 1)
+	s.runs.Go(func() {
+		stats, err := s.src.Battery(ctx)
+		answer <- batteryReading{now, stats, err}
+	})
+	return answer
+}
+
+// keepBattery keeps b for the samples to come.
+func (s *Sampler) keepBattery(ctx context.Context, b batteryReading) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Runs are stopped under s.mu. One stopped during the read must not leave its failure behind: the next run would show no battery until BatteryEvery has passed.
-	if ctx.Err() == nil {
-		s.battery, s.batteryAt = out, now
+	if ctx.Err() != nil {
+		return
 	}
-	return out, errs
+	s.battery, s.batteryAt = nil, b.at
+	if b.err == nil {
+		s.battery = &b.stats
+	}
 }
-
-// errBatteryStale stands in for the last battery error between reads, so noteErrors neither forgets nor re-logs it.
-var errBatteryStale = errors.New("sysinfo: battery failed at its last read")
 
 func withError(errs map[string]error, metric string, err error) map[string]error {
 	out := make(map[string]error, len(errs)+1)
@@ -339,7 +369,7 @@ func withError(errs map[string]error, metric string, err error) map[string]error
 	return out
 }
 
-// noteErrors logs each metric that starts failing, or fails differently, and forgets the ones that recovered. What was not asked for (the battery in a baseline, the skipped details) has not recovered.
+// noteErrors logs each metric that starts failing, or fails differently, and forgets the ones that recovered. What was not asked for (the skipped details, the battery until its next reading answers) has not recovered.
 func (s *Sampler) noteErrors(skip Detail, errs map[string]error, battery bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -350,7 +380,7 @@ func (s *Sampler) noteErrors(skip Detail, errs map[string]error, battery bool) {
 		}
 	}
 	for metric, err := range errs {
-		if err == nil || errors.Is(err, errBatteryStale) {
+		if err == nil {
 			continue
 		}
 		if text := err.Error(); s.failing[metric] != text {

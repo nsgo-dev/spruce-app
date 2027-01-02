@@ -18,7 +18,7 @@
 //	func (s *Sampler) WatchMetrics(ctx context.Context, detail func() Detail, send func(Vitals) error)
 //	func (s *Sampler) WatchLight(ctx context.Context, send func(Vitals) error)
 //
-//	// Alerts lets the alert monitor of package health use the process readings a page paid for, and its own source otherwise.
+//	// Alerts lets the alert monitor of package health use the process readings a page paid for. Without one it lists the processes itself, through the sampler's source on macOS and fallback elsewhere.
 //	func (s *Sampler) Alerts(fallback health.ProcessSource) health.ProcessSource
 //
 //	// Points returns the figures of the last hour's samples for charts (oldest first); PointOf and AppendPoint continue them with live samples.
@@ -39,7 +39,7 @@
 //
 // # Errors
 //
-// Every metric is read independently: one that fails is nil in that sample (the page shows 无法读取 for it) and the others are unaffected. A metric that starts failing is logged once, not on every sample. A process the system does not describe to this user keeps its name, owner and parent, and its other figures are unknown, not 0. The battery is read every Config.BatteryEvery and reused in between; static facts are read once.
+// Every metric is read independently: one that fails is nil in that sample (the page shows 无法读取 for it) and the others are unaffected. A metric that starts failing is logged once, not on every sample. A process the system does not describe to this user keeps its name, owner and parent, and its other figures are unknown, not 0. The battery is read every Config.BatteryEvery beside the samples, which never wait for it: they hold its last reading, and none until the first has answered; static facts are read once.
 //
 // # Platform notes
 //
