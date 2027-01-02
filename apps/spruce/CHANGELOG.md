@@ -2,6 +2,13 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.18.0 - 2027-01-02
+
+### Features
+
+- Show what changed in every version since yours
+- Check once a day and offer a new version until it is installed
+
 ## 0.17.5 - 2027-01-02
 
 ### Fixes
