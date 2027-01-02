@@ -16,10 +16,13 @@ func withAlpha(c core.Color, a float32) core.Color {
 	return (c &^ 0xff) | core.Color(uint8(a*255+0.5))
 }
 
-// filled is the one line of a chart of a single figure.
-func filled(p kit.Palette) []chartSeries {
-	blue, _ := kit.ActivityColors(p)
-	return []chartSeries{{blue, withAlpha(blue, 0.12)}}
+// filled is the one line of a chart of a single figure, in the color of its level.
+func filled(p kit.Palette, level func() kit.Level) func() []chartSeries {
+	return func() []chartSeries {
+		blue, _ := kit.ActivityColors(p)
+		tint := levelColor(p, level(), blue)
+		return []chartSeries{{tint, withAlpha(tint, 0.12)}}
+	}
 }
 
 // paired are the two lines of a chart that compares what comes in with what goes out.
@@ -42,7 +45,7 @@ const (
 // Sparkline is a small line chart without axes, as the design drew it with uPlot: a straight line from sample to sample, broken where a value is missing or sampling stopped for a while (Chart.Segments), with the area under it filled for series that have a fill. The x axis spans windowSeconds and ends at the newest sample; the y axis starts at 0 and ends at Max, or fits the data but never below MinTop (Chart.Top). It is decorative: the card around it states the numbers.
 type Sparkline struct {
 	Chart  func() Chart
-	Series []chartSeries
+	Series func() []chartSeries
 	Max    float64
 	MinTop float64
 	Height core.Points
@@ -72,7 +75,7 @@ func (s Sparkline) Render(*core.Scope) core.Node {
 			px := func(p Point) float32 { return float32((p.X - left) / windowSeconds * w) }
 			py := func(p Point) float32 { return float32(h - p.Y/top*h) }
 			d.SetLineWidth(sparklineLine).SetLineJoin(core.JoinRound)
-			for i, series := range s.Series {
+			for i, series := range s.Series() {
 				for _, seg := range c.Segments(i) {
 					// A lone point between gaps draws nothing, as uPlot does without point markers.
 					if len(seg) < 2 {

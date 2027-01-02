@@ -14,6 +14,7 @@ import (
 
 	"spruce/apps/spruce/internal/engine/execx/execxtest"
 	"spruce/apps/spruce/internal/engine/sysinfo"
+	"spruce/apps/spruce/internal/ui/kit"
 	"spruce/apps/spruce/internal/ui/nav"
 	"spruce/apps/spruce/internal/ui/pages/health"
 	"spruce/apps/spruce/internal/ui/pages/health/healthfake"
@@ -67,6 +68,24 @@ func TestTheRangeMovesTheAverageAndIsKeptAcrossPages(t *testing.T) {
 	p.WaitFor("id:memory-page", wait)
 	if !p.Find("id:range-600").Props.Selected {
 		t.Error("the range went back as another page opened")
+	}
+}
+
+// The large figure of a page has the color of its level, and a temperature in its place has none.
+func TestAPageColorsAFigureAtItsLimit(t *testing.T) {
+	p := openHardware(t, nav.CPU, newService(), health.Deps{})
+	hot := func(sec int) sysinfo.Vitals {
+		return sample(sec, func(v *sysinfo.Vitals) {
+			v.CPU.Percent, v.Sensors = 99, []sysinfo.Sensor{{Name: "CPU", Celsius: 91}}
+		})
+	}
+	p.fill(hot(0), hot(2), hot(4))
+	if got := p.Find(`id:cpu-page >> text:"99%"`).TextStyle.Color; got != kit.LightPalette.Danger {
+		t.Errorf("the figure is %v", got)
+	}
+	p.Press("id:cpu-shows-heat")
+	if got := p.Find(`id:cpu-page >> text:"91 °C"`).TextStyle.Color; got != kit.LightPalette.Text {
+		t.Errorf("the temperature is %v", got)
 	}
 }
 

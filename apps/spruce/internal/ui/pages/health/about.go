@@ -130,7 +130,7 @@ func (t partTile) Render(cx *core.Scope) core.Node {
 				st := core.Style{Color: p.TextSecondary}
 				if t.level != nil {
 					if l := t.level(); l != LevelNormal {
-						st.Color = levelColor(p, l)
+						st.Color = levelColor(p, kitLevel(l), p.Text)
 					}
 				}
 				return st

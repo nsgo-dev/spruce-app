@@ -32,9 +32,9 @@ func tablePair(tables ...core.Node) core.Node {
 }
 
 // usageLead is a chart's newest figure under head, with the average and the peak of what the chart shows.
-func usageLead(cx *core.Scope, plot historyPlot, p kit.Palette, head core.Node, format func(float64) string) core.Node {
+func usageLead(cx *core.Scope, plot historyPlot, p kit.Palette, head core.Node, level func() kit.Level, format func(float64) string) core.Node {
 	chart := plot.chart
-	return reading(p, head, func() string {
+	return reading(p, head, level, func() string {
 		c := chart()
 		if len(c.X) > 0 {
 			v := c.Y[0][len(c.X)-1]
@@ -87,7 +87,13 @@ func cpuPage(cx *core.Scope, s *State, showHeat *core.Signal[bool]) core.Node {
 		return kit.Segmented[bool]{Label: m.ProcessorUse() + " / " + m.CpuTemperature(), TestID: "cpu-shows", Value: hot.Get, OnChange: showHeat.Set,
 			Options: []kit.Option[bool]{{Value: false, Label: m.UsageShort(), TestID: "cpu-shows-usage"}, {Value: true, Label: m.HeatShort(), TestID: "cpu-shows-heat"}}}
 	}, Else: func(*core.Scope) core.Node { return leadLabel(p, m.ProcessorUse()) }}
-	lead := usageLead(cx, historyPlot{state: s, chart: chart}, p, head, func(v float64) string {
+	level := func() kit.Level {
+		if hot.Get() {
+			return kit.LevelNormal
+		}
+		return s.level(nav.CPU)()
+	}
+	lead := usageLead(cx, historyPlot{state: s, chart: chart}, p, head, level, func(v float64) string {
 		if hot.Get() {
 			return FormatHeat(v)
 		}
@@ -167,7 +173,7 @@ func MemoryPage(cx *core.Scope) core.Node {
 func memoryPage(cx *core.Scope, s *State) core.Node {
 	p := kit.PaletteOf(cx)
 	c := hardwareCards(cx, s)
-	lead := mainReading(p, locales.For(cx).MemoryUse(), func() string {
+	lead := mainReading(p, locales.For(cx).MemoryUse(), s.level(nav.Memory), func() string {
 		if m := c.memoryStats(); m.Total > 0 {
 			return FormatPercent(m.Percent)
 		}
@@ -313,7 +319,7 @@ func gpuPage(cx *core.Scope, s *State) core.Node {
 			return hardwareNotice(p, "gpu", msg)
 		}
 		plot := historyPlot{state: s, id: "gpu-page-chart", chart: chart.Get, unit: percentPlot}
-		return chartCard(cx, plot, usageLead(cx, plot, p, leadLabel(p, locales.For(cx).GraphicsUse()), FormatPercent), stats)
+		return chartCard(cx, plot, usageLead(cx, plot, p, leadLabel(p, locales.For(cx).GraphicsUse()), s.level(nav.GPU), FormatPercent), stats)
 	})
 	engines := core.Dynamic(func(*core.Scope) core.Node {
 		v := s.Latest()
@@ -464,9 +470,9 @@ func energyPage(cx *core.Scope, s *State) core.Node {
 				return nil
 			}
 			plot := historyPlot{state: s, id: "energy-page-chart", chart: heat.Get, unit: temperaturePlot}
-			return chartCard(cx, plot, usageLead(cx, plot, p, leadLabel(p, locales.For(cx).CpuTemperature()), FormatHeat))
+			return chartCard(cx, plot, usageLead(cx, plot, p, leadLabel(p, locales.For(cx).CpuTemperature()), nil, FormatHeat))
 		}
-		lead := mainReading(p, locales.For(cx).BatteryRemaining(), func() string { return FormatPercent(c.battery().Percent) }, func() string {
+		lead := mainReading(p, locales.For(cx).BatteryRemaining(), s.level(nav.Energy), func() string { return FormatPercent(c.battery().Percent) }, func() string {
 			return cmp.Or(BatteryCaption(locales.For(cx), c.battery()), locales.For(cx).PowerUnknown())
 		})
 		stats := core.Dynamic(func(*core.Scope) core.Node {
@@ -507,7 +513,7 @@ func energyPage(cx *core.Scope, s *State) core.Node {
 	power := core.Show{When: func() bool { _, ok := s.Latest().MachineWatts(); return ok }, Then: func(cx *core.Scope) core.Node {
 		return core.Dynamic(func(cx *core.Scope) core.Node {
 			plot := historyPlot{state: s, id: "energy-page-power", chart: watts.Get, unit: powerPlot, hour: present.Get()}
-			return chartCard(cx, plot, usageLead(cx, plot, p, leadLabel(p, locales.For(cx).PowerMachine()), FormatWatts))
+			return chartCard(cx, plot, usageLead(cx, plot, p, leadLabel(p, locales.For(cx).PowerMachine()), nil, FormatWatts))
 		})
 	}}
 	// A battery's charge moves too slowly for less than an hour, so the whole page shows one and has no ranges to choose from.

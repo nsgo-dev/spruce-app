@@ -278,6 +278,48 @@ func memoryLevel(s sysinfo.MemoryStats) Level {
 	return PressureLevel(s.Pressure)
 }
 
+// hardwareLevel is how near its limit the hardware that the page at route is about is, from the newest samples, oldest first.
+func hardwareLevel(route nav.Route, recent []sysinfo.Vitals) kit.Level {
+	v := newest(recent)
+	if v == nil {
+		return kit.LevelNormal
+	}
+	switch route {
+	case nav.CPU:
+		return steadyLevel(recent, func(v *sysinfo.Vitals) (float64, bool) {
+			if v.CPU == nil {
+				return 0, false
+			}
+			return v.CPU.Percent, true
+		})
+	case nav.GPU:
+		return steadyLevel(recent, func(v *sysinfo.Vitals) (float64, bool) {
+			if v.GPU == nil {
+				return 0, false
+			}
+			return v.GPU.UtilizationPercent, true
+		})
+	case nav.Memory:
+		if v.Memory != nil {
+			return kitLevel(memoryLevel(*v.Memory))
+		}
+	case nav.Disk:
+		if v.Disk != nil && v.Disk.Total > 0 {
+			return kitLevel(UsageLevel(DiskUsedPercent(*v.Disk)))
+		}
+	case nav.Energy:
+		if v.Battery != nil && v.Battery.Present {
+			return kitLevel(BatteryLevel(*v.Battery))
+		}
+	}
+	return kit.LevelNormal
+}
+
+// level is the hardwareLevel of what the page shows.
+func (s *State) level(route nav.Route) func() kit.Level {
+	return func() kit.Level { return hardwareLevel(route, s.shownSamples()) }
+}
+
 // hardwareValues are the figures of the sidebar's tiles from the newest samples, oldest first.
 func hardwareValues(cx *core.Scope, recent []sysinfo.Vitals) kit.HardwareValues {
 	out := kit.HardwareValues{}
@@ -286,37 +328,26 @@ func hardwareValues(cx *core.Scope, recent []sysinfo.Vitals) kit.HardwareValues 
 	}
 	v, m := newest(recent), locales.For(cx)
 	if v.CPU != nil {
-		out[nav.CPU] = kit.HardwareReading{Value: FormatPercent(v.CPU.Percent), Level: steadyLevel(recent, func(v *sysinfo.Vitals) (float64, bool) {
-			if v.CPU == nil {
-				return 0, false
-			}
-			return v.CPU.Percent, true
-		})}
+		out[nav.CPU] = kit.HardwareReading{Value: FormatPercent(v.CPU.Percent), Level: hardwareLevel(nav.CPU, recent)}
 	}
 	if v.GPU != nil {
-		out[nav.GPU] = kit.HardwareReading{Value: FormatPercent(v.GPU.UtilizationPercent), Level: steadyLevel(recent, func(v *sysinfo.Vitals) (float64, bool) {
-			if v.GPU == nil {
-				return 0, false
-			}
-			return v.GPU.UtilizationPercent, true
-		})}
+		out[nav.GPU] = kit.HardwareReading{Value: FormatPercent(v.GPU.UtilizationPercent), Level: hardwareLevel(nav.GPU, recent)}
 	}
 	if v.Memory != nil {
-		r := kit.HardwareReading{Value: FormatPercent(v.Memory.Percent), Level: kitLevel(memoryLevel(*v.Memory))}
+		r := kit.HardwareReading{Value: FormatPercent(v.Memory.Percent), Level: hardwareLevel(nav.Memory, recent)}
 		if r.Level != kit.LevelNormal && v.Memory.Pressure != "" {
 			r.Hint = m.AboutLine(m.MemoryPressure(), PressureText(m, v.Memory.Pressure))
 		}
 		out[nav.Memory] = r
 	}
 	if v.Disk != nil && v.Disk.Total > 0 {
-		used := DiskUsedPercent(*v.Disk)
-		out[nav.Disk] = kit.HardwareReading{Value: FormatPercent(used), Level: kitLevel(UsageLevel(used))}
+		out[nav.Disk] = kit.HardwareReading{Value: FormatPercent(DiskUsedPercent(*v.Disk)), Level: hardwareLevel(nav.Disk, recent)}
 	}
 	if v.Network != nil {
 		out[nav.Network] = kit.HardwareReading{Value: FormatRate(v.Network.DownloadPerSec + v.Network.UploadPerSec), Hint: m.NetworkCombined()}
 	}
 	if b := v.Battery; b != nil && b.Present {
-		out[nav.Energy] = kit.HardwareReading{Value: FormatPercent(b.Percent), Level: kitLevel(BatteryLevel(*b))}
+		out[nav.Energy] = kit.HardwareReading{Value: FormatPercent(b.Percent), Level: hardwareLevel(nav.Energy, recent)}
 	} else if b != nil && b.SystemWatts != nil {
 		out[nav.Energy] = kit.HardwareReading{Value: fmt.Sprintf("%.0f W", *b.SystemWatts)}
 	} else if temp, ok := v.CPUHeat(); ok && !v.BatteryPending {
