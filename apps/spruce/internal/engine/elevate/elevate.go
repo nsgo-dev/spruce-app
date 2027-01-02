@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"spruce/apps/spruce/internal/engine/fsx"
 	"spruce/apps/spruce/internal/engine/msg"
 	"spruce/apps/spruce/internal/engine/taskresult"
 )
@@ -129,7 +130,7 @@ func (p *ProcessElevator) Run(ctx context.Context, taskIDs []string) ([]taskresu
 		}
 		defer os.RemoveAll(dir)
 		// The child rejects a path with a symlink, junction or 8.3 short name in it (a temp directory such as C:\Users\RUNNER~1\… or macOS's /var/folders), so it gets the resolved form.
-		if dir, err = filepath.EvalSymlinks(dir); err != nil {
+		if dir, err = fsx.RealPath(dir); err != nil {
 			return nil, fmt.Errorf("elevate: resolve exchange directory: %w", err)
 		}
 		_, lerr := p.Launcher.Launch(ctx, p.Executable, append(args, outFlag, dir))
@@ -280,7 +281,7 @@ func snapshotSelf() (selfImage, error) {
 	if err != nil {
 		return selfImage{}, err
 	}
-	if exe, err = filepath.EvalSymlinks(exe); err != nil {
+	if exe, err = fsx.RealPath(exe); err != nil {
 		return selfImage{}, err
 	}
 	return imageAt(exe)

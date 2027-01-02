@@ -29,6 +29,7 @@ import (
 	"spruce/apps/spruce/internal/engine/cleanup"
 	"spruce/apps/spruce/internal/engine/elevate"
 	"spruce/apps/spruce/internal/engine/execx"
+	"spruce/apps/spruce/internal/engine/fsx"
 	"spruce/apps/spruce/internal/engine/history"
 	"spruce/apps/spruce/internal/engine/maintenance"
 	"spruce/apps/spruce/internal/engine/schedule"
@@ -208,9 +209,7 @@ func locate() (env, error) {
 	if err != nil {
 		return env{}, err
 	}
-	if exe, err = filepath.EvalSymlinks(exe); err != nil {
-		return env{}, err
-	}
+	exe = realExecutable(exe)
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return env{}, err
@@ -220,6 +219,14 @@ func locate() (env, error) {
 		return env{}, err
 	}
 	return env{home: home, dataDir: dataDir, exe: exe}, nil
+}
+
+// realExecutable is exe past the links on the way, as the elevated child's check knows it, or exe itself where they cannot be resolved: no reason not to start, as only administrator tasks need it.
+func realExecutable(exe string) string {
+	if real, err := fsx.RealPath(exe); err == nil {
+		return real
+	}
+	return exe
 }
 
 // wireApp is wire with what only the app itself has.
@@ -358,9 +365,7 @@ func runCLI(args []string, log *slog.Logger, runner execx.Runner) int {
 		if err != nil {
 			return nil, err
 		}
-		if exe, err = filepath.EvalSymlinks(exe); err != nil {
-			return nil, err
-		}
+		exe = realExecutable(exe)
 		dataDir, err := datadir.Ensure()
 		if err != nil {
 			return nil, err
