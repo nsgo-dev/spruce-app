@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,9 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/shirou/gopsutil/v4/process"
 	"golang.org/x/sys/unix"
+
+	"spruce/apps/spruce/internal/engine/health"
+	"spruce/apps/spruce/internal/engine/program"
 )
 
 // sys/resource.h rusage_info_v6 extends v2 with cumulative energy in nanojoules.
@@ -93,7 +97,7 @@ func readCounts() (Counts, error) {
 	return Counts{Processes: int(info[0]), Threads: int(info[1])}, nil
 }
 
-// listProcesses takes start time, parent and owner from the kernel's one list of processes; asking for them process by process takes several calls for each.
+// listProcesses takes start time, parent, owner and short name from the kernel's one list of processes; asking for them process by process takes several calls for each.
 func listProcesses(context.Context) ([]listedProcess, error) {
 	list, err := unix.SysctlKinfoProcSlice("kern.proc.all")
 	if err != nil {
@@ -110,9 +114,31 @@ func listProcesses(context.Context) ([]listedProcess, error) {
 			Parent:  k.Eproc.Ppid,
 			User:    userName(uid),
 			Mine:    uid == me,
+			Command: unix.ByteSliceToString(k.Proc.P_comm[:]),
 		}}
 	}
 	return out, nil
+}
+
+// nameProcess names p, which the list of processes calls short, the way the alerts do, and the program it runs.
+func nameProcess(ctx context.Context, p *process.Process, short string) processName {
+	exe, _ := p.ExeWithContext(ctx)
+	command := commandName(short, exe, func() (string, error) { return p.NameWithContext(ctx) })
+	return processName{app: health.AppName(command, exe), exe: exe, command: program.Name(command, exe)}
+}
+
+// commandName is short, unless the kernel may have cut it off: then it is what long finds in the arguments of the process, or the name of its program at exe when macOS keeps the arguments back, as it does for other users' processes.
+func commandName(short, exe string, long func() (string, error)) string {
+	if len(short) < 15 {
+		return short
+	}
+	if name, err := long(); err == nil {
+		return name
+	}
+	if exe == "" {
+		return short
+	}
+	return filepath.Base(exe)
 }
 
 // readProcess fills in what the list of processes does not hold. The system tells it only about processes of this user; the figures of the others stay unknown.

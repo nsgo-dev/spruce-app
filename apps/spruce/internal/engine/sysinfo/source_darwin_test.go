@@ -4,6 +4,7 @@ package sysinfo
 
 import (
 	"encoding/binary"
+	"errors"
 	"strings"
 	"testing"
 	"unsafe"
@@ -117,6 +118,76 @@ func TestReadsThisMac(t *testing.T) {
 	for _, v := range Volumes(t.Context()) {
 		if v.Mount == "/" && (!strings.HasPrefix(v.Device, "disk") || v.Image) {
 			t.Errorf("startup disk %+v", v)
+		}
+	}
+}
+
+func TestCommandName(t *testing.T) {
+	const daemon = "/System/Library/CoreServices/coresymbolicationd"
+	refused := errors.New("invalid argument")
+	for _, c := range []struct {
+		short, exe, long string
+		err              error
+		want             string
+		asked            bool
+	}{
+		{short: "logd", exe: "/usr/libexec/logd", want: "logd"},
+		{short: "com.apple.WebKi", exe: "/WebKit/com.apple.WebKit.WebContent", long: "com.apple.WebKit.WebContent", want: "com.apple.WebKit.WebContent", asked: true},
+		{short: "coresymbolicati", exe: daemon, err: refused, want: "coresymbolicationd", asked: true},
+		{short: "coresymbolicati", err: refused, want: "coresymbolicati", asked: true},
+	} {
+		asked := false
+		got := commandName(c.short, c.exe, func() (string, error) { asked = true; return c.long, c.err })
+		if got != c.want || asked != c.asked {
+			t.Errorf("%q at %q: %q, asked %v", c.short, c.exe, got, asked)
+		}
+	}
+}
+
+// TestNamesEveryProcessOnce reads the real list: nothing that runs is left out, other users' processes with long names included, and a second reading asks for no name again.
+func TestNamesEveryProcessOnce(t *testing.T) {
+	src := NewSource(execxtest.New()).(*systemSource)
+	running := func() map[procID]bool {
+		t.Helper()
+		list, err := listProcesses(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make(map[procID]bool, len(list))
+		for _, p := range list {
+			if p.PID != 0 {
+				out[procID{p.PID, p.Created}] = true
+			}
+		}
+		return out
+	}
+	processes := func() map[procID]string {
+		t.Helper()
+		list, err := src.Processes(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make(map[procID]string, len(list))
+		for _, p := range list {
+			out[procID{p.PID, p.Created}] = p.Name
+		}
+		return out
+	}
+	before := running()
+	named := processes()
+	after := running()
+	for key := range before {
+		if after[key] && named[key] == "" {
+			t.Errorf("process %d has no name", key.pid)
+		}
+	}
+	for key, name := range src.names {
+		name.app = "named before"
+		src.names[key] = name
+	}
+	for key, name := range processes() {
+		if named[key] != "" && name != "named before" {
+			t.Errorf("%q was named again", name)
 		}
 	}
 }

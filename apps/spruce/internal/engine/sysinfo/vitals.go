@@ -24,7 +24,7 @@ type Vitals struct {
 	Network *NetworkIO `json:"network"`
 	// NetworkTotals is what the interfaces Network sums have received and sent since the system started, or since they came up.
 	NetworkTotals *NetCount
-	// Battery is nil when it could not be read; Present is false on a machine without one.
+	// Battery is nil when it could not be read or has not been yet; Present is false on a machine without one.
 	Battery   *BatteryStats `json:"battery"`
 	GPU       *GPUStats     `json:"gpu,omitempty"`
 	Processes *ProcessLists `json:"processes"`
