@@ -2,6 +2,17 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.17.4 - 2027-01-02
+
+### Fixes
+
+- Name a program that took over from another under its own name
+- Say that the battery is being read until it answers
+
+### Performance
+
+- Name processes once and never wait for the battery
+
 ## 0.17.3 - 2027-01-02
 
 ### Performance
