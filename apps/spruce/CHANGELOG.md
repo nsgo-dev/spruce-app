@@ -2,6 +2,16 @@
 
 What changed in each version of Spruce, newest first. Each section is also the notes of the GitHub release of that version.
 
+## 0.17.5 - 2027-01-02
+
+### Fixes
+
+- Keep what a display is on one line
+
+### Performance
+
+- Sample less out of sight and show what is known at once
+
 ## 0.17.4 - 2027-01-02
 
 ### Fixes
