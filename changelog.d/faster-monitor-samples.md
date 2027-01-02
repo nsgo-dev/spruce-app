@@ -7,3 +7,4 @@
 
 - List the macOS system processes with long names, which were missing from the process tables. (by @houko)
 - Keep all monitor figures moving while macOS takes long to report the battery. (by @houko)
+- Name the program that took over from a script, not the script, in process tables and CPU alerts on macOS. (by @houko)
